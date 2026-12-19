@@ -72,8 +72,8 @@ export type ServerNotificationMethod =
   | "assistantMessageDiscarded"
   /**
    * A pure-delta text chunk: `{ messageId, chunk, stage }`. `stage: "end"`
-   * closes the block; the daemon coalesces streaming chunks so the frame rate
-   * is bounded regardless of token rate.
+   * closes the block. The daemon pushes each chunk directly as its own frame
+   * (no coalescing), since a delta cannot be reconstructed by a pull RPC.
    */
   | "assistantContentUpdated"
   /**
