@@ -49,6 +49,9 @@ export function loadConfig(
     lewisBin: env.LEWIS_BIN || defaultLewisBin(),
     workdir,
     permissionMode: env.LEWIS_BRIDGE_PERMISSION_MODE || "bypassPermissions",
-    turnTimeoutMs: positiveInt(env.LEWIS_BRIDGE_TIMEOUT_MS, 600_000),
+    // Optional hard wall-clock cap on a turn; disabled by default so long
+    // tasks are governed by daemon liveness checks instead. Set a non-zero
+    // LEWIS_BRIDGE_TIMEOUT_MS to opt back into a per-turn timeout.
+    turnTimeoutMs: positiveInt(env.LEWIS_BRIDGE_TIMEOUT_MS, 0),
   };
 }

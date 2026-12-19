@@ -24,7 +24,12 @@ export type Logger = (...args: unknown[]) => void;
  */
 export interface BridgeDaemon {
   ensureConnected(): Promise<void>;
-  request(method: string, params?: unknown, sessionId?: string): Promise<unknown>;
+  request(
+    method: string,
+    params?: unknown,
+    sessionId?: string,
+    options?: { timeoutMs?: number },
+  ): Promise<unknown>;
   notify(method: string, params?: unknown, sessionId?: string): void;
   onNotification(
     method: string,
@@ -41,10 +46,35 @@ export interface ChatBridgeOptions {
   workdir: string;
   permissionMode?: string;
   entrypoint?: string;
-  /** Abort a turn that produces nothing for this long (0 disables). */
+  /**
+   * Optional hard wall-clock cap on a whole turn (0 = disabled, the default).
+   * Long tasks are not interrupted by wall clock; daemon liveness probing is
+   * what detects a dead/hung daemon instead.
+   */
   turnTimeoutMs?: number;
+  /** How often an active turn probes daemon liveness (0 disables probing). */
+  livenessProbeIntervalMs?: number;
+  /** How long one liveness probe may take before it counts as a failure. */
+  livenessProbeTimeoutMs?: number;
+  /** Consecutive failed probes before the daemon is declared unresponsive. */
+  livenessProbeMaxFailures?: number;
   logger?: Logger;
 }
+
+/** Default liveness probe cadence for an active turn. */
+export const DEFAULT_LIVENESS_PROBE_INTERVAL_MS = 30_000;
+/** Default per-probe timeout. */
+export const DEFAULT_LIVENESS_PROBE_TIMEOUT_MS = 10_000;
+/** Default consecutive probe failures that declare the daemon unresponsive. */
+export const DEFAULT_LIVENESS_PROBE_MAX_FAILURES = 3;
+
+/**
+ * Lightweight, side-effect-free RPC used as the liveness probe: answered from
+ * the daemon's in-memory pending-permission map, requires no session, and is
+ * already part of the protocol this bridge depends on (so no daemon change and
+ * older daemons that answer with a JSON-RPC error still prove liveness).
+ */
+const LIVENESS_PROBE_METHOD = "listPendingPermissions";
 
 interface Turn {
   id: number;
@@ -61,6 +91,9 @@ interface Turn {
   sendChain: Promise<void>;
   sentAnything: boolean;
   timeoutTimer?: ReturnType<typeof setTimeout>;
+  livenessTimer?: ReturnType<typeof setInterval>;
+  livenessFailures: number;
+  livenessProbing: boolean;
   permissionTimers: Array<ReturnType<typeof setTimeout>>;
   deniedPermissions: Set<string>;
 }
@@ -167,6 +200,9 @@ export class ChatBridge {
   private readonly options: ChatBridgeOptions;
   private readonly log: Logger;
   private readonly turnTimeoutMs: number;
+  private readonly livenessProbeIntervalMs: number;
+  private readonly livenessProbeTimeoutMs: number;
+  private readonly livenessProbeMaxFailures: number;
   private readonly permissionMode: string;
   private readonly entrypoint: string;
   private readonly chats = new Map<string, ChatState>();
@@ -177,7 +213,13 @@ export class ChatBridge {
   constructor(options: ChatBridgeOptions) {
     this.options = options;
     this.log = options.logger ?? (() => {});
-    this.turnTimeoutMs = options.turnTimeoutMs ?? 600_000;
+    this.turnTimeoutMs = options.turnTimeoutMs ?? 0;
+    this.livenessProbeIntervalMs =
+      options.livenessProbeIntervalMs ?? DEFAULT_LIVENESS_PROBE_INTERVAL_MS;
+    this.livenessProbeTimeoutMs =
+      options.livenessProbeTimeoutMs ?? DEFAULT_LIVENESS_PROBE_TIMEOUT_MS;
+    this.livenessProbeMaxFailures =
+      options.livenessProbeMaxFailures ?? DEFAULT_LIVENESS_PROBE_MAX_FAILURES;
     this.permissionMode = options.permissionMode ?? "bypassPermissions";
     this.entrypoint = options.entrypoint ?? "cli";
 
@@ -413,6 +455,8 @@ export class ChatBridge {
       renderer: new TurnRenderer(),
       sendChain: Promise.resolve(),
       sentAnything: false,
+      livenessFailures: 0,
+      livenessProbing: false,
       permissionTimers: [],
       deniedPermissions: new Set(),
     };
@@ -423,6 +467,7 @@ export class ChatBridge {
         void this.onTurnTimeout(turn);
       }, this.turnTimeoutMs);
     }
+    this.startLivenessProbe(turn);
     this.sendTurnRequest(state, turn, message, force, 0);
   }
 
@@ -479,8 +524,123 @@ export class ChatBridge {
       clearTimeout(turn.timeoutTimer);
       turn.timeoutTimer = undefined;
     }
+    if (turn.livenessTimer) {
+      clearInterval(turn.livenessTimer);
+      turn.livenessTimer = undefined;
+    }
     for (const timer of turn.permissionTimers) clearTimeout(timer);
     turn.permissionTimers = [];
+  }
+
+  private startLivenessProbe(turn: Turn): void {
+    if (this.livenessProbeIntervalMs <= 0 || this.stopped) return;
+    const timer = setInterval(() => {
+      void this.probeDaemon(turn);
+    }, this.livenessProbeIntervalMs);
+    timer.unref?.();
+    turn.livenessTimer = timer;
+  }
+
+  /**
+   * Probe the daemon while the turn is active. A healthy daemon resets the
+   * failure streak no matter how long the turn runs; only consecutive
+   * timeouts/transport failures declare it hung. An RPC error response proves
+   * the process is alive and responsive (e.g. an older daemon answering
+   * -32601 to the probe method), so it also resets the streak.
+   */
+  private async probeDaemon(turn: Turn): Promise<void> {
+    if (
+      turn.finished ||
+      turn.aborted ||
+      this.stopped ||
+      turn.livenessProbing
+    ) {
+      return;
+    }
+    turn.livenessProbing = true;
+    try {
+      await this.requestWithTimeout(
+        LIVENESS_PROBE_METHOD,
+        undefined,
+        undefined,
+        this.livenessProbeTimeoutMs,
+      );
+      turn.livenessFailures = 0;
+    } catch (error) {
+      if (error instanceof Error && error.name === "DaemonRpcError") {
+        // The daemon answered with a JSON-RPC error; it is alive.
+        turn.livenessFailures = 0;
+        return;
+      }
+      turn.livenessFailures += 1;
+      this.log(
+        "daemon liveness probe failed",
+        turn.chatId,
+        `session=${turn.sessionId}`,
+        `${turn.livenessFailures}/${this.livenessProbeMaxFailures}`,
+        errorMessage(error),
+      );
+      if (
+        turn.livenessFailures >= this.livenessProbeMaxFailures &&
+        !turn.finished &&
+        !turn.aborted &&
+        !this.stopped
+      ) {
+        await this.onDaemonUnresponsive(turn);
+      }
+    } finally {
+      turn.livenessProbing = false;
+    }
+  }
+
+  private async onDaemonUnresponsive(turn: Turn): Promise<void> {
+    if (turn.finished || turn.aborted || this.stopped) return;
+    this.log("daemon unresponsive", turn.chatId, `session=${turn.sessionId}`);
+    // Start ending the turn first so an abort's loadingChange(false) cannot
+    // race in and finalize the turn with the default no-result message.
+    const ending = this.endTurn(turn, {
+      errorText: "❌ 与 lewis daemon 失去响应，本回合已终止",
+      dropPartial: true,
+    });
+    void this.options.daemon
+      .request(
+        "abortMessage",
+        { resumeQueue: false },
+        turn.sessionId,
+        { timeoutMs: this.livenessProbeTimeoutMs },
+      )
+      .catch((error: unknown) => {
+        this.log("abortMessage after liveness failure failed", errorMessage(error));
+      });
+    await ending;
+  }
+
+  private requestWithTimeout(
+    method: string,
+    params: unknown,
+    sessionId: string | undefined,
+    timeoutMs: number,
+  ): Promise<unknown> {
+    const request = this.options.daemon.request(method, params, sessionId, {
+      timeoutMs,
+    });
+    if (timeoutMs <= 0) return request;
+    return new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`daemon request timed out after ${timeoutMs}ms: ${method}`));
+      }, timeoutMs);
+      timer.unref?.();
+      request.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error: unknown) => {
+          clearTimeout(timer);
+          reject(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    });
   }
 
   private async onTurnTimeout(turn: Turn): Promise<void> {
