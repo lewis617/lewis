@@ -35,17 +35,16 @@ export interface MessageListProps {
 }
 
 /**
- * A folded segment's line, worded exactly like the webview's card header (CLI
- * copy stays English): calls first, then failures, then the two fallbacks.
+ * A folded segment's line (English copy): calls first, then failures, then the
+ * two fallbacks.
  *
  * The number counts tool calls only — thinking and compaction blocks are
  * folded too but are not what the line reports.
  *
- * The thinking fallback is a noun ("Thought process", the webview's
- * 「思考过程」), not the participle "Thinking": this line is printed when the
- * segment has *settled*, so present tense reads as if the model were still
- * reasoning. The call name belongs to the live line only (the focus view's
- * `Bash` / `Thinking` row below).
+ * The thinking fallback is a noun ("Thought process"), not the participle
+ * "Thinking": this line is printed when the segment has *settled*, so present
+ * tense reads as if the model were still reasoning. The call name belongs to
+ * the live line only (the focus view's `Bash` / `Thinking` row below).
  */
 const foldLabel = (row: FocusRow & { kind: "fold" }): string => {
   const base =
@@ -371,8 +370,7 @@ export const MessageList = React.memo(
             It does move while it lasts: a highlight sweeps across the activity
             word (2026-12 user report「摘要行是不是也可以换成动画」). Only the
             live line animates — the settled summary row is history and cannot
-            be repainted, and the webview's folded card header follows the same
-            rule (its sweep renders only while `.focus-fold.is-live`). */}
+            be repainted. */}
         {liveActivity && (
           <Box paddingTop={1}>
             <Text color="gray">{"● "}</Text>

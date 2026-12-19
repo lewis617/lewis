@@ -281,7 +281,6 @@ function createMockAgent(
     clearMessages: vi.fn(),
     truncateHistory: vi.fn(),
     removeQueuedMessage: vi.fn(),
-    getMessagePage: vi.fn(() => ({ messages: [], hasMore: false })),
     // 会话列表要的条数 / 首条正文 / 最近时间：列表从最近一次压缩开始，这些由 SDK
     // 的计数器给出，不从 `messages` 数。
     getThreadSummary: vi.fn(() => {
@@ -3285,10 +3284,7 @@ test("send: two sessions sharing a name are reported, never guessed at", async (
       // The Last-message column is what tells two same-named sessions apart, so
       // each candidate answers the newest-message read (`getMessages {limit:1}`).
       overrides: {
-        getMessagePage: vi.fn(() => ({
-          messages: [userMsg("u1", "在改单测")],
-          hasMore: false,
-        })),
+        messages: [userMsg("u1", "在改单测")],
       },
     },
     {
@@ -3296,10 +3292,7 @@ test("send: two sessions sharing a name are reported, never guessed at", async (
       name: "t1",
       workdir: "/repo/b",
       overrides: {
-        getMessagePage: vi.fn(() => ({
-          messages: [userMsg("u2", "在跑集成")],
-          hasMore: false,
-        })),
+        messages: [userMsg("u2", "在跑集成")],
       },
     },
   );

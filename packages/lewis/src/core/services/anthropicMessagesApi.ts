@@ -786,7 +786,7 @@ export async function processMessagesStream(
   return result;
 }
 
-/** Single-shot text request for the non-agent paths (web content, completion, next-edit). */
+/** Single-shot text request for the non-agent paths (web content). */
 export async function requestMessagesText(args: {
   client: {
     messages: {

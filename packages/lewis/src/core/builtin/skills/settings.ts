@@ -26,7 +26,7 @@ Lewis uses several environment variables to control its core functionality. Vari
 | \`LEWIS_BASE_URL\` | Base URL for the model API. | - |
 | \`LEWIS_CUSTOM_HEADERS\` | Custom HTTP headers for the model API. Newline-separated \`Key: Value\` pairs (e.g., \`"X-Foo: bar\\nAuthorization: Bearer xxx"\`). | - |
 | \`LEWIS_MODEL\` | The primary AI model to use for the agent. The top-level \`model\` scalar wins over it. | - (no built-in default: the session's model comes from the \`model\` key, the model picker or configuration) |
-| \`LEWIS_FAST_MODEL\` | The fast AI model to use for quick tasks (subagent summaries, WebFetch content processing, inline completion). The top-level \`fastModel\` scalar wins over it. | - (no built-in default; the first model call fails with \`MISSING_FAST_MODEL\` when nothing provides one) |
+| \`LEWIS_FAST_MODEL\` | The fast AI model to use for quick tasks (subagent summaries, WebFetch content processing). The top-level \`fastModel\` scalar wins over it. | - (no built-in default; the first model call fails with \`MISSING_FAST_MODEL\` when nothing provides one) |
 | \`LEWIS_VISION_MODEL\` | Vision-capable model used by the built-in \`vision\` subagent for image recognition. The built-in \`vision\` subagent is available only when this is set **and** the main model declares \`models[<model>].capabilities.vision: false\`; otherwise it is not registered (and cannot be spawned by name). Useful when the main model is fast but non-vision (e.g. DeepSeek). | - (not registered) |
 | \`LEWIS_CONTEXT_WINDOW\` | The model's context window in tokens — the total budget **shared by one request's input and output**, not an input-only ceiling. Nothing rejects a request by comparing input to it; it is the base the auto-compaction threshold derives from (\`window − min(maxOutputTokens, 20000) − 13000\`) and the denominator of the usage percentage shown in the UI. Overridden per-model by \`models[<model>].contextWindow\`. | \`200000\` |
 | \`LEWIS_MAX_OUTPUT_TOKENS\` | Maximum number of output tokens allowed. | \`32000\` |
@@ -36,7 +36,6 @@ Lewis uses several environment variables to control its core functionality. Vari
 | \`LEWIS_AUTO_MEMORY_FREQUENCY\` | Auto memory update frequency. \`1\` = every turn, \`2\` = every 2 turns, etc. | \`1\` |
 | \`LEWIS_TASK_LIST_ID\` | Explicitly set the task list ID for the session. | (Session ID) |
 | \`LEWIS_ENABLE_TASK_TOOLS\` | Set to \`1\` or \`true\` to register the four task-list tools (\`TaskCreate\` / \`TaskGet\` / \`TaskUpdate\` / \`TaskList\`). Off by default: the tool definitions, their on-demand discovery and the task reminder cost context every turn, so the set is opt-in. \`0\`/\`false\` reads the same as unset. Set it in the settings.json \`env\` block (hot-reloads the tool registry) or in the process environment. | \`false\` |
-| \`LEWIS_COMPLETION_MODEL\` | Model used for inline code completion when the top-level \`completionModel\` key is unset (which itself falls back to the fast model). | - (fast model) |
 | \`LEWIS_TMPDIR\` | Directory for Lewis's own scratch files (bash CWD marker, background-task and subagent logs, persisted tool results, MCP images). **OS env only** (infrastructure); kept separate from \`TMPDIR\` so child processes are untouched. An unwritable or over-quota directory is reported with a diagnostic instead of failing silently. | \`os.tmpdir()\` |
 | \`LEWIS_PLUGIN_GIT_TIMEOUT_MS\` | Timeout in milliseconds for git operations when installing plugins. **OS env only** (infrastructure). | \`300000\` |
 | \`LEWIS_SHELL\` | Shell the \`Bash\` tool runs commands with on macOS / Linux. Accepted only when it points at an executable bash or zsh; otherwise resolution continues with \`$SHELL\`, then \`PATH\`, then the usual install locations. **OS env only**. | - (bash/zsh discovery) |
@@ -848,7 +847,7 @@ If a model does not support a default parameter (like \`temperature\` for some r
 
 ## Global Model Selection
 
-Set the model for the main conversation and the fast model used by lightweight tasks (subagent summaries, WebFetch content processing, inline completion) with the top-level \`model\` / \`fastModel\` scalars, or via environment variables in \`settings.json\`. The scalars take precedence over the matching environment variables. Inline completion can also name its own model with \`completionModel\`; unset falls back to \`fastModel\`.
+Set the model for the main conversation and the fast model used by lightweight tasks (subagent summaries, WebFetch content processing) with the top-level \`model\` / \`fastModel\` scalars, or via environment variables in \`settings.json\`. The scalars take precedence over the matching environment variables.
 
 \`\`\`json
 {
@@ -1305,14 +1304,14 @@ export function register($, on) {
 | Namespace | What it is for | Most-used call |
 | --- | --- | --- |
 | \`plugin\` | Identity and your own directory | \`$.plugin.root\` (plugin dir, not the session cwd) |
-| \`ui\` | Panels, band, status line, toasts, questions, clipboard | \`$.ui.open({ id, title?, focus?: true, rows? })\` |
+| \`ui\` | Panels, band, status line, toasts, questions | \`$.ui.open({ id, title?, focus?: true, rows? })\` |
 | \`state\` | In-memory KV that lives as long as the session | \`$.state.get(k)\` / \`$.state.set(k, v)\` (sync) |
 | \`store\` | Your plugin's own persisted KV, every value JSON | \`await $.store.set(k, v)\` |
 | \`clock\` | Timer and waiting (there is no \`setTimeout\` in here) | \`$.clock.after(ms, fn)\` → \`{ cancel() }\` |
 | \`process\` | External programs, owned by the host and reaped with the session | \`await $.process.run(argv, { cwd, env, stdin, timeoutMs })\` |
 | \`fs\` | Read/write files, relative paths resolve against the session cwd | \`await $.fs.read(p)\` / \`$.fs.ancestors({ names })\` |
 | \`http\` | One-shot requests; \`https:\` and loopback \`http:\` only | \`await $.http.fetch(url, { method, headers, body, timeoutMs })\` |
-| \`prompt\` | Talk to the input box: send, fill, read, suggest | \`await $.prompt.submit({ text, asUser: true })\` |
+| \`prompt\` | Send a prompt into this session | \`await $.prompt.submit({ text, asUser: true })\` |
 | \`session\` | Read-only facts about this session | \`await $.session.id()\` / \`$.session.cwd()\` / \`$.session.usage()\` |
 | \`turn\` | Interrupt a running turn — deliberately outside the read-only \`session\` | \`await $.turn.abort({ turnId })\` |
 | \`env\` | Session env snapshot merged over the OS env | \`await $.env.get(name)\` |
@@ -1323,7 +1322,7 @@ export function register($, on) {
 | \`agent\` | Subagents of this session, and spawning your own | \`await $.agent.spawn({ prompt, description })\` |
 | \`model\` | Ask a model one question (the only call exempt from the 5 s hook budget) | \`await $.model.complete({ model, prompt, maxTokens })\` |
 
-Two rules cut across all of them. Paths: \`$.fs\` and \`$.process\` default to the session's **current** working directory, which drifts whenever the model runs \`cd\` — pin your own files on \`$.plugin.root\` instead. Silence: calls that need a surface (\`fill\`, \`read\`, \`suggest\`, \`copy\`, \`open\`, \`blit\`) answer with a result object (\`{ isFilled: false }\`, \`{ text: "", cursor: 0 }\`, \`{ isCopied: false, reason }\`, \`{ isPlaced: false, reason }\`, \`{ deny }\`) rather than throwing, so a mod written for a richer surface still runs in a terminal.
+Two rules cut across all of them. Paths: \`$.fs\` and \`$.process\` default to the session's **current** working directory, which drifts whenever the model runs \`cd\` — pin your own files on \`$.plugin.root\` instead. Silence: calls that need a surface (\`open\`, \`blit\`) answer with a result object (\`{ isPlaced: false, reason }\`, \`{ deny }\`) rather than throwing, so a mod written for a richer surface still runs in a terminal.
 
 \`\`\`tsx
 let beats = 0; // module scope outlives every re-render
@@ -1340,13 +1339,12 @@ on("session.start", async () => {
 
 ## 3. Events
 
-\`on(name, handler)\` and \`on(name, matcher, handler)\`. The set is closed: 51 names are accepted, made of 31 of our own plus 20 \`classic.*\` mirrors of Claude Code's settings-hook events. A name outside that set does not throw — the registration quietly becomes a no-op and one warning goes to the log, so a typo looks exactly like "my handler never fires".
+\`on(name, handler)\` and \`on(name, matcher, handler)\`. The set is closed: 49 names are accepted, made of 29 of our own plus 20 \`classic.*\` mirrors of Claude Code's settings-hook events. A name outside that set does not throw — the registration quietly becomes a no-op and one warning goes to the log, so a typo looks exactly like "my handler never fires".
 
 \`\`\`text
-// ours (31)
+// ours (29)
 session.start  session.measure  session.compact  session.end  session.append
 prompt.submit  prompt.compose  prompt.section  prompt.context  prompt.attachment
-prompt.edit  prompt.suggest
 turn.start  turn.step  turn.complete
 tool.call  tool.check  tool.describe  tool.register
 command.run  command.describe  skill.prompt
@@ -1433,7 +1431,6 @@ on("ui.render", { component: "Pane", requestId: "log" }, (e) => {
 
 - **\`$.command.run\` inside a \`command.run\` handler throws.** The hook already owns the turn the command would be waiting on. Return \`{ text }\` from the handler, or move the call to \`turn.complete\`.
 - **\`$.prompt.submit\` demands \`asUser: true\` explicitly.** \`{ text }\` alone, or \`asUser: false\`, throws: only the user-identity form exists in this version.
-- **\`$.prompt.fill\` / \`read\` / \`suggest\` do nothing on the terminal** (no prompt channel is wired there): you get \`{ isFilled: false }\`, \`{ text: "", cursor: 0 }\`, \`{ isShown: false }\`. Write a \`submit\` fallback.
 - **\`ui.close\` returning \`{ deny }\` only works on the terminal.** It is honored when the user presses Esc in a panel. Host-initiated closes (\`$.ui.close\`, reload, session end) never ask.
 - **\`$.ui.invalidate\` takes a producer name, not a pane id.** Only \`"ui.render"\` and \`"tool.describe"\` are accepted; anything else throws.
 - **\`$.ui.open\` accepts \`focus: true\` only.** \`focus: false\` throws — omit the field instead.
@@ -1445,8 +1442,7 @@ on("ui.render", { component: "Pane", requestId: "log" }, (e) => {
 \`\`\`tsx
 on("ui.close", (e) => (e?.id === "hello" ? { deny: "back to the list" } : undefined));
 on("command.run", { command: "review" }, async () => {
-  const { isFilled } = await $.prompt.fill({ text: "review this diff" });
-  if (!isFilled) await $.prompt.submit({ text: "review this diff", asUser: true });
+  await $.prompt.submit({ text: "review this diff", asUser: true });
   return {};
 });
 \`\`\``,
@@ -1498,7 +1494,7 @@ A command shipped by a plugin is namespaced (\`/my-plugin:review\`). \`\${LEWIS_
 `,
   "skills/settings/SKILL.md": `---
 name: settings
-description: Use this when the user wants to view, update, or learn how to configure Lewis — settings.json, hooks, env vars, permissions, MCP servers, memory, skills, subagents, slash commands, plugins, marketplaces, sandbox, telemetry, model / completion toggles, and other local configuration.
+description: Use this when the user wants to view, update, or learn how to configure Lewis — settings.json, hooks, env vars, permissions, MCP servers, memory, skills, subagents, slash commands, plugins, marketplaces, sandbox, telemetry, model toggles, and other local configuration.
 ---
 
 # Lewis Settings Skill
@@ -1610,8 +1606,6 @@ To write a mod — the \`$\` surface, the event set, element types and limits �
 - \`enableRepl\`: Whether the REPL tool is registered — one long-lived JavaScript context the model uses to orchestrate the tools that are not declared directly to it. Default \`true\`; setting \`false\` declares the pooled tools flat again (the old key \`enableExec\` is still accepted in settings). The user-facing name of this tool is **REPL**; 「Code Mode」 is only the concept name that the feature toggle pairs with it; the tool name itself, permission rules and \`--tools\` keep using \`REPL\`. There is no dedicated CLI toggle for it.
 - \`enableReplCoreTools\`: Whether \`Read\` / \`Glob\` / \`Grep\` / \`Bash\` / \`PowerShell\` / \`Write\` / \`Edit\` are pooled into REPL (the Code Mode tool) too, instead of being declared directly to the model. Default \`true\`; it has no effect when \`enableRepl\` is \`false\`.
 - \`env.LEWIS_ENABLE_TASK_TOOLS\`: The four task-list tools (\`TaskCreate\` / \`TaskGet\` / \`TaskUpdate\` / \`TaskList\`) are **not** registered by default — the definitions, their on-demand discovery and the task reminder cost context every turn. Set \`"1"\` (or \`"true"\`) in the \`env\` block to bring them back; \`"0"\`/\`"false"\` reads the same as unset. An \`env\` value wins over the process environment, and toggling it hot-reloads the tool registry. Disabling them also removes the "use the task tools" system-prompt line and the task reminder. \`TaskStop\`, the \`/tasks\` background-task panel and any tasks already on disk are unaffected.
-- \`completionEnabled\` / \`completionModel\`: Inline code completion on/off (default on) and the model it uses (defaults to the fast model). Escape hatch: \`env.LEWIS_COMPLETION_MODEL\`.
-- \`nextEditEnabled\`: Next-edit suggestion (default \`false\` — it rewrites code you already wrote, so it is opt-in).
 - \`leanPrompt\`: Send the condensed prompt set (default \`true\`). Text only — the tool set, parameter schemas and permission decisions are unchanged; set \`false\` to send the full prompt and full tool descriptions.
 - \`viewMode\`: Which shape the transcript opens in. \`"focus"\` keeps every assistant paragraph on screen and folds the process between them into one line each. Unset (the default) shows the full transcript, and any value other than \`"focus"\` — including the retired spellings \`"verbose"\` and \`"default"\` — reads as unset. This key is the \`persistent default only\` — \`/focus [on|off]\` switches the current session on top of it and writes nothing.
 - \`prefersReducedMotion\`: Set \`true\` to stop the CLI's status-row motion (default \`false\`). The \`✻\` keeps still instead of cycling through its frames, and the live activity line (\`● Bash\`) loses the highlight that sweeps across it — the mark instead blinks a solid \`●\` on a two-second cycle. It only affects the terminal. Same key name as Claude Code's setting.
@@ -1620,7 +1614,6 @@ To write a mod — the \`$\` surface, the event set, element types and limits �
 
 \`\`\`json
 {
-  "completionEnabled": true,
   "leanPrompt": true
 }
 \`\`\`
@@ -1635,7 +1628,7 @@ The top-level \`sandbox\` key runs Bash commands inside an OS-level sandbox (fil
 
 ### 14. Other Settings
 - \`language\`: Preferred language for agent communication, injected verbatim into the system prompt. Supported values are \`zh-CN\` / \`en-US\`; the default is \`zh-CN\`.
-- \`model\` / \`fastModel\` / \`completionModel\`: Model scalars, each winning over its \`LEWIS_*\` environment variable.
+- \`model\` / \`fastModel\`: Model scalars, each winning over its \`LEWIS_*\` environment variable.
 - \`autoMemoryEnabled\`: Enable or disable auto-memory (default: \`true\`).
 - \`autoMemoryFrequency\`: Frequency of auto-memory extraction turns (default: \`1\`).
 - \`enabledPlugins\` / \`marketplaces\`: Which installed plugins load, and which marketplace repositories are registered. See [PLUGINS.md](\${LEWIS_SKILL_DIR}/PLUGINS.md).
@@ -1661,7 +1654,6 @@ You can ask me to:
 - "How do I install a plugin from a marketplace?"
 - "How do I sandbox Bash commands?"
 - "How do I turn off telemetry?"
-- "How do I enable inline completion?"
 
 I will guide you through the process and ensure your configuration is valid.
 `,

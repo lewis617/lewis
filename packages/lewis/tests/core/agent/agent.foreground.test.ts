@@ -43,21 +43,4 @@ describe("Agent Foreground Task Management", () => {
     await agent.backgroundCurrentTask();
     expect(backgroundHandler).toHaveBeenCalledTimes(1);
   });
-
-  it("should call onBackgroundCurrentTask callback", async () => {
-    const onBackgroundCurrentTask = vi.fn();
-    const agent = await Agent.create({
-      workdir,
-      callbacks: { onBackgroundCurrentTask },
-    });
-    activeAgent = agent;
-
-    agent.registerForegroundTask({
-      id: "test-task",
-      backgroundHandler: vi.fn().mockResolvedValue(undefined),
-    });
-
-    await agent.backgroundCurrentTask();
-    expect(onBackgroundCurrentTask).toHaveBeenCalledTimes(1);
-  });
 });

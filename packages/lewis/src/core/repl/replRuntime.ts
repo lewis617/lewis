@@ -1807,8 +1807,8 @@ function buildResult(
  * `onToolCall` belongs to the caller of `runReplScript`, and that caller is gone
  * the moment it holds a receipt — or, for a script that stayed inside the wait
  * window, its final result: the tool block it was writing into is already
- * `stage: "end"`, and both `messageOperations.updateToolBlock` and the webview's
- * reducer merge field by field. So one more `onShortResultUpdate` after that
+ * `stage: "end"`, and `messageOperations.updateToolBlock` merges field by field.
+ * So one more `onShortResultUpdate` after that
  * point does not "refresh" the row, it rewrites `stage` back to `running` and
  * leaves a finished script spinning for the rest of the session.
  *

@@ -543,7 +543,7 @@ export async function branchSessionTranscript(
  * 一轮中间切断 —— 后半段 assistant 消息就丢了。
  *
  * 同 id 在压缩 append-only 的转录里可能出现多次（压缩前的原件 + 压缩后的重放），
- * 取最后一次，与 `findRewindTarget` 的定位口径一致。
+ * 取最后一次，与 `loadRewindCheckpoints` 的定位口径一致。
  */
 function turnEndIndex(
   order: Array<{ id: string; role: Message["role"]; isMeta?: boolean }>,
@@ -2007,43 +2007,11 @@ export async function handleSessionRestoration(
 }
 
 /**
- * Load the full message thread for a session.
- * With append-only compaction, all messages are in a single file.
- * Unlike loadSessionFromJsonl, this returns every message in the file,
- * including those before the last compact boundary — rewind needs the
- * complete history to allow rewinding past compaction points.
- * @param currentSessionId - The ID of the current session
- * @param workdir - Working directory for the session
- * @returns Promise that resolves to an array of all messages in the thread
- */
-export async function loadFullMessageThread(
-  currentSessionId: string,
-  workdir: string,
-): Promise<{ messages: Message[]; sessionIds: string[] }> {
-  const jsonlHandler = new JsonlHandler();
-  const filePath = await generateSessionFilePath(
-    currentSessionId,
-    workdir,
-    "main",
-  );
-
-  try {
-    await fs.access(filePath);
-  } catch {
-    return { messages: [], sessionIds: [] };
-  }
-
-  const messages = await jsonlHandler.read(filePath);
-  return { messages, sessionIds: [currentSessionId] };
-}
-
-/**
  * 取 `/rewind` 的检查点表：扫一遍转录，每个候选只投影成
  * `{id, content, index}`，整份线程一个对象都不留。
  *
- * 与 `loadFullMessageThread` 的差别只是「要什么」：那边要每条消息的完整内容
- * （回滚后还要把消息重新发给模型），这边只列选择器上的几行——读同一条转录，
- * 峰值差着工具结果里那些 base64 图片。
+ * 只列选择器上的几行，不为整份线程留下消息对象——峰值差着工具结果里那些
+ * base64 图片。
  *
  * 压缩是 append-only：同 id 的消息可能写了两次（压缩前历史 + 压缩后 append 的
  * 重复），用户看到的折叠视图对应**最后一次出现**，所以按 id 去重保留后者。
@@ -2075,44 +2043,10 @@ export async function loadRewindCheckpoints(
 }
 
 /**
- * 按 id 找一个回滚目标：给出它在完整线程里的位置与文本（`/rewind` 选中后要
- * 沿着 `index` 截断，并把那段文本放回输入框）。
- *
- * 与 `loadRewindCheckpoints` 同一手法：扫一遍转录、只留命中项，不为一条消息的
- * 下标与一段文本读整份线程。同 id 多次出现时取最后一次（与检查点表口径一致）。
- */
-export async function findRewindTarget(
-  currentSessionId: string,
-  workdir: string,
-  messageId: string,
-): Promise<{ index: number; content: string } | undefined> {
-  const filePath = await generateSessionFilePath(
-    currentSessionId,
-    workdir,
-    "main",
-  );
-
-  try {
-    await fs.access(filePath);
-  } catch {
-    return undefined;
-  }
-
-  let found: { index: number; content: string } | undefined;
-  await scanTranscriptMessages(filePath, (message, index) => {
-    if (message.id !== messageId) return;
-    found = { index, content: getMessageContent(message) };
-  });
-  return found;
-}
-
-/**
  * 扫一遍转录，切出一次回滚要的两段（`kept` / `removed`）与两条计数。
  *
- * 与 `loadFullMessageThread` 的差别是「要什么」：那边把整条线程的消息对象全给
- * 调用方，而回滚真正需要的是「压缩后留下的那一段」+「真被裁掉的那一段的文件
- * 快照来源」——中间那一大段（压缩前的历史里、index 之前的部分）造出来就为了
- * 被扔掉。
+ * 回滚真正需要的是「压缩后留下的那一段」+「真被裁掉的那一段的文件快照
+ * 来源」——中间那一大段（压缩前的历史里、index 之前的部分）不造消息对象。
  *
  * 文件不存在时返回空切分（`threadMessageCount: 0`），调用方据此报 index 越界，
  * 与「会话从未落盘」的既有行为一致。

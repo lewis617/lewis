@@ -121,9 +121,6 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
     })),
     workdir: vi.fn(() => path.resolve("/fake/project")),
     submitPrompt: vi.fn(async () => {}),
-    // 默认宿主能填草稿：具体落点（replace/append/insert）由 webview 决定，
-    // 这一层只关心 `$` 把参数原样交下来、把布尔值原样包成 `{ isFilled }`。
-    fillPrompt: vi.fn(async () => true),
     sessionUsage: vi.fn(() => ({
       startedAt: 1_700_000_000_000,
       context: { tokens: 0, window: 200_000, percent: 0 },
@@ -146,11 +143,6 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
     listAgentInfos: vi.fn(() => []),
     // 默认会话里没有消息：`$.session.messages()` 给空数组。
     listSessionMessages: vi.fn(() => []),
-    // 默认没有界面接手输入框：`read` 给空草稿。
-    readPromptDraft: vi.fn(async () => ({ text: "", cursor: 0 })),
-    // 默认接得住：贴一行、写剪贴板都成功。
-    showNotice: vi.fn(),
-    copyText: vi.fn(async () => ({ isCopied: true as const })),
     envGet: vi.fn((): string | undefined => undefined),
     settingsRead: vi.fn(async () => ({})),
     sleep: vi.fn(async () => {}),
@@ -182,7 +174,6 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
         cache_creation_input_tokens: 0,
       },
     })),
-    suggestPrompt: vi.fn(async () => ({ isShown: true })),
     // 默认「有得收」：`$.turn.abort` 的 id 判在宿主那边，这一层只验证原样交下去。
     turnAbort: vi.fn(),
     ...overrides,
@@ -1817,98 +1808,6 @@ describe("ModRuntime 的 $ 命名空间", () => {
     expect(hostApi.submitPrompt).not.toHaveBeenCalled();
   });
 
-  it("prompt.fill 把文本与 mode 交给宿主，空串也照传", async () => {
-    const hostApi = host();
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          var results = [];
-          results.push(await $.prompt.fill({ text: "基于这个再改一版" }));
-          results.push(await $.prompt.fill({ text: "续写", mode: "append" }));
-          results.push(await $.prompt.fill({ text: "", mode: "replace" }));
-          return results;
-        });
-      };
-      `,
-      { host: hostApi },
-    );
-
-    await mod.load();
-    const result = await mod.callHook("session.start", {});
-    expect(result.ok).toBe(true);
-    // mode 缺省是 replace（与 Claude Code 同一个缺省）。
-    expect(hostApi.fillPrompt).toHaveBeenNthCalledWith(1, {
-      text: "基于这个再改一版",
-      mode: "replace",
-    });
-    expect(hostApi.fillPrompt).toHaveBeenNthCalledWith(2, {
-      text: "续写",
-      mode: "append",
-    });
-    // 空串是合法输入：replace 空串等于清空草稿。
-    expect(hostApi.fillPrompt).toHaveBeenNthCalledWith(3, {
-      text: "",
-      mode: "replace",
-    });
-    expect(result.ok && result.value).toEqual([
-      { isFilled: true },
-      { isFilled: true },
-      { isFilled: true },
-    ]);
-  });
-
-  it("prompt.fill 宿主答 false 时原样透传，不抛错", async () => {
-    // 「填不上」是正常结果：终端宿主、对话框占键、超时都走这条。
-    const hostApi = host({ fillPrompt: vi.fn(async () => false) });
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", function () {
-          return $.prompt.fill({ text: "x" });
-        });
-      };
-      `,
-      { host: hostApi },
-    );
-
-    await mod.load();
-    const result = await mod.callHook("session.start", {});
-    expect(result.ok).toBe(true);
-    expect(result.ok && result.value).toEqual({ isFilled: false });
-  });
-
-  it("prompt.fill 的 text / mode 不合法当场报错，不静默当成 replace", async () => {
-    const hostApi = host();
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          var errors = [];
-          for (var attempt of [
-            function () { return $.prompt.fill({}); },
-            function () { return $.prompt.fill({ text: 1 }); },
-            function () { return $.prompt.fill({ text: "x", mode: "prepend" }); },
-          ]) {
-            try { await attempt(); } catch (e) { errors.push(e.message); }
-          }
-          return errors;
-        });
-      };
-      `,
-      { host: hostApi },
-    );
-
-    await mod.load();
-    const result = await mod.callHook("session.start", {});
-    expect(result.ok && result.value).toEqual([
-      "$.prompt.fill 的 text 必须是字符串",
-      "$.prompt.fill 的 text 必须是字符串",
-      '$.prompt.fill 的 mode 只允许 "replace"、"append"、"insert"',
-    ]);
-    expect(hostApi.fillPrompt).not.toHaveBeenCalled();
-  });
-
   it("session.usage 每次给一份新快照，mod 改它伤不到会话", async () => {
     // 宿主给的是**同一个**对象（缓存实现会这样），克隆是 runtime 的责任。
     const snapshot = {
@@ -2490,168 +2389,7 @@ describe("ModRuntime 的只读清单与 UI 小件", () => {
     });
   });
 
-  it("$.prompt.read 转发到宿主：没人画输入框时给空草稿而不是 reject", async () => {
-    const { mod } = runtime(`
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          return await $.prompt.read();
-        });
-      };
-    `);
-    await mod.load();
-    await expect(mod.callHook("session.start", {})).resolves.toMatchObject({
-      ok: true,
-      value: { text: "", cursor: 0 },
-    });
 
-    const readPromptDraft = vi.fn(async () => ({ text: "草稿", cursor: 2 }));
-    const withDraft = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          return await $.prompt.read();
-        });
-      };
-      `,
-      { host: host({ readPromptDraft }) },
-    );
-    await withDraft.mod.load();
-    await expect(
-      withDraft.mod.callHook("session.start", {}),
-    ).resolves.toMatchObject({ ok: true, value: { text: "草稿", cursor: 2 } });
-    expect(readPromptDraft).toHaveBeenCalledTimes(1);
-  });
-
-  it("$.ui.notice 贴在指定工具调用下面，undefined 表示撤掉", async () => {
-    const showNotice = vi.fn();
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", function () {
-          $.ui.notice("tool-1", "3 个文件");
-          $.ui.notice("tool-1", undefined);
-        });
-      };
-      `,
-      { host: host({ showNotice }) },
-    );
-
-    await mod.load();
-    await expect(mod.callHook("session.start", {})).resolves.toMatchObject({
-      ok: true,
-    });
-    expect(showNotice.mock.calls).toEqual([
-      ["tool-1", "3 个文件"],
-      ["tool-1", null],
-    ]);
-  });
-
-  it("$.ui.notice 的 tool_use_id 为空、text 不是字符串都当场报错", async () => {
-    const showNotice = vi.fn();
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", function () {
-          var messages = [];
-          for (var args of [[], [""], ["tool-1", 42]]) {
-            try { $.ui.notice.apply(null, args); } catch (e) { messages.push(e.message); }
-          }
-          return messages;
-        });
-      };
-      `,
-      { host: host({ showNotice }) },
-    );
-
-    await mod.load();
-    const result = await mod.callHook("session.start", {});
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect((result.value as string[]).length).toBe(3);
-    expect(showNotice).not.toHaveBeenCalled();
-  });
-
-  it("$.ui.copy 把文本与 surface 交给宿主，结果原样回给 mod", async () => {
-    const copyText = vi.fn(async () => ({ isCopied: true as const }));
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          var ok = await $.ui.copy({ text: "一段话" });
-          var scoped = await $.ui.copy({ text: "另一段", surface: "terminal" });
-          return [ok, scoped];
-        });
-      };
-      `,
-      { host: host({ copyText }) },
-    );
-
-    await mod.load();
-    await expect(mod.callHook("session.start", {})).resolves.toMatchObject({
-      ok: true,
-      value: [{ isCopied: true }, { isCopied: true }],
-    });
-    expect(copyText.mock.calls).toEqual([
-      [{ text: "一段话" }],
-      [{ text: "另一段", surface: "terminal" }],
-    ]);
-  });
-
-  it("$.ui.copy 宿主拒绝时按返回值作答，不抛错", async () => {
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          return await $.ui.copy({ text: "x" });
-        });
-      };
-      `,
-      {
-        host: host({
-          copyText: vi.fn(async () => ({
-            isCopied: false as const,
-            reason: "no-clipboard" as const,
-          })),
-        }),
-      },
-    );
-
-    await mod.load();
-    await expect(mod.callHook("session.start", {})).resolves.toMatchObject({
-      ok: true,
-      value: { isCopied: false, reason: "no-clipboard" },
-    });
-  });
-
-  it("$.ui.copy 缺 text、超长、surface 拼错都当场报错", async () => {
-    const copyText = vi.fn(async () => ({ isCopied: true as const }));
-    const { mod } = runtime(
-      `
-      exports.register = function ($, on) {
-        on("session.start", async function () {
-          var messages = [];
-          var cases = [
-            [{}],
-            [{ text: "x".repeat(${MOD_LIMITS.copyTextChars} + 1) }],
-            [{ text: "x", surface: "tablet" }],
-          ];
-          for (var args of cases) {
-            try { await $.ui.copy(args[0]); } catch (e) { messages.push(e.message); }
-          }
-          return messages;
-        });
-      };
-      `,
-      { host: host({ copyText }) },
-    );
-
-    await mod.load();
-    const result = await mod.callHook("session.start", {});
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect((result.value as string[]).length).toBe(3);
-    expect(copyText).not.toHaveBeenCalled();
-  });
 });
 
 describe("ModRuntime 的 $.fs.ancestors", () => {

@@ -711,12 +711,12 @@ export async function performPostCreationSetup(
  * made here: never the main working tree, never a `git worktree lock`ed
  * worktree, and only a directory whose `.git` points back into this repo.
  *
- * The steps live in `worktreeRemoval.ts` — `packages/code` removes worktrees too
- * (TUI exit, `-p`, `daemon destroy --remove-worktree`) and shares exactly that
- * core. What is left below is this package's
- * calling convention: synchronous git, best-effort, no return value, a single
- * attempt at the content delete (no retry — see `worktreeRemoveRetry` in
- * `packages/code` for why the other entry point has one).
+ * The steps live in `worktreeRemoval.ts` — `utils/worktree.ts` removes
+ * worktrees too (TUI exit, `-p`, `daemon destroy --remove-worktree`) and shares
+ * exactly that core. What is left below is this package's calling convention:
+ * synchronous git, best-effort, no return value, a single attempt at the
+ * content delete (no retry — see `worktreeRemoveRetry` in `utils/worktree.ts`
+ * for why the other entry point has one).
  *
  * Removal stays best-effort and non-throwing: every refusal and failure is
  * logged, and the branch is kept whenever the directory survives.

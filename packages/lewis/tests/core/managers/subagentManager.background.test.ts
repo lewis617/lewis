@@ -330,48 +330,6 @@ describe("SubagentManager - Backgrounding Coverage", () => {
     expect(mockTask.stderr).toBe("AI Error");
   });
 
-  it("should cover createSubagentCallbacks reasoning update", async () => {
-    const onSubagentAssistantReasoningUpdated = vi.fn();
-
-    const manager = new SubagentManager(container, {
-      workdir: "/test",
-      stream: false,
-      callbacks: { onSubagentAssistantReasoningUpdated },
-    });
-
-    const instance = await manager.createInstance(testConfig, {
-      description: "d",
-      prompt: "p",
-      subagent_type: "t",
-    });
-
-    // refreshSubagentState pulls from messageManager.getMessages on every
-    // incremental callback; stub it to an empty list for this unit test.
-    vi.mocked(instance.messageManager.getMessages).mockReturnValue([]);
-
-    // In the test, MessageManager is mocked, so we need to make sure it has the callbacks
-    // But wait, if it's mocked, (instance.messageManager as any).callbacks might be undefined
-    // unless we set it.
-    // Let's check how createInstance is implemented. It passes subagentCallbacks to MessageManager constructor.
-    // Since MessageManager is mocked, we need to capture what was passed to the constructor.
-    const MessageManagerMock = vi.mocked(MessageManager);
-    const lastCall =
-      MessageManagerMock.mock.calls[MessageManagerMock.mock.calls.length - 1];
-    const passedCallbacks = lastCall[1].callbacks;
-    passedCallbacks.onAssistantReasoningUpdated?.({
-      messageId: "msg-test-id",
-      chunk: "chunk",
-      stage: "streaming",
-    });
-
-    expect(onSubagentAssistantReasoningUpdated).toHaveBeenCalledWith({
-      subagentId: instance.subagentId,
-      messageId: "msg-test-id",
-      chunk: "chunk",
-      stage: "streaming",
-    });
-  });
-
   it("should create a log file and log tool execution for background subagent", async () => {
     const instance = await subagentManager.createInstance(testConfig, {
       description: "d",

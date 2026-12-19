@@ -137,9 +137,9 @@ describe("worktree multi-session isolation (User Story 8)", () => {
 
     a.setCurrentWorkdir("/repo/.lewis/worktrees/feat-a");
 
-    // Agent wires AIManager._onCwdChange → onWorkdirChange; without this
-    // trigger the webview never learns that EnterWorktree/ExitWorktree moved
-    // the working directory, so tool header paths stay stale.
+    // Agent wires AIManager._onCwdChange; without this trigger the agent's
+    // workdir would not follow EnterWorktree/ExitWorktree, so tool header paths
+    // stay stale.
     expect(calls).toEqual(["/repo/.lewis/worktrees/feat-a"]);
     // Still no process.cwd() mutation.
     expect(process.cwd()).not.toBe("/repo/.lewis/worktrees/feat-a");

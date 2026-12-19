@@ -35,7 +35,6 @@ import { MessageQueue } from "./messageQueue.js";
 import { logger } from "../utils/globalLogger.js";
 import { taskNotificationToXml } from "../utils/notificationXml.js";
 import {
-  UserMessageParams,
   cloneMessage,
   type ToolBlockUpdateCallbackParams,
 } from "../utils/messageOperations.js";
@@ -65,46 +64,6 @@ import {
   type WorktreeHookContext,
 } from "../services/worktreeHooks.js";
 import type { HookManager } from "./hookManager.js";
-
-export interface SubagentManagerCallbacks {
-  // Granular subagent message callbacks (009-subagent)
-  /** Triggered when subagent adds user message */
-  onSubagentUserMessageAdded?: (
-    subagentId: string,
-    params: UserMessageParams,
-  ) => void;
-  /** Triggered when subagent creates assistant message */
-  onSubagentAssistantMessageAdded?: (
-    subagentId: string,
-    messageId: string,
-  ) => void;
-  /** Triggered during subagent content streaming updates */
-  onSubagentAssistantContentUpdated?: (params: {
-    subagentId: string;
-    messageId: string;
-    chunk: string;
-    stage: "streaming" | "end";
-  }) => void;
-  /** Triggered during subagent reasoning streaming updates */
-  onSubagentAssistantReasoningUpdated?: (params: {
-    subagentId: string;
-    messageId: string;
-    chunk: string;
-    stage: "streaming" | "end";
-  }) => void;
-  /** Triggered when subagent tool block is updated */
-  onSubagentToolBlockUpdated?: (
-    subagentId: string,
-    params: ToolBlockUpdateCallbackParams,
-  ) => void;
-  /** Triggered when subagent messages change */
-  onSubagentMessagesChange?: (subagentId: string, messages: Message[]) => void;
-  /** Triggered when subagent latest total tokens change */
-  onSubagentLatestTotalTokensChange?: (
-    subagentId: string,
-    tokens: number,
-  ) => void;
-}
 
 /**
  * Worktree a subagent runs in when worktree isolation is in effect
@@ -163,7 +122,6 @@ export interface SubagentInstance {
 
 export interface SubagentManagerOptions {
   workdir: string;
-  callbacks?: SubagentManagerCallbacks; // Use SubagentManagerCallbacks instead of parentCallbacks
   onUsageAdded?: (usage: Usage) => void;
   stream: boolean;
 }
@@ -194,7 +152,6 @@ export class SubagentManager {
   private cachedConfigurations: SubagentConfiguration[] | null = null;
 
   private workdir: string;
-  private callbacks?: SubagentManagerCallbacks; // Use SubagentManagerCallbacks instead of parentCallbacks
   private onUsageAdded?: (usage: Usage) => void;
   private container: Container;
   private stream: boolean;
@@ -202,7 +159,6 @@ export class SubagentManager {
   constructor(container: Container, options: SubagentManagerOptions) {
     this.container = container;
     this.workdir = options.workdir;
-    this.callbacks = options.callbacks; // Store SubagentManagerCallbacks
     this.onUsageAdded = options.onUsageAdded;
     this.stream = options.stream;
   }
@@ -1720,49 +1676,19 @@ export class SubagentManager {
    */
   private createSubagentCallbacks(subagentId: string) {
     return {
-      onUserMessageAdded: (params: UserMessageParams) => {
+      onUserMessageAdded: () => {
         this.refreshSubagentState(subagentId);
-        // Forward user message events to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentUserMessageAdded) {
-          this.callbacks.onSubagentUserMessageAdded(subagentId, params);
-        }
       },
 
-      onAssistantMessageAdded: (messageId: string) => {
+      onAssistantMessageAdded: () => {
         this.refreshSubagentState(subagentId);
-        // Forward assistant message events to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentAssistantMessageAdded) {
-          this.callbacks.onSubagentAssistantMessageAdded(subagentId, messageId);
-        }
       },
 
-      onAssistantContentUpdated: (params: {
-        messageId: string;
-        chunk: string;
-        stage: "streaming" | "end";
-      }) => {
+      onAssistantContentUpdated: () => {
         this.refreshSubagentState(subagentId);
-        // Forward assistant content updates to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentAssistantContentUpdated) {
-          this.callbacks.onSubagentAssistantContentUpdated({
-            ...params,
-            subagentId,
-          });
-        }
       },
-      onAssistantReasoningUpdated: (params: {
-        messageId: string;
-        chunk: string;
-        stage: "streaming" | "end";
-      }) => {
+      onAssistantReasoningUpdated: () => {
         this.refreshSubagentState(subagentId);
-        // Forward assistant reasoning updates to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentAssistantReasoningUpdated) {
-          this.callbacks.onSubagentAssistantReasoningUpdated({
-            ...params,
-            subagentId,
-          });
-        }
       },
 
       onToolBlockUpdated: (params: ToolBlockUpdateCallbackParams) => {
@@ -1779,23 +1705,12 @@ export class SubagentManager {
             );
           }
         }
-
-        // Forward tool block updates to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentToolBlockUpdated) {
-          this.callbacks.onSubagentToolBlockUpdated(subagentId, params);
-        }
       },
 
-      onLatestTotalTokensChange: (tokens: number) => {
+      onLatestTotalTokensChange: () => {
         const instance = this.instances.get(subagentId);
-        if (instance) {
-          // Trigger the onUpdate callback if provided
-          instance.onUpdate?.();
-        }
-        // Forward latest total tokens to parent via SubagentManager callbacks
-        if (this.callbacks?.onSubagentLatestTotalTokensChange) {
-          this.callbacks.onSubagentLatestTotalTokensChange(subagentId, tokens);
-        }
+        // Trigger the onUpdate callback if provided
+        instance?.onUpdate?.();
       },
 
       onNoticeAdded: ({
@@ -1818,15 +1733,13 @@ export class SubagentManager {
 
   /**
    * Pull the latest messages from the subagent instance's MessageManager and
-   * refresh the instance's cached messages, usedTools, onUpdate and the
-   * onSubagentMessagesChange forwarding. Triggered by incremental callbacks.
+   * refresh the instance's cached messages, usedTools and onUpdate. Triggered
+   * by incremental callbacks.
    */
   private refreshSubagentState(subagentId: string): void {
     const instance = this.instances.get(subagentId);
     if (!instance) return;
 
-    // 子代理的消息同样交给宿主（子代理面板）渲染：正文在块上的 `result` 里，
-    // 与主代理同一个双写口径。
     const messages = instance.messageManager.getMessages();
     instance.messages = messages;
     // Compute usedTools from messages (last 2 tool blocks)
@@ -1842,10 +1755,6 @@ export class SubagentManager {
     }));
     // Trigger the onUpdate callback if provided
     instance.onUpdate?.();
-    // Forward subagent message changes to parent via callbacks
-    if (this.callbacks?.onSubagentMessagesChange) {
-      this.callbacks.onSubagentMessagesChange(subagentId, messages);
-    }
   }
 }
 

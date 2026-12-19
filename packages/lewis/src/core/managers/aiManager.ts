@@ -1,7 +1,6 @@
 import { type CallAgentOptions } from "../services/aiService.js";
 import * as aiService from "../services/aiService.js";
 import { randomUUID } from "crypto";
-import type { BtwHistoryTurn } from "../types/btw.js";
 import { convertMessagesForAPI } from "../utils/convertMessagesForAPI.js";
 import { resolveApiType, supportsVision } from "../utils/modelCapabilities.js";
 import { persistToolImages } from "../utils/toolImagePersistence.js";
@@ -61,14 +60,8 @@ import { renderToolResultData } from "../tools/resultData/index.js";
 import { stripToolResultDataForStorage } from "../tools/resultData/strip.js";
 import { allocateAgentSlot, replSessionKey } from "../repl/sessionKey.js";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import * as path from "node:path";
-import {
-  EDIT_TOOL_NAME,
-  REPL_TOOL_NAME,
-  TASK_UPDATE_TOOL_NAME,
-  WRITE_TOOL_NAME,
-} from "../constants/tools.js";
+import { TASK_UPDATE_TOOL_NAME } from "../constants/tools.js";
 import type {
   GatewayConfig,
   ModelConfig,
@@ -169,32 +162,6 @@ const MAX_AUTO_MEMORY_FORK_TURNS = 5;
 const MAX_OUTPUT_TOKENS_RECOVERY_LIMIT = 3;
 
 /**
- * 侧聊的一段在引擎侧的状态。
- *
- * 一段侧聊 = 一次 fork：前缀在首次提问那一刻取一次，段内每轮原样复用，主 Agent
- * 之后产出的新消息进不来；关闭该段即丢弃。
- */
-interface BtwSegmentState {
-  /** 该段首次提问那一刻的主对话前缀（含记忆注入）；段内每轮只读复用。 */
-  prefix?: ChatCompletionMessageParam[];
-  /** 关闭该段时用它中止在途的那一轮。 */
-  controller: AbortController;
-}
-
-/** 引擎侧最多同时保留几段侧聊的冻结前缀：整份父对话快照，不能无限攒。 */
-const MAX_BTW_SEGMENTS = 8;
-
-/**
- * 历史答案在重放前先净化（对齐 Claude Code 2.1.322 侧聊多轮实现 `Ahn()`）：
- * 模型只把工具调用写成文本、或这一轮压根没成功时，那句"答案"没有任何信息量，
- * 原样喂回后续每一轮只会让模型接着照着编——换成一句省略说明。
- */
-const BTW_HISTORY_TOOL_CALLS_OMITTED =
-  "(That answer wrote tool calls as text. Nothing was executed, so it is omitted here.)";
-const BTW_HISTORY_FAILED_OMITTED =
-  "(That answer failed, so it is omitted here.)";
-
-/**
  * The `- ` lines of a listing body, in order. Skips the header and the
  * `- (N more …)` footer — neither names a skill or a subagent, and counting
  * them as entries would shift every later line by one.
@@ -203,47 +170,6 @@ function listingLines(body: string): string[] {
   return body
     .split("\n")
     .filter((line) => line.startsWith("- ") && !line.startsWith("- ("));
-}
-
-function sanitizeBtwHistoryAnswer(answer: string): string {
-  const trimmed = answer.trim();
-  if (
-    /^\(The model tried to call .*instead of answering directly/s.test(trimmed)
-  ) {
-    return BTW_HISTORY_TOOL_CALLS_OMITTED;
-  }
-  if (
-    trimmed.startsWith("(API error: ") ||
-    trimmed === "No response received"
-  ) {
-    return BTW_HISTORY_FAILED_OMITTED;
-  }
-  return answer;
-}
-
-/**
- * 合并多个取消信号：调用方的（CLI overlay 按 Esc）与这一段的（面板关闭）谁先来
- * 都算数。手工合并而不是 `AbortSignal.any`（仓库的 lib 下没有它的类型），并在
- * 请求结束后由 `dispose` 摘掉监听——追问是长尾场景，逐轮堆监听会一直拽着旧请求。
- */
-function linkAbortSignals(signals: Array<AbortSignal | undefined>): {
-  signal?: AbortSignal;
-  dispose: () => void;
-} {
-  const live = signals.filter((signal): signal is AbortSignal => !!signal);
-  if (live.length <= 1) return { signal: live[0], dispose: () => {} };
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  for (const signal of live) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener("abort", abort, { once: true });
-  }
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      for (const signal of live) signal.removeEventListener("abort", abort);
-    },
-  };
 }
 
 // Truncate text to `max` chars and append a "… [+N chars]" marker when exceeded.
@@ -307,15 +233,8 @@ export interface AIManagerCallbacks {
    * tail is cleared when compaction ends, so nothing re-reads this stream.
    */
   onCompactionContentUpdate?: (content: string) => void;
-  /** Streaming reasoning from the compaction fork, as a delta. */
-  onCompactionReasoningUpdate?: (content: string) => void;
   onUsageAdded?: (usage: Usage) => void;
   onCwdChange?: (newCwd: string) => void;
-  /**
-   * Full plan-file content after a successful `Write`/`Edit` of the plan file. Inherited from AgentCallbacks via the
-   * spread in container setup.
-   */
-  onPlanFileUpdated?: (content: string) => void;
 }
 
 export interface AIManagerOptions {
@@ -376,7 +295,6 @@ export class AIManager {
   private stream: boolean; // Streaming mode flag
   private modelOverride?: string;
   private _onCwdChange?: (newCwd: string) => void; // Store callback for CWD changes
-  private _onWorkspaceRootChange?: (newRoot: string) => void; // Workspace relocations (worktree enter/exit)
   private originalWorkdir: string;
   /** Pending cwd-recovery notice (set when getCurrentWorkdir() auto-recovers), consumed by tools */
   private pendingCwdRecovery: { from: string; to: string } | null = null;
@@ -436,12 +354,6 @@ export class AIManager {
     | "none"
     | "required"
     | { type: "function"; function: { name: string } };
-  /**
-   * 侧聊分段状态。宿主
-   * 只带 `segmentId` 过来，冻结的父对话前缀与在途请求的取消信号都留在这里。
-   */
-  private btwSegments = new Map<string, BtwSegmentState>();
-
   /** Subagent type, or undefined for the main agent (tool-event hook context) */
   getSubagentType(): string | undefined {
     return this.subagentType;
@@ -899,9 +811,9 @@ export class AIManager {
    * Update the working directory mid-session (e.g., when entering/exiting a worktree).
    * Only updates this session's DI container; it does NOT change the process-level
    * process.cwd(), so concurrent sessions in the same stdio process are unaffected.
-   * Triggers `_onCwdChange` (wired by Agent to `onWorkdirChange`) so the host is
-   * notified of worktree switches. Unlike bash `cd`, this does NOT run CwdChanged
-   * hooks (worktree has its own WorktreeCreate/WorktreeRemove hooks).
+   * Triggers `_onCwdChange` (wired by Agent) so the agent stays in sync. Unlike
+   * bash `cd`, this does NOT run CwdChanged hooks (worktree has its own
+   * WorktreeCreate/WorktreeRemove hooks).
    */
   public setCurrentWorkdir(newWorkdir: string): void {
     this.container.register("CurrentWorkdir", newWorkdir);
@@ -930,11 +842,6 @@ export class AIManager {
    */
   public setWorkspaceRoot(newRoot: string): void {
     this.container.register("WorkspaceRoot", newRoot);
-    this._onWorkspaceRootChange?.(newRoot);
-  }
-
-  public setOnWorkspaceRootChange(callback: (newRoot: string) => void): void {
-    this._onWorkspaceRootChange = callback;
   }
 
   /**
@@ -1299,24 +1206,21 @@ export class AIManager {
       // tools, model, and generation params as the main loop so the forked
       // request prefix matches exactly and the prompt cache is reused.
       //
-      // Both compaction channels leave the SDK as deltas — every consumer (CLI,
-      // every host) appends them, and a frame
-      // that re-sent the whole tail would grow with the already-streamed length. The delta is
-      // taken straight from the stream (`onContentDelta` / `onReasoningDelta`),
-      // not diffed here: this path never holds the accumulated text anywhere, so
-      // there is nothing to diff against.
+      // The compaction channel leaves the SDK as deltas — consumers append them,
+      // and a frame that re-sent the whole tail would grow with the
+      // already-streamed length. The delta is taken straight from the stream
+      // (`onContentDelta`), not diffed here: this path never holds the
+      // accumulated text anywhere, so there is nothing to diff against.
       //
-      // Reasoning joins the same tail: no host implements
-      // `onCompactionReasoningUpdate`, so the fork loop's fallback routes
-      // reasoning deltas into the content channel, and the tail shows thinking
-      // followed by the summary — the shape this indicator has always had.
+      // Reasoning joins the same tail: the fork loop's fallback routes reasoning
+      // deltas into the content channel, and the tail shows thinking followed by
+      // the summary.
       const forkResult = await this.runCompactFork(
         recentChatMessages,
         compactPrompt,
         options.abortSignal,
         {
           onContentDelta: this.callbacks?.onCompactionContentUpdate,
-          onReasoningDelta: this.callbacks?.onCompactionReasoningUpdate,
         },
       );
       const summaryContent = forkResult.content;
@@ -2332,48 +2236,21 @@ export class AIManager {
    * stripped so the fork starts from the last completed request prefix. Tools
    * are never executed — the wrapped question instructs the model to answer
    * directly; an attempted tool call is surfaced as an error string.
-   *
-   * `segmentId` names one段侧聊: the parent-conversation prefix is captured once, on that segment's
-   * first question, and reused verbatim for the rest of the segment — new main
-   * messages produced meanwhile never enter it. `releaseBtwSegment` drops it.
-   *
-   * `history` carries this segment's earlier turns (「Webview 端继续提问」): they
-   * are appended as ordinary user/assistant messages *after* the prefix, so
-   * follow-up questions can refer back to earlier answers while the prefix that
-   * hits the prompt cache stays byte-identical.
    */
   async runBtwFork(
     question: string,
     abortSignal?: AbortSignal,
     onContent?: (content: string) => void,
-    onReasoning?: (content: string) => void,
-    history?: BtwHistoryTurn[],
-    segmentId?: string,
   ): Promise<{ content?: string; error?: string }> {
     const modelConfig = this.getModelConfig();
     const gatewayConfig = this.getGatewayConfig();
     const sessionId = this.messageManager.getSessionId();
     const workdir = this.getCurrentWorkdir();
 
-    // 一段侧聊 = 一次 fork：前缀只在首次提问那一刻取，段内每轮原样复用（主 Agent
-    // 之后产出的新消息进不来）。没有段标识（CLI 单轮）就每轮现取。
-    const segment = segmentId ? this.btwSegmentFor(segmentId) : undefined;
-    let prefix = segment?.prefix;
-    if (!prefix) {
-      prefix = await this.buildBtwForkPrefix();
-      if (segment) segment.prefix = prefix;
-    }
+    const prefix = await this.buildBtwForkPrefix();
 
     // Wrap the question with the side-question instructions (verbatim
-    // Claude Code sideQuestion.ts) so the model answers directly. The first
-    // turn keeps the original wording byte-for-byte; a follow-up swaps the
-    // "one-off" line (which would contradict the history we are about to
-    // append) for a note pointing at the earlier turns.
-    const isFollowUp = (history?.length ?? 0) > 0;
-    const followUpConstraint = isFollowUp
-      ? `- This is a follow-up in a side chat: the earlier side questions and their answers appear above as ordinary messages — use them to resolve what "it/that/this" refers to, and do not re-answer what was already answered
-- This response is still a single turn - do not call tools or promise any action`
-      : `- This is a one-off response - there will be no follow-up turns`;
+    // Claude Code sideQuestion.ts) so the model answers directly.
     const wrappedQuestion = `<system-reminder>This is a side question from the user. You must answer this question directly in a single response.
 
 IMPORTANT CONTEXT:
@@ -2384,7 +2261,7 @@ IMPORTANT CONTEXT:
 
 CRITICAL CONSTRAINTS:
 - You have NO tools available - you cannot read files, run commands, search, or take any actions
-${followUpConstraint}
+- This is a one-off response - there will be no follow-up turns
 - You can ONLY provide information based on what you already know from the conversation context
 - NEVER say things like "Let me try...", "I'll now...", "Let me check...", or promise to take any action
 - If you don't know the answer, say so - do not offer to look it up or investigate
@@ -2393,23 +2270,11 @@ Simply answer the question with the information you have.</system-reminder>
 
 ${question}`;
 
-    // 历史轮 + 这一问接在冻结前缀之后：前缀只读（`[...prefix]`），段内每轮只有
-    // 尾部增长。历史答案是重放用的，先净化掉没有信息量的那几类。
-    const forkMessages: ChatCompletionMessageParam[] = [...prefix];
-    for (const turn of history ?? []) {
-      forkMessages.push({ role: "user", content: turn.question });
-      forkMessages.push({
-        role: "assistant",
-        content: sanitizeBtwHistoryAnswer(turn.answer),
-      });
-    }
-    forkMessages.push({ role: "user", content: wrappedQuestion });
-
-    // 关闭面板要能中止在途的那一轮：这一段的取消信号与调用方自带的合并。
-    const linkedAbort = linkAbortSignals([
-      abortSignal,
-      segment?.controller.signal,
-    ]);
+    // The question is appended after the read-only prefix.
+    const forkMessages: ChatCompletionMessageParam[] = [
+      ...prefix,
+      { role: "user", content: wrappedQuestion },
+    ];
 
     await this.prepareToolDescriptions();
     const { toolsConfig, reachableToolPlugins } = this.resolveFilteredTools();
@@ -2417,23 +2282,11 @@ ${question}`;
 
     try {
       // Surface partial output to the caller (e.g. the /btw overlay's
-      // streaming display) as it arrives. Reasoning chunks from thinking
-      // models stream through a separate channel when the caller supplies
-      // one (webview hosts distinguish thinking from content so the panel
-      // can drop thinking text once content starts); otherwise they fall
-      // back to the content channel (CLI overlay mixes both).
+      // streaming display) as it arrives; reasoning chunks share the same
+      // channel so thinking models show their progress.
       const streamToOverlay = (text: string) => {
         if (text.trim()) {
           onContent?.(text);
-        }
-      };
-      const streamReasoning = (text: string) => {
-        if (text.trim()) {
-          if (onReasoning) {
-            onReasoning(text);
-          } else {
-            onContent?.(text);
-          }
         }
       };
       const result = await aiService.callAgent({
@@ -2441,7 +2294,7 @@ ${question}`;
         modelConfig,
         messages: forkMessages,
         sessionId,
-        abortSignal: linkedAbort.signal,
+        abortSignal,
         workdir,
         tools: toolsConfig,
         systemPrompt,
@@ -2451,7 +2304,7 @@ ${question}`;
         // gateway's idle timeout fires (same rationale as runCompactFork).
         stream: true,
         onContentDelta: streamToOverlay,
-        onReasoningDelta: streamReasoning,
+        onReasoningDelta: streamToOverlay,
       });
 
       if (result.content?.trim()) {
@@ -2481,20 +2334,18 @@ ${question}`;
       // aiService.callAgent converts AbortError into a plain Error, so the
       // abort is detected via the signal itself; rethrow so the UI can
       // silently dismiss instead of showing an error.
-      if (linkedAbort.signal?.aborted) {
+      if (abortSignal?.aborted) {
         throw error;
       }
       return {
         error: `(API error: ${error instanceof Error ? error.message : String(error)})`,
       };
-    } finally {
-      linkedAbort.dispose();
     }
   }
 
   /**
    * 侧聊请求的前缀：主对话快照 + 记忆注入，与主对话请求字节级一致（命中 prompt
-   * cache）。为了「前缀」这一份东西，一段侧聊只在首次提问时算一次。
+   * cache）。
    */
   private async buildBtwForkPrefix(): Promise<ChatCompletionMessageParam[]> {
     const modelConfig = this.getModelConfig();
@@ -2535,43 +2386,6 @@ ${question}`;
       });
     }
     return forkMessages;
-  }
-
-  /**
-   * 取（必要时新建）一段侧聊的引擎侧状态。超过上限就按插入顺序淘汰最旧的一段：
-   * 宿主崩溃、或换段时没发 `releaseBtwSegment`，前缀也不能一直攒着——它是一整份
-   * 父对话快照。
-   */
-  private btwSegmentFor(segmentId: string): BtwSegmentState {
-    const existing = this.btwSegments.get(segmentId);
-    if (existing) return existing;
-    const segment: BtwSegmentState = { controller: new AbortController() };
-    this.btwSegments.set(segmentId, segment);
-    while (this.btwSegments.size > MAX_BTW_SEGMENTS) {
-      const oldest = this.btwSegments.keys().next().value;
-      if (oldest === undefined) break;
-      this.releaseBtwSegment(oldest);
-    }
-    return segment;
-  }
-
-  /**
-   * 丢弃一段侧聊（关闭面板）：释放冻结前缀并中止在途的那一轮。关闭之后的迟到回包
-   * 由界面按 `requestId` 丢弃，这里只负责别再往下跑。
-   */
-  releaseBtwSegment(segmentId: string): void {
-    const segment = this.btwSegments.get(segmentId);
-    if (!segment) return;
-    this.btwSegments.delete(segmentId);
-    segment.prefix = undefined;
-    segment.controller.abort();
-  }
-
-  /** 整份丢弃（`/clear`、销毁）：段的意义依附于那场对话，对话没了就都作废。 */
-  releaseAllBtwSegments(): void {
-    for (const segmentId of [...this.btwSegments.keys()]) {
-      this.releaseBtwSegment(segmentId);
-    }
   }
 
   /**
@@ -4474,22 +4288,6 @@ ${question}`;
         timestamp: Date.now(),
       });
 
-      // 工具调用结束（成功或失败都算）：把 mod 贴在这次调用下面的 notice 撤掉。位置就是「结果块定型之后」——
-      // `classic.PostToolUse` 与 PostToolUse 钩子都在 `toolManager.execute()` 里
-      // 就报完了（toolManager 那边 `notifyModToolOutcome` 与钩子都在 execute 返回
-      // 之前），所以那一刻贴的行到这里也算「工具已经结束」，一并收掉；插件不必在
-      // `turn.complete` 里自己清理。
-      this.getModManager()?.clearToolNotices(toolId);
-
-      // Plan panel refresh: a successful
-      // Write/Edit of the plan file broadcasts the new content so hosts can
-      // update an already-open plan panel without waiting for ExitPlanMode.
-      await this.notifyPlanFileUpdate(
-        toolName,
-        toolArgs,
-        toolResult.success,
-        toolResult.data,
-      );
       return {
         ok: toolResult.success,
         toolInput: toolArgs,
@@ -4521,96 +4319,7 @@ ${question}`;
         compactParams,
         timestamp: Date.now(),
       });
-      // 同一条收口也走异常路径：mod 可能在这个工具里已经贴过一行，工具抛了不该
-      // 把它留在块下面。
-      this.getModManager()?.clearToolNotices(toolId);
       return { ok: false, toolInput: toolArgs };
     }
   }
-
-  /**
-   * Plan panel refresh.
-   *
-   * When a successful `Write`/`Edit` targets the current plan file, read it and
-   * emit the full content so hosts can update an already-open plan panel. The
-   * path comparison mirrors the plan-mode allow branch in PermissionManager so
-   * "the write that was allowed" and "the write that refreshes the panel" stay
-   * the same set. The path is only set while plan mode is active, so post-exit
-   * writes can't reach the panels.
-   *
-   * The write may arrive as a top-level `Write`/`Edit` or, with core tools pooled
-   * behind `REPL`, as a `REPL` call whose script wrote the plan file — see
-   * `planFileWriteTargets`.
-   */
-  private async notifyPlanFileUpdate(
-    toolName: string,
-    toolArgs: Record<string, unknown>,
-    success: boolean,
-    data?: unknown,
-  ): Promise<void> {
-    if (!success) return;
-
-    const planFilePath = this.container
-      .get<PermissionManager>("PermissionManager")
-      ?.getPlanFilePath();
-    if (!planFilePath) return;
-
-    const resolvedPlanPath = path.resolve(planFilePath);
-    const wrotePlanFile = planFileWriteTargets(toolName, toolArgs, data).some(
-      (target) => path.resolve(target) === resolvedPlanPath,
-    );
-    if (!wrotePlanFile) return;
-
-    try {
-      const content = await readFile(planFilePath, "utf8");
-      this.callbacks?.onPlanFileUpdated?.(content);
-    } catch (error) {
-      logger?.warn(
-        `Failed to read plan file for panel refresh: ${planFilePath}`,
-        error,
-      );
-    }
-  }
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/**
- * The file paths a finished tool call wrote through.
- *
- * A top-level `Write`/`Edit` reports its target on the parameters. With core
- * tools pooled behind `REPL` (`enableReplCoreTools`) the same write runs inside a
- * script, so the top-level name is `REPL` and the paths live in its structured
- * result — the `fileOps` the transcript, the file panel and the produced-files
- * card read (`tools/resultData/repl.ts`).
- *
- * Claude Code needs no such branch in its plan-file check: its code mode keeps
- * `Write`/`Edit` as flat tools and lists both among the REPL primitives
- * (`0511-10642B-yWa.js:416-417`: `Read`, `Glob`, `Grep`, `Bash`,
- * `PowerShell`, `NotebookEdit` + `Write`, `Edit`), so a plan write always
- * arrives under its own name. Ours is pooled, hence this adapter.
- */
-function planFileWriteTargets(
-  toolName: string,
-  toolArgs: Record<string, unknown>,
-  data: unknown,
-): string[] {
-  if (toolName === WRITE_TOOL_NAME || toolName === EDIT_TOOL_NAME) {
-    const targetPath = toolArgs.file_path;
-    return typeof targetPath === "string" && targetPath.trim() !== ""
-      ? [targetPath]
-      : [];
-  }
-  if (toolName !== REPL_TOOL_NAME) return [];
-  const fileOps = isRecord(data) ? data.fileOps : undefined;
-  if (!Array.isArray(fileOps)) return [];
-  const targets: string[] = [];
-  for (const op of fileOps) {
-    if (!isRecord(op) || op.kind !== "write") continue;
-    const opPath = op.path;
-    if (typeof opPath === "string" && opPath.trim() !== "")
-      targets.push(opPath);
-  }
-  return targets;
 }

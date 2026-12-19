@@ -14,7 +14,7 @@ import {
  * Deferred, like `ExitPlanMode` — the pair is used at most twice per plan-mode
  * cycle, so their schemas and the long `prompt` below do not belong in every
  * request's prefix. The approval flow is unaffected by the deferral: every plan
- * decision (CLI, webview, daemon) keys on the *tool name*, and a nested call
+ * decision (CLI, daemon, other hosts) keys on the *tool name*, and a nested call
  * carries the leaf name (see `confirmationReducer.ts`, `ConfirmationDialog.tsx`).
  */
 export const enterPlanModeTool: ToolPlugin = {

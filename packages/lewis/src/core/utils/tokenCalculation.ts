@@ -121,8 +121,9 @@ export function getAutoCompactThreshold(
  * 所以 100 正是压缩要发生的地方。
  *
  * 界面上的用量百分比**不**用这个（环与 `/context` 面板都以窗口为分母，同一个
- * 会话只有一个数）；CLI 那行 `N% until auto-compact` 与 `packages/code` 的 `remainingPercentOf`
- * 是这条口径的线上快照（另留一份以容忍被整体 mock 的 SDK barrel）。
+ * 会话只有一个数）；CLI 那行 `N% until auto-compact` 用的 `remainingPercentOf`
+ *（`components/Notifications.tsx`）是这条口径的线上快照（另留一份以容忍被
+ * 整体 mock 的 SDK barrel）。
  */
 export function contextUsagePercent(
   tokens: number,

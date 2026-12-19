@@ -24,8 +24,7 @@ import {
  *
  * The row used to show `description` only, and shell tasks carry `command`
  * rather than `description` — so `/tasks` showed no command line at all, in a
- * bash session just as in a PowerShell one (the webview panes show
- * `$ {command}`; this is the CLI side of the same field).
+ * bash session just as in a PowerShell one.
  */
 const COMMAND_ROW_MAX_CHARS = 60;
 const foldCommand = (command: string): string =>
@@ -256,9 +255,8 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
     }
 
     // A workflow background task's id IS its run id, so a workflow task can show
-    // real progress instead of the (always empty) text output, through the same
-    // component the webview uses. Absent run (e.g. the session was cleared) falls
-    // back to the plain task detail below.
+    // real progress instead of the (always empty) text output. Absent run (e.g.
+    // the session was cleared) falls back to the plain task detail below.
     const selectedRun = openWorkflowRun;
 
     // The agent card replaces the run detail.

@@ -1,10 +1,9 @@
 /**
  * Plugin MODS —— mod 与宿主之间的数据契约。
  *
- * 这个文件是四端共用契约的**唯一真源**：SDK 侧编译器/沙箱产出它，stdio RPC
- * 用它序列化，webview 侧 `ModPanelRenderer` 消费它。webview 只能从
- * `@lewis617/lewis/types` 拿到这些类型（浏览器 bundle 需要 node-free 入口），
- * 所以这里不许 import 任何 node 模块。
+ * 这个文件是宿主共用契约的**唯一真源**：SDK 侧编译器/沙箱产出它，stdio RPC
+ * 用它序列化，各端渲染器通过 `@lewis617/lewis/types` 拿到这些类型。该入口保持
+ * node-free，所以这里不许 import 任何 node 模块。
  */
 
 // 影子事件 `classic.StopFailure` 的 `kind` 就是我们遥测那张错误分类闭集。纯类型
@@ -14,7 +13,7 @@ import type { ErrorCategory } from "../telemetry/errorCategory.js";
 /**
  * 支持的元素。新增一个要同时改 runtime 的工厂与各端的渲染器。
  *
- * 这张是**并集**：本仓库只画终端，终端少 `Svg`（没有矢量画布）但独有 `Raster`
+ * 这张是**并集**：终端少 `Svg`（没有矢量画布）但独有 `Raster`
  * （逐 cell 的画布）。与 Claude Code 的四张表相比只少 `Client` / `Shader` /
  * `Image` 三件（都要在渲染端执行 mod 附带的第二份模块或画位图）。
  */
@@ -88,7 +87,7 @@ export type ModPanelTree = ModTreeNode | string;
  * 存在 / 过期 / 关掉了，surface 收到后自己发 `modPanelRender` 要树。
  */
 export interface ModPanelUpdatePayload {
-  /** 会话 id（信封里也有，这里留一份便于宿主直接转发给 webview）。 */
+  /** 会话 id（信封里也有，这里留一份便于宿主直接转发给渲染端）。 */
   sessionId: string;
   /** `<pluginName>:<fileStem>`，与 `PluginMod.id` 一致。 */
   modId: string;
@@ -295,7 +294,7 @@ export interface ModPanelScrollRequest {
   bodyRows: number;
 }
 
-/** webview → 宿主 → mod 的用户交互。 */
+/** 渲染端 → 宿主 → mod 的用户交互。 */
 export interface ModPanelEventPayload {
   sessionId: string;
   modId: string;
@@ -401,14 +400,6 @@ export interface ModPanelCloseResult {
   denied: boolean;
   reason?: string;
 }
-
-/**
- * `$.prompt.fill` 把文本放在哪。
- *
- * 三档都是 Claude Code 的原名：`replace` 替掉整份草稿、`append` 接在后面、
- * `insert` 插在光标处。
- */
-export type ModPromptFillMode = "replace" | "append" | "insert";
 
 /**
  * 能画 mod 树的一端。
@@ -633,43 +624,6 @@ export type ModModelCompleteResult =
     };
 
 /**
- * `prompt.suggest` / `prompt.edit` 两处共用的「谁发起的」。
- *
- * 两个事件各认其中几个分支，`next(e)` 把它原样传下去：哪个分支由引擎在起点盖
- * 章，钩子改不动。
- */
-export type ModPromptOrigin =
-  | { kind: "composer" }
-  | { kind: "suggestion" }
-  | { kind: "plugin"; name: string };
-
-/** `prompt.suggest` 的 `e`。 */
-export interface ModPromptSuggestEvent {
-  /** 这次要摆上去的建议（改写它靠 `next({ ...e, text })`）。 */
-  text: string;
-  origin: ModPromptOrigin;
-  [key: string]: unknown;
-}
-
-/** `prompt.edit` 的 `e`。 */
-export interface ModPromptEditEvent {
-  origin: ModPromptOrigin;
-  /** 触发这次编辑的那一个按键；粘贴、折起来的一串键没有它。 */
-  key?: unknown;
-  /** 编辑之前的草稿。 */
-  text: string;
-  /** 编辑之前光标在哪。 */
-  cursor: number;
-  /** 被替换的那一段从哪开始。 */
-  start: number;
-  /** 被替换的那一段到哪结束（插入时为 `start`）。 */
-  end: number;
-  /** 中间放进去的字（删除时为 `""`）。 */
-  inputText: string;
-  [key: string]: unknown;
-}
-
-/**
  * `$.tool.register()` 的参数。
  *
  * 这里**没有 handler**：执行体是同一个 mod 的另一条 `tool.call` 钩子 ——
@@ -710,12 +664,6 @@ export interface ModSessionVersion {
   builtAt?: string;
 }
 
-/** `$.prompt.read()`：输入框里的草稿，`cursor` 是 UTF-16 偏移。 */
-export interface ModPromptBox {
-  text: string;
-  cursor: number;
-}
-
 /** `$.fs.ancestors()` 里一项的组成部分；一期只有文件自己。 */
 export interface ModFsAncestorPart {
   path: string;
@@ -728,78 +676,6 @@ export interface ModFsAncestor {
   name: string;
   content: string;
   parts: readonly ModFsAncestorPart[];
-}
-
-/** `$.ui.copy()` 的结果，照 Claude Code 的 `UiCopyResult`。 */
-export type ModUiCopyResult =
-  | { isCopied: true }
-  | { isCopied: false; reason: "no-surface" | "no-clipboard" | "refused" };
-
-/**
- * `$.prompt.suggest()` 送达 surface 的一次请求。
- *
- * 与 `fill` / `read` 同一条「推出去、等回执」的通道：摆不摆得上只有输入框知
- * 道（它可能正忙、可能没挂上），所以答案走 `resolveModPromptSuggest` 回来。
- */
-export interface ModPromptSuggestRequest {
-  sessionId: string;
-  requestId: string;
-  /** 要摆上去的那条（`prompt.suggest` 链改写过的就是改写后的版本）。 */
-  text: string;
-  /** 谁提的（`e.origin`）；引擎自己的推荐不走这条通道。 */
-  plugin: string;
-}
-
-/** `$.prompt.read()` 送达 surface 的一次请求（与 `ModPromptFillRequest` 配对）。 */
-export interface ModPromptReadRequest {
-  sessionId: string;
-  requestId: string;
-}
-
-/** surface 对 `ModPromptReadRequest` 的回执。 */
-export interface ModPromptReadResult {
-  sessionId: string;
-  requestId: string;
-  text: string;
-  cursor: number;
-}
-
-/** `$.ui.copy()` 送达 surface 的一次请求。 */
-export interface ModCopyRequest {
-  sessionId: string;
-  requestId: string;
-  text: string;
-  surface?: ModRenderSurface;
-}
-
-/** surface 对 `ModCopyRequest` 的回执。 */
-export interface ModCopyResult {
-  sessionId: string;
-  requestId: string;
-  isCopied: boolean;
-  reason?: string;
-}
-
-/** `$.ui.notice` 推给 surface 的一行（`text: null` 表示撤掉）。 */
-export interface ModNoticePayload {
-  sessionId: string;
-  plugin: string;
-  toolUseId: string;
-  text: string | null;
-}
-
-/**
- * `$.prompt.fill` 送达 surface 的一次请求。
- *
- * 这是宿主里唯一一条「mod 提问、界面作答」的通道：CLI 发下去，surface 填完
- * 输入框后带着 `requestId` 回执（`modPromptFillResult`）。`requestId` 只用于
- * 配对，不进 mod 的视野 —— mod 拿到的是 `{ isFilled }`。
- */
-export interface ModPromptFillRequest {
-  sessionId: string;
-  requestId: string;
-  text: string;
-  mode: ModPromptFillMode;
 }
 
 /** 一个已加载的 mod（`<pluginRoot>/mods/*.tsx|*.js`）。 */
@@ -1230,7 +1106,7 @@ export interface ModClassicToolUseEvent extends ModClassicEventBase {
   hook_event_name: "PostToolUse" | "PostToolUseFailure";
   tool_name: string;
   tool_input: unknown;
-  /** 模型消息里那次调用的 id（`$.ui.notice` 也认它）。 */
+  /** 模型消息里那次调用的 id。 */
   tool_use_id: string;
   /** 这次执行花了多久（从进工具到它返回，含内部的权限判定与钩子）。 */
   duration_ms?: number;
@@ -1641,9 +1517,6 @@ export const MOD_SETTINGS_SOURCES = ["user", "project", "local"] as const;
 
 export type ModSettingsSource = (typeof MOD_SETTINGS_SOURCES)[number];
 
-/** `$.ui.copy({ surface })` / `surfaces()` 认的端（与 `ModRenderSurface` 同一组）。 */
-export const MOD_RENDER_SURFACES = ["terminal"] as const;
-
 /**
  * `$.command.register` 的参数。
  *
@@ -1898,21 +1771,12 @@ export const MOD_LIMITS = {
   /** 一次 `$.http.fetch` 的超时（含重定向与读完 body）。 */
   httpTimeoutMs: 30_000,
   /**
-   * `$.prompt.fill` 等宿主回执的上限。
+   * `$.ui.blit` 等宿主回执的上限。
    *
-   * 与 Claude Code 同一个 5 秒：超时按 `{ isFilled: false }` 作答，晚到的
-   * 回执丢弃。没有这条上限，mod 的 `await` 会在一个卡住的 webview 上永远挂着。
+   * 超时按「这一端没接住」作答，晚到的回执丢弃 —— 没有这条上限，mod 的
+   * `await` 会在一个卡住的宿主上永远挂着。
    */
-  promptFillTimeoutMs: 5_000,
-  /**
-   * `$.prompt.read()` 等宿主回执的上限。
-   *
-   * 比 `fill` 短：读草稿是「顺手问一句」，超时就当没有输入框，不值得让调用方
-   * 多等两秒。
-   */
-  promptReadTimeoutMs: 3_000,
-  /** `$.ui.copy` 一次能写入的字符上限；超出报错而不是切一刀。 */
-  copyTextChars: 100_000,
+  hostReplyTimeoutMs: 3_000,
   /** `$.fs.ancestors` 最多返回几项；超出按目录由近到远截断。 */
   ancestorFiles: 32,
   /** `$.fs.ancestors` 读出来的正文总量（字节）；超出报错。 */

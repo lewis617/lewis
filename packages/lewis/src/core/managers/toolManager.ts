@@ -717,8 +717,7 @@ class ToolManager {
     // 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`：一次调用返回之后。放在这个壳里而不是内置工具那条路上 —— MCP 工
     // 具走的是另一个漏斗，社区插件不该因为工具来源不同而收不到。
     this.notifyModToolOutcome(name, args, result, {
-      // `tool_use_id` 就是模型消息里那次调用的 id（工具上下文里现成带着）：
-      // 插件拿它去 `$.ui.notice` 能落在对应的那一行。
+      // `tool_use_id` 就是模型消息里那次调用的 id（工具上下文里现成带着）。
       toolUseId: context.toolCallId ?? "",
       durationMs: Date.now() - startedAt,
     });

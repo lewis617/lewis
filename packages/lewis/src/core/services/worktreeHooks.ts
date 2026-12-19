@@ -9,8 +9,8 @@
  *   `git worktree remove` for them. Failures are logged, never blocking.
  *
  * Unlike HookManager (DI-bound, per-agent), this module operates on a merged
- * `PartialHookConfiguration` so it can be used from standalone CLI paths
- * (packages/code) that load settings via `loadMergedLewisConfig`.
+ * `PartialHookConfiguration` so it can be used from standalone CLI paths that
+ * load settings via `loadMergedLewisConfig`.
  */
 
 import type {

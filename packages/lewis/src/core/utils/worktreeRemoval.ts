@@ -1,11 +1,11 @@
 /**
  * The worktree delete core — shared by every entry point that removes one.
  *
- * There are two such entry points, in two packages:
+ * There are two such entry points:
  *
- * - `worktreeUtils.removeWorktree` in this package (ExitWorktree, subagent
+ * - `core/utils/worktreeUtils.removeWorktree` (ExitWorktree, subagent
  *   isolation, the startup sweep) — synchronous, best-effort, no return value;
- * - `utils/worktree.removeWorktree` in `packages/code` (TUI exit, `-p`,
+ * - `utils/worktree.removeWorktree` (TUI exit, `-p`,
  *   `lewis daemon destroy --remove-worktree`) — asynchronous, returns "is the
  *   directory gone", retries the delete.
  *
@@ -619,7 +619,7 @@ export type WorktreeEntryKind =
  *
  * Callers own the retry policy: a directory held by a process that is only now
  * exiting becomes deletable a moment later, and how long to wait for that is a
- * per-entry-point decision (`worktreeRemoveRetry` in `packages/code`). The
+ * per-entry-point decision (`worktreeRemoveRetry` in `utils/worktree.ts`). The
  * retry belongs around *this* call and no other — once the pointer is gone,
  * re-running the sequence makes no sense.
  */
@@ -786,8 +786,8 @@ export type WorktreePreparation =
  * succeeds would delete a worktree git has already stopped registering.
  *
  * Non-throwing by contract: every outcome is a value, so both the SDK's
- * "best-effort, return nothing" caller and `packages/code`'s "return whether the
- * directory is gone" caller can use it.
+ * "best-effort, return nothing" caller and the `utils/worktree.removeWorktree`
+ * "return whether the directory is gone" caller can use it.
  */
 export async function prepareWorktreeRemoval(options: {
   worktreePath: string;

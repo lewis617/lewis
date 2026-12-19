@@ -487,9 +487,8 @@ const appendBlockToLastAssistant = (
  * Append a human-facing line to the last assistant message.
  *
  * One entry point for every level: an error and a hook's status line land in
- * the same place, so the placement rule cannot drift between them (the CLI and
- * the webview reducer both rely on "onto the last assistant message, else a
- * new one below the latest user message").
+ * the same place, so the placement rule cannot drift: "onto the last assistant
+ * message, else a new one below the latest user message".
  */
 export const addNoticeBlockToMessage = ({
   messages,

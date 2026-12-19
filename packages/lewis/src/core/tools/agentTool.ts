@@ -601,7 +601,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
                 // A subagent that already produced assistant output is reported
                 // back as a normal completion carrying only its `text` blocks —
                 // "it failed" deliberately stays out of the parent model's
-                // context (it is in the log stream and in the subagent panel).
+                // context (it is in the log stream and task detail UI).
                 // Mirrors Claude Code's sync-agent branch (AgentTool.tsx:1223):
                 // the error is re-thrown only when the subagent produced nothing
                 // at all, which is the one case where the parent would otherwise

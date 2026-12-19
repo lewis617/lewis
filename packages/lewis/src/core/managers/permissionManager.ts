@@ -284,7 +284,7 @@ export interface PermissionManagerOptions {
  *
  * 这份内容只为了让人看清「即将被覆盖的是什么」，不是给模型用的：几十万字符的
  * 文件在卡片里读 diff 没有意义，而整份原文要随 permission 请求过一遍 JSON-RPC
- * 到 webview。超了就当作没有，确认屏回到「整份都是新增」。
+ * 到宿主。超了就当作没有，确认屏回到「整份都是新增」。
  */
 export const MAX_CONFIRMATION_OLD_CONTENT_CHARS = 200_000;
 

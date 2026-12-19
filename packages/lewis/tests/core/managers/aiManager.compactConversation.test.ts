@@ -76,9 +76,6 @@ describe("AIManager - compactConversation", () => {
   let onCompactionContentUpdate: ReturnType<
     typeof vi.fn<(content: string) => void>
   >;
-  let onCompactionReasoningUpdate: ReturnType<
-    typeof vi.fn<(content: string) => void>
-  >;
 
   const mockGatewayConfig: GatewayConfig = {
     apiKey: "test-api-key",
@@ -102,7 +99,6 @@ describe("AIManager - compactConversation", () => {
     });
 
     onCompactionContentUpdate = vi.fn<(content: string) => void>();
-    onCompactionReasoningUpdate = vi.fn<(content: string) => void>();
 
     container = new Container();
 
@@ -181,7 +177,6 @@ describe("AIManager - compactConversation", () => {
       callbacks: {
         onCompactionStateChange: vi.fn(),
         onCompactionContentUpdate,
-        onCompactionReasoningUpdate,
         onUsageAdded: vi.fn(),
       },
     });
@@ -377,9 +372,8 @@ describe("AIManager - compactConversation", () => {
       ).toEqual(["## 摘要", "\n正文", "完"]);
     });
 
-    it("should put reasoning and body on the same tail when no reasoning channel is provided", async () => {
-      // 四端宿主都没实现 `onCompactionReasoningUpdate` ⇒ 推理片段落到正文通道，
-      // 尾部按「思考 → 正文」顺序同时可见（这是这条指示器一直以来的形态）。
+    it("should put reasoning and body on the same tail", async () => {
+      // 推理片段落到正文通道，尾部按「思考 → 正文」顺序同时可见。
       const contentOnlyManager = new AIManager(container, {
         workdir: "/test/workdir",
         stream: false,
@@ -411,29 +405,8 @@ describe("AIManager - compactConversation", () => {
       ).toEqual(["很长的一段思考过程", "摘要"]);
     });
 
-    it("should forward reasoning chunks to onCompactionReasoningUpdate when provided", async () => {
-      callAgentMock.mockImplementationOnce(
-        async (options: { onReasoningDelta?: (delta: string) => void }) => {
-          options.onReasoningDelta?.("Let me summarize");
-          return {
-            content: "Full summary",
-            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-            tool_calls: [],
-          };
-        },
-      );
-
-      await aiManager.compactConversation();
-
-      expect(onCompactionReasoningUpdate).toHaveBeenCalledWith(
-        "Let me summarize",
-      );
-      expect(onCompactionContentUpdate).not.toHaveBeenCalled();
-    });
-
-    it("should fall back to the content channel for reasoning chunks when no reasoning callback is provided", async () => {
-      // Rebuild the manager without onCompactionReasoningUpdate (mirrors the
-      // CLI, which only supplies the content channel).
+    it("should fall back to the content channel for reasoning chunks", async () => {
+      // Rebuild the manager with only the content channel (mirrors the CLI).
       const contentOnlyManager = new AIManager(container, {
         workdir: "/test/workdir",
         stream: false,

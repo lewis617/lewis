@@ -93,8 +93,6 @@ function nonStreamingChat(text: string) {
 
 describe("aiService - native Messages API routing", () => {
   let callAgent: typeof import("@core/services/aiService.js").callAgent;
-  let getCompletion: typeof import("@core/services/aiService.js").getCompletion;
-  let getNextEdit: typeof import("@core/services/aiService.js").getNextEdit;
   let processWebContent: typeof import("@core/services/aiService.js").processWebContent;
 
   beforeEach(async () => {
@@ -102,8 +100,6 @@ describe("aiService - native Messages API routing", () => {
     mockMessagesCreate.mockReset();
     const aiService = await import("@core/services/aiService.js");
     callAgent = aiService.callAgent;
-    getCompletion = aiService.getCompletion;
-    getNextEdit = aiService.getNextEdit;
     processWebContent = aiService.processWebContent;
   });
 
@@ -349,81 +345,6 @@ describe("aiService - native Messages API routing", () => {
   });
 
   describe("one-shot text paths", () => {
-    it("sends inline completion over Messages when the completion model declares it", async () => {
-      mockMessagesCreate.mockReturnValue(
-        nonStreamingMessages("  const x = 1;"),
-      );
-
-      const result = await getCompletion({
-        gatewayConfig: GATEWAY_CONFIG,
-        modelConfig: {
-          model: "claude-opus-4-5",
-          fastModel: "gpt-fast",
-          completionModel: "claude-fast",
-          completionModelCapabilities: { apiType: "messages" },
-        },
-        prefix: "function f() {\n",
-        suffix: "\n}",
-        filePath: "/work/a.ts",
-        language: "typescript",
-      });
-
-      expect(mockChatCreate).not.toHaveBeenCalled();
-      const body = mockMessagesCreate.mock.calls[0][0];
-      expect(body.model).toBe("claude-fast");
-      expect(body.max_tokens).toBe(256);
-      expect(body.messages[0].content[0].text).toContain(
-        "<code_before_cursor>",
-      );
-      expect(result).toEqual({ text: "const x = 1;", model: "claude-fast" });
-    });
-
-    it("keeps inline completion on Chat Completions without the declaration", async () => {
-      mockChatCreate.mockReturnValue(nonStreamingChat("const y = 2;"));
-
-      const result = await getCompletion({
-        gatewayConfig: GATEWAY_CONFIG,
-        modelConfig: {
-          model: "claude-opus-4-5",
-          fastModel: "gpt-fast",
-          completionModel: "gpt-fast",
-        },
-        prefix: "",
-        suffix: "",
-      });
-
-      expect(mockMessagesCreate).not.toHaveBeenCalled();
-      expect(result.text).toBe("const y = 2;");
-    });
-
-    it("sends next-edit over Messages when its model declares it", async () => {
-      mockMessagesCreate.mockReturnValue(
-        nonStreamingMessages(
-          '{"startLine": 2, "endLine": 2, "text": "const b = 2;"}',
-        ),
-      );
-
-      const result = await getNextEdit({
-        gatewayConfig: GATEWAY_CONFIG,
-        modelConfig: {
-          model: "claude-opus-4-5",
-          fastModel: "gpt-fast",
-          completionModel: "claude-fast",
-          completionModelCapabilities: { apiType: "messages" },
-        },
-        edits: [],
-        region: { startLine: 1, endLine: 3, text: "a\nb\nc" },
-        excerpt: { startLine: 1, text: "a\nb\nc" },
-      });
-
-      expect(mockChatCreate).not.toHaveBeenCalled();
-      expect(result.suggestion).toEqual({
-        startLine: 2,
-        endLine: 2,
-        text: "const b = 2;",
-      });
-    });
-
     it("sends web content processing over Messages when the fast model declares it", async () => {
       mockMessagesCreate.mockReturnValue(nonStreamingMessages("summary"));
 

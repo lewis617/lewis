@@ -51,11 +51,6 @@ export interface Message {
   isMeta?: boolean;
 }
 
-export interface MessageWindowResult {
-  messages?: Message[];
-  reset?: boolean;
-}
-
 export interface PendingPermissionRequest {
   requestId: string;
   sessionId?: string;

@@ -48,10 +48,7 @@ vi.mock("@core/index.js", async () => {
     Agent: {
       create: vi.fn(),
     },
-    readUserPreferenceView: vi.fn(() => ({
-      values: { viewMode: preferences.viewMode },
-      sources: {},
-    })),
+    readCliSettings: vi.fn(() => ({ viewMode: preferences.viewMode })),
     onHostNotice: vi.fn(
       (callback: (notice: { kind: string; message: string }) => void) => {
         hostNotice.subscribers.push(callback);

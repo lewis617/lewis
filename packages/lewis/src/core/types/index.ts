@@ -16,8 +16,6 @@ export * from "./core.js";
 
 // Domain-specific types
 export * from "./messaging.js";
-export * from "./messageWindow.js";
-export * from "./transcriptOutline.js";
 export * from "./mcp.js";
 export * from "./processes.js";
 export * from "./commands.js";
@@ -41,8 +39,6 @@ export * from "./cron.js";
 export * from "./telemetry.js";
 export * from "./workflow.js";
 export * from "./stdioProtocol.js";
-export * from "./completion.js";
-export * from "./btw.js";
 export * from "./mods.js";
 export * from "./contextBreakdown.js";
 

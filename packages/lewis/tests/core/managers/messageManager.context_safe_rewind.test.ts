@@ -17,7 +17,6 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
     createSession: vi.fn().mockResolvedValue(undefined),
     appendMessages: vi.fn().mockResolvedValue(undefined),
     loadSessionFromJsonl: vi.fn(),
-    loadFullMessageThread: vi.fn(),
     loadRewindCut: vi.fn(),
   };
 });
@@ -36,7 +35,7 @@ describe("MessageManager Context-Safe Rewind (Single Session)", () => {
   });
 
   it("should only see active messages after compaction (pre-compaction messages not visible)", async () => {
-    // After compaction, loadFullMessageThread returns only active messages:
+    // After compaction, the active message list returns only active messages:
     // [compact, user2, assistant2] — pre-compaction messages are NOT included
     const activeMessages = [
       {

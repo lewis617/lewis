@@ -61,7 +61,7 @@ describe("Agent.restoreSession - target workdir", () => {
     },
   });
 
-  const createAgent = async (callbacks = {}) => {
+  const createAgent = async () => {
     const { handleSessionRestoration } = await import(
       "@core/services/session.js"
     );
@@ -72,7 +72,6 @@ describe("Agent.restoreSession - target workdir", () => {
       apiKey: "test-key",
       baseURL: "https://test.com",
       workdir: currentWorkdir,
-      callbacks,
     });
   };
 
@@ -104,13 +103,10 @@ describe("Agent.restoreSession - target workdir", () => {
   });
 
   it("leaves the session untouched when the target transcript cannot be loaded", async () => {
-    const onWorkdirChange = vi.fn();
-    const agent = await createAgent({ onWorkdirChange });
+    const agent = await createAgent();
     const currentSessionId = agent.sessionId;
     const { loadSessionFromJsonl } = await import("@core/services/session.js");
     vi.mocked(loadSessionFromJsonl).mockResolvedValue(null);
-
-    onWorkdirChange.mockClear();
 
     await expect(
       agent.restoreSession(randomUUID(), { workdir: targetWorkdir }),
@@ -118,7 +114,6 @@ describe("Agent.restoreSession - target workdir", () => {
 
     expect(agent.currentWorkdir).toBe(currentWorkdir);
     expect(agent.sessionId).toBe(currentSessionId);
-    expect(onWorkdirChange).not.toHaveBeenCalled();
 
     await agent.destroy();
   });

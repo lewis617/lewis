@@ -40,11 +40,10 @@ function extractFirstFrame(output: string): string {
 }
 
 /**
- * 剥掉 ANSI 转义序列（CSI 与 OSC）。不引 `strip-ansi`：`packages/code` 没声明
- * 它，而为这一个用途加一条依赖不值当。
+ * 剥掉 ANSI 转义序列（CSI 与 OSC）。不引 `strip-ansi`：为这一个用途加一条
+ * 依赖不值当。
  *
- * 正则从字符码拼出来，与 `packages/webview/src/utils/ideContext.ts` 同一个理由：
- * 字面量里写 `\x1b` 会被 `no-control-regex` 拦下。
+ * 正则从字符码拼出来：字面量里写 `\x1b` 会被 `no-control-regex` 拦下。
  */
 const ESC = String.fromCharCode(27);
 const BEL = String.fromCharCode(7);

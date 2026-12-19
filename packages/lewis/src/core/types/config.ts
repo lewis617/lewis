@@ -88,27 +88,4 @@ export interface ModelConfig {
    * never in the agent loop. `{}` clears the default.
    */
   disableThinkingOptions?: Record<string, unknown>;
-  /**
-   * Model used for inline (ghost-text) code completion. Resolved from
-   * settings.json `completionModel` / `LEWIS_COMPLETION_MODEL`, falling back to
-   * `fastModel`. Kept out of `model` on purpose: completion fires on every typing
-   * pause, so it must not pay the agent model's latency.
-   */
-  completionModel?: string;
-  /**
-   * Generation params for the completion model, resolved from
-   * `models[completionModel]` (`options` merged with `disableThinkingOptions` —
-   * extended thinking is disqualified for a latency-critical call).
-   */
-  completionModelOptions?: Record<string, unknown>;
-  /** Capabilities of the completion model, resolved from `models[completionModel].capabilities`. */
-  completionModelCapabilities?: ModelCapabilities;
-  /** Whether inline code completion is enabled. Unset follows the default (enabled). */
-  completionEnabled?: boolean;
-  /**
-   * Whether the next-edit suggestion is enabled. Unset follows the default
-   * (disabled): unlike completion it rewrites code the user already wrote, so it
-   * ships off until it has been exercised on real edits.
-   */
-  nextEditEnabled?: boolean;
 }

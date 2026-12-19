@@ -47,9 +47,9 @@ export const MCP_OAUTH_CALLBACK_UNAVAILABLE_TEXT =
 /**
  * Copy for "an authorization URL is waiting for you".
  *
- * Re-exported from `constants/mcpAuth.ts` because the webview and the CLI panel
- * render the same sentence and neither may import this module (it owns a loopback
- * listener and the SDK's auth client). One string, one place.
+ * Re-exported from `constants/mcpAuth.ts` because every UI panel renders the same
+ * sentence and none may import this module (it owns a loopback listener and the
+ * SDK's auth client). One string, one place.
  */
 export { MCP_OAUTH_AUTH_REQUIRED_TEXT } from "../../constants/mcpAuth.js";
 

@@ -13,16 +13,10 @@ import { toOneLine } from "./oneLine.js";
  * Tools whose own `description` is a one-line summary meant for people: for
  * these the call names itself, and the tool name would say nothing new.
  *
- * The set, the reasoning and the judgement are the webview's
- * (`packages/webview/src/utils/toolCallLabel.ts`'s `DESCRIPTION_AS_HEAD_TOOLS`,): third-party tools pack ticket titles, review
- * comments or whole file bodies into that field, and the tool name is their only
- * stable identity (`mcp__server__tool` is not a description), so it stays an
- * allow-list of our own tools rather than "the parameters happen to have a
- * `description` key".
- *
- * This is a second copy on purpose: a pure function used by one terminal row
- * does not belong on the SDK's public surface, so `packages/code` keeps its own
- * and the two stay in step by hand (`).
+ * Third-party tools pack ticket titles, review comments or whole file bodies
+ * into that field, and the tool name is their only stable identity
+ * (`mcp__server__tool` is not a description), so it stays an allow-list of our
+ * own tools rather than "the parameters happen to have a `description` key".
  */
 const DESCRIPTION_AS_HEAD_TOOLS: ReadonlySet<string> = new Set([
   BASH_TOOL_NAME,
@@ -81,9 +75,8 @@ export function executedToolHead(
 }
 
 /**
- * What the focus view's live row says about one call: the same string the
- * webview's folded card header shows — the
- * description alone when the tool is in the allow-list and gave one, otherwise
+ * What the focus view's live row says about one call: the description alone
+ * when the tool is in the allow-list and gave one, otherwise
  * "tool name + `compactParams`", and the bare name when there is neither
  * (`Bash` in bash mode, whose parameters are a bare command string rather than
  * JSON).

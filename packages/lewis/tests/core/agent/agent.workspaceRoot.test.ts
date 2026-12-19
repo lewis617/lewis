@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { randomUUID } from "crypto";
 import { Agent } from "@core/agent.js";
-import type { AgentCallbacks } from "@core/types/agent.js";
 
 vi.mock("@core/services/aiService", () => ({
   createChatCompletion: vi.fn(),
@@ -62,7 +61,7 @@ describe("Agent workspaceRoot", () => {
     },
   });
 
-  const createAgent = async (callbacks: AgentCallbacks = {}) => {
+  const createAgent = async () => {
     const { handleSessionRestoration } = await import(
       "@core/services/session.js"
     );
@@ -73,7 +72,6 @@ describe("Agent workspaceRoot", () => {
       apiKey: "test-key",
       baseURL: "https://test.com",
       workdir,
-      callbacks,
     });
   };
 
@@ -109,9 +107,8 @@ describe("Agent workspaceRoot", () => {
     await agent.destroy();
   });
 
-  it("moves with the session when it relocates into a worktree, and notifies the host", async () => {
-    const onWorkspaceRootChange = vi.fn();
-    const agent = await createAgent({ onWorkspaceRootChange });
+  it("moves with the session when it relocates into a worktree", async () => {
+    const agent = await createAgent();
     const worktreePath = "/mock/current/workdir/.lewis/worktrees/feature";
 
     // What EnterWorktree does: shell and workspace both move.
@@ -123,7 +120,6 @@ describe("Agent workspaceRoot", () => {
     // Identity stays put: the conversation still belongs to the repo it started
     // in (worktrees are the same repository).
     expect(agent.sessionWorkdir).toBe(workdir);
-    expect(onWorkspaceRootChange).toHaveBeenCalledWith(worktreePath);
 
     await agent.destroy();
   });

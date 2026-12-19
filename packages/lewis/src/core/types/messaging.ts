@@ -192,9 +192,9 @@ export interface ImageBlock {
   type: "image";
   /**
    * What the UI renders: an inline data URL for images whose bytes we keep
-   * (webview pastes — the transcript keeps them too, aligned with Claude Code),
-   * or a file path for images that only exist as a file (CLI pastes, images a
-   * tool pointed at). A trimmed wire copy may blank these out to keep a frame
+   * (pasted images — the transcript keeps them too, aligned with Claude Code),
+   * or a file path for images that only exist as a file (images a tool pointed
+   * at). A trimmed wire copy may blank these out to keep a frame
    * small — the array length and order still drive the `[imageN]` tags in the
    * text block.
    */

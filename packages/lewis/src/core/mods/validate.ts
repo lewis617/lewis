@@ -810,7 +810,7 @@ export function validateModTree(
     };
     const tree = walkNode(input, 1, state, undefined);
     if (typeof tree === "string") {
-      // 根节点是裸文本：包一个 Text，免得 webview 侧要处理两种根类型。
+      // 根节点是裸文本：包一个 Text，免得渲染端要处理两种根类型。
       return {
         ok: true,
         tree: { type: "Text", props: {}, children: [tree] },

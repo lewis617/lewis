@@ -50,13 +50,6 @@ import {
   type NestedMemoryFile,
 } from "../utils/nestedMemory.js";
 import { READ_TOOL_NAME } from "../constants/tools.js";
-import { MESSAGE_PAGE_SIZE } from "../constants/messageWindow.js";
-import { takeTailFromMemory } from "../utils/messageWindow.js";
-import type {
-  MessageWindow,
-  MessageWindowResult,
-} from "../types/messageWindow.js";
-import type { TranscriptOutlineEntry } from "../types/transcriptOutline.js";
 import type { RewindCheckpoint } from "../utils/rewindCheckpoints.js";
 import {
   releasePersistFailure,
@@ -74,17 +67,9 @@ import type { ModSessionAppendDoor, ModSessionMessage } from "../types/mods.js";
 // hasFileBeenRead can still answer for every file read this session.
 const RECENT_FILE_READS_CACHE_LIMIT = 100;
 const RECENT_FILE_READS_CONTENT_LIMIT = 10;
-/**
- * 首屏补齐最多读几轮转录。正常一两轮就填满（与内存尾部重复的保留轮次只在第一轮
- * 出现，去掉后补几条就够）；这道上限只兜底「一整轮全被去重」这种病态情况，
- * 保证首屏读盘次数有界——剩下的留给上翻。
- */
-const FIRST_PAGE_FILL_ROUNDS = 4;
-
 export interface MessageManagerCallbacks {
   onSessionIdChange?: (sessionId: string) => void;
   onLatestTotalTokensChange?: (latestTotalTokens: number) => void;
-  onUsagesChange?: (usages: Usage[]) => void;
   // Incremental callback
   onUserMessageAdded?: (params: UserMessageParams) => void;
   // MODIFIED: Remove arguments for separation of concerns
@@ -120,31 +105,7 @@ export interface MessageManagerCallbacks {
     content: string;
     scope?: NoticeScope;
   }) => void;
-  /**
-   * Fires after compaction has written its state. `content` is the summary
-   * text; `message` is the whole compact message — hosts append it to their
-   * own copy of the list and forward it to the webview through the incremental
-   * append channel, so compaction never replaces the table on screen. It is
-   * optional so existing consumers keep working and a host that gets no
-   * message falls back to a `getMessages` pull.
-   */
-  onCompactBlockAdded?: (content: string, message?: Message) => void;
   onCompactionStateChange?: (isCompacting: boolean) => void;
-  // Rewind callbacks
-  onShowRewind?: () => void;
-  onFileHistoryBlockAdded?: (
-    snapshots: import("../types/reversion.js").FileSnapshot[],
-  ) => void;
-  // Notification callback
-  onNotificationMessageAdded?: (params: {
-    taskId: string;
-    // Derived rather than repeated: the union lives on the block, and a copy
-    // here silently excludes any member added there.
-    taskType: import("../types/messaging.js").TaskNotificationBlock["taskType"];
-    /** `"running"` = still alive, not terminal (see TaskNotificationBlock). */
-    status: "running" | "completed" | "failed" | "killed" | "aborted";
-    summary: string;
-  }) => void;
 }
 
 import { logger } from "../utils/globalLogger.js";
@@ -881,13 +842,6 @@ export class MessageManager {
     this.bytesSinceMetadataReAppend = 0;
   }
 
-  /**
-   * Trigger the rewind UI callback
-   */
-  public triggerShowRewind(): void {
-    this.callbacks.onShowRewind?.();
-  }
-
   // Initialize state from session data
   public initializeFromSession(sessionData: SessionData): void {
     this.setSessionId(sessionData.id);
@@ -1088,10 +1042,9 @@ export class MessageManager {
    * for `stage: "running"` unconditionally, and a background REPL script keeps
    * calling it after the caller already holds the `(dispatched #N)` receipt and
    * its block is closed. `updateToolBlockInMessage` merges field by field and so
-   * does every renderer behind `onToolBlockUpdated` (webview
-   * `chatReducer.ts` `UPDATE_TOOL_BLOCK`, CLI `applyToolBlockUpdate`), so one late
-   * update does not refresh the row — it re-opens a finished one and leaves it
-   * spinning in the transcript as well as on screen.
+   * does every renderer behind `onToolBlockUpdated` (CLI `applyToolBlockUpdate`),
+   * so one late update does not refresh the row — it re-opens a finished one and leaves it
+   * spinning in the transcript.
    *
    * `end` is therefore terminal: a later update that names another stage is
    * dropped whole, since the fields it carries describe a moment the block has
@@ -1259,9 +1212,6 @@ export class MessageManager {
     await this.reAppendSessionMetadata();
 
     // Update in-memory state: the list folds to [compact, ...last rounds].
-    // What the user is looking at does not change here — the hosts append the
-    // compact block to their own copy of the list, so
-    // the fold only takes effect on the next reload.
     this.setMessages(newMessages, { countLifetime: false });
     this.savedMessageCount = newMessages.length;
     this.threadMessageCount += 1;
@@ -1282,10 +1232,6 @@ export class MessageManager {
     // again in this session.
     this.loadedNestedMemoryPaths.clear();
 
-    // Trigger compaction callback. The compact message rides along so hosts
-    // can append it incrementally (the display stream only gained one message
-    // — the API context folding above is invisible to the UI).
-    this.callbacks.onCompactBlockAdded?.(compactedContent, compactMessage);
   }
 
   public addFileHistoryBlock(
@@ -1300,7 +1246,6 @@ export class MessageManager {
         snapshots,
       } as unknown as import("../types/index.js").MessageBlock);
       this.setMessages([...this.messages]);
-      this.callbacks.onFileHistoryBlockAdded?.(snapshots);
     }
   }
 
@@ -1312,12 +1257,6 @@ export class MessageManager {
       ...params,
     });
     this.setMessages(newMessages);
-    this.callbacks.onNotificationMessageAdded?.({
-      taskId: params.taskId,
-      taskType: params.taskType,
-      status: params.status,
-      summary: params.summary,
-    });
   }
 
   /**
@@ -1337,8 +1276,6 @@ export class MessageManager {
         }
       });
     }
-    // Trigger callback after rebuilding usage array
-    this.triggerUsageChange();
   }
 
   /**
@@ -1347,14 +1284,6 @@ export class MessageManager {
    */
   public addUsage(usage: Usage): void {
     this._usages.push(usage);
-    this.triggerUsageChange();
-  }
-
-  /**
-   * Trigger usage change callback with all usage data from assistant messages
-   */
-  public triggerUsageChange(): void {
-    this.callbacks.onUsagesChange?.([...this._usages]);
   }
 
   /**
@@ -1708,14 +1637,6 @@ export class MessageManager {
     this.setMessages(newMessages);
   }
 
-  public async getFullMessageThread(): Promise<{
-    messages: Message[];
-    sessionIds: string[];
-  }> {
-    const { loadFullMessageThread } = await import("../services/session.js");
-    return loadFullMessageThread(this.sessionId, this.workdir);
-  }
-
   /**
    * `/rewind` 的检查点表：只投影 `{id, content, index}`，不留整份线程。
    *
@@ -1726,257 +1647,6 @@ export class MessageManager {
   public async getRewindCheckpoints(): Promise<RewindCheckpoint[]> {
     const { loadRewindCheckpoints } = await import("../services/session.js");
     return loadRewindCheckpoints(this.sessionId, this.workdir);
-  }
-
-  /** 按 id 找回滚目标的位置与文本，扫转录即可，不读整份线程。 */
-  public async findRewindTarget(
-    messageId: string,
-  ): Promise<{ index: number; content: string } | undefined> {
-    const { findRewindTarget } = await import("../services/session.js");
-    return findRewindTarget(this.sessionId, this.workdir, messageId);
-  }
-
-  /**
-   * Answer a `getMessages` request: the whole list, or one page of it.
-   *
-   * - no parameters → the whole list (internal callers; still = 压缩后的上下文)
-   * - `since` → everything appended after that id (client catch-up)
-   * - `limit` → the newest `limit` (first screen)
-   * - `before` → the page just above that id (上翻取更早)
-   *
-   * 内存里的列表从最近一次压缩开始，压缩之前的历史只在转录里，所以「首屏补齐」
-   * 和「上翻」这两件要读盘（`utils/transcriptPage.ts`）。读出来的页**不写回
-   * 内存**：它只活在页面那一侧，模型上下文一个字节都不变。
-   *
-   * 锚点是消息 id 而不是下标：id 跨压缩边界稳定，所以翻页能连续走过压缩点。
-   */
-  public async getMessagePage(
-    window: MessageWindow,
-  ): Promise<MessageWindowResult> {
-    const list = this.messages;
-
-    // 大纲点了一条**还没加载**的刻度：
-    // 从这条往后取一页（含它本身）。锚点还在内存窗口里时直接切内存，省一次读盘；
-    // 切出来的页可能落在窗口中间，所以 `hasLater` 要按内存里还剩多少算。
-    if (window.from) {
-      const limit = window.limit ?? MESSAGE_PAGE_SIZE;
-      const at = lastIndexById(list, window.from);
-      if (at !== -1) {
-        const page = list.slice(at, at + limit);
-        return {
-          messages: page,
-          // 内存列表从最近一次压缩开始，上面通常还有转录里的历史：与上翻取页
-          // 一样保守判「还有更早」，让调用方按需再要一次，别把历史判没了。
-          hasMore: true,
-          hasLater: at + page.length < list.length,
-        };
-      }
-      return this.readOlderPage(window);
-    }
-
-    if (window.since) {
-      const at = lastIndexById(list, window.since);
-      // Anchor gone (compaction / rewind / another session): ask the caller to
-      // re-pull instead of answering with an empty list, which would read as
-      // "nothing newer".
-      if (at === -1) return { messages: [], reset: true };
-      return { messages: list.slice(at + 1) };
-    }
-
-    if (!window.before && window.limit === undefined) {
-      return { messages: [...list] };
-    }
-
-    const limit = window.limit ?? MESSAGE_PAGE_SIZE;
-
-    if (!window.before) {
-      return this.readFirstPage(limit);
-    }
-
-    // 上翻：锚点之上一段先在内存里取（那是刚刚显示过的那部分），不够再接转录。
-    const at = lastIndexById(list, window.before);
-    if (at === -1) {
-      // 锚点不在内存里，说明它已经落在压缩边界之前了：整页从转录读。
-      return this.readOlderPage(window);
-    }
-    const inMemory = takeTailFromMemory(list.slice(0, at), limit);
-    if (inMemory.length >= limit) {
-      return { messages: inMemory, hasMore: true };
-    }
-    const older = await this.readOlderPage({
-      before: inMemory[0]?.id ?? window.before,
-      limit: limit - inMemory.length,
-    });
-    if (older.anchorLost) {
-      return { messages: inMemory, hasMore: false, anchorLost: true };
-    }
-    return {
-      messages: [...older.messages, ...inMemory],
-      hasMore: older.hasMore,
-      ...(older.truncated ? { truncated: true } : {}),
-    };
-  }
-
-  /**
-   * 从转录读一页更早的（不经过内存）。
-   *
-   * 读盘期间会话可能已经换掉了（`clearMessages` 换 sessionId、恢复另一个会话）：
-   * 那一页属于上一个会话，拼进新列表就是串会话。参考物在同一位置做 revalidation
-   * （读完再比一次会话身份），这里用同一个判据：会话变了就按新路径重读一次——
-   * 新会话里那个锚点通常已经不存在，于是回 `anchorLost` 让调用方换更早的 id 重试；
-   * 重读期间又变了就同样按锚点丢失处理。宁可让宿主多问一次，也不给出一页错会话
-   * 的历史。
-   */
-  private async readOlderPage(
-    window: MessageWindow,
-  ): Promise<MessageWindowResult> {
-    const { readTranscriptPage } = await import("../utils/transcriptPage.js");
-    const sessionId = this.sessionId;
-    let page = await readTranscriptPage(this.transcriptPath, window);
-    if (this.sessionId !== sessionId) {
-      // 换过会话了：以当前这条的身份重做一次，仍然变就放弃。
-      const retryId = this.sessionId;
-      page = await readTranscriptPage(this.transcriptPath, window);
-      if (this.sessionId !== retryId) {
-        return { messages: [], hasMore: false, anchorLost: true };
-      }
-    }
-    return {
-      messages: page.messages,
-      hasMore: page.hasMore,
-      ...(page.anchorLost ? { anchorLost: true } : {}),
-      ...(page.hasLater ? { hasLater: true } : {}),
-      ...(page.truncated ? { truncated: true } : {}),
-    };
-  }
-
-  /**
-   * 会话消息大纲的索引：整份转录里每一
-   * 条带文本用户消息的 id 与文本首段。
-   *
-   * 与 `readOlderPage` 一样做会话 revalidation：读盘期间会话可能已经被换掉，那份
-   * 索引属于上一个会话，发给页面就会把别人的问句画成刻度。变了就按新路径重读一次。
-   *
-   * 索引**不**掺内存里还没落盘的新消息：那部分由页面把已加载的用户消息并进来
-   * （场景 19），SDK 这边只对转录负责。
-   */
-  public async getTranscriptOutline(): Promise<TranscriptOutlineEntry[]> {
-    const { readTranscriptOutline } = await import(
-      "../utils/transcriptIndex.js"
-    );
-    const sessionId = this.sessionId;
-    try {
-      const items = await readTranscriptOutline(this.transcriptPath);
-      if (this.sessionId === sessionId) return items;
-      return await readTranscriptOutline(this.transcriptPath);
-    } catch {
-      // 索引是「尽力而为」：读盘抖动、坏行都不该让大纲变成错误框。页面拿不到
-      // 索引时退回到已加载的那一份（场景 20），这里给空数组就是把这条路让出来。
-      return [];
-    }
-  }
-
-  /**
-   * 首屏那一页：内存尾部 + 从转录往前补齐到 `limit` 条。
-   *
-   * 「内存尾部一页」只对没压缩过的会话等于最近一页：压缩过的会话内存里只剩摘要块
-   * 加保留的轮次，可能只有几条，直接发出去用户就只看到压缩块那一小段。所以不足一
-   * 页时继续从转录取更早的，把这页填满——压缩之前的历史因此直接出现在首屏。
-   *
-   * 三条规矩与上翻一致：
-   *
-   * - **按 id 去重**：压缩保留的轮次在转录里排在摘要块**之前**，与内存尾部是同一
-   *   批消息，不去重就会在摘要块两边各显示一遍。
-   * - **页首带 id**：补出来的页首要能当上翻的锚点。
-   * - **不写回内存**：补进来的只进这一页，`this.messages` 一个字节都不变（模型上
-   *   下文也不变）。
-   *
-   * 读盘失败或锚点丢失时退回「内存这一页 + 还有更早」：首屏宁可少几条，也不回
-   * 空表，剩下的留给上翻再试。
-   */
-  private async readFirstPage(limit: number): Promise<MessageWindowResult> {
-    const list = this.messages;
-    const page = takeTailFromMemory(list, limit);
-    // 内存比一页长：这一页就是内存尾部，上面肯定还有。
-    if (page.length < list.length) return { messages: page, hasMore: true };
-
-    // 内存装得下整份，但「整份」可能只是压缩后的上下文（摘要块 + 保留轮次）。
-    const earliest = page[0]?.id;
-    if (!earliest) return { messages: page, hasMore: false };
-
-    const seen = new Set(page.map((message) => message.id));
-    let older: Message[] = [];
-    // 读到截断点之后，「没有更早」只是「读不出来」：把这一位带上，界面才能明说
-    // （见 `MessageWindowResult.truncated`）。
-    let truncated = false;
-    let before = earliest;
-    for (let round = 0; round < FIRST_PAGE_FILL_ROUNDS; round++) {
-      const room = limit - page.length - older.length;
-      // 内存正好装一页（`room === 0`）：这一页不用补，读一条只为回答「还有没有
-      // 更早」——不把探到的这条加进页里，页大小仍是 `limit`。
-      const probe = room <= 0;
-      let read: MessageWindowResult;
-      try {
-        read = await this.readOlderPage({ before, limit: probe ? 1 : room });
-      } catch {
-        // 读盘抖动：退回内存这一页，上翻时再试（首屏任何时候都不给空表）。
-        return { messages: [...older, ...page], hasMore: true };
-      }
-      if (read.truncated) truncated = true;
-      if (read.anchorLost) {
-        // 锚点在转录里找不到（旧会话、被 rewind 裁掉）：按「可能还有」处理——
-        // 判成「到顶」这段历史就再也翻不出来，上翻重试还有机会。
-        return {
-          messages: [...older, ...page],
-          hasMore: true,
-          ...(truncated ? { truncated: true } : {}),
-        };
-      }
-      if (probe) {
-        return {
-          messages: [...older, ...page],
-          hasMore: read.messages.length > 0,
-          ...(truncated ? { truncated: true } : {}),
-        };
-      }
-      if (read.messages.length === 0) {
-        // 转录到头了（或读到了截断点），这就是能读到的最早一条。
-        return {
-          messages: [...older, ...page],
-          hasMore: read.hasMore === true,
-          ...(truncated ? { truncated: true } : {}),
-        };
-      }
-      // 压缩保留的轮次在转录里排在摘要块之前，与内存尾部重复：按 id 去掉。
-      const fresh = read.messages.filter(
-        (message) => !message.id || !seen.has(message.id),
-      );
-      for (const message of fresh) {
-        if (message.id) seen.add(message.id);
-      }
-      older = [...fresh, ...older];
-      const next = read.messages[0].id;
-      if (
-        page.length + older.length >= limit ||
-        read.hasMore !== true ||
-        !next
-      ) {
-        // 填满了 / 转录到头了 / 页首没有 id 当锚点了：剩下的交给上翻。
-        // 判断「还有更早」用这一趟读页自带的那一位，不另外再扫一遍文件。
-        return {
-          messages: [...older, ...page],
-          hasMore: read.hasMore === true,
-          ...(truncated ? { truncated: true } : {}),
-        };
-      }
-      before = next;
-    }
-    // 轮次上限兜底（正常一两轮就填满）：剩下的留给上翻。
-    return {
-      messages: [...older, ...page],
-      hasMore: true,
-      ...(truncated ? { truncated: true } : {}),
-    };
   }
 
   /**
@@ -2249,14 +1919,6 @@ export class MessageManager {
       }
     }
   }
-}
-
-/** 最后一份同 id 副本的下标（-1 = 不在列表里）。 */
-function lastIndexById(list: readonly Message[], id: string): number {
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].id === id) return i;
-  }
-  return -1;
 }
 
 /**

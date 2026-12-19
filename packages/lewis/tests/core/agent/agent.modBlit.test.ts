@@ -135,7 +135,7 @@ describe("Agent 的 $.ui.blit 往返", () => {
     activeAgent = agent;
 
     const pending = sink(agent)!(args);
-    await vi.advanceTimersByTimeAsync(MOD_LIMITS.promptReadTimeoutMs);
+    await vi.advanceTimersByTimeAsync(MOD_LIMITS.hostReplyTimeoutMs);
     await expect(pending).resolves.toEqual({ deny: "画布没有回执" });
 
     // 界面在超时之后才把回执送回来：已经答过了，不能再翻案。

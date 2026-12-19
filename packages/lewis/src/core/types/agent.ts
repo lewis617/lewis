@@ -15,7 +15,6 @@ import type {
 import type { MessageManagerCallbacks } from "../managers/messageManager.js";
 import type { BackgroundTaskManagerCallbacks } from "../managers/backgroundTaskManager.js";
 import type { McpManagerCallbacks } from "../managers/mcpManager.js";
-import type { SubagentManagerCallbacks } from "../managers/subagentManager.js";
 import type { PartialHookConfiguration } from "./configuration.js";
 import type { TelemetryConfig } from "./telemetry.js";
 import type { HostEntrypoint } from "../constants/telemetry.js";
@@ -50,20 +49,6 @@ export interface AgentOptions {
   contextWindow?: number;
   maxTokens?: number;
   /**
-   * Per-session override for the inline completion model (defaults to the fast
-   * model). The three hosts' settings pages do **not** go through this layer —
-   * they write user-level `~/.lewis/settings.json`, picked up by the next
-   * resolution (same pattern as `autoMemoryEnabled`).
-   */
-  completionModel?: string;
-  /** Per-session override for inline completion. See `completionModel`. */
-  completionEnabled?: boolean;
-  /**
-   * Per-session override for the next-edit suggestion. Defaults to off; like completion this is
-   * normally set through user-level `~/.lewis/settings.json`.
-   */
-  nextEditEnabled?: boolean;
-  /**
    * Preferred language for agent communication, injected verbatim into the
    * system prompt (`# Language\nAlways respond in <value>`). When unset, the
    * resolve chain falls back to `DEFAULT_LANGUAGE` (`zh-CN`).
@@ -72,14 +57,13 @@ export interface AgentOptions {
   /**
    * Per-session override for auto-memory extraction (程序化会话级覆盖).
    * Takes precedence over settings.json merged config and
-   * LEWIS_DISABLE_AUTO_MEMORY env; undefined defers to them. 三端设置页的开关
-   * **不**经这一层下发——它落用户级 `~/.lewis/settings.json`，由实时重载在下一轮
-   * 生效。
+   * LEWIS_DISABLE_AUTO_MEMORY env; undefined defers to them. 用户级
+   * `~/.lewis/settings.json` 的开关经由实时重载在下一轮生效。
    */
   autoMemoryEnabled?: boolean;
   /**
    * Per-session override for auto-memory extraction frequency (turns). 同
-   * `autoMemoryEnabled`：设置页的值不在这一层。
+   * `autoMemoryEnabled`：用户级设置的值不经这一层。
    */
   autoMemoryFrequency?: number;
 
@@ -201,21 +185,14 @@ export interface AgentOptions {
 export interface AgentCallbacks
   extends MessageManagerCallbacks,
     BackgroundTaskManagerCallbacks,
-    McpManagerCallbacks,
-    SubagentManagerCallbacks {
+    McpManagerCallbacks {
   onBackgroundTasksChange?: (tasks: BackgroundTask[]) => void;
   onTasksChange?: (tasks: import("./tasks.js").Task[]) => void;
   onPermissionModeChange?: (mode: PermissionMode) => void;
-  onSubagentLatestTotalTokensChange?: (
-    subagentId: string,
-    tokens: number,
-  ) => void;
-  onBackgroundCurrentTask?: () => void;
   onModelChange?: (model: string) => void;
   onConfiguredModelsChange?: (models: ConfiguredModel[]) => void;
   onLoadingChange?: (loading: boolean) => void;
   onCommandRunningChange?: (running: boolean) => void;
-  onWorkdirChange?: (newCwd: string) => void;
   /**
    * A plugin mod's panel produced a new snapshot. Full tree, not a delta; `revision` is
    * monotonic and consumers drop anything older than what they already show.
@@ -231,40 +208,6 @@ export interface AgentCallbacks
   /** A plugin mod asked for a transient notice (`$.ui.toast`). */
   onModToast?: (payload: import("./mods.js").ModToastPayload) => void;
   /**
-   * A plugin mod wants a draft placed in the surface's composer
-   * (`$.prompt.fill`).
-   *
-   * The one mod channel that asks the surface for an answer: reply with
-   * `Agent.resolveModPromptFill(requestId, filled)`. A host that never wires
-   * this simply leaves `$.prompt.fill` answering `{ isFilled: false }`.
-   */
-  onModPromptFill?: (payload: import("./mods.js").ModPromptFillRequest) => void;
-  /**
-   * A plugin mod wants to read the surface's composer (`$.prompt.read`).
-   *
-   * Reply with `Agent.resolveModPromptRead(requestId, text, cursor)`. A host
-   * that never wires this leaves `$.prompt.read` answering an empty draft.
-   */
-  onModPromptRead?: (payload: import("./mods.js").ModPromptReadRequest) => void;
-  /**
-   * A plugin mod wants to put an inline suggestion above the composer
-   * (`$.prompt.suggest`).
-   *
-   * Reply with `Agent.resolveModPromptSuggest(requestId, isShown)`. A host that
-   * never wires this (the terminal) leaves `$.prompt.suggest` answering
-   * `{ isShown: false }`.
-   */
-  onModPromptSuggest?: (
-    payload: import("./mods.js").ModPromptSuggestRequest,
-  ) => void;
-  /**
-   * A plugin mod asked to put text on the clipboard (`$.ui.copy`).
-   *
-   * Reply with `Agent.resolveModCopy(requestId, isCopied, reason?)` — a refusal
-   * is an answer, not an error.
-   */
-  onModCopy?: (payload: import("./mods.js").ModCopyRequest) => void;
-  /**
    * A plugin mod wants to repaint one `Raster` without re-running `ui.render`
    * (`$.ui.blit`).
    *
@@ -274,28 +217,8 @@ export interface AgentCallbacks
    * result)`; `{}` means the frame landed, `{ deny }` is a normal answer.
    */
   onModBlit?: (payload: import("./mods.js").ModRasterBlitRequest) => void;
-  /**
-   * A plugin mod wants one line under a tool call (`$.ui.notice`). `text: null` removes it. Hosts without tool blocks
-   * leave it unwired.
-   */
-  onModNotice?: (payload: import("./mods.js").ModNoticePayload) => void;
-  /**
-   * The session's workspace moved (EnterWorktree / ExitWorktree) — a different
-   * event from a Bash `cd`: the conversation now works in another working tree,
-   * so the surfaces showing "the project the user is looking at" follow.
-   */
-  onWorkspaceRootChange?: (workspaceRoot: string) => void;
   onQueuedMessagesChange?: (messages: QueuedMessage[]) => void;
   /** Streaming content from the compaction fork, as a delta of newly produced
-   * text (consumers append it). Reasoning deltas fall back to this channel when no reasoning
-   * callback is provided. */
+   * text (consumers append it, including reasoning deltas). */
   onCompactionContentUpdate?: (content: string) => void;
-  /** Streaming reasoning from the compaction fork, as a delta. */
-  onCompactionReasoningUpdate?: (content: string) => void;
-  /**
-   * Full content of the plan file right after a successful `Write`/`Edit` of
-   * that file. Hosts use it to refresh an
-   * already-open plan panel; it is not emitted for other files.
-   */
-  onPlanFileUpdated?: (content: string) => void;
 }

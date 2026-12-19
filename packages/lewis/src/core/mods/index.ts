@@ -77,7 +77,7 @@ export type ModChild =
 /**
  * 元素句柄。
  *
- * 不暴露真实的树结构（那是宿主与 webview 的内部契约）：作者只需要知道它可以
+ * 不暴露真实的树结构（那是宿主与渲染端的内部契约）：作者只需要知道它可以
  * 嵌在 children 里。
  */
 export interface ModElement {

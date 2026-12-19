@@ -16,9 +16,8 @@ export interface RewindCheckpoint {
   /** 第一条文本块的原文：不截断、不压空白，显示成什么样由宿主决定。 */
   content: string;
   /**
-   * 这条消息在完整线程里的绝对位置（从 0 起，与
-   * `getFullMessageThread()` 数组的下标同义），可直接传给
-   * `truncateHistory(index)`。
+   * 这条消息在完整线程里的绝对位置（从 0 起，与完整线程消息数组的下标同义），
+   * 可直接传给 `truncateHistory(index)`。
    */
   index: number;
 }

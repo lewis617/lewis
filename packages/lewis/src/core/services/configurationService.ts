@@ -233,33 +233,6 @@ export function validateConfigurationObject(
     );
   }
 
-  // Validate completionModel if present
-  if (
-    config.completionModel !== undefined &&
-    typeof config.completionModel !== "string"
-  ) {
-    result.isValid = false;
-    result.errors.push("completionModel configuration must be a string");
-  }
-
-  // Validate completionEnabled if present
-  if (
-    config.completionEnabled !== undefined &&
-    typeof config.completionEnabled !== "boolean"
-  ) {
-    result.isValid = false;
-    result.errors.push("completionEnabled configuration must be a boolean");
-  }
-
-  // Validate nextEditEnabled if present
-  if (
-    config.nextEditEnabled !== undefined &&
-    typeof config.nextEditEnabled !== "boolean"
-  ) {
-    result.isValid = false;
-    result.errors.push("nextEditEnabled configuration must be a boolean");
-  }
-
   // Validate cleanupPeriodDays if present
   if (
     config.cleanupPeriodDays !== undefined &&
@@ -769,60 +742,6 @@ export class ConfigurationService {
       permissionMode: permissionMode ?? this.options.permissionMode,
     };
 
-    // Resolve the inline completion model: override > options > settings.json >
-    // env, falling back to the fast model. Deliberately never inherits the agent
-    // model: completion fires on every typing pause, so a slow agent model would
-    // make it unusable.
-    const resolvedCompletionModel =
-      this.options.completionModel ||
-      this.liveConfiguration?.completionModel ||
-      (this.liveEnvSnapshot.LEWIS_COMPLETION_MODEL ??
-        process.env.LEWIS_COMPLETION_MODEL) ||
-      resolvedFastModel;
-
-    if (resolvedCompletionModel) {
-      baseConfig.completionModel = resolvedCompletionModel;
-    }
-
-    // Completion params come from models[completionModel]: `options` merged with
-    // `disableThinkingOptions`, because extended thinking is disqualified for a
-    // latency-critical call.
-    const completionModelSource =
-      (resolvedCompletionModel &&
-        this.liveConfiguration?.models?.[resolvedCompletionModel]) ||
-      undefined;
-    const completionModelOptions = completionModelSource
-      ? {
-          ...completionModelSource.options,
-          ...completionModelSource.disableThinkingOptions,
-        }
-      : undefined;
-    if (
-      completionModelOptions &&
-      Object.keys(completionModelOptions).length > 0
-    ) {
-      baseConfig.completionModelOptions = completionModelOptions;
-    }
-
-    // Capabilities follow their own model, not the agent's: completion runs on
-    // `completionModel`, so it must read that entry's declaration.
-    if (completionModelSource?.capabilities) {
-      baseConfig.completionModelCapabilities =
-        completionModelSource.capabilities;
-    }
-
-    baseConfig.completionEnabled =
-      this.options.completionEnabled ??
-      this.liveConfiguration?.completionEnabled ??
-      true;
-
-    // Next edit ships off: it rewrites code the user already wrote, so it is
-    // opt-in.
-    baseConfig.nextEditEnabled =
-      this.options.nextEditEnabled ??
-      this.liveConfiguration?.nextEditEnabled ??
-      false;
-
     // Resolve fast model generation params from models[fastModel].options.
     // Set on baseConfig before the modelSpecificConfig spread so it isn't overwritten.
     const fastModelSource =
@@ -914,7 +833,7 @@ export class ConfigurationService {
    * Resolves preferred language with fallbacks
    * Resolution priority: override > options > settings.json > default (`zh-CN`)
    *
-   * 末尾的默认值保证「未设置」时也有明确生效值，且与设置页下拉的默认项一致。调用方不得再假定
+   * 末尾的默认值保证「未设置」时也有明确生效值。调用方不得再假定
    * 「undefined = 不注入语言指令」。
    *
    * @param constructorLanguage - Language override (optional)
@@ -1011,8 +930,7 @@ export class ConfigurationService {
    */
   resolveAutoMemoryFrequency(): number {
     // 1. Per-session options override (Agent.create → setOptions 的程序化会话级
-    //    覆盖；三端设置页的值不走这里——它们落用户级 settings.json，由实时重载
-    //    在下一轮生效)。
+    //    覆盖；用户级 settings.json 的值不走这里，由实时重载在下一轮生效)。
     //    Only positive values are honored so a malformed 0/negative never
     //    degenerates into per-turn extraction.
     if (
@@ -1155,8 +1073,7 @@ export class ConfigurationService {
     // 避免顺序随 ICU / locale 漂移；sort 是稳定排序，lowercase 相同时保持插入序。
     // 比较规则只有 `compareModelNames` 一处（catalog 兜底也读它）——两边各写一份
     // 会让「清单第一项」有两个答案。
-    // webview 底栏选择器、CLI 的 `/model` 与各宿主设置页读的都是这份清单，一处
-    // 排序即全部一致。
+    // CLI 的 `/model` 与各宿主界面读的都是这份清单，一处排序即全部一致。
     const sorted = Array.from(models).sort((a, b) =>
       this.compareModelNames(a, b),
     );
@@ -1701,15 +1618,6 @@ export function loadLewisConfigFromFile(
       language: config.language || undefined,
       model: config.model || undefined,
       fastModel: config.fastModel || undefined,
-      completionModel: config.completionModel || undefined,
-      completionEnabled:
-        config.completionEnabled !== undefined
-          ? config.completionEnabled
-          : undefined,
-      nextEditEnabled:
-        config.nextEditEnabled !== undefined
-          ? config.nextEditEnabled
-          : undefined,
       autoMemoryEnabled:
         config.autoMemoryEnabled !== undefined
           ? config.autoMemoryEnabled
@@ -1919,17 +1827,6 @@ export function loadMergedLewisConfig(
       mergedConfig.fastModel = config.fastModel;
     }
 
-    // Merge the inline completion model / switch (last one wins)
-    if (config.completionModel !== undefined) {
-      mergedConfig.completionModel = config.completionModel;
-    }
-    if (config.completionEnabled !== undefined) {
-      mergedConfig.completionEnabled = config.completionEnabled;
-    }
-    if (config.nextEditEnabled !== undefined) {
-      mergedConfig.nextEditEnabled = config.nextEditEnabled;
-    }
-
     // Merge autoMemoryEnabled (last one wins)
     if (config.autoMemoryEnabled !== undefined) {
       mergedConfig.autoMemoryEnabled = config.autoMemoryEnabled;
@@ -2081,9 +1978,6 @@ export function loadMergedLewisConfig(
     language: mergedConfig.language,
     model: mergedConfig.model,
     fastModel: mergedConfig.fastModel,
-    completionModel: mergedConfig.completionModel,
-    completionEnabled: mergedConfig.completionEnabled,
-    nextEditEnabled: mergedConfig.nextEditEnabled,
     autoMemoryEnabled: mergedConfig.autoMemoryEnabled,
     autoMemoryFrequency: mergedConfig.autoMemoryFrequency,
     cleanupPeriodDays: mergedConfig.cleanupPeriodDays,

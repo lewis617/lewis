@@ -1,9 +1,9 @@
 /**
  * Workflow run size thresholds, shared with the UI entries.
  *
- * Dependency-free on purpose: the webview (a browser bundle) imports this module
- * through `@lewis617/lewis/constants`, so nothing here may reach for the agent
- * runtime (see the entry's own note in `constants/index.ts`).
+ * Dependency-free on purpose: entries import this module through
+ * `@lewis617/lewis/constants`, so nothing here may reach for the agent runtime
+ * (see the entry's own note in `constants/index.ts`).
  *
  * Above either threshold a run is marked oversized in the workflow UI — the
  * `/workflows` list row and detail. Values are

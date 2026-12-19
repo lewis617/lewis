@@ -18,7 +18,6 @@ import type {
   ModHookNext,
   ModHookOrigin,
   ModModelCompleteResult,
-  ModPromptBox,
   ModRunOptions,
   ModRunResult,
   ModSessionRepo,
@@ -30,7 +29,6 @@ import type {
   ModProcessChunk,
   ModProcessExit,
   ModPropValue,
-  ModPromptFillMode,
   ModRenderSurface,
   ModSessionUsage,
   ModSettingsSource,
@@ -38,14 +36,12 @@ import type {
   ModToolRegisterSpec,
   ModTraceEntry,
   ModTraceOutcome,
-  ModUiCopyResult,
   ModUiPane,
   ModUiOpenResult,
 } from "../types/mods.js";
 import {
   MOD_ELEMENT_TYPES,
   MOD_LIMITS,
-  MOD_RENDER_SURFACES,
   MOD_SETTINGS_SOURCES,
   MOD_SURFACE_ELEMENTS,
 } from "../types/mods.js";
@@ -328,14 +324,6 @@ function toastMs(options: unknown): number {
   }
   if (raw <= 0) return MOD_LIMITS.toastDefaultMs;
   return Math.min(raw, MOD_LIMITS.toastMaxMs);
-}
-
-/** `$.ui.copy({ surface })` 的端名是否合法。 */
-function isRenderSurface(value: unknown): value is ModRenderSurface {
-  return (
-    typeof value === "string" &&
-    (MOD_RENDER_SURFACES as readonly string[]).includes(value)
-  );
 }
 
 /** `child` 与 `parent` 是同一个路径，或者 `child` 落在 `parent` 之内。 */
@@ -839,23 +827,6 @@ export interface ModDollar {
      */
     ask(question: string, options?: ModAskOptions): Promise<string>;
     /**
-     * 贴在某个工具调用下面的一行。
-     *
-     * `text` 传 `undefined` 是撤掉那一行。tool_use_id 对不上当场报错：静默丢弃
-     * 会让作者以为自己画上了。
-     */
-    notice(toolUseId: string, text: string | undefined): void;
-    /**
-     * 把文本写进剪贴板。
-     *
-     * 拿不到剪贴板（终端 CLI、用户拒绝）也走返回值、不 reject —— 失败是正常
-     * 结果，插件据此换一种交付方式（与 `prompt.fill` 同一条纪律）。
-     */
-    copy(args: {
-      text: string;
-      surface?: ModRenderSurface;
-    }): Promise<ModUiCopyResult>;
-    /**
      * 换掉一块已经画出来的 `Raster` 的像素。
      *
      * 与 `invalidate` 的分工：`invalidate` 让宿主重跑 `ui.render` 重新画一棵
@@ -964,32 +935,6 @@ export interface ModDollar {
    */
   prompt: {
     submit(options: { text: string; asUser?: boolean }): Promise<void>;
-    /**
-     * 把草稿填进用户正看着的输入框、**不发送**。
-     *
-     * `isFilled: false` 是正常结果：终端 CLI、没有 surface 接手、对话框占着
-     * 键、5 秒没有回执，都是这一种。mod 拿它决定要不要降级成 `submit`。
-     */
-    fill(options: {
-      text: string;
-      mode?: ModPromptFillMode;
-    }): Promise<{ isFilled: boolean }>;
-    /**
-     * 读用户**此刻**打在输入框里的草稿。
-     *
-     * `fill` 的反向操作：没有界面接手时给 `{ text: "", cursor: 0 }`，不 reject
-     * —— 「现在没人画输入框」和「用户还没打字」对插件是同一个答案。
-     */
-    read(): Promise<ModPromptBox>;
-    /**
-     * 把这个建议摆成输入框里的暗色建议、Tab 采纳。
-     *
-     * 与 `fill` 的区别是它只是「提议」：用户不按 Tab 就不进输入框。走同一条
-     * `prompt.suggest` 事件链，`e.origin` 是 `{ kind: "plugin", name }`，别的
-     * mod 据此分辨是谁提的。摆不上（输入框里已有字、一轮在跑、终端没有输入框）
-     * 时答 `{ isShown: false }`，不 reject。
-     */
-    suggest(options: { text: string }): Promise<{ isShown: boolean }>;
   };
   /**
    * 只读的会话快照。
@@ -1277,16 +1222,6 @@ export interface ModRuntimeHost {
   workdir(): string;
   /** 把一条 prompt 投进当前会话。 */
   submitPrompt(text: string): Promise<void>;
-  /**
-   * 把草稿填进 surface 的输入框。
-   *
-   * 返回「填了没有」。宿主链路（通知 → webview → 回执）与超时都由实现方
-   * 负责：这里只看结果，不关心是哪一端放弃的。
-   */
-  fillPrompt(request: {
-    text: string;
-    mode: ModPromptFillMode;
-  }): Promise<boolean>;
   /** `$.session.usage()` 的数据源；会话还没起过轮次时给零值快照。 */
   sessionUsage(): ModSessionUsage;
   /** `$.session.id()`：会话 id（现取，`/clear` 之后是新值）。 */
@@ -1379,45 +1314,12 @@ export interface ModRuntimeHost {
     signal?: AbortSignal;
   }): Promise<ModModelCompleteResult>;
   /**
-   * `$.prompt.suggest`：把这个建议摆成输入框里的暗色建议。
-   *
-   * 与 `$.prompt.fill` 同一条通道的第三种用法：没人画、没人答都按
-   * `{ isShown: false }` 作答，**不 reject**（终端就是这一档）。
-   */
-  suggestPrompt(request: {
-    text: string;
-    plugin: string;
-  }): Promise<{ isShown: boolean }>;
-  /**
    * `$.session.messages()`：转录里已经存下的消息（最新在最后）。
    *
    * 宿主按 `MOD_LIMITS.sessionMessages` 截好再交下来 —— 限流放在这里而不是
    * runtime，是因为只有宿主知道哪些行不该递给插件（例如内部 meta 行）。
    */
   listSessionMessages(): ModSessionMessage[];
-  /**
-   * `$.prompt.read()`：surface 输入框里的草稿。
-   *
-   * 与 {@link fillPrompt} 同一条通道的另一头：没人答、没人画都按
-   * `{ text: "", cursor: 0 }` 作答，**不 reject**。
-   */
-  readPromptDraft(): Promise<ModPromptBox>;
-  /**
-   * `$.ui.notice`：在某个工具调用下面贴一行，`null` 撤掉。
-   *
-   * 只推不拉：宿主收不到（CLI 不画工具块）就丢弃，mod 那边照常成功。
-   */
-  showNotice(toolUseId: string, text: string | null): void;
-  /**
-   * `$.ui.copy()`：把文本写进某一端的剪贴板。
-   *
-   * 返回值是结果而不是抛错：`no-surface` / `no-clipboard` / `refused` 三种
-   * 失败态都由实现方判。
-   */
-  copyText(request: {
-    text: string;
-    surface?: ModRenderSurface;
-  }): Promise<ModUiCopyResult>;
   /**
    * `$.ui.blit`：换掉一块 `Raster` 的像素。
    *
@@ -1519,8 +1421,6 @@ const HOOK_NAMES = new Set([
   "tool.register",
   "agent.offer",
   "agent.spawn",
-  "prompt.edit",
-  "prompt.suggest",
   // 控件的交互事件：都在控件自己的回调**之前**跑，
   // 返回值能改写这次交互派给哪个控件、带什么值。
   "ui.press",
@@ -2235,39 +2135,6 @@ export class ModRuntime {
           // 等人的时间不算钩子预算：与 `$.process.run` 同一条口径。
           return this.withBudget(() => host.askUser(text, rest));
         },
-        // 贴在某个工具调用下面的一行：只推不拉，
-        // 对不上 id 当场报错 —— 默默丢弃会让作者以为画上了。
-        notice: (toolUseId, text) => {
-          if (typeof toolUseId !== "string" || toolUseId.length === 0) {
-            throw new Error("$.ui.notice 需要一个 tool_use_id");
-          }
-          if (text !== undefined && typeof text !== "string") {
-            throw new Error("$.ui.notice 的 text 必须是字符串或者不写");
-          }
-          host.showNotice(toolUseId, text === undefined ? null : text);
-        },
-        // 剪贴板：哪一端接得住由宿主判，失败也走返回值不走抛错。
-        copy: (args) => {
-          const request = args as
-            | { text?: unknown; surface?: unknown }
-            | undefined;
-          const text = request?.text;
-          if (typeof text !== "string") {
-            throw new Error("$.ui.copy 需要一个 { text }");
-          }
-          if (text.length > MOD_LIMITS.copyTextChars) {
-            throw new Error(
-              `$.ui.copy 的 text 超过 ${MOD_LIMITS.copyTextChars} 个字符`,
-            );
-          }
-          const surface = request?.surface;
-          if (surface !== undefined && !isRenderSurface(surface)) {
-            throw new Error(
-              `$.ui.copy 的 surface 只允许 ${MOD_RENDER_SURFACES.join(" / ")}`,
-            );
-          }
-          return this.withBudget(() => host.copyText({ text, surface }));
-        },
         // 只换像素、不重画树：动画一帧一帧地来，
         // 每帧走一次 `invalidate` 就得把整棵树的构建 + 校验都算进去，5 秒预算
         // 撑不住几个 140ms 的帧。校验放这里与其它 `$` 方法同一条纪律 —— 形状
@@ -2309,8 +2176,8 @@ export class ModRuntime {
             // —— 它才知道真正要画的是多大。
             assertRasterCells(cells, columns, rows);
           }
-          // 等的是一个回执（这一帧换上了没有），不是等人按键；与 `$.ui.copy`
-          // 同一条口径：失败是返回值，不是异常。
+          // 等的是一个回执（这一帧换上了没有），不是等人按键；失败是返回值，
+          // 不是异常。
           return this.withBudget(() =>
             host.blit({ requestId, key, columns, rows, cells }),
           );
@@ -2385,44 +2252,6 @@ export class ModRuntime {
             throw new Error("$.prompt.submit 一期只支持 asUser: true");
           }
           await host.submitPrompt(text);
-        },
-        fill: async (options) => {
-          const text = options?.text;
-          // 空串是合法输入：`replace` 空串就是把草稿清掉（与 Claude Code 一致）。
-          if (typeof text !== "string") {
-            throw new Error("$.prompt.fill 的 text 必须是字符串");
-          }
-          const mode = options.mode;
-          if (
-            mode !== undefined &&
-            mode !== "replace" &&
-            mode !== "append" &&
-            mode !== "insert"
-          ) {
-            // 不静默当成 replace：拼错的 mode 会安静地替掉用户已打的字。
-            throw new Error(
-              '$.prompt.fill 的 mode 只允许 "replace"、"append"、"insert"',
-            );
-          }
-          const isFilled = await host.fillPrompt({
-            text,
-            mode: mode ?? "replace",
-          });
-          return { isFilled };
-        },
-        // 与 fill 同一条通道的另一头；没人画 / 没人答都按空输入框作答。
-        read: () => this.withBudget(() => host.readPromptDraft()),
-        // 把一个建议摆成输入框里的暗色建议。
-        // 与 `fill` 的区别是它只是「提议」：用户按 Tab 才采纳。事件链上
-        // `e.origin` 是 `{ kind: "plugin", name }`，别的 mod 据此分辨是谁提的。
-        suggest: (options) => {
-          const text = options?.text;
-          if (typeof text !== "string" || text.trim().length === 0) {
-            throw new Error("$.prompt.suggest 需要非空的 text");
-          }
-          return this.withBudget(() =>
-            host.suggestPrompt({ text, plugin: host.pluginName }),
-          );
         },
       },
       // 只读快照；克隆一份交出去，mod 改自己的副本伤不到会话。

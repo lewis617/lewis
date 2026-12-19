@@ -98,7 +98,7 @@ export const AVAILABLE_COMMANDS: SlashCommand[] = [
     id: "plan",
     name: "plan",
     description: "Enable plan mode or view the current session plan",
-    // CC 写 `[open|<description>]`，但 `/plan open` 三端都不支持，提示里不列这个填不出来的词。
+    // CC 写 `[open|<description>]`，但 `/plan open` 未被支持，提示里不列这个填不出来的词。
     argumentHint: "[description]",
     handler: () => {}, // Handler here won't be used, actual processing is in the hook
   },

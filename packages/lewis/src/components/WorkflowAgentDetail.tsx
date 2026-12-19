@@ -1,10 +1,9 @@
 /**
  * WorkflowAgentDetail — one workflow agent's own card, rendered for the terminal.
  *
- * Same information model as the webview's agent card: title, `Prompt`,
- * `Activity`, `Outcome`. The carrier is what differs — Ink text lines, and the
- * activity tail is capped at 10 lines because a TUI panel does not scroll
- * (matching this panel's OUTPUT block convention).
+ * Information model: title, `Prompt`, `Activity`, `Outcome`. The carrier is Ink
+ * text lines, and the activity tail is capped at 10 lines because a TUI panel
+ * does not scroll (matching this panel's OUTPUT block convention).
  *
  * Activity is the tail of `agents/<index>.log`, read in-process (CLI embeds the
  * Agent) on the same 1.5 s cadence the run itself is rendered at, and only
@@ -22,9 +21,7 @@ import { agentStatusColor } from "./WorkflowRunDetail.js";
 export const MAX_AGENT_ACTIVITY_LINES = 10;
 
 /**
- * Poll cadence while the agent runs. The same value the webview uses (and the
- * background-task output poll) — one constant per side, because the CLI reads
- * in-process and must not import the webview's module.
+ * Poll cadence while the agent runs, matching the background-task output poll.
  */
 export const AGENT_ACTIVITY_POLL_MS = 1500;
 
