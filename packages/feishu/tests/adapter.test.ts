@@ -267,6 +267,31 @@ describe("FeishuAdapter", () => {
     expect(fs.existsSync(path.join(os.tmpdir(), "lewis-feishu", id, "om_large"))).toBe(false);
   });
 
+  it("flattens post rich-text messages into plain text", async () => {
+    const id = chatId("post");
+    const { adapter, received, sent } = setup(id);
+
+    await adapter.handleMessageEvent({
+      message: {
+        message_id: "om_post",
+        chat_id: id,
+        message_type: "post",
+        content: JSON.stringify({
+          title: "标题",
+          content: [
+            [{ tag: "text", text: "第一段" }],
+            [{ tag: "text", text: "第二" }, { tag: "text", text: "段" }],
+            [{ tag: "img", image_key: "img_1" }],
+          ],
+        }),
+      },
+    });
+
+    expect(sent).toEqual([]);
+    expect(received).toHaveLength(1);
+    expect(received[0].message.text).toBe("标题\n第一段\n第二段\n[图片]");
+  });
+
   it("keeps unsupported message types out of sessions and replies in idle chats", async () => {
     const id = chatId("unsupported");
     const { adapter, received, sent } = setup(id);

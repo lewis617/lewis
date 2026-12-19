@@ -117,6 +117,41 @@ function parseContent(raw: string | undefined): Record<string, unknown> {
   return {};
 }
 
+/**
+ * Flatten a Feishu `post` (rich text) message body into plain text.
+ *
+ * The event payload is flat (`{ title, content: [[element, ...], ...] }`),
+ * while the API also accepts locale-wrapped forms (`{ zh_cn: { ... } }`);
+ * both are handled. Unknown element tags are skipped rather than failing.
+ */
+function extractPostText(parsed: Record<string, unknown>): string {
+  const raw = "content" in parsed && "title" in parsed
+    ? parsed
+    : (parsed.zh_cn ?? parsed.en_us ?? parsed.ja_jp ?? parsed);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "";
+  const body = raw as Record<string, unknown>;
+  const lines: string[] = [];
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  if (title) lines.push(title);
+  const paragraphs = Array.isArray(body.content) ? body.content : [];
+  for (const paragraph of paragraphs) {
+    if (!Array.isArray(paragraph)) continue;
+    const parts: string[] = [];
+    for (const element of paragraph) {
+      if (!element || typeof element !== "object") continue;
+      const el = element as Record<string, unknown>;
+      if (typeof el.text === "string") {
+        parts.push(el.text);
+      } else if (el.tag === "img" || el.tag === "media") {
+        parts.push(el.tag === "img" ? "[图片]" : "[视频]");
+      }
+    }
+    const line = parts.join("").trim();
+    if (line) lines.push(line);
+  }
+  return lines.join("\n").trim();
+}
+
 function safeSegment(value: string | undefined): string {
   const cleaned = (value ?? "")
     .replace(/[^A-Za-z0-9._-]/g, "_")
@@ -355,6 +390,13 @@ export class FeishuAdapter {
       this.options.onMessage(chatId, { text });
       return;
     }
+    if (messageType === "post") {
+      const parsed = parseContent(message?.content);
+      const text = extractPostText(parsed);
+      if (!text) return;
+      this.options.onMessage(chatId, { text });
+      return;
+    }
     if (messageType === "image" || messageType === "file") {
       await this.handleResourceMessage(chatId, message, messageType);
       return;
@@ -363,7 +405,7 @@ export class FeishuAdapter {
     if (!this.options.isChatBusy(chatId)) {
       void this.sendText(
         chatId,
-        "暂不支持该消息类型（目前支持文本、图片和文件）",
+        "暂不支持该消息类型（目前支持文本、富文本、图片和文件）",
       ).catch((error: unknown) => {
         this.log("unsupported reply failed", error instanceof Error ? error.message : String(error));
       });
