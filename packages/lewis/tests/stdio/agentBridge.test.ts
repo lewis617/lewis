@@ -678,6 +678,29 @@ test("onSessionIdChange moves the registry key and emits under the old id", asyn
   ).rejects.toThrow("Session not found");
 });
 
+test("compaction state changes are pushed as notifications", async () => {
+  const { bridge, notifications } = createBridge();
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+
+  const callbacks = lastCallbacks();
+  callbacks.onCompactionStateChange!(true);
+  callbacks.onCompactionStateChange!(false);
+
+  expect(notifications).toEqual([
+    {
+      method: "compactionStateChange",
+      params: { isCompacting: true },
+      sessionId: "test-session-id",
+    },
+    {
+      method: "compactionStateChange",
+      params: { isCompacting: false },
+      sessionId: "test-session-id",
+    },
+  ]);
+});
+
 test("user and assistant messages are pushed as notifications", async () => {
   const { bridge, notifications } = createBridge();
   const messages: Message[] = [

@@ -86,6 +86,8 @@ export type ServerNotificationMethod =
   | "noticeAdded"
   /** Turn/streaming state: `{ loading, latestTotalTokens? }`. */
   | "loadingChange"
+  /** Conversation compaction started or ended: `{ isCompacting }`. */
+  | "compactionStateChange"
   /** Background tasks changed: `{ tasks }` (summaries, not the live objects). */
   | "backgroundTasksChange"
   /** The bound session's id moved: `{ sessionId }`. */
