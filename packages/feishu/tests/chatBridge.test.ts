@@ -1,0 +1,546 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ChatBridge, type ChatBridgeOptions } from "../src/bridge/chatBridge.js";
+import { SessionStore } from "../src/bridge/sessions.js";
+import { FakeDaemon, delay, waitForSends } from "./fakeDaemon.js";
+
+const tempDirs: string[] = [];
+const bridges: ChatBridge[] = [];
+
+interface SetupOverrides {
+  turnTimeoutMs?: number;
+}
+
+function setup(overrides: SetupOverrides = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lewis-feishu-bridge-"));
+  tempDirs.push(dir);
+  const sessionsPath = path.join(dir, "feishu-sessions.json");
+  const sessions = new SessionStore(sessionsPath);
+  const daemon = new FakeDaemon();
+  const sent = new Map<string, string[]>();
+  const messagesOf = (chatId = "chat-1"): string[] => {
+    let list = sent.get(chatId);
+    if (!list) {
+      list = [];
+      sent.set(chatId, list);
+    }
+    return list;
+  };
+  const send = async (chatId: string, text: string): Promise<void> => {
+    messagesOf(chatId).push(text);
+  };
+  const options: ChatBridgeOptions = {
+    daemon,
+    sessions,
+    send,
+    workdir: "/tmp/work",
+    turnTimeoutMs: overrides.turnTimeoutMs ?? 0,
+  };
+  const bridge = new ChatBridge(options);
+  bridges.push(bridge);
+  return {
+    dir,
+    sessionsPath,
+    sessions,
+    daemon,
+    sent,
+    bridge,
+    messagesOf,
+  };
+}
+
+function noGetMessages(daemon: FakeDaemon): void {
+  expect(daemon.requests.filter((r) => r.method === "getMessages")).toHaveLength(
+    0,
+  );
+}
+
+afterEach(() => {
+  for (const bridge of bridges.splice(0)) bridge.stop();
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("ChatBridge", () => {
+  it("creates a session and streams text/tool output from notifications without polling", async () => {
+    const { bridge, daemon, sessions, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    expect(daemon.sessions.has("sess-1")).toBe(true);
+    expect(sessions.get("chat-1")?.sessionId).toBe("sess-1");
+
+    const initRequest = daemon.requests.find((r) => r.method === "initialize");
+    expect(initRequest?.params).toEqual({
+      workdir: "/tmp/work",
+      permissionMode: "bypassPermissions",
+      entrypoint: "cli",
+    });
+    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
+    expect(sendRequest?.params).toEqual({ text: "hello" });
+    expect(sendRequest?.sessionId).toBe("sess-1");
+
+    // Text accumulates in the buffer; nothing is posted until a tool flushes it.
+    daemon.streamText("sess-1", "Let me check.");
+    await delay(20);
+    expect(messagesOf()).toEqual([]);
+
+    // A streaming tool without authoritative parameters does not flush yet.
+    daemon.updateTool("sess-1", {
+      id: "tool-1",
+      name: "Bash",
+      parameters: "",
+      stage: "start",
+    });
+    daemon.updateTool("sess-1", {
+      id: "tool-1",
+      name: "Bash",
+      parametersChunk: '{"desc',
+      stage: "streaming",
+    });
+    await delay(20);
+    expect(messagesOf()).toEqual([]);
+
+    // Authoritative parameters -> flush buffered text + tool line immediately.
+    daemon.updateTool("sess-1", {
+      id: "tool-1",
+      name: "Bash",
+      parameters: JSON.stringify({ command: "ls", description: "  list   files " }),
+      stage: "running",
+    });
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()[0]).toBe("Let me check.\n\n**Bash** list files");
+
+    daemon.streamText("sess-1", "Done.");
+    daemon.endAssistantText("sess-1");
+    await delay(20);
+    expect(messagesOf()).toHaveLength(1);
+
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual(["Let me check.\n\n**Bash** list files", "Done."]);
+    expect(messagesOf().filter((m) => m.includes("**Bash**"))).toHaveLength(1);
+    noGetMessages(daemon);
+  });
+
+  it("restores the session id from the legacy mapping file", async () => {
+    const { bridge, daemon, sessions, sessionsPath } = setup();
+    fs.writeFileSync(
+      sessionsPath,
+      JSON.stringify({
+        "chat-1": {
+          sessionId: "74cdc12e-84fe-48c3-86bc-94ec1460bde3",
+          updatedAt: "2026-12-19T12:40:19.592Z",
+        },
+      }),
+    );
+    daemon.sessions.set("74cdc12e-84fe-48c3-86bc-94ec1460bde3", {
+      messages: [],
+      loading: false,
+    });
+
+    bridge.handleIncomingText("chat-1", "continue");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    expect(daemon.sends[0].sessionId).toBe("74cdc12e-84fe-48c3-86bc-94ec1460bde3");
+    const initRequest = daemon.requests.find((r) => r.method === "initialize");
+    expect(initRequest?.params).toMatchObject({
+      restoreSessionId: "74cdc12e-84fe-48c3-86bc-94ec1460bde3",
+    });
+    expect(daemon.requests.some((r) => r.method === "restoreSession")).toBe(true);
+    expect(daemon.sessions.size).toBe(1);
+    expect(sessions.get("chat-1")?.sessionId).toBe(
+      "74cdc12e-84fe-48c3-86bc-94ec1460bde3",
+    );
+  });
+
+  it("falls back to a fresh session when the stored session cannot be restored", async () => {
+    const { bridge, daemon, sessions, sessionsPath } = setup();
+    fs.writeFileSync(
+      sessionsPath,
+      JSON.stringify({
+        "chat-1": { sessionId: "gone-session", updatedAt: "2026-12-19T12:40:19.592Z" },
+      }),
+    );
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const initRequests = daemon.requests.filter((r) => r.method === "initialize");
+    expect(initRequests).toHaveLength(2);
+    expect(initRequests[0]?.params).toMatchObject({ restoreSessionId: "gone-session" });
+    expect(initRequests[1]?.params).not.toHaveProperty("restoreSessionId");
+    expect(daemon.sends[0].sessionId).toBe("sess-1");
+    expect(sessions.get("chat-1")?.sessionId).toBe("sess-1");
+  });
+
+  it("uses force:true when the restored session is still loading", async () => {
+    const { bridge, daemon, sessionsPath } = setup();
+    fs.writeFileSync(
+      sessionsPath,
+      JSON.stringify({
+        "chat-1": { sessionId: "busy-session", updatedAt: "2026-12-19T12:40:19.592Z" },
+      }),
+    );
+    daemon.sessions.set("busy-session", { messages: [], loading: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
+    expect(sendRequest?.params).toEqual({ text: "hello", force: true });
+    expect(sendRequest?.sessionId).toBe("busy-session");
+  });
+
+  it("latest-wins: interrupts the active turn and drops its leftover output", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "first");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    const oldAssistantId = daemon.sends[0].assistantMessageId;
+    daemon.streamText("sess-1", "partial answer");
+    await delay(20);
+
+    bridge.handleIncomingText("chat-1", "second");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const sendRequests = daemon.requests.filter((r) => r.method === "sendMessage");
+    expect(sendRequests).toHaveLength(2);
+    expect(sendRequests[0]?.params).toEqual({ text: "first" });
+    expect(sendRequests[1]?.params).toEqual({ text: "second", force: true });
+
+    // Late notifications for the aborted turn's assistant message must not leak
+    // into the replacement turn.
+    daemon.emit(
+      "assistantContentUpdated",
+      { messageId: oldAssistantId, chunk: " keeps streaming", stage: "streaming" },
+      "sess-1",
+    );
+    daemon.emit(
+      "toolBlockUpdated",
+      {
+        id: "stale-tool",
+        messageId: oldAssistantId,
+        name: "Bash",
+        parameters: JSON.stringify({ description: "stale" }),
+        stage: "end",
+      },
+      "sess-1",
+    );
+    daemon.streamText("sess-1", "answer two");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+    await delay(30);
+
+    expect(messagesOf()).toEqual(["answer two"]);
+    expect(messagesOf().join("")).not.toContain("partial");
+    expect(messagesOf().join("")).not.toContain("stale");
+  });
+
+  it("discards a half-streamed message and renders only the fallback answer", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "run");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    const oldAssistantId = daemon.sends[0].assistantMessageId;
+
+    daemon.streamText("sess-1", "half-streamed ");
+    daemon.updateTool("sess-1", {
+      id: "discarded-tool",
+      name: "Bash",
+      parameters: "",
+      stage: "start",
+    });
+    await delay(20);
+    expect(messagesOf()).toEqual([]);
+
+    daemon.discardAssistantMessage("sess-1", oldAssistantId);
+    // A late delta for the discarded message is ignored.
+    daemon.emit(
+      "assistantContentUpdated",
+      { messageId: oldAssistantId, chunk: "stale", stage: "streaming" },
+      "sess-1",
+    );
+    daemon.announceAssistantMessage("sess-1", []);
+    daemon.streamText("sess-1", "final answer");
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["final answer"]);
+    noGetMessages(daemon);
+  });
+
+  it("turns error notices into ❌ and ignores abort artifacts", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "run");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.pushNotice("sess-1", { level: "warning", content: "just a warning" });
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Operation cancelled by user",
+    });
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Request was aborted",
+    });
+    daemon.pushNotice("sess-1", { level: "error", content: "  Something   broke " });
+    await delay(20);
+    expect(messagesOf()).toEqual([]);
+
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["❌ Something broke"]);
+  });
+
+  it("reports an error when a turn produces no result", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "silent");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["❌ lewis 没有返回结果"]);
+  });
+
+  it("auto-denies pending permission requests and warns the chat once", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "use a tool");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.pendingPermissions.push({
+      requestId: "perm-1",
+      sessionId: "sess-1",
+      context: { toolName: "Bash" },
+    });
+    daemon.updateTool("sess-1", {
+      id: "tool-perm",
+      name: "Bash",
+      parameters: JSON.stringify({ description: "use a tool" }),
+      stage: "running",
+    });
+
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual([
+      "**Bash** use a tool",
+      "⚠️ 已自动拒绝权限请求：Bash（飞书桥不提供人工审批）",
+    ]);
+    const responses = daemon.sentNotifications.filter(
+      (n) => n.method === "permissionResponse",
+    );
+    expect(responses).toHaveLength(1);
+    expect(responses[0]?.sessionId).toBe("sess-1");
+    expect(responses[0]?.params).toMatchObject({
+      requestId: "perm-1",
+      decision: { behavior: "deny" },
+    });
+    const decision = (
+      responses[0]?.params as { decision: { message: string } } | undefined
+    )?.decision;
+    expect(decision?.message).toContain("Bash");
+
+    await delay(30);
+    expect(
+      daemon.sentNotifications.filter((n) => n.method === "permissionResponse"),
+    ).toHaveLength(1);
+    expect(messagesOf()).toHaveLength(2);
+
+    daemon.completeTurn("sess-1");
+    await delay(40);
+    expect(messagesOf()).toHaveLength(2);
+    noGetMessages(daemon);
+  });
+
+  it("follows sessionIdChange and persists the new session id", async () => {
+    const { bridge, daemon, sessions, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    const shared = daemon.sessionOf("sess-1");
+    daemon.sessions.set("sess-2", shared);
+    daemon.emit("sessionIdChange", { sessionId: "sess-2" }, "sess-1");
+
+    await vi.waitFor(() => expect(sessions.get("chat-1")?.sessionId).toBe("sess-2"));
+    daemon.streamText("sess-2", "after change");
+    daemon.completeTurn("sess-2");
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["after change"]);
+    noGetMessages(daemon);
+  });
+
+  it("ends the active turn when the daemon connection closes and re-attaches next turn", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.sessionOf("sess-1").loading = false;
+    daemon.closeConnection();
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()[0]).toContain("与 lewis daemon 的连接已断开");
+
+    bridge.handleIncomingText("chat-1", "again");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1].sessionId).toBe("sess-1");
+    expect(daemon.sends[1].text).toBe("again");
+    const initRequests = daemon.requests.filter((r) => r.method === "initialize");
+    expect(initRequests).toHaveLength(2);
+    expect(initRequests[1]?.params).toMatchObject({ restoreSessionId: "sess-1" });
+  });
+
+  it("times out a stalled turn, aborts it and reports the timeout", async () => {
+    const { bridge, daemon, messagesOf } = setup({ turnTimeoutMs: 60 });
+
+    bridge.handleIncomingText("chat-1", "slow");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    await waitForSends(messagesOf(), 1, 1_000);
+
+    expect(messagesOf()[0]).toContain("超时");
+    const abortRequest = daemon.requests.find((r) => r.method === "abortMessage");
+    expect(abortRequest?.params).toEqual({ resumeQueue: false });
+    expect(abortRequest?.sessionId).toBe("sess-1");
+  });
+
+
+  it("forwards images to daemon as UserImage params", async () => {
+    const { bridge, daemon } = setup();
+    const image = { path: "/tmp/lewis-feishu/pic.png", mimeType: "image/png" };
+
+    bridge.handleIncomingMessage("chat-1", { text: "look", images: [image] });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
+    expect(sendRequest?.params).toEqual({ text: "look", images: [image] });
+  });
+
+  it("appends file paths to the turn text", async () => {
+    const { bridge, daemon } = setup();
+    const file = { path: "/tmp/lewis-feishu/oc_1/om_1/report.pdf", name: "report.pdf" };
+
+    bridge.handleIncomingMessage("chat-1", {
+      text: "read this",
+      files: [file],
+    });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
+    expect(sendRequest?.params).toEqual({
+      text: "read this\n\n附件: /tmp/lewis-feishu/oc_1/om_1/report.pdf",
+    });
+  });
+
+  it("starts a turn for image-only and file-only messages without text", async () => {
+    const { bridge, daemon } = setup();
+    const image = { path: "/tmp/lewis-feishu/pic.png", mimeType: "image/png" };
+
+    bridge.handleIncomingMessage("chat-1", { text: "   ", images: [image] });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    bridge.handleIncomingMessage("chat-2", {
+      text: "",
+      files: [{ path: "/tmp/lewis-feishu/only.txt", name: "only.txt" }],
+    });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const sendRequests = daemon.requests.filter((r) => r.method === "sendMessage");
+    expect(sendRequests[0]?.params).toEqual({ text: "", images: [image] });
+    expect(sendRequests[1]?.params).toEqual({
+      text: "附件: /tmp/lewis-feishu/only.txt",
+    });
+  });
+
+  it("latest-wins replaces pending text and attachments while attaching", async () => {
+    const { bridge, daemon } = setup();
+    daemon.override("initialize", async () => {
+      await delay(40);
+      daemon.sessions.set("sess-1", { messages: [], loading: false });
+      return { sessionId: "sess-1" };
+    });
+    const oldImage = { path: "/tmp/old.png", mimeType: "image/png" };
+
+    bridge.handleIncomingMessage("chat-1", {
+      text: "old text",
+      images: [oldImage],
+    });
+    bridge.handleIncomingMessage("chat-1", {
+      text: "new text",
+      files: [{ path: "/tmp/new.txt", name: "new.txt" }],
+    });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    await delay(20);
+
+    expect(daemon.sends).toHaveLength(1);
+    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
+    expect(sendRequest?.params).toEqual({
+      text: "new text\n\n附件: /tmp/new.txt",
+    });
+  });
+
+  it("latest-wins interrupts an active turn and replaces its attachments", async () => {
+    const { bridge, daemon } = setup();
+    const firstImage = { path: "/tmp/first.png", mimeType: "image/png" };
+
+    bridge.handleIncomingMessage("chat-1", {
+      text: "first",
+      images: [firstImage],
+    });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    const oldAssistantId = daemon.sends[0].assistantMessageId;
+    daemon.streamText("sess-1", "partial answer");
+    await delay(20);
+
+    bridge.handleIncomingMessage("chat-1", {
+      text: "second",
+      files: [{ path: "/tmp/second.txt", name: "second.txt" }],
+    });
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const sendRequests = daemon.requests.filter((r) => r.method === "sendMessage");
+    expect(sendRequests).toHaveLength(2);
+    expect(sendRequests[0]?.params).toEqual({
+      text: "first",
+      images: [firstImage],
+    });
+    expect(sendRequests[1]?.params).toEqual({
+      text: "second\n\n附件: /tmp/second.txt",
+      force: true,
+    });
+
+    daemon.emit(
+      "assistantContentUpdated",
+      { messageId: oldAssistantId, chunk: " stale", stage: "streaming" },
+      "sess-1",
+    );
+    daemon.streamText("sess-1", "answer two");
+    daemon.completeTurn("sess-1");
+    await delay(30);
+  });
+
+  it("keeps chats on independent sessions and sends output to the right chat", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-a", "hello a");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    bridge.handleIncomingText("chat-b", "hello b");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const sessionA = daemon.sends[0].sessionId;
+    const sessionB = daemon.sends[1].sessionId;
+    expect(sessionA).toBe("sess-1");
+    expect(sessionB).toBe("sess-2");
+
+    daemon.streamText(sessionA, "answer a");
+    daemon.streamText(sessionB, "answer b");
+    daemon.completeTurn(sessionA);
+    daemon.completeTurn(sessionB);
+
+    await waitForSends(messagesOf("chat-a"), 1);
+    await waitForSends(messagesOf("chat-b"), 1);
+    expect(messagesOf("chat-a")).toEqual(["answer a"]);
+    expect(messagesOf("chat-b")).toEqual(["answer b"]);
+  });
+});

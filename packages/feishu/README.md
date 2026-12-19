@@ -1,0 +1,114 @@
+# @lewis617/feishu-bridge
+
+把飞书私聊/群聊里的文本、图片和文件消息接到 lewis 的 daemon 会话上：每条消息驱动
+一个 lewis session，流式把回复（文本增量 + 工具行）发回飞书；新消息会打断正在进行的
+回合并立刻执行。通过 `lewis --daemon` 的 JSON-RPC（unix socket / Windows 命名管道）驱动会话，
+不再每条消息起一个 `lewis -p` 子进程。
+
+这是仓库内的 **私有 workspace 包**，不随 `@lewis617/lewis` 发布。
+
+## 安装（clone 之后）
+
+在仓库根目录执行：
+
+```bash
+pnpm install
+pnpm run build        # 生成 packages/lewis/dist/bundle/lewis.mjs，packages/lewis/bin/lewis.js 依赖它
+```
+
+## 准备凭据
+
+创建 `~/.lewis/feishu.json`（权限建议 600）：
+
+```bash
+cat > ~/.lewis/feishu.json <<'EOF'
+{
+  "appId": "cli_xxxxxxxxxxxxxxxx",
+  "appSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+EOF
+chmod 600 ~/.lewis/feishu.json
+```
+
+可选字段 `workdir` 可作为工作目录的兜底（优先级：`LEWIS_BRIDGE_WORKDIR` > 凭据里的
+`workdir` > 默认 `/home/liuyiqi/github/lewis`）。
+
+飞书应用需要开启「机器人」能力，事件订阅选「使用长连接接收事件」并订阅
+`im.message.receive_v1`。
+
+## 启动
+
+```bash
+# 在仓库根目录
+pnpm --filter @lewis617/feishu-bridge start
+# 或
+cd packages/feishu && pnpm start
+```
+
+启动后飞书长连接就绪，收到的文本、图片和文件消息会映射到
+`~/.lewis/feishu-sessions.json` 里的 session（`chat_id -> { sessionId, updatedAt }`）。
+如果该文件里已有 chat 对应的 sessionId（例如旧版 spike 桥写下的），会优先按这个
+sessionId 恢复已有上下文；恢复失败才新开会话。删除对应条目即可重开会话。
+
+daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/lewis/bin/lewis.js --daemon <socket>`
+后台拉起 daemon（日志追加到 `~/.lewis/logs/daemon.log`），并复用已有 daemon。
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
+| `LEWIS_BIN` | 仓库内 `packages/lewis/bin/lewis.js` | 自动拉起 daemon 时执行的脚本 |
+| `LEWIS_BRIDGE_WORKDIR` | `/home/liuyiqi/github/lewis` | 会话工作目录 |
+| `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
+| `LEWIS_BRIDGE_TIMEOUT_MS` | `600000` | 单回合超时后中断（0 关闭） |
+| `LEWIS_FEISHU_CREDS` | `~/.lewis/feishu.json` | 凭据文件路径 |
+| `LEWIS_FEISHU_SESSIONS` | `~/.lewis/feishu-sessions.json` | 会话映射文件路径 |
+
+模型/网关凭据沿用 lewis CLI 自己的配置（例如 `LEWIS_API_KEY`（API key/网关 token）、
+`LEWIS_BASE_URL`、`LEWIS_MODEL`、`LEWIS_FAST_MODEL` 等，见 `packages/lewis/README.md`），桥本身不读取
+也不硬编码 token。启动桥的 shell 里带上这些环境变量即可，桥拉起的 daemon 会继承它们。
+
+## 行为说明
+
+- **入站类型**：支持文本、图片（`image`）和文件（`file`）；其他类型（表情包/音频等）
+  不进入会话，该 chat 空闲时回「暂不支持该消息类型（目前支持文本、图片和文件）」。
+- **图片与文件下载**：图片和文件通过飞书 `messageResource.get` 下载到
+  `os.tmpdir()/lewis-feishu/<chatId>/<messageId>/`（图片按时间戳命名，扩展名从响应
+  `Content-Type` 推断；文件保留清洗后的原文件名，去掉路径部分）。图片作为
+  `sendMessage.images`（`{ path, mimeType }`）传给 lewis，文件路径会追加到本轮
+  `text` 末尾（`附件: <本地路径>`），模型可用工具读取；只有图片/文件没有文本时也会
+  开启一轮。daemon 限制单次下载小于 100MB，暂不支持分片下载。下载失败（超限、权限、
+  234043 等）不会崩溃，chat 空闲时回一条简短中文说明，日志记录错误码与消息。
+  临时文件在回合结束后保留（模型可能继续引用），不会立即删除；目录不会自动清理。
+- **回复格式**：优先 `post` + `md`（`zh_cn`），超过 3500 字自动分片；`post` 发送失败
+  时退回 `text`。
+- **流式推送**：回合输出由 daemon 的 JSON-RPC 通知驱动（`assistantMessageAdded` /
+  `assistantContentUpdated` / `toolBlockUpdated` / `noticeAdded` /
+  `assistantMessageDiscarded` / `loadingChange`），不再按固定间隔拉取
+  `getMessages`；文本增量先缓冲，工具块参数就绪（`running` / `end` 或可解析的
+  `parameters`）时立即发送工具行并冲掉前置文本，`loadingChange(false)` 时收尾。
+  流式降级作废半截消息（`assistantMessageDiscarded`）时会丢弃该消息尚未发出的缓冲。
+- **工具行**：只在工具开始时发一行 `**<tool>** <description>`（只取参数里的
+  `description`），没有 description 时只发 `**<tool>**`，不发工具结果。
+- **打断（latest-wins）**：正在回复时又收到新消息，会中止旧回合（旧回合剩余的缓冲不再
+  发出），立刻用新消息开始新回合；新消息的图片/文件会替换尚未开始的旧消息附件，对应
+  daemon 的 `sendMessage { text, images?, force: true }`。
+- **权限**：默认 `bypassPermissions`，正常情况下不会产生待审批请求。若极端情况下
+  daemon 里出现挂起的权限请求（`listPendingPermissions` 可见），桥会在工具开始执行
+  （`toolBlockUpdated` 的 `running`）时立即并做有限次延迟重查，发现挂起请求就
+  **自动拒绝**并在聊天里提示「已自动拒绝权限请求：<工具名>」，不会静默卡住；模型收到
+  拒绝理由后可以继续回合。它不是持续轮询 `getMessages`，回合结束或中断会清掉定时器。需要人工审批时请改用 CLI，或设置 `LEWIS_BRIDGE_PERMISSION_MODE` 为其它模式
+  并自行处理（注意非 bypass 模式下工具调用会被自动拒绝）。
+
+## 测试
+
+```bash
+cd packages/feishu
+pnpm type-check
+pnpm test
+```
+
+测试覆盖平台无关层（`src/bridge/`）与飞书 adapter：渲染/分片/会话映射/打断/权限拒绝/
+daemon 客户端（假 socket 服务与自动拉起），以及注入 fake 客户端后的图片/文件下载与
+失败分支；不连接真实飞书或真实模型。

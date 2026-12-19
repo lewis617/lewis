@@ -1,0 +1,54 @@
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { resolveDaemonSocket } from "./bridge/daemonClient.js";
+
+/** Legacy default workdir preserved from the spike bridge. */
+export const DEFAULT_WORKDIR = "/home/liuyiqi/github/lewis";
+
+export interface FeishuBridgeConfig {
+  credsPath: string;
+  sessionsPath: string;
+  daemonSocket: string;
+  lewisBin: string;
+  workdir: string;
+  permissionMode: string;
+  turnTimeoutMs: number;
+}
+
+function defaultLewisBin(): string {
+  // packages/feishu/src/config.ts -> packages/ -> packages/lewis/bin/lewis.js
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return path.resolve(here, "..", "..", "lewis", "bin", "lewis.js");
+}
+
+function positiveInt(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const value = Number.parseInt(raw, 10);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+export function loadConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  credsWorkdir?: string,
+): FeishuBridgeConfig {
+  const home = os.homedir();
+  const lewisDir = path.join(home, ".lewis");
+  const rawSocket = env.LEWIS_DAEMON_SOCKET || path.join(lewisDir, "daemon.sock");
+  const daemonSocket = resolveDaemonSocket(process.platform, rawSocket);
+  const workdir =
+    env.LEWIS_BRIDGE_WORKDIR ||
+    (credsWorkdir && credsWorkdir.trim() ? credsWorkdir.trim() : "") ||
+    DEFAULT_WORKDIR;
+  return {
+    credsPath: env.LEWIS_FEISHU_CREDS || path.join(lewisDir, "feishu.json"),
+    sessionsPath:
+      env.LEWIS_FEISHU_SESSIONS || path.join(lewisDir, "feishu-sessions.json"),
+    daemonSocket,
+    lewisBin: env.LEWIS_BIN || defaultLewisBin(),
+    workdir,
+    permissionMode: env.LEWIS_BRIDGE_PERMISSION_MODE || "bypassPermissions",
+    turnTimeoutMs: positiveInt(env.LEWIS_BRIDGE_TIMEOUT_MS, 600_000),
+  };
+}
