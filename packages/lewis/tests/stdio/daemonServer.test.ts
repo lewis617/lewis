@@ -309,7 +309,7 @@ test("start() rejects when a live daemon already holds the socket", async () => 
   );
 });
 
-test("streaming notifications reach the socket coalesced and in order", async () => {
+test("streaming notifications reach the socket directly and in order", async () => {
   const client = connectClient(socketPath);
   const initMsgs = await client.send({ id: 1, method: "initialize", params: {} });
   const initResp = initMsgs[0] as { result: { sessionId: string } };
@@ -327,21 +327,26 @@ test("streaming notifications reach the socket coalesced and in order", async ()
     chunk: "lo",
     stage: "streaming",
   });
-  await vi.waitFor(() => expect(client.lines.length).toBe(before + 1));
+  await vi.waitFor(() => expect(client.lines.length).toBe(before + 2));
   expect(JSON.parse(client.lines[before])).toEqual({
     method: "assistantContentUpdated",
-    params: { messageId: "m1", chunk: "Hello", stage: "streaming" },
+    params: { messageId: "m1", chunk: "Hel", stage: "streaming" },
+    sessionId,
+  });
+  expect(JSON.parse(client.lines[before + 1])).toEqual({
+    method: "assistantContentUpdated",
+    params: { messageId: "m1", chunk: "lo", stage: "streaming" },
     sessionId,
   });
 
-  const afterFlush = client.lines.length;
+  const beforeEnd = client.lines.length;
   callbacks.onAssistantContentUpdated!({
     messageId: "m1",
     chunk: "",
     stage: "end",
   });
-  await vi.waitFor(() => expect(client.lines.length).toBe(afterFlush + 1));
-  expect(JSON.parse(client.lines[afterFlush])).toEqual({
+  await vi.waitFor(() => expect(client.lines.length).toBe(beforeEnd + 1));
+  expect(JSON.parse(client.lines[beforeEnd])).toEqual({
     method: "assistantContentUpdated",
     params: { messageId: "m1", chunk: "", stage: "end" },
     sessionId,

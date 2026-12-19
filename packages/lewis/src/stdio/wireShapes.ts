@@ -48,8 +48,8 @@ export const wireShapes = {
   /**
    * A pure-delta frame carries the delta and nothing else — no accumulated
    * value, so a notification's size is independent of how long the stream has
-   * been running. Coalescing happens before this pick, so a frame can carry
-   * several callback chunks joined together.
+   * been running. Each callback chunk is pushed as its own frame (no
+   * coalescing).
    */
   assistantContentUpdated: (params: StreamDelta) => ({
     messageId: params.messageId,
