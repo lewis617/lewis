@@ -65,6 +65,14 @@ async function main(): Promise<void> {
     `socket=${config.daemonSocket}`,
     `sessions=${config.sessionsPath}`,
   );
+
+  // Best-effort startup notice so each known chat knows the bridge is back.
+  const startedAt = new Date().toLocaleString("zh-CN", { hour12: false });
+  for (const chatId of sessions.chatIds()) {
+    void adapter.sendText(chatId, `🔄 Lewis bridge 已启动（${startedAt}），会话已恢复，可以直接发消息。`).catch((error: unknown) => {
+      log(`startup notice failed for ${chatId}`, String(error));
+    });
+  }
 }
 
 main().catch((error: unknown) => {

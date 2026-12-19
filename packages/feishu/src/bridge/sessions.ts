@@ -38,6 +38,10 @@ export class SessionStore {
       : undefined;
   }
 
+  chatIds(): string[] {
+    return Object.keys(this.readAll());
+  }
+
   set(chatId: string, sessionId: string): ChatSessionEntry {
     const entry: ChatSessionEntry = {
       sessionId,
