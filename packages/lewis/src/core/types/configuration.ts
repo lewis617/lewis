@@ -89,12 +89,12 @@ export interface SandboxConfiguration {
 }
 
 /**
- * 视图档位（settings.json 顶层 `viewMode`）：`focus` 是聚焦视图，`verbose` 是
- * 完整转录，只有这两档。读入时只认这两个值，其余一律当作「没设置」，而**没设置
- * 就是聚焦视图**（见 utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts
- * 的 `isFocusViewMode`：判定按「是不是显式 `verbose`」，不是 `=== "focus"`）。
+ * 视图档位（settings.json 顶层 `viewMode`）：只有一个显式档 `focus`（聚焦视图）。
+ * 读入时只认它，其余一律当作「没设置」，而**没设置就是完整转录**（见
+ * utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts 的
+ * `isFocusViewMode`）。旧的 `"verbose"` 与 `"default"` 已退役，读作未设置。
  */
-export type ViewMode = "focus" | "verbose";
+export type ViewMode = "focus";
 
 /**
  * Root configuration structure for all Lewis Agent settings including hooks and environment variables
@@ -192,15 +192,15 @@ export interface LewisConfiguration {
   enableReplCoreTools?: boolean;
   /**
    * Default transcript view mode on startup — `"focus"` folds the process
-   * between assistant text blocks into one line each, `"verbose"` shows the
-   * full transcript, and unset follows `"focus"` (the default).
+   * between assistant text blocks into one line each, and unset (the
+   * default) shows the full transcript.
    *
    * This is the **persistent default**; the `/focus` command writes a
    * session-scoped overlay that is not persisted (same two layers as Claude
    * Code, whose settings key reads "Default transcript view mode on
-   * startup"). Only `"focus"` / `"verbose"` are recognized; any other value
-   * reads as unset, i.e. `"focus"` (see `asViewMode` in utils/userSettings.ts
-   * and `isFocusViewMode` in constants/viewMode.ts).
+   * startup"). Only `"focus"` is recognized; any other value reads as unset,
+   * i.e. the full transcript (see `asViewMode` in utils/userSettings.ts and
+   * `isFocusViewMode` in constants/viewMode.ts).
    */
   viewMode?: ViewMode;
   /**
@@ -277,8 +277,8 @@ export interface UserPreferenceSettings {
    */
   enableReplCoreTools?: boolean;
   /**
-   * 默认视图（settings.json 顶层 `viewMode`，缺省 `"focus"`）：`"verbose"` 才是
-   * 完整转录。这是**持久默认**——`/focus` 命令改的是会话级覆盖、不落盘（见）。旧 `localStorage` 键 `lewis.chat.focusView`
+   * 默认视图（settings.json 顶层 `viewMode`，缺省为完整转录）：`"focus"` 才是
+   * 聚焦视图。这是**持久默认**——`/focus` 命令改的是会话级覆盖、不落盘（见）。旧 `localStorage` 键 `lewis.chat.focusView`
    * 不迁移，升级后静默回落本键。
    */
   viewMode?: ViewMode;
