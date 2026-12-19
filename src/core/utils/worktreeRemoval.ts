@@ -6,8 +6,8 @@
  * - `worktreeUtils.removeWorktree` in this package (ExitWorktree, subagent
  *   isolation, the startup sweep) — synchronous, best-effort, no return value;
  * - `utils/worktree.removeWorktree` in `packages/code` (TUI exit, `-p`,
- *   `lewis daemon destroy --remove-worktree`, the remote-control `destroy`) —
- *   asynchronous, returns "is the directory gone", retries the delete.
+ *   `lewis daemon destroy --remove-worktree`) — asynchronous, returns "is the
+ *   directory gone", retries the delete.
  *
  * They differ in exactly those things: the calling convention around the
  * delete. Everything that decides *what* gets deleted lives here, once. The
@@ -72,11 +72,11 @@
  * Async all the way down
  * ----------------------
  * Every step that walks the tree uses `fs.promises`, never `readdirSync` /
- * `rmSync` / `unlinkSync`. This code runs inside the long-lived `lewis --stdio`
+ * `rmSync` / `unlinkSync`. This code runs inside the long-lived `lewis --daemon`
  * process, which serves several sessions at once: a pnpm `node_modules` takes
  * minutes to walk, and a synchronous pass would block the event loop for that
  * whole time — every other session's JSON-RPC reply stalls behind it, including
- * the remote-control `destroy` answer that times out after 20 s. `fs.promises`
+ * the `destroy` answer that times out after 20 s. `fs.promises`
  * runs on the libuv pool, so the loop (and those replies) keep moving while the
  * delete grinds on. Only the microsecond-scale accesses stay synchronous: the
  * gitfile, the lock file, and the one directory level read while explaining a

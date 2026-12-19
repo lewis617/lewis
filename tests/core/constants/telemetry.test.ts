@@ -1,5 +1,5 @@
 /**
- * The entrypoint vocabulary (docs/specs/enterprise/opentelemetry.md「宿主入口标识」):
+ * The entrypoint vocabulary:
  * a closed table, because the value becomes an attribute value — a typo must not
  * mint a series of its own.
  */

@@ -80,7 +80,7 @@ describe("markdownParser", () => {
 
     it("should parse a block scalar instead of returning its indicator", () => {
       // 自定义命令的 description 常见 `>-` 折叠写法；以前会解析成字面量 ">-"，
-      // 命令选择器里显示的就是 ">-"（spec ui/slash-commands 场景 3）。
+      // 命令选择器里显示的就是 ">-"。
       const content = [
         "---",
         "description: >-",
@@ -107,7 +107,7 @@ describe("markdownParser", () => {
 
   describe("parseMarkdownFile", () => {
     it("should read argument-hint into the command config", () => {
-      // spec ui/slash-commands.md「命令的作者能给出参数提示」：键名照 CC 的
+      // 键名照 CC 的
       // `argument-hint`，值原样保留（括号、尖括号都是作者写的），只去首尾空白。
       const filePath = join(tmpdir(), `test-arg-hint-${Date.now()}.md`);
       const content = '---\nargument-hint: "  [环境] [分支]  "\n---\nContent';
@@ -135,7 +135,7 @@ describe("markdownParser", () => {
     });
 
     it("should read `arguments` into the command config", () => {
-      // spec commands/slash-commands.md「命令可以给位置参数起名字」：`arguments`
+      // `arguments`
       // 声明位置参数的名字，写成 YAML 列表或空格/逗号分隔的字符串都认。
       const asList = join(tmpdir(), `test-args-list-${Date.now()}.md`);
       const asString = join(tmpdir(), `test-args-string-${Date.now()}.md`);
@@ -462,7 +462,7 @@ describe("markdownParser", () => {
     );
   });
 
-  // spec `ecosystem/agent-skills` / 注入命令执行前的权限校验
+  // 注入命令执行前的权限校验
   describe("executeBashCommands permission gate", () => {
     it("runs the command and passes the workdir when the gate allows it", async () => {
       const check = vi.fn().mockResolvedValue({ behavior: "allow" });

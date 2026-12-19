@@ -320,7 +320,7 @@ describe("McpOAuthService logout", () => {
     // A changed `url` is a different key, so an earlier login can still sit on
     // disk under the same name. Logout is name-scoped on purpose: leaving it
     // behind would resurrect a login the user believes is gone, the moment the
-    // URL moves back (spec ecosystem/mcp.md 场景 20 / 27).
+    // URL moves back.
     for (const url of [SERVER_URL, "https://moved.example.com/mcp"]) {
       const provider = await service.prepare("plane", url);
       if (!provider) throw new Error("no provider");
@@ -623,7 +623,7 @@ describe("McpOAuthService failure reporting", () => {
 // The one authorization failure that is neither the server's nor a Lewis bug:
 // this machine cannot open a loopback port. It must be a state of its own with
 // copy the user can act on, otherwise a 401 gets reported as "the server refused
-// us" and the user goes looking in the wrong place (spec ecosystem/mcp.md 场景 18).
+// us" and the user goes looking in the wrong place.
 describe("McpOAuthService without a callback port", () => {
   it("records that authorization is impossible here, in actionable copy", async () => {
     listeners.failStart = true;

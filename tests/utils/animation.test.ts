@@ -14,7 +14,7 @@ import {
 } from "../../src/utils/animation.js";
 
 /**
- * 状态行动效的参数（spec ui/focus-view.md 场景 11）。取值照 Claude Code CLI 的
+ * 状态行动效的参数。取值照 Claude Code CLI 的
  * `src/components/Spinner/`：雪花 12 帧 ping-pong 每帧 120ms、扫光每 200ms 一列、
  * 「减少动效」下 `●` 每 2 秒明暗一次。这里只测算得出来的那部分 —— 帧时钟在
  * hooks/useAnimationClock.ts，组件里怎么用它见 LoadingIndicator 的测试。

@@ -14,8 +14,8 @@
  * The tail is read from the offset captured at launch, so the reported line is
  * this launch's stderr rather than whatever a previous launch left behind.
  *
- * `LEWIS_LOGS_DIR` redirects the directory (same convention as the desktop and VS
- * Code host logs), which is what tests and isolated-HOME runs use.
+ * `LEWIS_LOGS_DIR` redirects the directory, which is what tests and
+ * isolated-HOME runs use.
  */
 
 import * as fs from "node:fs";
@@ -30,7 +30,9 @@ export const DAEMON_LOG_MAX_BYTES = 1024 * 1024;
 const TAIL_READ_BYTES = 8 * 1024;
 
 export function daemonLogDir(): string {
-  return process.env.LEWIS_LOGS_DIR || path.join(os.homedir(), ".lewis", "logs");
+  return (
+    process.env.LEWIS_LOGS_DIR || path.join(os.homedir(), ".lewis", "logs")
+  );
 }
 
 export function daemonLogFile(): string {

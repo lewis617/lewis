@@ -9,7 +9,7 @@ import type { ToolPlugin } from "@core/tools/types.js";
 import { REPL_TOOL_NAME } from "@core/constants/tools.js";
 
 /**
- * `tool.describe`（spec ecosystem/plugin-mods.md「给工具、技能、命令写描述」）：
+ * `tool.describe`：
  * 插件换掉模型读到的工具说明文字，也可以裁决这个工具平铺还是藏进 `REPL` 池。
  *
  * 纪律在这里钉住：

@@ -26,8 +26,8 @@
  * The env value is resolved settings → process env, like every other
  * tool-visibility switch (`isTaskToolsEnabled`, `LEWIS_ENABLE_TASK_TOOLS`): the
  * people who want PowerShell *despite* having Git Bash edit settings.json, not
- * the system environment (which on the desktop/IDE hosts means editing a
- * shortcut and restarting). `LEWIS_SHELL` / `LEWIS_GIT_BASH_PATH` are OS-env-only
+ * the system environment (an OS env var means restarting the app).
+ * `LEWIS_SHELL` / `LEWIS_GIT_BASH_PATH` are OS-env-only
  * by contrast because they decide *path discovery*, which is fixed at process
  * start.
  */
@@ -84,8 +84,8 @@ export function isPowerShellToolEnabled(input: ShellToolGateInput): boolean {
  *
  * `"none"` is a real answer, not an error: the caller reports it as a tool-level
  * failure ("install Git for Windows, or set `LEWIS_USE_POWERSHELL_TOOL=1`").
- * A library must not `process.exit` because a probe came back empty — the
- * desktop host would lose the whole app, not just the tool.
+ * A library must not `process.exit` because a probe came back empty — the host
+ * would lose the whole app, not just the tool.
  */
 export function resolveShellKind(input: ShellToolGateInput): ShellKindChoice {
   if (isPowerShellToolEnabled(input)) return "powershell";

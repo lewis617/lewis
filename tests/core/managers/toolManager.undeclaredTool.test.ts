@@ -6,8 +6,7 @@ import type { ToolContext, ToolPlugin } from "@core/tools/types.js";
 
 /**
  * The declaration check in `ToolManager.execute`: a `tool_use` naming a tool this
- * request never declared is answered with an error instead of being executed
- * (spec `core/repl-tool.md`「开关把核心文件与 shell 工具也收进 REPL」场景 5).
+ * request never declared is answered with an error instead of being executed.
  *
  * The fixture is the shape that made the bug visible: `Bash` is registered and
  * pooled (so the sandbox can still reach it), the request declared only `REPL`,

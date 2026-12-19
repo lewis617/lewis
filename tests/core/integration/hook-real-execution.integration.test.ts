@@ -1,11 +1,11 @@
 /**
  * Real-command hook integration tests.
  *
- * Covers docs/specs/automation/hooks.md scenarios that the mocked suites
+ * Covers scenarios that the mocked suites
  * (tests/agent/hooks-exitcode-output/*, which stub executeHooks) cannot:
  * hook commands are REALLY executed through the OS shell via
  * Agent.create({ hooks }) and verified through agent.messages, per the
- * spec's "测试验证需求": 成功反馈 / 场景 1 (UserPromptSubmit stdout
+ * 成功反馈 / 场景 1 (UserPromptSubmit stdout
  * injection), 阻止性错误处理 / 场景 1-2 (PreToolUse/PostToolUse exit 2)
  * and 异步 Hook 执行 / 场景 1 (async hooks don't block).
  *
@@ -60,7 +60,7 @@ function blockText(m: {
     .join("\n");
 }
 
-describe("Hook real-command execution (spec automation/hooks.md)", () => {
+describe("Hook real-command execution", () => {
   let agent: Agent | undefined;
   let callAgent: ReturnType<typeof vi.fn>;
   let workdir: string;
@@ -141,7 +141,7 @@ describe("Hook real-command execution (spec automation/hooks.md)", () => {
     // Tool was blocked: the real Write tool never touched the filesystem.
     expect(fs.existsSync(target)).toBe(false);
 
-    // The ToolBlock result carries the hook stderr (spec verification mode).
+    // The ToolBlock result carries the hook stderr.
     const assistantMessage = agent.messages.find(
       (m) => m.role === "assistant" && m.blocks?.some((b) => b.type === "tool"),
     );
@@ -232,7 +232,7 @@ describe("Hook real-command execution (spec automation/hooks.md)", () => {
     await agent.sendMessage("hello");
 
     const userMessages = agent.messages.filter((m) => m.role === "user");
-    // Spec: two user messages, the second carrying the hook stdout.
+    // Two user messages, the second carrying the hook stdout.
     expect(userMessages.length).toBeGreaterThanOrEqual(2);
     const hookContext = userMessages.find((m) =>
       blockText(m).includes("HOOK_ADDED_CONTEXT"),

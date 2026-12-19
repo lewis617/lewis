@@ -141,8 +141,7 @@ const RECENT_CALLS_SHOWN = 2;
  * One line of the collapsed row: what it says, and whether it counts.
  *
  * The two are separate fields because they answer different questions. The
- * `searchTools` / `describeTool` helpers are *not* tool calls (spec「在沙箱内搜索
- * 工具形状」场景 13): nothing is dispatched and no budget is spent, so they must
+ * `searchTools` / `describeTool` helpers are *not* tool calls: nothing is dispatched and no budget is spent, so they must
  * not inflate `N tool calls` — but the row is the only place a person learns that
  * the script is looking a tool up, so they must still be printed, failures
  * included. Folding "shown" and "counted" into one list length made the count
@@ -310,9 +309,9 @@ Long output is cut per part (head and tail kept). A script that outlives the wai
   prompt: () => REPL_DESCRIPTION,
 
   /**
-   * The parameter slot of the collapsed row, shared by the TUI and the desktop
-   * UI: the model's own one-line summary of the script, taken verbatim — no
-   * prefix (the row already prints the tool name), no rewrite, no truncation.
+   * The parameter slot of the collapsed row: the model's own one-line summary
+   * of the script, taken verbatim — no prefix (the row already prints the tool
+   * name), no rewrite, no truncation.
    *
    * `Bash` can fall back to the command string; a script has no equivalent, and
    * the first line of a multi-line blob usually says nothing, so an absent or

@@ -120,7 +120,7 @@ describe("Agent next edit outcomes", () => {
     agent!.reportNextEditOutcome("displayed");
 
     // Two capabilities, two denominators: a rewrite must never land in the
-    // caret-completion rate (spec ui/next-edit-suggestion.md 故事 7).
+    // caret-completion rate.
     expect(recordNextEditOutcomeMock).toHaveBeenCalledTimes(1);
     expect(recordCompletionOutcomeMock).not.toHaveBeenCalled();
   });

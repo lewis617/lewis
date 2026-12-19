@@ -1,5 +1,5 @@
 /**
- * Plugin MODS —— mod 与宿主之间的数据契约（spec `ecosystem/plugin-mods.md`）。
+ * Plugin MODS —— mod 与宿主之间的数据契约。
  *
  * 这个文件是四端共用契约的**唯一真源**：SDK 侧编译器/沙箱产出它，stdio RPC
  * 用它序列化，webview 侧 `ModPanelRenderer` 消费它。webview 只能从
@@ -14,10 +14,9 @@ import type { ErrorCategory } from "../telemetry/errorCategory.js";
 /**
  * 支持的元素。新增一个要同时改 runtime 的工厂与各端的渲染器。
  *
- * 这张是**并集**：桌面端与 IDE 全有；终端少 `Svg`（没有矢量画布）但独有
- * `Raster`（逐 cell 的画布），见 {@link MOD_SURFACE_ELEMENTS} 与 spec「元素表按
- * 端分」。与 Claude Code 的四张表相比只少 `Client` / `Shader` / `Image` 三件
- * （都要在渲染端执行 mod 附带的第二份模块或画位图，spec「交付分层」没做）。
+ * 这张是**并集**：本仓库只画终端，终端少 `Svg`（没有矢量画布）但独有 `Raster`
+ * （逐 cell 的画布）。与 Claude Code 的四张表相比只少 `Client` / `Shader` /
+ * `Image` 三件（都要在渲染端执行 mod 附带的第二份模块或画位图）。
  */
 export const MOD_ELEMENT_TYPES = [
   "Box",
@@ -48,7 +47,7 @@ export interface ModSelectOption {
  * 进程内就被 `h()` 摘走、存进该 mod 自己的处理表，树上只留 `key` 作为回传标识。
  *
  * 只有 `Select.options` 用得上数组：其余元素的 prop 仍然是原始值，校验器按元素
- * 区分（spec「元素」）。`hover` 的值是对象，所以它根本不走 props —— 见
+ * 区分。`hover` 的值是对象，所以它根本不走 props —— 见
  * {@link ModTreeNode.hover}。
  */
 export type ModPropValue =
@@ -59,7 +58,7 @@ export type ModPropValue =
   | readonly ModSelectOption[];
 
 /**
- * 悬停态（spec「元素」的 `hover`）。
+ * 悬停态。
  *
  * 它是节点的**独立字段**，不在 `props` 里：值是对象，而 props 只收原始值。
  * key 集按元素区分（`Box` 一套、`Text` / `Button` 一套），由校验器按名字把关。
@@ -73,7 +72,7 @@ export type ModHoverProps = Record<string, string | number | boolean>;
 export interface ModTreeNode {
   type: ModElementType;
   props: Record<string, ModPropValue>;
-  /** 悬停态；缺省就是这一帧不随指针变化（spec「元素」）。 */
+  /** 悬停态；缺省就是这一帧不随指针变化。 */
   hover?: ModHoverProps;
   /** 子节点；字符串是文本节点。 */
   children: Array<ModTreeNode | string>;
@@ -85,7 +84,7 @@ export type ModPanelTree = ModTreeNode | string;
 /**
  * 一条面板**元信息**（不带树）。
  *
- * 树永远由 surface 拉取（spec「架构约束」）：宿主只告诉渲染端这个 pane
+ * 树永远由 surface 拉取：宿主只告诉渲染端这个 pane
  * 存在 / 过期 / 关掉了，surface 收到后自己发 `modPanelRender` 要树。
  */
 export interface ModPanelUpdatePayload {
@@ -104,15 +103,14 @@ export interface ModPanelUpdatePayload {
    * `$.ui.open({ focus: true })` 打开的这一帧：surface 应把键盘直接送进面板。
    *
    * 只在打开（或再打开）的那一条推送里为 `true`，之后的重绘都不带 —— 否则 mod
-   * 每 `invalidate` 一次就会把用户正在输入框里打的字抢走。终端用得上它，桌面端
-   * 忽略（它的 tab 本来就是激活态，spec「面板的归属」）。
+   * 每 `invalidate` 一次就会把用户正在输入框里打的字抢走。
    */
   focus?: boolean;
   /**
    * 插件申报的面板高度（`$.ui.open({ rows })`）：这块面板画这么多行才够。
    *
    * 是**申报**不是命令 —— surface 取它与「这一端放得下多少」里较小的那个（终端
-   * 仍受 2/3 屏幕与最低 6 行的约束，见 spec「终端形态」的「高度」）。缺省时
+   * 仍受 2/3 屏幕与最低 6 行的约束）。缺省时
    * 由各端按自己的默认值处理。
    */
   rows?: number;
@@ -137,7 +135,7 @@ export interface ModPanelRenderResult {
 }
 
 /**
- * surface 量到的**版面事实**（spec「`ui.render` 的 `e.props`」）。
+ * surface 量到的**版面事实**。
  *
  * 这些只有画它的那一端知道，所以跟着 `modPanelRender` / `modBandRender` 请求上来，
  * 再原样进 `ui.render` 事件的 `e.viewport` 与 `e.props`。字段名与 Claude Code 同形，
@@ -154,12 +152,12 @@ export interface ModSurfaceMetrics {
    * 带时是输入区那一列 —— 与 `columns` 不是一个数，mod 靠这个差换排布。
    */
   bodyColumns?: number;
-  /** 这一端是不是占满视口（IDE 聊天面板是，桌面端分屏不是）。 */
+  /** 这一端是不是占满视口（终端里面板占满整屏时 true）。 */
   isFullscreen?: boolean;
 }
 
 /**
- * surface 在要 `Pane` 这一帧时顺带说明的**摆法**（spec「在 IDE 插件里画」）。
+ * surface 在要 `Pane` 这一帧时顺带说明的**摆法**。
  *
  * 摆法与版面事实分开说：摆法只有两种（宽面板 dock 在对话右侧、窄面板落到输入框
  * 上方），量到的宽高跟着 {@link ModSurfaceMetrics} 一起上来。
@@ -172,13 +170,13 @@ export interface ModPaneLayout extends ModSurfaceMetrics {
    *
    * 与 {@link ModSurfaceMetrics.rows} 不是一个数：那个是**整块画布**的字符高，这个
    * 只算面板正文（终端里已经扣掉边框、标题行、输入区）。自己分页的 mod 靠它决定
-   * 一屏放几行（spec「`ui.scroll`：mod 自己滚」）。
+   * 一屏放几行。
    */
   bodyRows?: number;
 }
 
 /**
- * 输入框上方那条带的渲染结果（spec「状态带、状态行与提示」）。
+ * 输入框上方那条带的渲染结果。
  *
  * 一个 mod 一条带；没有注册 `ui.render`、或钩子返回 `undefined` 的 mod 不出现在
  * 结果里（不占位置）。`ui.render` 事件里的 `requestId` 固定是
@@ -196,11 +194,11 @@ export interface ModBandRenderResult {
   error?: string;
 }
 
-/** `AbovePrompt` 站点的 `requestId`（spec「状态带、状态行与提示」）。 */
+/** `AbovePrompt` 站点的 `requestId`。 */
 export const MOD_BAND_INSTANCE_ID = "above-prompt";
 
 /**
- * `PromptHint` 站点的实例 id（spec「`PromptHint`：输入框那行提示」）。
+ * `PromptHint` 站点的实例 id。
  *
  * 单实例：一条会话只有一个输入框，不像面板那样按 pane 分。与 Claude Code 的
  * `requestId: "prompt-hint"` 同名。
@@ -208,7 +206,7 @@ export const MOD_BAND_INSTANCE_ID = "above-prompt";
 export const MOD_PROMPT_HINT_INSTANCE_ID = "prompt-hint";
 
 /**
- * `PromptHint` 站点那一行文本的上限（spec「限额」）。
+ * `PromptHint` 站点那一行文本的上限。
  *
  * 与 Claude Code 桌面端把这一行 `slice(0, 512)` 同一个数：它是一行省略的提
  * 示，不是一块可以滚的正文。
@@ -276,7 +274,7 @@ export interface ModToastPayload {
 }
 
 /**
- * 终端里用户按了滚动键时带给 mod 的那几个数（spec「`ui.scroll`：mod 自己滚」）。
+ * 终端里用户按了滚动键时带给 mod 的那几个数。
  *
  * 正负号约定与滚轮一致：正数向下、负数向上，单位是**正文行**。
  */
@@ -310,21 +308,20 @@ export interface ModPanelEventPayload {
   /**
    * `close` 是用户关掉了面板 tab（mod 的 `ui.close` 钩子据此收到通知）；
    * `focus` 是「焦点在面板里、用户按了 `↑` / `↓`」，`key` 是 surface 算出来的
-   * **候选落点**（spec「`ui.focus`：方向键先问 mod」）；`scroll` 是「焦点在面板
-   * 里、用户按了滚动键」—— 它问的是「这几十行你自己滚吗」（spec「`ui.scroll`：
-   * mod 自己滚」），`key` 是空串、实数在 {@link ModPanelEventPayload.scroll} 上。
+   * **候选落点**；`scroll` 是「焦点在面板
+   * 里、用户按了滚动键」—— 它问的是「这几十行你自己滚吗」，`key` 是空串、实数在 {@link ModPanelEventPayload.scroll} 上。
    */
   kind: "press" | "input" | "select" | "focus" | "close" | "scroll";
   /** `kind === "input"` 时是用户提交的字符串。 */
   value?: string;
   /** `kind === "scroll"` 时是这一次要滚多少行。 */
   scroll?: ModPanelScrollRequest;
-  /** `kind === "close"` 时是谁关的（诊断用；mod 收不到关闭通知，见 spec「事件」）。 */
+  /** `kind === "close"` 时是谁关的（诊断用；mod 收不到关闭通知）。 */
   origin?: "person" | "plugin" | "unload";
 }
 
 /**
- * `ui.press` / `ui.input` / `ui.select` 的载荷（spec「控件的交互事件」）。
+ * `ui.press` / `ui.input` / `ui.select` 的载荷。
  *
  * 字段名与 Claude Code 的 `UiPressArgument` / `UiInputArgument` /
  * `UiSelectArgument` 一致：`plugin`（谁画的）、`component`（画在哪个站点）、
@@ -354,7 +351,7 @@ export interface ModUiControlEvent {
 }
 
 /**
- * `ui.scroll` 的载荷（spec「`ui.scroll`：mod 自己滚」）。
+ * `ui.scroll` 的载荷。
  *
  * 前四个字段与 `ui.focus` 同形（谁画的、画在哪个站点、哪一块、哪一端）；
  * `origin` 说这一下是**人**按的还是界面自己滚的（Claude Code 同名字段，它的
@@ -371,8 +368,7 @@ export interface ModUiScrollEvent extends ModPanelScrollRequest {
 }
 
 /**
- * 三个控件事件的返回值：改写这次交互派给谁、带什么值（spec「控件的交互事
- * 件」）。
+ * 三个控件事件的返回值：改写这次交互派给谁、带什么值。
  *
  * 只对**这一次**生效，不落进元素树：下一帧画什么仍由 `ui.render` 决定。
  */ export interface ModUiControlResult {
@@ -383,8 +379,7 @@ export interface ModUiScrollEvent extends ModPanelScrollRequest {
 }
 
 /**
- * 面板交互的回执（spec「`ui.focus`：方向键先问 mod」「`ui.close`：mod 能拦下
- * 关闭」），两种 `kind` 共用一条回程。
+ * 面板交互的回执，两种 `kind` 共用一条回程。
  *
  * `handled` 是「这一下归 mod 了」：`focus` 时是「方向键被接住、别再滚正文」，
  * `close` 时是「这次关闭被拦下、面板留着」。没有 `handled` 说明谁都没接，
@@ -397,7 +392,7 @@ export interface ModPanelEventResult {
 }
 
 /**
- * `ui.close` 的回执（spec「`ui.close`：mod 能拦下关闭」）。
+ * `ui.close` 的回执。
  *
  * `denied` 是「mod 不让这一端关掉面板」——通常是它自己已经把面板画回了上一级
  * （差异面板详情里的 `Esc` 回列表）。`reason` 只用来记日志，不画给用户。
@@ -408,7 +403,7 @@ export interface ModPanelCloseResult {
 }
 
 /**
- * `$.prompt.fill` 把文本放在哪（spec「把草稿填进输入框」）。
+ * `$.prompt.fill` 把文本放在哪。
  *
  * 三档都是 Claude Code 的原名：`replace` 替掉整份草稿、`append` 接在后面、
  * `insert` 插在光标处。
@@ -416,38 +411,29 @@ export interface ModPanelCloseResult {
 export type ModPromptFillMode = "replace" | "append" | "insert";
 
 /**
- * 能画 mod 树的一端（spec「会话事实」的 `$.session.surfaces()`）。
+ * 能画 mod 树的一端。
  *
- * 四个名字照 Claude Code 的 `RenderSurface` 取，`$.ui.resolve(e)` 也按它选
- * 元素表。一期三端真的会画：终端 CLI（`terminal`）、桌面端（`desktop`）、
- * VS Code 与 JetBrains 共用的插件面板（`vscode`，见 `ModIdePanes`）。数组为空
- * 表示「这个进程里没有界面」，例如 `lewis -p` 这种一次性调用 —— 不是「这一端不
- * 存在」。
+ * 本仓库只画终端（`terminal`）：`$.ui.resolve(e)` 按它选元素表，数组为空表示
+ * 「这个进程里没有界面」，例如 `lewis -p` 这种一次性调用 —— 不是「这一端不存在」。
  */
-export type ModRenderSurface = "terminal" | "desktop" | "vscode" | "mobile";
+export type ModRenderSurface = "terminal";
 
 /**
- * 各端能画的元素名（spec「元素表按端分」）。
+ * 各端能画的元素名（本仓库只有终端）。
  *
- * 两端各 10 个，差别只有一对：桌面端 / IDE 有 `Svg` 没有 `Raster`（矢量
- * 画布 vs 逐 cell 的字符画布），终端反过来。`$.ui.resolve(e)` 按 `e.surface` 取
- * 这里的名单造表，`validateModTree` 按同一份名单拒绝画不出的名字 —— 两处必须
- * 是同一个数据源，否则 mod 拿得到构造器、树却在渲染时被拒。
+ * 终端没有矢量画布，所以 `Svg` 不在表里：模块导入拿的是并集，`$.ui.resolve(e)`
+ * 与 `validateModTree` 按这一份名单裁剪。两处必须是同一个数据源，否则 mod 拿得到
+ * 构造器、树却在渲染时被拒。
  */
 export const MOD_SURFACE_ELEMENTS: Record<
-  Extract<ModRenderSurface, "terminal" | "desktop" | "vscode">,
+  ModRenderSurface,
   readonly ModElementType[]
 > = {
-  // 桌面端没有字符画布：`Raster` 放进来也画不出（Claude Code 的桌面端同样把
-  // 它排除在元素表外，插件靠 `kit.Raster === undefined` 自己降级）。
-  desktop: MOD_ELEMENT_TYPES.filter((name) => name !== "Raster"),
-  // IDE 画的是同一份 webview，元素集与桌面端一致（有 `Svg`）。
-  vscode: MOD_ELEMENT_TYPES.filter((name) => name !== "Raster"),
   terminal: MOD_ELEMENT_TYPES.filter((name) => name !== "Svg"),
 };
 
 /**
- * `Raster` 的「用这一端自己的默认色」（spec「画一张 cell 画布」）。
+ * `Raster` 的「用这一端自己的默认色」。
  *
  * 一个不像颜色的数：`0x01000000` 超出了 `0x00RRGGBB` 的范围，所以不会与真正的
  * 黑色（`0x000000`）撞上。与 Claude Code 的 `RasterProps` 同一个值。
@@ -455,7 +441,7 @@ export const MOD_SURFACE_ELEMENTS: Record<
 export const MOD_RASTER_DEFAULT_COLOR = 0x01000000;
 
 /**
- * `$.ui.blit` 的参数（spec「画一张 cell 画布」）。
+ * `$.ui.blit` 的参数。
  *
  * 用途是**只换像素、不重跑 `ui.render`**：一帧一帧改的动画（插件的 estate 地图每
  * 140ms 拍一张）走 `invalidate` 会把整棵树的构建与校验都算进每一帧，`blit` 只把
@@ -504,7 +490,7 @@ export interface ModRasterBlitRequest extends ModBlitArgs {
 }
 
 /**
- * `$.ui.open()` 的结果（spec「面板放得下吗」）。
+ * `$.ui.open()` 的结果。
  *
  * `isPlaced: false` 时 `reason` 说明为什么没画：没有能画面板的表面（以
  * `no-surface` 开头，与 Claude Code 同一个词）、会话正在销毁。守卫类插件据此
@@ -515,7 +501,7 @@ export type ModUiOpenResult =
   | { isPlaced: false; reason: string };
 
 /**
- * `$.ui.panes()` 的一项（spec「面板的显示与焦点」）。
+ * `$.ui.panes()` 的一项。
  *
  * 形状与字段口径照 Claude Code 的 `UiPane`：`id` / `title` 是 `$.ui.open()` 登记
  * 时给的，`isPlaced` 与 `$.ui.open()` 的返回值同一个判据，`isShown` / `isFocused`
@@ -541,7 +527,7 @@ export interface ModPaneRef {
 }
 
 /**
- * surface 上报「现在摊开的是哪个、键盘在哪个」（spec「面板的显示与焦点」）。
+ * surface 上报「现在摊开的是哪个、键盘在哪个」。
  *
  * 一次报**全量快照**、不是两个增量：`null` 表示这一端此刻没有显示（或没有把
  * 键盘放在）任何面板里。两端同时挂一条会话时后报的生效 —— 与 Claude Code 只存
@@ -553,7 +539,7 @@ export interface ModPaneViewPayload {
 }
 
 /**
- * `$.config.list()` 的一行（spec「配了哪些、能调什么、有谁在跑」）。
+ * `$.config.list()` 的一行。
  *
  * 形状照 Claude Code 的 `ConfigRow`：`key` 是行名，`kind` 说这一行的值怎么
  * 取，`value` 是值本体，`isLocked` 表示它被托管层钉住（显示但拒绝改）。我们
@@ -610,7 +596,7 @@ export interface ModAgentInfo {
 }
 
 /**
- * `$.model.complete` 的结果（spec「让模型替插件答一次」）。
+ * `$.model.complete` 的结果。
  *
  * 形状照 Claude Code 的三档：`api-error` 带状态码与错误分类、`empty-reply` 是
  * 「模型回了但没有文本块」、`aborted` 是「这次调用被切掉了」。**我们自己的门槛
@@ -647,8 +633,7 @@ export type ModModelCompleteResult =
     };
 
 /**
- * `prompt.suggest` / `prompt.edit` 两处共用的「谁发起的」
- * （spec「输入框里的建议」）。
+ * `prompt.suggest` / `prompt.edit` 两处共用的「谁发起的」。
  *
  * 两个事件各认其中几个分支，`next(e)` 把它原样传下去：哪个分支由引擎在起点盖
  * 章，钩子改不动。
@@ -658,7 +643,7 @@ export type ModPromptOrigin =
   | { kind: "suggestion" }
   | { kind: "plugin"; name: string };
 
-/** `prompt.suggest` 的 `e`（spec「输入框里的建议」）。 */
+/** `prompt.suggest` 的 `e`。 */
 export interface ModPromptSuggestEvent {
   /** 这次要摆上去的建议（改写它靠 `next({ ...e, text })`）。 */
   text: string;
@@ -666,7 +651,7 @@ export interface ModPromptSuggestEvent {
   [key: string]: unknown;
 }
 
-/** `prompt.edit` 的 `e`（spec「输入框里的建议」）。 */
+/** `prompt.edit` 的 `e`。 */
 export interface ModPromptEditEvent {
   origin: ModPromptOrigin;
   /** 触发这次编辑的那一个按键；粘贴、折起来的一串键没有它。 */
@@ -685,7 +670,7 @@ export interface ModPromptEditEvent {
 }
 
 /**
- * `$.tool.register()` 的参数（spec「把我们自己的工具交给模型」）。
+ * `$.tool.register()` 的参数。
  *
  * 这里**没有 handler**：执行体是同一个 mod 的另一条 `tool.call` 钩子 ——
  * 与 Claude Code 的 `ToolSpec` 同一个形状，社区插件不用为「写工具」再学一套 API。
@@ -751,7 +736,7 @@ export type ModUiCopyResult =
   | { isCopied: false; reason: "no-surface" | "no-clipboard" | "refused" };
 
 /**
- * `$.prompt.suggest()` 送达 surface 的一次请求（spec「输入框里的建议与焦点」）。
+ * `$.prompt.suggest()` 送达 surface 的一次请求。
  *
  * 与 `fill` / `read` 同一条「推出去、等回执」的通道：摆不摆得上只有输入框知
  * 道（它可能正忙、可能没挂上），所以答案走 `resolveModPromptSuggest` 回来。
@@ -804,7 +789,7 @@ export interface ModNoticePayload {
 }
 
 /**
- * `$.prompt.fill` 送达 surface 的一次请求（spec「把草稿填进输入框」）。
+ * `$.prompt.fill` 送达 surface 的一次请求。
  *
  * 这是宿主里唯一一条「mod 提问、界面作答」的通道：CLI 发下去，surface 填完
  * 输入框后带着 `requestId` 回执（`modPromptFillResult`）。`requestId` 只用于
@@ -829,7 +814,7 @@ export interface PluginMod {
 }
 
 /**
- * `$.process.spawn` 的参数（spec「外部进程」）。
+ * `$.process.spawn` 的参数。
  *
  * `cwd` 的缺省值是会话**当前**的工作目录，与 Bash 工具的 spawn cwd 同一条
  * 口径（容器 token `CurrentWorkdir`，会随 `cd` 动）—— 不是会话起点，也不是
@@ -864,7 +849,7 @@ export interface ModProcessExit {
 }
 
 /**
- * `$.process.run` 的参数（spec「外部进程」）。
+ * `$.process.run` 的参数。
  *
  * 与 `spawn` 有一处名字不齐：这里的一次性输入叫 `stdin`，`spawn` 里叫
  * `input`。这是 Claude Code 自己的不一致，照抄。
@@ -915,7 +900,7 @@ export interface ModFetchResult {
 }
 
 /**
- * `$.session.usage()` 的快照（spec「会话用量」）。
+ * `$.session.usage()` 的快照。
  *
  * 只在 agent 进程内传（不过 RPC），字段名刻意按我们的口径写死，别拿它去对
  * Claude Code 的 `usage()`：
@@ -946,7 +931,7 @@ export interface ModSessionUsage {
   model?: string;
 }
 
-/** 一个额度窗口的用量（spec「会话用量」）。 */
+/** 一个额度窗口的用量。 */
 export interface ModRateLimitWindow {
   /**
    * 窗口名，取上游的真名：`weekly` / `monthly`。
@@ -976,7 +961,7 @@ export interface ModTokenTotals {
 }
 
 /**
- * 同一份用量的 Claude Code 别名（spec「兼容社区 mod」）。
+ * 同一份用量的 Claude Code 别名。
  *
  * 社区 mod 读的是这几个 snake_case 字段，而且 `input_tokens` **不含**缓存
  * 命中 —— 与我们的 `prompt`（含）不是同一个数，直接把 `prompt` 改个名字会让
@@ -990,7 +975,7 @@ export interface ModCommunityTokenTotals {
 }
 
 /**
- * `turn.complete` 的载荷（spec「完成与审批的观察」）。
+ * `turn.complete` 的载荷。
  *
  * 与 Claude Code 同名事件对齐的部分是 `turnId` / `isAborted` / `durationMs` /
  * `answer` / `usage`；**没有** `agentId`（我们一期只报主 agent 的轮次），也不接
@@ -1046,7 +1031,7 @@ export interface ModPermissionRequestEvent {
 }
 
 /**
- * 每条 `classic.*` 镜像都带的五个字段（spec「影子事件」）。
+ * 每条 `classic.*` 镜像都带的五个字段。
  *
  * 这就是 Claude Code 的 `createBaseHookInput(permissionMode)`：会话 id、转录文件
  * 路径、当时的（**会动的**那个）工作目录、此刻的权限模式、以及不带前缀的事件名。
@@ -1103,8 +1088,7 @@ export interface ModClassicStopEvent extends ModClassicEventBase {
    */
   background_tasks: ModBackgroundTask[];
   /**
-   * 这一轮是不是已经因为 `additionalContext` 续过（spec「一轮收尾时的非错误
-   * 反馈」）。
+   * 这一轮是不是已经因为 `additionalContext` 续过。
    *
    * 名字与语义照 Claude Code：插件的防死循环开关 —— 它要求续跑一次之后，下一
    * 次收尾就该看见 `true` 并收手。首次收尾恒为 `false`。
@@ -1121,7 +1105,7 @@ export interface ModClassicStopEvent extends ModClassicEventBase {
 
 /**
  * `classic.Stop` / `classic.SubagentStop` 的返回值：这一轮别急着收尾，把这几句
- * 话读给模型听（spec「一轮收尾时的非错误反馈」）。
+ * 话读给模型听。
  *
  * 只认 `additionalContext`；`{ decision: "block", reason }` 与
  * `preventContinuation` 是 Claude Code 另外两条通道，我们不支持（返回了只记一条
@@ -1379,7 +1363,7 @@ export interface ModClassicMessageDisplayEvent extends ModClassicEventBase {
 }
 
 /**
- * 会话里一条消息的内容块（spec「会话消息」）。
+ * 会话里一条消息的内容块。
  *
  * 三种块就是模型真正读的那三种：文本、一次工具调用、一次工具结果。没有第四
  * 种 —— 宿主自己的提醒在转录里也是文本块，只是带 `system-reminder` 包壳。
@@ -1390,8 +1374,7 @@ export type ModSessionMessageBlock =
   | { type: "tool_result"; tool_use_id: string; content: string };
 
 /**
- * `$.session.messages()` 返回的一条消息，也是 `session.append` 里的 `e.message`
- * （spec「会话消息」「转录写入前改写」）。
+ * `$.session.messages()` 返回的一条消息，也是 `session.append` 里的 `e.message`。
  *
  * 两个地方同一形状是刻意的：插件拿到 `session.append` 的消息后可能想直接喂给
  * 自己的面板，形状不一致会让它写两套渲染。
@@ -1403,10 +1386,9 @@ export interface ModSessionMessage {
 }
 
 /**
- * `session.append` 的载荷：一条消息要存进转录之前（spec「转录写入前改写」）。
+ * `session.append` 的载荷：一条消息要存进转录之前。
  *
  * 粒度是**一条消息**，不是 CC 的一行 —— 一条 assistant 消息可能带多个块，
- * 见 spec 里那条「粒度是我们的，不是 CC 的」。
  */
 export interface ModSessionAppendEvent {
   message: ModSessionMessage;
@@ -1446,11 +1428,11 @@ export type ModSessionAppendDoor =
   // 工具结果（CC 里是带 tool_result 块的 user 行）
   | "tool-result";
 
-/** `tool.check` 能给出的决定（spec「第二判定源」）。 */
+/** `tool.check` 能给出的决定。 */
 export type ModToolCheckDecision = "allow" | "ask" | "deny";
 
 /**
- * `tool.check` 的载荷：宿主已经按规则与模式算出决定之后（spec「第二判定源」）。
+ * `tool.check` 的载荷：宿主已经按规则与模式算出决定之后。
  *
  * `decision` / `reason` 是**宿主的结论**，`next(e)` 原样传给下面的 mod；钩子
  * 返回 `{ decision }` 换掉它。**只能收紧**：`deny → allow/ask` 不接受。
@@ -1470,7 +1452,7 @@ export interface ModToolCheckEvent {
   [key: string]: unknown;
 }
 
-/** 系统提示词里的一段（spec「系统提示词与附件」）。 */
+/** 系统提示词里的一段。 */
 export interface ModPromptSection {
   /** 段名，`prompt.section` 的 `e.name` 就是它。 */
   id: string;
@@ -1483,7 +1465,7 @@ export interface ModPromptSection {
 }
 
 /**
- * `prompt.context` 交下去的一块上下文（spec「系统提示词与附件」）。
+ * `prompt.context` 交下去的一块上下文。
  *
  * 形状照 CC：`{ name, text }` —— `name` 是给人和日志看的来源标记，`text` 才是
  * 进模型上下文的正文。lossless-claude 就是 `{ blocks: [...blocks, { name: "lcm", text }] }`。
@@ -1519,7 +1501,7 @@ export type ModClassicEvent =
   | ModClassicMessageDisplayEvent;
 
 /**
- * `$.ui.ask` 的第二个参数（spec「问用户一个问题」）。
+ * `$.ui.ask` 的第二个参数。
  *
  * 照 Claude Code 的 `AskOptions`：可以直接给标签数组，也可以给
  * `{ options, header, multiSelect }`。标签少于两个按「是 / 否」补齐，多于四个
@@ -1536,7 +1518,7 @@ export type ModAskOptions =
     };
 
 /**
- * `tool.call` 的载荷：一次工具调用（spec「拦下一次工具调用」）。
+ * `tool.call` 的载荷：一次工具调用。
  *
  * 字段照 Claude Code 的 `ToolCallEnvelope`：`tool` 是工具名、`tool_use_id` 是这
  * 次调用的 id、`input` 是它收到的参数；参数**另外在顶层铺一份**（`e.command`
@@ -1565,8 +1547,7 @@ export interface ModToolDenyResult {
 }
 
 /**
- * `prompt.submit` 的载荷：用户提交了一条 prompt、模型请求还没发出（spec
- * 「轮次内外的事件（只读）」）。
+ * `prompt.submit` 的载荷：用户提交了一条 prompt、模型请求还没发出。
  *
  * **只在用户敲的那条 prompt 上派发**：mod 自己经 `$.prompt.submit` 投进来的不
  * 触发（否则 handler 里再 submit 就是无限环）。钩子可以返回
@@ -1592,7 +1573,7 @@ export interface ModTurnStartEvent {
   /**
    * 这一轮的 id：`turn.start` / `turn.step` / `turn.complete` /
    * `classic.MessageDisplay` 用同一个值，也是 `$.turn.abort({ turnId })` 要传的
-   * 那一个（spec「收掉一轮」）。
+   * 那一个。
    */
   turnId: string;
   [key: string]: unknown;
@@ -1627,7 +1608,7 @@ export interface ModSessionCompactEvent {
 export type ModSessionEndEvent = Record<string, never>;
 
 /**
- * `session.measure` 的载荷（spec「会话用量」）。
+ * `session.measure` 的载荷。
  *
  * 「量了一次」= 刚收到一次带 usage 的响应。载荷就是一份 `$.session.usage()`
  * 快照（`context` / `tokens` / `rateLimits` / `startedAt`），外加 `changed`
@@ -1661,15 +1642,10 @@ export const MOD_SETTINGS_SOURCES = ["user", "project", "local"] as const;
 export type ModSettingsSource = (typeof MOD_SETTINGS_SOURCES)[number];
 
 /** `$.ui.copy({ surface })` / `surfaces()` 认的端（与 `ModRenderSurface` 同一组）。 */
-export const MOD_RENDER_SURFACES = [
-  "terminal",
-  "desktop",
-  "vscode",
-  "mobile",
-] as const;
+export const MOD_RENDER_SURFACES = ["terminal"] as const;
 
 /**
- * `$.command.register` 的参数（spec「注册命令」）。
+ * `$.command.register` 的参数。
  *
  * 只有菜单元数据，**没有 handler** —— 用户敲下命令后引擎派 `command.run` 钩子，
  * 由钩子答 `{ text }`。这是 Claude Code 的契约，照抄的理由是：注册的是「菜单里
@@ -1697,7 +1673,7 @@ export interface ModCommandInfo {
 }
 
 /**
- * `command.run` 钩子答的结论（spec「注册命令」）。
+ * `command.run` 钩子答的结论。
  *
  * 两档，与 Claude Code 同一个形状：
  * - `{ text }`：这段文字作为**一条用户消息**进会话，模型看得到；
@@ -1711,7 +1687,7 @@ export interface ModCommandInfo {
 export type ModCommandRunOutcome = { text: string } | { text?: undefined };
 
 /**
- * `ModManager` 与斜杠命令表之间的桥（spec「注册命令」）。
+ * `ModManager` 与斜杠命令表之间的桥。
  *
  * 命令表在 `SlashCommandManager`，而「执行这条命令该问哪个 mod」只有
  * `ModManager` 知道；两边互相持有会成环，所以由组装方（`containerSetup`）建一个
@@ -1859,7 +1835,7 @@ export interface ModHookNext {
   is(pattern: string, event: unknown): boolean;
 }
 
-/** 限额（spec「限额」表）。宿主与编译器共用同一份数字。 */
+/** 限额。宿主与编译器共用同一份数字。 */
 export const MOD_LIMITS = {
   /** 单个 mod 文件。 */
   fileBytes: 1024 * 1024,
@@ -1899,7 +1875,7 @@ export const MOD_LIMITS = {
   hookTimeoutMs: 5_000,
   /** 同一面板两次刷新的最小间隔。 */
   invalidateIntervalMs: 100,
-  /** `$.clock` 的最小间隔；更小的值夹到这个数（spec「定时器」）。 */
+  /** `$.clock` 的最小间隔；更小的值夹到这个数。 */
   timerMinIntervalMs: 200,
   /** 一个 mod 同时活跃的定时器数；超出时新建报错。 */
   maxTimersPerMod: 16,
@@ -1922,14 +1898,14 @@ export const MOD_LIMITS = {
   /** 一次 `$.http.fetch` 的超时（含重定向与读完 body）。 */
   httpTimeoutMs: 30_000,
   /**
-   * `$.prompt.fill` 等宿主回执的上限（spec「把草稿填进输入框」）。
+   * `$.prompt.fill` 等宿主回执的上限。
    *
    * 与 Claude Code 同一个 5 秒：超时按 `{ isFilled: false }` 作答，晚到的
    * 回执丢弃。没有这条上限，mod 的 `await` 会在一个卡住的 webview 上永远挂着。
    */
   promptFillTimeoutMs: 5_000,
   /**
-   * `$.prompt.read()` 等宿主回执的上限（spec「输入框里现在有什么」）。
+   * `$.prompt.read()` 等宿主回执的上限。
    *
    * 比 `fill` 短：读草稿是「顺手问一句」，超时就当没有输入框，不值得让调用方
    * 多等两秒。
@@ -1986,14 +1962,14 @@ export const MOD_LIMITS = {
   promptContextChars: 100_000,
   /**
    * 同一条用户 prompt 里，`classic.Stop` 的 `additionalContext` 最多让这一轮续
-   * 跑几次（spec「一轮收尾时的非错误反馈」）。
+   * 跑几次。
    *
    * 8 是 Claude Code 的 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` 默认值：插件写得再贪
    * 也不会把用户困在「永远答不完」的循环里。
    */
   stopHookContinuationCap: 8,
   /**
-   * `$.session.messages()` 最多回多少条（spec「会话消息」）。
+   * `$.session.messages()` 最多回多少条。
    *
    * 「整份对话」与「一个数字」不是一个量级：`usage()` 那种快照可以每轮给，
    * 历史不行。200 条足够画一屏历史，又不至于把一次 `Read` 的几 MB 结果连同

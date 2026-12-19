@@ -17,8 +17,7 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
 });
 
 /**
- * SessionStart 钩子与「创建时就恢复会话」的先后（spec
- * `automation/session-hooks.md` 用户故事「创建时恢复：先恢复、再跑钩子」）。
+ * SessionStart 钩子与「创建时就恢复会话」的先后。
  *
  * 恢复 `restoreSessionId` / `continueLastSession` 会整表替换消息列表，所以钩子
  * 必须在恢复**之后**跑，否则注入的 `additionalContext` 被冲掉；并且这条路径的

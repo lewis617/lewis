@@ -53,8 +53,6 @@ export class LiveConfigManager {
 
   // File watching state
   private fileWatcher: FileWatcherService;
-  private userConfigPaths?: string[];
-  private projectConfigPaths?: string[];
   private isWatching: boolean = false;
   private reloadInProgress: boolean = false;
 
@@ -130,9 +128,6 @@ export class LiveConfigManager {
     projectPaths?: string[],
   ): Promise<void> {
     try {
-      this.userConfigPaths = userPaths;
-      this.projectConfigPaths = projectPaths;
-
       // Load initial configuration
       await this.reloadConfiguration();
 

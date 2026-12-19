@@ -1352,7 +1352,6 @@ describe("PermissionManager", () => {
       });
     });
 
-    // spec ecosystem/agent-skills「技能里的工具黑名单」
     describe("temporary deny rules (addTemporaryDeniedRules)", () => {
       it("denies a tool listed in the temporary deny rules", async () => {
         permissionManager.addTemporaryDeniedRules(["Read"]);
@@ -2391,7 +2390,7 @@ describe("PermissionManager", () => {
     });
   });
 
-  describe("Structure-aware compound & substituted commands (spec P1 wiring)", () => {
+  describe("Structure-aware compound & substituted commands", () => {
     const workdir = "/home/user/project";
 
     beforeEach(() => {
@@ -2421,33 +2420,24 @@ describe("PermissionManager", () => {
     }
 
     it.each([
-      // spec scenario 1
       'for f in a.txt b.txt; do head -5 "$f"; done',
-      // spec scenario 2
       'for f in "$@"; do sed -n "1,10p" "$f"; done',
       'while read -r line; do echo "$line"; done < input.txt',
       "if grep -q pattern docs/specs/; then echo found; fi",
       'case "$x" in foo) grep foo docs/;; esac',
-      // spec scenario 3
       'for f in $(ls docs/); do echo "== $f =="; head -3 "docs/$f"; done',
-      // spec scenario 4
       'count=$(grep -c error log.txt | tr -d " "); echo "count=$count"',
     ])("should auto-allow compound read-only command: %s", async (command) => {
       expect(await verdict(command)).toBe("allow");
     });
 
     it.each([
-      // spec scenario 5
       'for f in a.txt b.txt; do rm "$f"; done',
       "if true; then git push; fi",
-      // spec scenario 6
       "head -5 $(rm -f a.txt)",
       "echo $(git commit -m x)",
-      // spec scenario 8
       'for f in $(cat /etc/passwd); do echo "$f"; done',
-      // spec scenario 10
       "for i in -rf /; do rm $i; done",
-      // spec scenario 12
       'cd /etc && for f in $(ls); do echo "$f"; done',
     ])(
       "should ask on destructive/out-of-zone/unsafe compound command: %s",
@@ -2456,7 +2446,7 @@ describe("PermissionManager", () => {
       },
     );
 
-    it("should allow expanded leaves matched by an explicit rule (spec scenario 11)", async () => {
+    it("should allow expanded leaves matched by an explicit rule (scenario 11)", async () => {
       permissionManager.updateAllowedRules(["Bash(node scripts*)"]);
 
       const result = await permissionManager.checkPermission(
@@ -2478,7 +2468,7 @@ describe("PermissionManager", () => {
       expect(result.behavior).toBe("deny");
     });
 
-    it("should deny fail-closed unsupported constructs even when read-only-looking (spec scenario 7/9)", async () => {
+    it("should deny fail-closed unsupported constructs even when read-only-looking (scenario 7/9)", async () => {
       // process substitution / heredoc / arithmetic expansion cannot be
       // statically expanded → never auto-allowed; an explicit rule may still
       // cover the exact whole command.

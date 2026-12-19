@@ -11,8 +11,7 @@ import { TASK_STOP_TOOL_NAME } from "../../constants/tools.js";
  * - CC 的 tool_result 只是「已经交给后台了」的回执
  *   （`Workflow launched in background. Task ID: …`），脚本自己的返回值不在里面，
  *   它随 `<task-notification>` 到达。我方回执比 CC 细（名字、描述、阶段、上限、
- *   脚本落盘路径），因为模型要在钱还没花掉之前把这份成本包线讲给用户
- *   （spec `multi-agent/workflow.md`「预算与规模硬上限」场景 8）。所以下面除了 CC
+ *   脚本落盘路径），因为模型要在钱还没花掉之前把这份成本包线讲给用户。所以下面除了 CC
  *   的同名字段，还有几个只为我方正文服务的扩展字段。
  * - `status` 是 CC union 的判别式（CC 是 `async_launched` / `remote_launched`，
  *   后者属于 CCR 远程会话，我方没有那条路）。

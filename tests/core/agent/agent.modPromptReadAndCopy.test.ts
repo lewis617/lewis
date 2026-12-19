@@ -35,7 +35,7 @@ function copier(agent: Agent) {
       modManager: {
         copySink?: (request: {
           text: string;
-          surface?: "terminal" | "desktop" | "vscode" | "mobile";
+          surface?: "terminal";
         }) => Promise<unknown>;
       };
     }
@@ -108,9 +108,9 @@ describe("Agent 的 $.prompt.read / $.ui.copy 往返", () => {
     });
     activeAgent = agent;
 
-    const pending = copier(agent)!({ text: "一段话", surface: "desktop" });
+    const pending = copier(agent)!({ text: "一段话", surface: "terminal" });
     expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ text: "一段话", surface: "desktop" });
+    expect(requests[0]).toMatchObject({ text: "一段话", surface: "terminal" });
 
     agent.resolveModCopy(requests[0].requestId, true);
     await expect(pending).resolves.toEqual({ isCopied: true });

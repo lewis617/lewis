@@ -210,8 +210,7 @@ export function renderBashResultData(data: BashResultData): string {
 }
 
 /**
- * `Bash` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link BashResultData} 逐字段对应，
+ * `Bash` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link BashResultData} 逐字段对应，
  * 改一处必须改另一处。`PowerShell` 用的是同一份 `data`，也复用它。
  *
  * 正文那三处提示（`cd` 恢复、临时目录不可写、临时卷告急）只在这里留输入，措辞由

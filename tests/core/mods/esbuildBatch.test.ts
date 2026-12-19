@@ -9,7 +9,7 @@ import { getEsbuild, withEsbuildBatch } from "@core/utils/esbuild.js";
  * 两件事都必须钉住 ——
  *  - **串行**：所有批次共用**一个** esbuild 服务（进程里只有一份），一批
  *    释放服务时另一批的 `transform()` 还在飞，那一批会拿到
- *    "The service was stopped"（桌面端两个 pane 同时建 Agent 就是这种局面）。
+ *    "The service was stopped"（两条会话同时建 Agent 就是这种局面）。
  *  - **释放**：那个服务把 cwd 钉在会话目录上，Windows 下会锁住 worktree，
  *    退出时删不掉（`RemoveDirectoryW` → `EBUSY`）。
  *

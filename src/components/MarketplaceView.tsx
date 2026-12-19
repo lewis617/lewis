@@ -25,7 +25,7 @@ export const MarketplaceView: React.FC = () => {
   const { selectedIndex, pendingDecision, items } = state;
 
   // Sync marketplaces into reducer state；焦点落到当前选中的市场（新增市场后由
-  // addMarketplace 设成新市场名，spec「管理市场」场景 5），没有匹配（首帧、市场被
+  // addMarketplace 设成新市场名），没有匹配（首帧、市场被
   // 移除）时保持 SET_ITEMS 归零后的列表首项。
   useEffect(() => {
     dispatch({ type: "SET_ITEMS", items: marketplaces });
@@ -64,7 +64,7 @@ export const MarketplaceView: React.FC = () => {
       <Box marginBottom={1}>
         <Text color="green">Press 'a' to add a new marketplace</Text>
         {/* 打开插件管理器触发的后台清单刷新（只拉检出、不升级插件）：不阻塞
-            列表浏览，完成后重读并呈现最新清单（spec ecosystem/plugin 场景 12） */}
+            列表浏览，完成后重读并呈现最新清单 */}
         {checkingForUpdates && <Text dimColor> Checking for updates...</Text>}
       </Box>
       <MarketplaceList

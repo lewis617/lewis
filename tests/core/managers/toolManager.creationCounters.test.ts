@@ -182,8 +182,7 @@ describe("ToolManager creation counters", () => {
   });
 
   it("stays silent when the command exited non-zero", async () => {
-    // 非零退出现在是 `success: true`（spec core/bash-tools.md「退出码不是工具成
-    // 败」）：闸门要看 `data.exitCode`，否则每次失败的 `git commit` 都算进一个提交。
+    // 非零退出现在是 `success: true`：闸门要看 `data.exitCode`，否则每次失败的 `git commit` 都算进一个提交。
     const manager = buildManager("Bash", {
       success: true,
       content: "nothing to commit\nExit code 1",

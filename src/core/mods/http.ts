@@ -1,5 +1,5 @@
 /**
- * `$.http.fetch`（spec「发 HTTP 请求」）。
+ * `$.http.fetch`。
  *
  * 沙箱里没有 `fetch`，这是 mod 访问网络的唯一方式。三条纪律：
  *

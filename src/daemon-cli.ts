@@ -2,11 +2,12 @@
  * daemon-cli.ts — Entry point for `lewis --daemon <socket-path>` mode.
  *
  * Starts a DaemonServer that serves JSON-RPC over a local socket (a unix domain
- * socket on POSIX, a named pipe on Windows). The desktop app launches this on a
- * remote host via nohup/setsid and tunnels the socket back with `ssh -L`;
- * multiple attach/detach cycles share one process, so sessions and pending
- * permissions survive client disconnects. The net server keeps the process
- * alive — there is no stdin to wait on.
+ * socket on POSIX, a named pipe on Windows). It is launched detached
+ * (nohup/setsid) on the machine that owns the repository and reached either
+ * over its socket path directly or through a tunnel such as `ssh -L`; multiple
+ * attach/detach cycles share one process, so sessions and pending permissions
+ * survive client disconnects. The net server keeps the process alive — there is
+ * no stdin to wait on.
  */
 
 import {

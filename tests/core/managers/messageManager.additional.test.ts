@@ -95,7 +95,7 @@ describe("MessageManager additional coverage", () => {
 
   it("should record the rendered skill content of a Skill invocation", () => {
     // 压缩后回灌要复用「模型当时看到的那份已替换正文」，所以调用记录里必须带上
-    // Skill 工具的 result（spec core/message-compact 场景 4）。
+    // Skill 工具的 result。
     const rendered =
       "Base directory for this skill: /skills/demo\n\nrun node /skills/demo/tool.mjs";
     const skillBlock = {

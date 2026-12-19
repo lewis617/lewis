@@ -33,7 +33,7 @@ const metaLine = (
 
 /**
  * 唤醒行：主 agent 停下来之后，轮末 drain 的那批通知把会话叫起来 —— SDK 在这条
- * 注入行上打 `startsTurn`，它开启的就是**新的一段**（spec 场景 9）。
+ * 注入行上打 `startsTurn`，它开启的就是**新的一段**。
  */
 const wakeLine = (content: string, timestamp: string): Message => ({
   ...metaLine(content, timestamp),

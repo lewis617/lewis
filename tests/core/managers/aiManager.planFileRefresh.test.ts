@@ -35,7 +35,7 @@ vi.mock("@core/services/memory.js", () => ({
 }));
 
 /**
- * Plan panel live refresh (spec core/plan-mode.md「计划文件更新后刷新计划面板」):
+ * Plan panel live refresh:
  * a successful Write/Edit of the plan file must emit onPlanFileUpdated with the
  * fresh file content; everything else must stay silent.
  */
@@ -330,7 +330,7 @@ describe("AIManager plan file refresh", () => {
   }
 
   /**
-   * 同一条收口（spec「工具行下面的一行」）：工具结束时宿主替插件撤掉它贴的那
+   * 同一条收口：工具结束时宿主替插件撤掉它贴的那
    * 一行。派发点在结果块定型之后 —— 借这棵树里唯一一条会真正走完
    * `executeToolCall` 的用例把它钉住，不为它另建一套 fixture。
    */

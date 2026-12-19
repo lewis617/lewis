@@ -14,8 +14,7 @@ export interface Message {
   additionalFields?: Record<string, unknown>; // Additional metadata from AI responses
   isMeta?: boolean; // Whether the message is a meta message (hidden from UI)
   /**
-   * 这一行**开启新的一段**：界面把进行态的计时与计量从它之后重新起算
-   * （spec ui/focus-view.md 场景 3）。
+   * 这一行**开启新的一段**：界面把进行态的计时与计量从它之后重新起算。
    *
    * 只打在「本来就要新起一轮」的注入行上 —— 后台任务 / 子代理完成的通知在轮末
    * 被 drain、这一轮已经收尾后在空闲期唤醒（agent 的队列出口）、以及 Stop 钩子
@@ -30,7 +29,7 @@ export interface Message {
    * Kept off `blocks` on purpose: a redacted block carries no text, so as a
    * block it would render an empty thinking row, and the user is not meant to
    * see anything at all. It still has to travel back verbatim with the next
-   * request (spec core/anthropic-messages-api.md 场景「redacted_thinking」).
+   * request.
    */
   redactedThinking?: string[];
 }
@@ -156,7 +155,7 @@ export interface ToolBlock {
    * A deferred tool is callable from the sandbox but absent from `tools[]`, so its
    * calls leave no `tool` block of their own — the names ride on the `REPL` block
    * that carried them. A host-side judgment asking "has the agent called X" must
-   * read this rather than the block name (see `docs/specs/core/repl-tool.md`).
+   * read this rather than the block name (see `).
    * Never sent to the model: `convertMessagesForAPI` takes only `id`/`result`/
    * `images` off a tool block.
    */
@@ -167,7 +166,7 @@ export interface ToolBlock {
    * 判据本来是「块名是不是 shell 族或 Agent」，对 REPL 不够用：脚本里的 `$` 走
    * 的确实是 Bash 工具、也确实登记了前台任务，但它的调用只在 `nestedToolCalls`
    * 里留个名字，没有自己的块 —— 界面上只看得到一个 `REPL` 块。于是「把本轮转到
-   * 后台」那颗按钮在命令跑着的时候反而不出现（远控页还没有键盘这条后路）。
+   * 后台」那颗按钮在命令跑着的时候反而不出现（没有键盘这条后路可退）。
    *
    * 所以由真正知道前台任务的那些调用方把这件事写在块上：REPL 运行时在脚本里的
    * shell/Agent 调用进出时置位与清位（`repl/replRuntime.ts`）。宿主只读它，不猜。
@@ -195,9 +194,9 @@ export interface ImageBlock {
    * What the UI renders: an inline data URL for images whose bytes we keep
    * (webview pastes — the transcript keeps them too, aligned with Claude Code),
    * or a file path for images that only exist as a file (CLI pastes, images a
-   * tool pointed at). The remote page's copy blanks these out to keep frames
-   * under the relay's budget — the array length and order still drive the
-   * `[imageN]` tags in the text block.
+   * tool pointed at). A trimmed wire copy may blank these out to keep a frame
+   * small — the array length and order still drive the `[imageN]` tags in the
+   * text block.
    */
   imageUrls?: string[];
   /**
@@ -221,8 +220,7 @@ export interface ReasoningBlock {
   endTime?: number; // Unix ms, set when stage transitions to "end"
   /**
    * The signature the native Messages API issued for this block. Only set when
-   * the model was served by that endpoint (spec
-   * core/anthropic-messages-api.md): the endpoint verifies the signature on
+   * the model was served by that endpoint: the endpoint verifies the signature on
    * replay, so it must travel back verbatim with exactly this block's text.
    */
   signature?: string;

@@ -86,7 +86,7 @@ describe("replAvailability", () => {
     });
 
     it("should be off whenever the master switch is off", () => {
-      // Spec 场景 9: those seven tools must stay declared flat rather than end up
+      // Those seven tools must stay declared flat rather than end up
       // neither in `tools[]` nor reachable.
       local({ enableRepl: false, enableReplCoreTools: true });
       expect(isReplCoreToolsEnabled(WORKDIR)).toBe(false);

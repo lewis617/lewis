@@ -57,8 +57,7 @@ export interface ReplPoolEntry {
    * return type: a built-in declares it on `ToolPlugin.outputSchema`, an MCP tool
    * gets the server's `outputJSONSchema`. Absent means `unknown`, which is what
    * most MCP servers get (issue #108630: 95%+ declare no output schema) — but a
-   * built-in we ship always declares one, and no entry ever gets `string`
-   * (spec `core/repl-tool.md`「公告分档呈现」).
+   * built-in we ship always declares one, and no entry ever gets `string`.
    */
   outputSchema?: Record<string, unknown>;
   /**
@@ -119,8 +118,7 @@ export function buildReplPool(
 ): ReplPoolEntry[] {
   const pool: ReplPoolEntry[] = [];
   for (const candidate of candidates) {
-    // A mod's `tool.describe` answer wins over the judgment table (spec
-    // 「给工具、技能、命令写描述」); `undefined` means it had no opinion.
+    // A mod's `tool.describe` answer wins over the judgment table; `undefined` means it had no opinion.
     const deferred =
       placement?.(candidate.name) ??
       isDeferredTool(candidate, nonDeferrable, coreToolsEnabled, foldedSearch);

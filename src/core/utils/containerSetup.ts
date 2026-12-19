@@ -1,6 +1,5 @@
 import { Container } from "./container.js";
 import { normalizeEntrypoint } from "../constants/telemetry.js";
-import type { HostEntrypoint } from "../constants/telemetry.js";
 import { ForegroundTaskManager } from "../managers/foregroundTaskManager.js";
 import { ShellProcessReaper } from "../managers/shellProcessReaper.js";
 import { BackgroundTaskManager } from "../managers/backgroundTaskManager.js";
@@ -24,11 +23,6 @@ import {
   withCommunityUsage,
 } from "../managers/modManager.js";
 import { callAgent } from "../services/aiService.js";
-import { renderSurfacesOf } from "../mods/runtime.js";
-import {
-  SessionConsumers,
-  baseConsumersOf,
-} from "../services/sessionConsumers.js";
 import type {
   ModPermissionRequestEvent,
   ModRenderSurface,
@@ -97,8 +91,7 @@ export interface AgentContainerSetupResult {
 }
 
 /**
- * 一次工具审批即将弹给用户时通知 mods（spec ecosystem/plugin-mods.md「完成与审
- * 批的观察」）。载荷就是 `PermissionRequest` 这个 settings hook 收到的 stdin
+ * 一次工具审批即将弹给用户时通知 mods。载荷就是 `PermissionRequest` 这个 settings hook 收到的 stdin
  * JSON —— mod 那边的事件名叫 `classic.PermissionRequest`，形状照 Claude Code 的
  * `classic.<Event>` 约定走。
  *
@@ -116,7 +109,7 @@ export function notifyModPermissionRequest(
   const modManager = container.get<ModManager>("ModManager");
   if (!modManager) return;
   modManager.notifyMods("classic.PermissionRequest", event);
-  // 同一时刻还有一条 `classic.Notification`（spec「影子事件」）：社区插件用它
+  // 同一时刻还有一条 `classic.Notification`：社区插件用它
   // 把「有东西在等你动手」推到自己的页面上。`permission_prompt` 是 Claude Code
   // 自己给审批卡片用的那个名字 —— 表外的名字（曾经写成 `permission_request`）
   // 会让 done-waiting-ping 这类按名字过滤的插件永远不触发。
@@ -127,8 +120,7 @@ export function notifyModPermissionRequest(
 }
 
 /**
- * 从 provider 抛出来的错误里取出 HTTP 状态（spec「让模型替插件答一次」：
- * `api-error` 带 `status`，拿不到响应时是 `null`）。
+ * 从 provider 抛出来的错误里取出 HTTP 状态。
  *
  * AI SDK 的错误对象把状态挂在 `status` 上；网关偶尔回字符串，`Number()` 之后
  * 不是有限数就按「拿不到」处理 —— 给 mod 一个假的 0 比给 null 更误导。
@@ -140,7 +132,7 @@ function errorStatusCodeOf(error: unknown): number | null {
   // `statusCode`，网关实现两种都有。
   const raw = record.status ?? record.statusCode;
   // `Number(null) === 0`、`Number(undefined)` 是 NaN —— 没有状态码时要的是
-  // `null`（spec「拿不到响应时为 null」），不是一个假的 0。
+  // `null`，不是一个假的 0。
   if (raw === null || raw === undefined) return null;
   const status = Number(raw);
   return Number.isFinite(status) ? status : null;
@@ -212,30 +204,17 @@ export function setupAgentContainer(
   container.register("WorkspaceRoot", workdir);
   container.register("SessionWorkdir", workdir);
   // Normalised here rather than at each record site: the entrypoint is declared
-  // once by the session's creator (the CLI, a host over stdio, the remote-control
-  // channel), and every manager reads the same container key. A value outside
+  // once by the session's creator (the CLI, a host over stdio), and every manager
+  // reads the same container key. A value outside
   // the known table resolves to undefined — "not declared", never exported.
   container.register("Entrypoint", normalizeEntrypoint(options.entrypoint));
-  // Declared surfaces win over the entrypoint's default: `lewis` and `lewis -p`
-  // share `entrypoint: "cli"` but only the interactive TUI draws mod trees.
+  // 交互 CLI 声明 `["terminal"]`，`lewis -p` 不声明（同一个 `entrypoint: "cli"`，
+  // 但只有交互 TUI 画 mod 树）。没声明 = 没有界面。
   container.register("RenderSurfaces", options.renderSurfaces);
   // 本次运行写不写转录（`-p --no-session-persistence` 的取反）。落成容器 token
   // 而不是只挂在 MessageManager 的选项上，是因为子代理有自己的 MessageManager，
-  // 而子代理容器沿父链读同一份事实 —— 主转录与子代理转录必须一起收口
-  // （spec automation/headless-eval.md 验收场景 4）。
+  // 而子代理容器沿父链读同一份事实 —— 主转录与子代理转录必须一起收口。
   container.register("PersistSession", options.persistSession ?? true);
-  // 会话消费者（spec `core/session-consumers.md`）：基础集与上面的渲染面同源，
-  // 附加集由持有 relay 的那一层上报。工具声明、推送、面板都读这一份事实。
-  container.register(
-    "SessionConsumers",
-    new SessionConsumers(
-      baseConsumersOf(
-        container.get<HostEntrypoint | undefined>("Entrypoint"),
-        options.renderSurfaces,
-      ),
-    ),
-  );
-
   // Module-level listener teardowns collected during setup and returned to the
   // agent, which invokes them in destroy(). The remote-settings callback
   // strongly captures the per-agent LiveConfigManager: without unsubscribing
@@ -275,8 +254,7 @@ export function setupAgentContainer(
 
   // Per-agent ledger of the process groups a shell left behind (`nohup … &`,
   // `node server.js &`). Recorded when the shell exits, terminated in destroy()
-  // — see `managers/shellProcessReaper.ts` and spec core/bash-tools.md
-  //「shell 退出后留下的进程组」. Per agent, not process-wide: a daemon hosting
+  // — see `managers/shellProcessReaper.ts`. Per agent, not process-wide: a daemon hosting
   // several sessions must never reap another session's processes.
   const shellProcessReaper = new ShellProcessReaper();
   container.register("ShellProcessReaper", shellProcessReaper);
@@ -474,8 +452,7 @@ export function setupAgentContainer(
           });
         }
 
-        // A permission prompt is about to show: tell the mods (read-only, spec
-        // ecosystem/plugin-mods.md「完成与审批的观察」). Fire-and-forget — a mod's
+        // A permission prompt is about to show: tell the mods (read-only). Fire-and-forget — a mod's
         // reporting can neither answer this request nor delay the card, and the
         // return value is dropped. Reaching this wrapper at all means the rules
         // did not settle it on their own, so auto-allowed/denied calls, and the
@@ -607,7 +584,7 @@ export function setupAgentContainer(
   container.register("SubagentManager", subagentManager);
 
   // Turn-scoped output-token ledger, shared by the main agent loop and every
-  // workflow of the same turn (spec multi-agent/workflow.md 场景 5). Registered
+  // workflow of the same turn. Registered
   // before both AIManager (which counts into it) and WorkflowManager (which reads
   // it) so they resolve the same instance; subagent containers inherit it through
   // the container parent chain, so a workflow agent's tokens count too.
@@ -630,15 +607,14 @@ export function setupAgentContainer(
   slashCommandManager.initialize();
 
   // Name → script resolution for `Workflow({name})`: plugin workflows and the
-  // on-disk library share this one registry (spec workflow「把脚本存进库并按名字
-  // 复用」/「调用插件携带的工作流」). Registered before PluginManager so plugin
+  // on-disk library share this one registry. Registered before PluginManager so plugin
   // loads can register into it.
   container.register("WorkflowRegistry", new WorkflowRegistry(workdir));
 
   const pluginManager = new PluginManager(container, { workdir });
   container.register("PluginManager", pluginManager);
 
-  // Plugin MODS (spec ecosystem/plugin-mods.md): compilation and execution both
+  // Plugin MODS: compilation and execution both
   // live in this process, so the host only ever receives an element tree. It
   // starts empty — `Agent.initialize` feeds it the loaded plugins once
   // InitializationService has finished, because mod files are discovered there.
@@ -652,23 +628,19 @@ export function setupAgentContainer(
     // 起点也不是工作区根。
     workdir: () => container.get<string>("CurrentWorkdir") ?? workdir,
     // `$.session.id()` / `root()` / `model()`、`$.env.get`、`$.settings.read` 的
-    // 数据源（spec「会话事实」「环境变量与设置」）。每个值住在不同的 manager 里，
+    // 数据源。每个值住在不同的 manager 里，
     // 而 ModManager 在它们下面 —— 全都用惰性闭包取，与注册顺序无关。
     sessionFacts: {
       sessionId: () => messageManager.getSessionId(),
       // 会话工作根：`EnterWorktree` 会动、`cd` 不动（容器 token 语义见 workdir 规则）。
       workspaceRoot: () => container.get<string>("WorkspaceRoot") ?? workdir,
       model: () => aiManager.getModelConfig().model ?? "",
-      // 这一刻有谁在画（spec「会话事实」「元素表按端分」）：宿主显式声明的
-      // `renderSurfaces` 优先；没声明时按入口推导（桌面端画、其余不画）。数据源
-      // 不是进程环境 —— 终端 CLI 的交互模式声明 `["terminal"]`，`lewis -p` 不声明。
+      // 这一刻有谁在画：宿主显式声明的那份（交互 CLI 声明 `["terminal"]`，
+      // `lewis -p` 不声明），没声明就是 `[]`。
       surfaces: () =>
         container.get<readonly ModRenderSurface[] | undefined>(
           "RenderSurfaces",
-        ) ??
-        renderSurfacesOf(
-          container.get<HostEntrypoint | undefined>("Entrypoint"),
-        ),
+        ) ?? [],
       env: (name) => configurationService.getMergedEnv()[name],
       settings: async (query) => {
         const layer = configurationService.readSettingsLayer(
@@ -679,14 +651,14 @@ export function setupAgentContainer(
         return query.key === undefined ? layer : layer[query.key];
       },
       // 用户轮数：只数真实输入，工具结果挂在 assistant 消息上、系统注入带
-      // `isMeta`，两者都不算（spec「会话事实」）。
+      // `isMeta`，两者都不算。
       turns: () => messageManager.countUserTurns(),
       // 仓库探测按「会话工作根」：`cd` 进子目录不该让插件以为换了仓库，进
       // 工作树是真的换了地方、该跟。
       repo: () =>
         detectSessionRepo(container.get<string>("WorkspaceRoot") ?? workdir),
       version: () => engineVersion(),
-      // 三个只读清单（spec「配了哪些、能调什么、有谁在跑」）。每次都现取：
+      // 三个只读清单。每次都现取：
       // 插件在一次钩子里连读两次不该看到两个版本。
       configRows: () => {
         const workspaceRoot = container.get<string>("WorkspaceRoot") ?? workdir;
@@ -715,13 +687,12 @@ export function setupAgentContainer(
           mcp: tool.name.startsWith("mcp__"),
         })),
       agentInfos: () => subagentManager.listModAgents(),
-      // `$.session.messages()`：只递最近 N 条，形状换成 mods 面那一套
-      // （spec「会话消息」）。上限在这里夹，runtime 不重复数一遍。
+      // `$.session.messages()`：只递最近 N 条，形状换成 mods 面那一套。上限在这里夹，runtime 不重复数一遍。
       sessionMessages: () =>
         toModSessionMessages(
           messageManager.getMessages().slice(-MOD_LIMITS.sessionMessages),
         ),
-      // 影子的公共字段（spec「影子事件」）：转录路径与 settings 钩子收到的是
+      // 影子的公共字段：转录路径与 settings 钩子收到的是
       // 同一个值；权限模式取当前生效的那一档。
       transcriptPath: () => messageManager.getTranscriptPath(),
       permissionMode: () =>
@@ -760,8 +731,7 @@ export function setupAgentContainer(
   });
 
   // `$.tool.register` 的桥：工具表在 toolManager，而「哪条 `tool.call` 认领这个
-  // 工具」只有 modManager 知道，两边互相持有会成环（spec「把我们自己的工具交给
-  // 模型」）。
+  // 工具」只有 modManager 知道，两边互相持有会成环。
   modManager.setToolBridge({
     register: (spec) => {
       if (toolManager.hasTool(spec.name)) {
@@ -778,8 +748,7 @@ export function setupAgentContainer(
           },
         },
         // 第三方工具与 MCP 同一条默认：进 `REPL` 池、模型按需取签名。要平铺就
-        // 在 `$.tool.register` 里给 `isDeferred: false`（spec「把我们自己的工具
-        // 交给模型」）。
+        // 在 `$.tool.register` 里给 `isDeferred: false`。
         defer: spec.isDeferred !== false,
         // 执行体不在这里：调用进来时 `ToolManager` 先问 `tool.call`，插件给的
         // `{ result }` 直接就是结果。走到这里说明分流变了 —— 报错比给一个凭空
@@ -796,7 +765,7 @@ export function setupAgentContainer(
   });
 
   // `$.agent.spawn` 的桥：resolve 在子代理 **started** 之后，不等它跑完 —— 结果
-  // 在它自己的 `turn.complete` 里（spec「派子代理」）。
+  // 在它自己的 `turn.complete` 里。
   modManager.setAgentBridge({
     spawn: async (args) => {
       const requested = args.subagentType ?? "general-purpose";
@@ -817,7 +786,7 @@ export function setupAgentContainer(
           prompt: args.prompt,
           subagent_type: configuration.name,
           ...(args.model === undefined ? {} : { model: args.model }),
-          // 深度 1：这个子代理自己的 Agent 工具不再往下派（spec「派子代理」）。
+          // 深度 1：这个子代理自己的 Agent 工具不再往下派。
           modSpawned: true,
         },
         // 后台起：`$.agent.spawn` 的语义是「起一个」，不是「跑一个等它」。
@@ -837,7 +806,7 @@ export function setupAgentContainer(
     },
   });
 
-  // `$.model.complete` 的桥（spec「让模型替插件答一次」）：一次一问、不流式。
+  // `$.model.complete` 的桥：一次一问、不流式。
   // 门槛（allowlist / 额度 / 参数）在 modManager 那一侧就已经拦掉，到这里只负责
   // 「发一次请求、把 provider 的结局翻译成 CC 那四档」。
   modManager.setModelBridge({
@@ -854,7 +823,7 @@ export function setupAgentContainer(
       }
       if (!allowed.includes(request.model)) {
         // allowlist 之外的名字不是「请求失败」，是根本没发这次请求：reject，不
-        // 混进 `{ isAnswered: false }` 那个联合（spec 同段的分工）。
+        // 混进 `{ isAnswered: false }` 那个联合。
         throw new Error(
           `$.model.complete 的模型 ${request.model} 不在可用清单里（可用：${
             allowed.join(", ") || "无"
@@ -897,7 +866,7 @@ export function setupAgentContainer(
                 cacheRead: result.usage.cache_read_input_tokens ?? 0,
                 cacheCreation: result.usage.cache_creation_input_tokens ?? 0,
               };
-        // 这几次调用算进会话总量（spec「让模型替插件答一次」的「记账可见」）：
+        // 这几次调用算进会话总量：
         // 不记的话用户的账单与 `$.session.usage()` 都对不上这些请求 —— 插件花
         // 的是用户的钱。
         addUsage({

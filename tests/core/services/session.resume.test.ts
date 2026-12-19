@@ -533,7 +533,7 @@ describe("Session resume: cross-directory listing & restore", () => {
       expect(session).not.toBeNull();
       expect(mockJsonlHandler.read).toHaveBeenCalledWith(fallbackPath);
       // 命中的路径要带出来：调用方据此把后续写入锚到这份文件，而不是按
-      // workdir 重算出启动目录下的路径（spec 验收场景 5）。
+      // workdir 重算出启动目录下的路径。
       expect(session?.transcriptPath).toBe(fallbackPath);
     });
 

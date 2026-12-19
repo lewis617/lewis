@@ -724,11 +724,9 @@ The working directory persists between commands, but shell state (environment va
       // Output is buffered and handed back once, when the command ends. Nothing
       // is pushed while it runs: real commands almost always finish with a pipe
       // that buffers until EOF (`tail -n`, `| head`, redirection), so live
-      // output would rarely show anything — see the "输出在命令结束时一次性下发"
-      // story in docs/specs/core/bash-tools.md.
+      // output would rarely show anything.
       // ANSI 转义序列原样保留：颜色是命令作者刻意给出的可读性信息，由 UI 渲染
-      // 成颜色（见 specs/ui/message-rendering-system.md「Bash 工具输出的终端
-      // 颜色」），所以收流处不剥离——写入转录、发给模型、交给宿主的都是同一份
+      // 成颜色，所以收流处不剥离——写入转录、发给模型、交给宿主的都是同一份
       // 带色原文（与 Claude Code 对齐）。纯文本出口才剥。
       // The bytes are UTF-8, with nothing to guess: on Windows the provider puts
       // the console's code page at 65001 before the command runs (see
@@ -929,8 +927,7 @@ The working directory persists between commands, but shell state (environment va
             ? lines.join("\n")
             : `... +${lines.length - 3} lines\n` + lines.slice(-3).join("\n");
 
-        // 命令跑起来了：退出码是它的答案，不是这次调用失败（spec
-        // `core/bash-tools.md`「退出码不是工具成败」）。
+        // 命令跑起来了：退出码是它的答案，不是这次调用失败。
         resolve({
           success: true,
           data,

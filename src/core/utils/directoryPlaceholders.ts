@@ -12,8 +12,7 @@
  * A rule that keeps a literal placeholder is worse than a missing one: the
  * permission system never reports anything, the rule just never matches, and the
  * author sees unexplained confirmation prompts. So rules are resolved to real
- * paths before they are registered (spec `ecosystem/agent-skills` 场景 4 and
- * `commands/slash-commands`「插件命令正文可用插件根占位符」), and a placeholder
+ * paths before they are registered, and a placeholder
  * that cannot be resolved is reported instead of being left to fail silently
  * (同规格场景 5).
  */

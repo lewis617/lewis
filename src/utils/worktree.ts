@@ -28,8 +28,8 @@ import {
 } from "../core/index.js";
 import { logger } from "./logger.js";
 
-// Never use execFileSync here: the shared `lewis --stdio` process handles all
-// desktop sessions, so a synchronous git call (especially a multi-second
+// Never use execFileSync here: the shared `lewis --daemon` process handles all
+// client sessions, so a synchronous git call (especially a multi-second
 // recursive worktree delete or a network fetch) freezes every session.
 
 export interface WorktreeSession {
@@ -310,8 +310,7 @@ async function createWorktreeInternal(
   } catch (error: unknown) {
     // Missing git is an environment problem, not a worktree problem: the shared
     // sentence already carries the install step and "restart the app", so keep
-    // it unwrapped instead of burying it under "Failed to create worktree"
-    // (spec multi-agent/worktree.md 场景 1).
+    // it unwrapped instead of burying it under "Failed to create worktree".
     if (isGitMissingError(error)) throw error;
     const stderr =
       (error as { stderr?: Buffer | string }).stderr?.toString() || "";
@@ -567,8 +566,8 @@ export interface DerivedWorktree {
  * without running git.
  *
  * Two callers need this and both need it cheap: `listDaemonSessions` embeds the
- * answer in every session row (the remote page decides from it whether deleting
- * a session also deletes a worktree), and `destroy --removeWorktree` needs the
+ * answer in every session row (a client decides from it whether deleting a
+ * session also deletes a worktree), and `destroy --removeWorktree` needs the
  * path/branch/repoRoot that `removeWorktree` takes. Shelling out per row is not
  * an option — `listDaemonSessions` runs on every reconnect, snapshot and page
  * open, and a synchronous git call in this process freezes every session it
@@ -877,9 +876,9 @@ async function hasCommitsSince(
  * One delete core, two calling conventions; they used to be independent
  * implementations and drifted. What stays here is this package's half: git
  * calls are async (a synchronous spawn would freeze every session the shared
- * `lewis --stdio` process serves), so is every filesystem step of the delete
- * (same reason — this process serves several sessions, and the remote-control
- * `destroy` reply rides on the event loop), the *content* delete retries
+ * `lewis --daemon` process serves), so is every filesystem step of the delete
+ * (same reason — this process serves several sessions, and every JSON-RPC reply
+ * rides on the event loop), the *content* delete retries
  * (`worktreeRemoveRetry`) because Windows releases a just-exited process's
  * directory handle asynchronously, and the answer is "is the directory gone"
  * rather than nothing.

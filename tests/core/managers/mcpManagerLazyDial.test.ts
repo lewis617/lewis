@@ -7,8 +7,7 @@ import { McpManager } from "@core/managers/mcpManager.js";
 import { Container } from "@core/utils/container.js";
 import type { McpServerConfig } from "@core/types/index.js";
 
-// Real stdio child-process tests for the lazy dial (spec ecosystem/mcp.md
-// 「按需连接 MCP 服务器」): a server is *registered* at create time but must not
+// Real stdio child-process tests for the lazy dial: a server is *registered* at create time but must not
 // spawn a process until a turn actually needs it. Mocked-SDK suites cannot see
 // the spawn lifecycle, so these drive a real stub server.
 
@@ -108,7 +107,10 @@ describe("McpManager lazy dial (real stdio child)", () => {
   it("does not retry a failed dial on later turns", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { manager, dir } = await makeHarness({
-      broken: { type: "stdio", command: join(tmpdir(), "lewis-no-such-binary") },
+      broken: {
+        type: "stdio",
+        command: join(tmpdir(), "lewis-no-such-binary"),
+      },
     });
     try {
       await manager.connectPendingServers();

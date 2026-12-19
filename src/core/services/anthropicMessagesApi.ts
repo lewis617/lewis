@@ -8,7 +8,7 @@
  * Messages request body and turns the response back into `CallAgentResult`.
  *
  * Three things are *not* lossy in this direction and are the reason the
- * endpoint exists (spec core/anthropic-messages-api.md):
+ * endpoint exists:
  *
  * 1. Thinking blocks stay blocks. The flattened assistant message carries the
  *    ordered list on a private `anthropic_thinking` field, emitted here as
@@ -48,7 +48,7 @@ import type {
  *
  * A private field rather than extra content parts on purpose: the same array is
  * handed to all three transports, and an OpenAI-compatible body must never see
- * `anthropic_thinking` (spec「请求结构翻译」场景 1).
+ * `anthropic_thinking`.
  */
 export type FlattenedAssistantMessage = ChatCompletionMessageParam & {
   anthropic_thinking?: ThinkingBlockData[];
@@ -113,8 +113,7 @@ function toSystemBlocks(
   }
   const blocks: AnthropicContentBlock[] = systemPrompt.map((block) => {
     // `cache_control` is native here — the same marker Lewis already attaches on
-    // OpenAI content parts (utils/cacheControlUtils.ts) rides along unchanged
-    // (spec 边界情况：promptCaching 与 apiType 组合).
+    // OpenAI content parts (utils/cacheControlUtils.ts) rides along unchanged.
     if (supportsCaching && block.cacheable) {
       return {
         type: "text",
@@ -452,7 +451,7 @@ function toFinishReason(
  * `prompt_tokens` is the sum of uncached input plus both cache buckets: the
  * context-occupancy readout takes `total_tokens`, and Anthropic reports the
  * buckets separately — adding them here keeps the semantics identical to the
- * Chat Completions path (spec「响应解析与用量口径」场景 3).
+ * Chat Completions path.
  */
 /**
  * The usage fields Lewis reads. Kept loose because the stream reports them in two

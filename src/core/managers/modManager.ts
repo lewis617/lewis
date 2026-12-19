@@ -21,7 +21,6 @@ import {
   MOD_RENDER_BODY_COLUMNS,
   MOD_RENDER_INLINE_ROWS,
   MOD_RENDER_PANE_ROWS,
-  MOD_SURFACE_ELEMENTS,
   type ModAgentInfo,
   type ModBandRenderResult,
   type ModBlitArgs,
@@ -91,18 +90,7 @@ import { getEsbuild, withEsbuildBatch } from "../utils/esbuild.js";
 import { logger } from "../utils/globalLogger.js";
 
 /**
- * 我们真的会画的那三端（spec「元素表按端分」）。
- *
- * `vscode` 覆盖 VS Code 与 JetBrains（两端画同一份 webview）；`mobile` 没有
- * 渲染器，放进来会让 `ui.render` 说「这棵树有人画」、实际一个像素都不出。
- */
-type DrawnSurface = Extract<
-  ModRenderSurface,
-  "terminal" | "desktop" | "vscode"
->;
-
-/**
- * 能派发的 `classic.*` 名字（spec「影子事件：`classic.*`」）。
+ * 能派发的 `classic.*` 名字。
  *
  * 列在这里而不是从 `HOOK_NAMES` 里筛：两边的用途不同 —— 那张表是「mod 允许注册
  * 什么」，这里是「宿主会派什么」，改一处不该顺带改另一处。
@@ -136,10 +124,10 @@ type ClassicEventName =
  *
  * ## 分层
  *
- * 编译与执行都在 agent 进程内（spec「架构约束」），对外只暴露两件事：
+ * 编译与执行都在 agent 进程内，对外只暴露两件事：
  *
  * - {@link onPanelUpdate}：面板的**元信息**（新面板 / 过期 / 关闭 / 错误），
- *   **不带树**。树永远由 surface 拉取（{@link renderPane}，spec「架构约束」）：
+ *   **不带树**。树永远由 surface 拉取（{@link renderPane}）：
  *   surface 收到 `stale` 后自己来要，宿主不主动推树，也不缓存一份给别的
  *   surface —— 每次请求都重新跑 `ui.render`。
  * - {@link handlePanelEvent}：webview 回传的点击/输入/关闭。
@@ -148,11 +136,11 @@ type ClassicEventName =
  *
  * 面板活在**会话**里，不活在 mod 进程里：mod 调 `$.ui.open()` 只是登记一个
  * 面板，真正的内容由 `ui.render` 钩子现算。宿主关掉一个 pane 时把它的快照、
- * 回调表与定时器一并丢掉；mod 那边只收到一条 `ui.close`（spec「事件」），而且
+ * 回调表与定时器一并丢掉；mod 那边只收到一条 `ui.close`，而且
  * 是告知 —— 拦不下关闭。
  */
 /**
- * `$` 上那几个只读事实的数据源（spec「会话事实」「环境变量与设置（只读）」）。
+ * `$` 上那几个只读事实的数据源。
  *
  * 每个值住在不同的 manager 里（`MessageManager` / 容器 token / `AIManager` /
  * `ConfigurationService`），而 `ModManager` 在这些层的下面、一个都拿不到，所以
@@ -165,10 +153,8 @@ export interface ModSessionFacts {
   /** 当前生效的模型名；没配时是空串。 */
   model(): string;
   /**
-   * 这一刻有谁在画（spec「会话事实」的 `$.session.surfaces()`）。
-   *
-   * 接口层没接时给空数组：不认识的宿主入口一律按「不画面板」算，宁可让守卫走
-   * 「没人能确认」的降级，也不要给一个编出来的 `desktop`。
+   * 这一刻有没有表面在画（宿主声明的那份）：交互 CLI 是 `["terminal"]`，
+   * `lewis -p` 是空数组 —— 空数组就是「没人画面板」，守卫据此降级。
    */
   surfaces(): readonly ModRenderSurface[];
   env(name: string): string | undefined;
@@ -258,7 +244,7 @@ export interface ModAgentBridge {
   }): Promise<{ model: string; agentId?: string; settled: Promise<unknown> }>;
 }
 
-/** `$.model.complete` 的出口：一次一问、不流式（spec「让模型替插件答一次」）。 */
+/** `$.model.complete` 的出口：一次一问、不流式。 */
 export interface ModModelBridge {
   complete(request: {
     model: string;
@@ -276,7 +262,7 @@ export interface ModManagerOptions {
   /** 面板快照的出口；stdio 层把它转成 `modPanelUpdate` 通知。 */
   onPanelUpdate: (payload: ModPanelUpdatePayload) => void;
   /**
-   * `$.ui.status` / `$.ui.toast` 的出口（spec「状态带、状态行与提示」）。
+   * `$.ui.status` / `$.ui.toast` 的出口。
    *
    * 可选：不画状态行与提示的宿主（CLI）不传，mod 的调用照常成功、只是没人展示
    * —— 与 `$.ui.open` 在没人画面板时同一条纪律。stdio 层把它们转成
@@ -316,15 +302,14 @@ interface PaneState {
   /** 上一帧**成功**渲染的树；渲染失败时回给 surface 的也是它。 */
   tree: ModPanelTree | null;
   error?: string;
-  /** 上一次发出 stale 通知的时间，用于 100ms 合并（spec「限额」）。 */
+  /** 上一次发出 stale 通知的时间，用于 100ms 合并。 */
   lastRenderAt: number;
   /**
-   * `$.ui.open({ focus: true })` 记下的「这一帧该把键盘送进面板」（spec
-   * 「终端形态」）。只在打开那一条推送里透传一次，之后不再带。
+   * `$.ui.open({ focus: true })` 记下的「这一帧该把键盘送进面板」。只在打开那一条推送里透传一次，之后不再带。
    */
   focus?: boolean;
   /**
-   * `$.ui.open({ rows })` 申报的高度（spec「终端形态」的「高度」）。
+   * `$.ui.open({ rows })` 申报的高度。
    *
    * 与 `focus` 不同：它是**持续状态**，内容变高变矮时 mod 再 `openPane` 一次
    * 覆盖它，之后每一帧推送都带着 —— surface 每帧都要按它排版，不是只认第一帧。
@@ -347,7 +332,7 @@ interface LoadedMod {
  *
  * `running` 是「上一拍的回调还没结束」：`every` 的节拍固定（fire 时就把下一拍
  * 排上），所以回调慢于间隔时会出现「上一拍还在跑、下一拍又到」—— 这时跳过这一
- * 拍而不是排队或并发（spec「定时器」）。
+ * 拍而不是排队或并发。
  */
 interface ClockTimer {
   modId: string;
@@ -365,7 +350,7 @@ function storePath(root: string, pluginName: string): string {
 }
 
 /**
- * `$.clock.sleep` 的取消错误（spec「时钟：等待」）。
+ * `$.clock.sleep` 的取消错误。
  *
  * `name` 必须是 `AbortError`：mod 的 `try/catch` 要能分辨「等到了」和「被宿主
  * 撤销了」，只靠消息文字做不到（跨 realm，`instanceof` 也不可靠）。
@@ -408,7 +393,7 @@ const EMPTY_SESSION_USAGE: ModSessionUsage = {
 };
 
 /**
- * `turn.complete.usage` 上补一份 Claude Code 的别名（spec「兼容社区 mod」）。
+ * `turn.complete.usage` 上补一份 Claude Code 的别名。
  *
  * 社区 mod 直接 `u.input_tokens` / `u.output_tokens` 做加法，缺一个就是
  * `undefined`，整条带会画出 `NaN`。我们的 `prompt` 含缓存命中、CC 的
@@ -431,7 +416,7 @@ type ModValueHookName =
   | "session.append"
   | "skill.prompt"
   | "command.describe"
-  // A 档第二批（spec「派子代理」「输入框里的建议与焦点」）：都是「引擎算了一份
+  // A 档第二批：都是「引擎算了一份
   // 值、插件可以换掉它」的形状，与上面那批同一条链。
   | "agent.offer"
   | "prompt.edit"
@@ -439,15 +424,15 @@ type ModValueHookName =
   // `turn.step` 也在这条链上：引擎算了一份「这次请求用哪个模型」，插件可以
   // 换掉它（`{ ...e, model }`）。它是生成器事件，但改写语义与这一族相同。
   | "turn.step"
-  // 控件交互（spec「控件的交互事件」）：链尾是「用户这次按的是哪个控件、带了
+  // 控件交互：链尾是「用户这次按的是哪个控件、带了
   // 什么值」，插件可以换掉两者。
   | "ui.press"
   | "ui.input"
   | "ui.select"
-  // 方向键的落点（spec「`ui.focus`：方向键先问 mod」）：链尾是「没人接」，
+  // 方向键的落点：链尾是「没人接」，
   // 插件给出落点才算接住。
   | "ui.focus"
-  // 正文的滚动（spec「`ui.scroll`：mod 自己滚」）：链尾是「没人接」，插件收下
+  // 正文的滚动：链尾是「没人接」，插件收下
   // 就是「这一下归我自己滚」。
   | "ui.scroll";
 
@@ -468,7 +453,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  */
 
 /**
- * 把我们的消息转成 mods 面看到的形状（spec「会话消息」）。
+ * 把我们的消息转成 mods 面看到的形状。
  *
  * 两处刻意的差异：我们的 `tool` 块一条里同时装着调用与结果，CC 那边是
  * `tool_use` 与 `tool_result` 两块 —— 插件按 CC 的形状写渲染，拆成两块它才认得
@@ -538,7 +523,7 @@ function parseToolParameters(parameters: string | undefined): unknown {
  *
  * 改 `role`、改块类型、少一个块都不认（返回 `undefined`，caller 按原样存）——
  * 一条被改了身份的消息会让 `$.session.messages()` 与 `classic.MessageDisplay`
- * 里的 id 对不上（spec「转录写入前改写」）。
+ * 里的 id 对不上。
  */
 function normalizeSessionMessage(
   value: unknown,
@@ -593,7 +578,7 @@ function isDeny(value: unknown): value is { deny: string } {
 }
 
 /**
- * 把我们这一侧的 token 合计翻译成社区读的那套字段（spec「会话用量」）。
+ * 把我们这一侧的 token 合计翻译成社区读的那套字段。
  *
  * `$.model.complete` 的 `usage` 也从这里出去：社区插件拿它记账，两处口径必须
  * 一样，否则同一个插件会把缓存重复算一遍。
@@ -624,7 +609,7 @@ export function withCommunityUsage(
  * inline 用 12 行）。`isFocused` 与 `$.ui.panes()` 的同一个字段同源 —— 都是
  * surface 上报的「键盘在这块 pane 的正文里」（{@link setPaneView}），零上报时
  * 就是 `false`（不编值）。它是**拉这一帧那一刻**的事实：焦点变了要由 surface
- * 补拉一帧才看得到新值（surface 侧已接这条触发，见 spec「面板的显示与焦点」）。
+ * 补拉一帧才看得到新值（surface 侧已接这条触发）。
  */
 function paneSiteProps(
   title: string,
@@ -674,7 +659,7 @@ function measured(value: number | undefined): value is number {
 }
 
 /**
- * `e.viewport`（spec「`ui.render` 的 `e.props`」）。
+ * `e.viewport`。
  *
  * `columns` / `rows` 只在 surface 真报了才带 —— **不填 0 冒充测量结果**，mod 拿
  * `undefined` 就知道这一端还没量到。`isFullscreen` 是「有没有分屏」，缺省 `false`
@@ -689,12 +674,12 @@ function viewportOf(metrics: ModSurfaceMetrics): Record<string, unknown> {
 }
 
 /**
- * 从 `PromptHint` 的返回树里取那一行文本（spec「`PromptHint`：输入框那行提示」）。
+ * 从 `PromptHint` 的返回树里取那一行文本。
  *
  * 只取文本：字符串子节点按出现顺序拼起来，空白折叠成单个空格，截到
  * {@link MOD_PROMPT_HINT_MAX_TEXT}。`Button` / `Input` 这类要交互的节点在这里没有
- * 意义 —— 那一行是单行省略的提示，不是一块能点的面板（与 Claude Code 桌面端把它
- * 渲染成 `truncate` 的单行文本一致）。
+ * 意义 —— 那一行是单行省略的提示，不是一块能点的面板（与 Claude Code 把它渲染成
+ * `truncate` 的单行文本一致）。
  */
 function hintTextOf(tree: ModPanelTree): string {
   const parts: string[] = [];
@@ -717,52 +702,6 @@ function hintTextOf(tree: ModPanelTree): string {
     .trim()
     .slice(0, MOD_PROMPT_HINT_MAX_TEXT);
 }
-/**
- * 从 `AbovePromptList` 的返回树里认出「它留下了哪些行」，按出现顺序给下标。
- *
- * 按**值**比较（先比引用，再比 JSON）：社区写法 `rows.map(r => r.tree)` 交回来
- * 的就是收到的那几个节点（引用相等），把它们包进一层 `<Box>` 再排也还是同一批
- * 节点。改过的副本认不出来 —— 与 Claude Code「改过或重复的一律不算数」同一条
- * 规则，只是我们这边表现为「这次重排不算数」而不是报错。
- */
-function pickBandRows(
-  value: unknown,
-  trees: readonly ModPanelTree[],
-): number[] {
-  const picked: number[] = [];
-  const used = new Set<number>();
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item);
-      return;
-    }
-    if (typeof node !== "object" || node === null) return;
-    const index = trees.findIndex(
-      (tree, at) => !used.has(at) && sameTree(tree, node),
-    );
-    if (index >= 0) {
-      used.add(index);
-      picked.push(index);
-      return;
-    }
-    const children = (node as { children?: unknown }).children;
-    if (Array.isArray(children)) {
-      for (const child of children) walk(child);
-    }
-  };
-  walk(value);
-  return picked;
-}
-
-function sameTree(tree: ModPanelTree, node: unknown): boolean {
-  if (tree === node) return true;
-  try {
-    return JSON.stringify(tree) === JSON.stringify(node);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * `turn.step` 链上的一份答案：只收下 `model` / `effort`。
  *
@@ -792,7 +731,7 @@ export class ModManager {
   private readonly mods = new Map<string, LoadedMod>();
   private readonly panes = new Map<string, PaneState>();
   /**
-   * 这一端此刻摊开的是哪个面板、键盘在哪个（spec「面板的显示与焦点」）。
+   * 这一端此刻摊开的是哪个面板、键盘在哪个。
    *
    * 存 `<modId>\0<paneId>`，与 `panes` 的键同一个拼法。**只有一组**：一条会话
    * 可能同时被两端挂着，后上报的生效 —— 与 Claude Code 只存一组 `shownId` /
@@ -801,7 +740,7 @@ export class ModManager {
   private shownPaneKey: string | null = null;
   private focusedPaneKey: string | null = null;
   /**
-   * modId → 输入框上方那条带的上一帧（spec「状态带、状态行与提示」）。
+   * modId → 输入框上方那条带的上一帧。
    *
    * 只在这里留住**上一帧成功的树**用于失败兜底 —— 与面板同一条纪律，surface
    * 每次来要都重新跑 `ui.render`，宿主不缓存一份推给别人。
@@ -818,7 +757,7 @@ export class ModManager {
     { revision: number; tree: ModPanelTree | null }
   >();
   /**
-   * modId → 它当前贴的那一行状态（spec「状态带、状态行与提示」）。
+   * modId → 它当前贴的那一行状态。
    *
    * 只为了**重放**：`session.start` 里的推送比客户端注册会话更早，会被
    * `NotificationRouter` 按 v1 语义丢掉（`if (!agent) return`）。surface 挂上来
@@ -833,7 +772,7 @@ export class ModManager {
   private readonly state = new Map<string, Map<string, unknown>>();
   /** modId → 它名下还活着的定时器。 */
   private readonly timers = new Map<string, Set<ClockTimer>>();
-  /** modId → 它名下还没结束的 `$.clock.sleep`（与定时器分开计，spec「限额」）。 */
+  /** modId → 它名下还没结束的 `$.clock.sleep`（与定时器分开计）。 */
   private readonly sleeps = new Map<string, Set<SleepWait>>();
   private readonly processes: ModProcessManager;
   private readonly storeRoot: string;
@@ -853,7 +792,7 @@ export class ModManager {
    */
   private promptSubmitter?: (text: string) => Promise<void>;
   /**
-   * `$.turn.abort` 的出口（spec「收掉一轮」）。
+   * `$.turn.abort` 的出口。
    *
    * 与 `promptSubmitter` 同一条理由：只有 `AIManager` 知道哪一轮在跑、`turnId`
    * 对不对得上，所以由 `Agent` 在构造最后接进来。判不过就让它抛错 —— 这里不做
@@ -861,7 +800,7 @@ export class ModManager {
    */
   private turnAborter?: (turnId: string) => void;
   /**
-   * `$.prompt.fill` 的出口（spec「把草稿填进输入框」）。
+   * `$.prompt.fill` 的出口。
    *
    * 与 `promptSubmitter` 的区别是这条路**要等回执**：填输入框的是界面进程，
    * 会话这边只知道「发下去」和「填了没有」。配对、超时、宿主能力判断都在
@@ -872,14 +811,14 @@ export class ModManager {
     mode: ModPromptFillMode;
   }) => Promise<boolean>;
   /**
-   * `$.prompt.read` 的出口（spec「输入框里现在有什么」）。
+   * `$.prompt.read` 的出口。
    *
    * 与 `promptFiller` 是同一条通道的两头，配对与超时也一样留在 `Agent` 那边
    * —— 这里只转一手，答不出来就是 `{ text: "", cursor: 0 }`。
    */
   private promptDraftReader?: () => Promise<ModPromptBox>;
   /**
-   * `$.prompt.suggest` 的出口（spec「输入框里的建议与焦点」）。
+   * `$.prompt.suggest` 的出口。
    *
    * 与 `promptFiller` 同一条通道的第三种用法：摆成暗色建议、Tab 采纳。没接上
    * 时答 `{ isShown: false }` —— 终端就是这一档。
@@ -889,7 +828,7 @@ export class ModManager {
     plugin: string;
   }) => Promise<{ isShown: boolean }>;
   /**
-   * `$.ui.notice` 的出口（spec「工具行下面的一行」）。
+   * `$.ui.notice` 的出口。
    *
    * 只推不拉：宿主不画工具块就不传，mod 的调用照常成功（同 `logSink`）。
    */
@@ -899,7 +838,7 @@ export class ModManager {
     text: string | null,
   ) => void;
   /**
-   * 每个 `tool_use_id` 上**当前**贴着 notice 的插件名（spec「工具行下面的一行」）。
+   * 每个 `tool_use_id` 上**当前**贴着 notice 的插件名。
    *
    * 工具结束由宿主替插件撤掉那一行，所以宿主得知道谁贴过：同一个工具可以被几个
    * mod 各贴一行，收口时要逐条发 `text: null`。插件自己 `undefined` 撤掉时同步
@@ -907,7 +846,7 @@ export class ModManager {
    */
   private readonly noticeOwners = new Map<string, Set<string>>();
   /**
-   * `$.ui.copy` 的出口（spec「剪贴板」）。
+   * `$.ui.copy` 的出口。
    *
    * 要等回执（谁写、写没写成都在界面那一端），所以是个 Promise；没接上时按
    * `no-surface` 作答。
@@ -917,7 +856,7 @@ export class ModManager {
     surface?: ModRenderSurface;
   }) => Promise<ModUiCopyResult>;
   /**
-   * `$.ui.blit` 的出口（spec「画一张 cell 画布」）。
+   * `$.ui.blit` 的出口。
    *
    * 与 `copySink` 同形：真的去换像素的是界面那一端，会话这边只知道「发下去」
    * 和「换上了没有」。「这一端有没有画布」由这里先判（见 {@link blitRaster}），
@@ -927,7 +866,7 @@ export class ModManager {
     request: ModBlitArgs & { modId: string },
   ) => Promise<ModBlitResult>;
   /**
-   * 每块画布的限流窗口（spec「画一张 cell 画布」的 120 帧/秒）。
+   * 每块画布的限流窗口。
    *
    * 键是「谁画的 + 哪个站点 + 哪块画布」—— 一个 mod 的动画再快也只吃它自己那
    * 一格的额度，不会把一个会话里别的画布饿死（Claude Code 同样按站点实例计数，
@@ -947,7 +886,7 @@ export class ModManager {
    */
   private sessionUsageProvider?: () => ModSessionUsage;
   /**
-   * `$.ui.log` 的出口（spec「在对话流里留一行」）。
+   * `$.ui.log` 的出口。
    *
    * 落点是会话的提示块（`notice`），只有 `MessageManager` 写得了；与
    * `promptSubmitter` 同一条理由，由 `Agent` 接进来。没接上时这行丢失并记一条
@@ -955,7 +894,7 @@ export class ModManager {
    */
   private logSink?: (text: string) => void;
   /**
-   * `$.ui.ask` 的出口（spec「问用户一个问题」）。
+   * `$.ui.ask` 的出口。
    *
    * 提问走的是引擎自己的 `AskUserQuestion` 那条审批链路，只有 `Agent` 那边拿得
    * 到权限管理器与宿主回调；与 `promptSubmitter` 同一条理由，由 `Agent` 接进来。
@@ -966,7 +905,7 @@ export class ModManager {
     options: { labels: string[]; header?: string; multiSelect?: true },
   ) => Promise<string>;
   /**
-   * `$.command.*` 的桥（spec「注册命令」）。
+   * `$.command.*` 的桥。
    *
    * 命令表在 `SlashCommandManager` 里，而「执行一条命令时该问哪个 mod 的钩子」
    * 只有这里知道 —— 两边互相持有会成环，所以由 `containerSetup` 组装一个桥：
@@ -986,8 +925,7 @@ export class ModManager {
   /** `$.model.complete` 的出口（模型请求在 `AIService`）。 */
   private modelBridge?: ModModelBridge;
   /**
-   * 每条会话每个插件已经调过几次 `$.model.complete`（spec「让模型替插件答一
-   * 次」）。
+   * 每条会话每个插件已经调过几次 `$.model.complete`。
    *
    * 按**插件**而不是按 mod 数：一个插件拆成三个 mod，用户看的还是这一个插件。
    */
@@ -1011,7 +949,7 @@ export class ModManager {
       sessionId: () => options.sessionId,
       workspaceRoot: () => options.workdir?.() ?? process.cwd(),
       model: () => "",
-      // 没接入口就不画面板：宁可按「没人看得见」降级，也不编一个 desktop。
+      // 没接入口就不画面板：宁可按「没人看得见」降级。
       surfaces: () => [],
       sessionMessages: () => [],
       env: () => undefined,
@@ -1144,8 +1082,7 @@ export class ModManager {
   }
 
   /**
-   * 工具调用结束（成功或失败都算）：把它身上贴着的 notice 全部撤掉（spec
-   * 「工具行下面的一行」），插件不必在 `turn.complete` 里自己清理。
+   * 工具调用结束（成功或失败都算）：把它身上贴着的 notice 全部撤掉，插件不必在 `turn.complete` 里自己清理。
    *
    * 直接发 `text: null`、不走 `publishNotice`：这一步只是撤，不该再记一笔账。
    */
@@ -1327,7 +1264,7 @@ export class ModManager {
             mod.path,
             compiled,
             // `register(on, options)` 拿到的就是它（`plugin.json` 的 userConfig
-            // 当前取值），spec「兼容社区 mod」。
+            // 当前取值）。
             plugin.modOptions,
           );
           const registered = await runtime.load();
@@ -1354,8 +1291,7 @@ export class ModManager {
     for (const [modId, loaded] of this.mods) {
       if (!loaded.runtime) {
         // 加载或编译失败：开一个只承载错误摘要的面板。否则用户看到的是「面板
-        // 没出现」，而失败的原文只在日志里（spec「限额」「加载纪律」都要求错误
-        // 可见，不静默丢弃）。
+        // 没出现」，而失败的原文只在日志里。
         if (loaded.error) this.openErrorPane(loaded.mod, loaded.error);
         continue;
       }
@@ -1376,8 +1312,7 @@ export class ModManager {
 
   /**
    * 派发一次只读事件（`turn.start` / `turn.step` / `turn.complete` /
-   * `session.compact`、以及全部 `classic.*` 镜像，spec「事件」「轮次内外的
-   * 事件」「完成与审批的观察」「影子事件」）。
+   * `session.compact`、以及全部 `classic.*` 镜像）。
    *
    * 不等 mod、也不返回 Promise：这些时刻都压在宿主的关键路径上（轮次起收尾、
    * 每次请求之前、工具刚跑完、审批卡片即将弹出），mod 在里面做网络上报不能把
@@ -1463,7 +1398,7 @@ export class ModManager {
   }
 
   /**
-   * `classic.*` 的公共五字段（spec「影子事件」）。
+   * `classic.*` 的公共五字段。
    *
    * 每条事件的调用点只写它自己那几个字段，公共值统一在这里补；调用点显式给的
    * 值优先（`classic.PermissionRequest` 就是自己带着完整载荷进来的）。
@@ -1484,8 +1419,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `classic.Stop` 并收集插件塞回来的 `additionalContext`（spec「一轮收尾
-   * 时的非错误反馈」）。
+   * 派发 `classic.Stop` 并收集插件塞回来的 `additionalContext`。
    *
    * 与 {@link notifyMods} 的唯一区别是要等返回值：这一轮算不算收尾，取决于插件
    * 有没有话要说。等是有边界的 —— 每个 mod 各自受 5 秒钩子上限约束，失败或超时
@@ -1538,7 +1472,7 @@ export class ModManager {
         }
         const value = returned as ModStopHookResult & Record<string, unknown>;
         // `decision: "block"` / `preventContinuation` 是 Claude Code 另外两条
-        // 通道，我们只收 `additionalContext`（spec 同一小节）。
+        // 通道，我们只收 `additionalContext`。
         if (
           value.decision !== undefined ||
           value.preventContinuation !== undefined
@@ -1581,8 +1515,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `tool.call`：这次调用**执行之前**问一遍插件，被拦下就不跑（spec
-   * 「拦下一次工具调用」）。
+   * 派发 `tool.call`：这次调用**执行之前**问一遍插件，被拦下就不跑。
    *
    * 两种答法：`{ deny }` 时 caller 把这段文本当成工具的错误结果交回模型；
    * `{ result }` 时 caller 直接把这份值当成工具结果（见 `ModToolCallDecision`）；
@@ -1594,8 +1527,7 @@ export class ModManager {
    * 后门。插件自己注册的工具没有宿主侧执行体，那时不传 `run`（链尾仍是空对象）。
    *
    * `classic.PreToolUse` 是这条链的**另一个名字**：同一时刻、同一份信封、同一
-   * 个 `{ deny }`，`tool.call` 没人拦时接着问它（spec「影子事件」里那条
-   * 「先 `tool.call` 再它」）。CC 把两者做成两层（一个在 mods 面、一个是
+   * 个 `{ deny }`，`tool.call` 没人拦时接着问它。CC 把两者做成两层（一个在 mods 面、一个是
    * settings 钩子的镜像），社区里只写后者的那半（chronicle、FlowCTL）就靠这一
    * 步才真的拦得住。
    */
@@ -1639,8 +1571,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `tool.register`：每个 mod 一次，赶在第一次请求之前（spec「把我们自己的
-   * 工具交给模型」）。
+   * 派发 `tool.register`：每个 mod 一次，赶在第一次请求之前。
    *
    * 返回值忽略 —— handler 里该做的是调 `$.tool.register`。所以这里只等它们跑
    * 完，失败的记一条 warn，不阻塞谁。
@@ -1659,7 +1590,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `agent.offer`：引擎把一个子代理类型摆到模型面前（spec「派子代理」）。
+   * 派发 `agent.offer`：引擎把一个子代理类型摆到模型面前。
    *
    * 清单与派发各触发一次：`{ isOffered: false }` 让这个类型既不出现在 Agent 工
    * 具的清单里、也拒绝派发。链尾是宿主的 `{ isOffered: true }`。
@@ -1691,7 +1622,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `agent.spawn`：**任何**子代理起跑之前（spec「派子代理」）。
+   * 派发 `agent.spawn`：**任何**子代理起跑之前。
    *
    * 两种答案：`{ deny }` 拒绝这一次派发、`{ model, agentId? }` 是它起来之后的
    * 事实。链尾就是真正的派发（`tail`），所以没插件注册时它照常跑 —— 与
@@ -1769,8 +1700,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.edit`：用户在输入框里做完一次编辑（spec「输入框里的建议与焦
-   * 点」）。
+   * 派发 `prompt.edit`：用户在输入框里做完一次编辑。
    *
    * 链尾是宿主算好的 `{ text, cursor }`；`next({ ...e, text })` 就是「把这次编辑
    * 应用到另一份草稿上」，不调 `next` 直接返回 `{ text: e.text, cursor: e.cursor }`
@@ -1804,8 +1734,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.suggest`：一个建议要摆进输入框（spec「输入框里的建议与焦
-   * 点」）。
+   * 派发 `prompt.suggest`：一个建议要摆进输入框。
    *
    * 答案只说「摆没摆上」；换一个建议靠 `next({ ...e, text })`。链尾是宿主的
    * 「摆上去」——它可能因为输入框已有字、一轮在跑而答 `false`。
@@ -1883,8 +1812,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `tool.check`：宿主已经算出决定之后，让插件**换掉**它（spec「第二判定
-   * 源」）。
+   * 派发 `tool.check`：宿主已经算出决定之后，让插件**换掉**它。
    *
    * 与 `tool.call` 那条链的分工：那条回答「拦不拦」，这条回答「允不允许」。
    * 三个方向都算数，包括放宽 —— CC 的契约是 `return any { decision }`（官方示例
@@ -1970,7 +1898,7 @@ export class ModManager {
   }
 
   /**
-   * `$.tool.check`：跑一遍 `tool.check` 链（spec「主动问一次工具面」）。
+   * `$.tool.check`：跑一遍 `tool.check` 链。
    *
    * 基底决定是 `allow`：没有真实调用时宿主没算过规则与权限模式，唯一诚实的起
    * 点是「还没人拦」。`tool_use_id` 编一个稳定的临时值 —— 事件形状要求它，但
@@ -1998,7 +1926,7 @@ export class ModManager {
 
   /**
    * `$.tool.call`：跑一遍 `tool.call` + `classic.PreToolUse` 链，只回「有没有
-   * 人拦」（spec「主动问一次工具面」）。
+   * 人拦」。
    *
    * **不传 `run`**：mod 主动发起时没有宿主侧执行体，链尾是空对象 —— 这条方法
    * 不会真的执行工具，想做事用 `$.process` / `$.fs` / `$.http`。
@@ -2023,8 +1951,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.compose`：让插件换掉整份系统提示词的段表（spec「系统提示词
-   * 与附件」）。
+   * 派发 `prompt.compose`：让插件换掉整份系统提示词的段表。
    *
    * 链尾是宿主自己拼出来的段表。返回的段表要过一遍形状校验：缺 `id` / `text`
    * 的段直接丢掉（一段拼不出来的提示词比少一段更坏）。
@@ -2088,7 +2015,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.section`：逐段问下去（spec「系统提示词与附件」）。
+   * 派发 `prompt.section`：逐段问下去。
    *
    * 返回 `null` 表示这一段不出现（`{ text: null }`），与「空字符串」是两件事。
    */
@@ -2132,7 +2059,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.context`：每条会话一次的上下文块（spec「系统提示词与附件」）。
+   * 派发 `prompt.context`：每条会话一次的上下文块。
    *
    * 与 {@link collectPromptContext}（`prompt.submit` 的每轮注入）是两件事：
    * 那条每轮都能塞、只作用于本轮；这条一条会话只有一次机会。
@@ -2213,8 +2140,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.attachment`：宿主自己要加一条消息之前（spec「系统提示词与附
-   * 件」）。
+   * 派发 `prompt.attachment`：宿主自己要加一条消息之前。
    *
    * 返回 `null` 表示这条提醒不出现 —— 这是插件唯一能压掉一条宿主消息的通道。
    */
@@ -2250,10 +2176,10 @@ export class ModManager {
   }
 
   /**
-   * 派发 `session.append`：一条消息落进转录之前（spec「转录写入前改写」）。
+   * 派发 `session.append`：一条消息落进转录之前。
    *
    * 返回 `dropped` 时 caller 不存这一行。钩子返回的 `message` 过一遍形状校验：
-   * 改 `role` 或块类型一律不认，按原样存（见 spec 那条「不允许改身份」）。
+   * 改 `role` 或块类型一律不认，按原样存。
    */
   async dispatchSessionAppend(
     message: ModSessionMessage,
@@ -2280,7 +2206,7 @@ export class ModManager {
       },
       (current) => {
         // 链尾按链尾收到的事件取值：`next({ ...e, message })` / `{ deny }` 之后
-        // 没人再注册时，这几个字段就是最终结果 —— 这是 spec 给的改写通道。
+        // 没人再注册时，这几个字段就是最终结果 —— 这就是改写通道。
         if (!isPlainRecord(current)) return base;
         const next = normalizeSessionMessage(current.message);
         const deny =
@@ -2325,8 +2251,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `tool.describe`：一个工具的描述第一次要发给模型时（spec「给工具、技
-   * 能、命令写描述」）。
+   * 派发 `tool.describe`：一个工具的描述第一次要发给模型时。
    *
    * 每场会话问一次，答案由 `ToolManager` 存着；`breakPromptCache: true` 是插
    * 件声明「这份别存」，那一次请求之后就重新问。`$.ui.invalidate("tool.describe")`
@@ -2382,8 +2307,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `skill.prompt`：一个技能的正文被展开给模型时（spec「给工具、技能、
-   * 命令写描述」）。
+   * 派发 `skill.prompt`：一个技能的正文被展开给模型时。
    */
   async collectSkillText(
     skill: { skill: string; text: string; source?: string; path?: string },
@@ -2406,8 +2330,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `command.describe`：命令列表要画时每个命令一次（spec「给工具、技能、
-   * 命令写描述」）。
+   * 派发 `command.describe`：命令列表要画时每个命令一次。
    *
    * 三个字段都可选、只覆盖给了的：插件只关心「藏起来」时不必把描述也抄一遍。
    */
@@ -2553,7 +2476,9 @@ export class ModManager {
           },
         });
         if (!result.ok) {
-          logger.warn(`[Lewis] ${item.mod.id} 的 ${name} 失败：${result.error}`);
+          logger.warn(
+            `[Lewis] ${item.mod.id} 的 ${name} 失败：${result.error}`,
+          );
           continue;
         }
         // 交给下面之后，`classic.PreToolUse` 里这个 mod 自己的返回值不再算数：
@@ -2561,7 +2486,6 @@ export class ModManager {
         //
         // `tool.call` 是例外：它没有「已经跑掉的工具」，`await next(e)` 之后包
         // 一层再返回（`return { result: shape(r) }`）是社区最自然的后处理写法，
-        // spec「执行走 tool.call」也写了「外层返回自己的那份才算数」。
         if (nextCalled) {
           if (name === "tool.call" && asAnswer(result.value))
             return result.value;
@@ -2569,7 +2493,7 @@ export class ModManager {
         }
         if (name === "classic.PreToolUse" && !isDeny(result.value)) {
           // CC 这一条另有 `{ allow: true }` / `{ ask }` / `updatedInput`：放行
-          // 与强制弹卡片都是第二判定源，改写参数同一条理由（spec「交付分层」）。
+          // 与强制弹卡片都是第二判定源，改写参数同一条理由。
           // 静默忽略会让作者以为放行生效了，所以点一次名。
           const reply: unknown = result.value;
           if (typeof reply === "object" && reply !== null) {
@@ -2658,7 +2582,9 @@ export class ModManager {
         });
         const fallback = inner !== undefined ? inner : tail(current);
         if (!result.ok) {
-          logger.warn(`[Lewis] ${item.mod.id} 的 ${name} 失败：${result.error}`);
+          logger.warn(
+            `[Lewis] ${item.mod.id} 的 ${name} 失败：${result.error}`,
+          );
           if (inner !== undefined) return inner;
           const failed = onFailure?.(item.mod.id, result.error, fallback);
           if (failed !== undefined) return failed;
@@ -2673,7 +2599,7 @@ export class ModManager {
   }
 
   /**
-   * `$.ui.ask`：问用户一个问题（spec「问用户一个问题」）。
+   * `$.ui.ask`：问用户一个问题。
    *
    * 只转一手：真正画卡片、等人按的是界面进程，走的是引擎自己的
    * `AskUserQuestion` 审批链路（由 `Agent` 接进来）。没接上就是「这条会话没有
@@ -2700,7 +2626,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.submit` 并收集 mod 塞进本轮的上下文（spec「轮次内外的事件」）。
+   * 派发 `prompt.submit` 并收集 mod 塞进本轮的上下文。
    *
    * 与 {@link notifyMods} 的区别是**要等返回值**：注入的文本必须在这一轮的请求
    * 发出前就位。等是有边界的 —— 每个 mod 各自受钩子超时约束，失败或超时只记一条
@@ -2714,7 +2640,9 @@ export class ModManager {
         if (!runtime) return [];
         const result = await runtime.callHook("prompt.submit", { text });
         if (!result.ok) {
-          logger.warn(`[Lewis] ${modId} 的 prompt.submit 失败：${result.error}`);
+          logger.warn(
+            `[Lewis] ${modId} 的 prompt.submit 失败：${result.error}`,
+          );
           return [];
         }
         const returned = result.value;
@@ -2796,8 +2724,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `ui.press` / `ui.input` / `ui.select`：控件自己的回调之前先问一遍插件
-   * （spec「控件的交互事件」）。
+   * 派发 `ui.press` / `ui.input` / `ui.select`：控件自己的回调之前先问一遍插件。
    *
    * 返回这次交互最终派给哪个控件、带什么值。返回值只认 `element` / `value`：
    * `element` 换派给哪个控件、`value` 换回调收到的值，两者都只对这一次生效、
@@ -2820,7 +2747,7 @@ export class ModManager {
       component:
         payload.paneId === MOD_BAND_INSTANCE_ID ? "AbovePrompt" : "Pane",
       requestId: payload.paneId,
-      surface: this.currentSurface(),
+      surface: "terminal",
       element: payload.key,
       // 我们的 `Input` 只有提交一条通道（回车或提交按钮），没有逐次编辑的
       // `change`（CC 两种都有）：`kind` 恒为 `"submit"`。
@@ -2861,8 +2788,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `ui.focus`：终端里 `↑`/`↓` 的落点先问一遍 mod（spec「`ui.focus`：
-   * 方向键先问 mod」）。
+   * 派发 `ui.focus`：终端里 `↑`/`↓` 的落点先问一遍 mod。
    *
    * 判据与 Claude Code 一致 —— **链上流的是事件本身**：
    *
@@ -2881,7 +2807,7 @@ export class ModManager {
       component:
         payload.paneId === MOD_BAND_INSTANCE_ID ? "AbovePrompt" : "Pane",
       requestId: payload.paneId,
-      surface: this.currentSurface(),
+      surface: "terminal",
       element: payload.key,
     };
     const read = (
@@ -2909,8 +2835,7 @@ export class ModManager {
   }
 
   /**
-   * 派发 `ui.scroll`：用户按滚动键时先问一遍**画这块面板的 mod**要不要自己滚
-   * （spec「`ui.scroll`：mod 自己滚」）。
+   * 派发 `ui.scroll`：用户按滚动键时先问一遍**画这块面板的 mod**要不要自己滚。
    *
    * 判据与 `ui.focus` 同一条链，只有「接没接」没有落点：
    *
@@ -2928,7 +2853,7 @@ export class ModManager {
       plugin,
       component: "Pane",
       requestId: paneId,
-      surface: this.currentSurface(),
+      surface: "terminal",
       // 只有人按键才会问到这条链：终端没有「界面自己滚」的驱动源。
       origin: { kind: "person" },
       ...request,
@@ -2952,13 +2877,12 @@ export class ModManager {
   }
 
   /**
-   * `ui.close`：用户要收起面板时先问一遍**画它的那个 mod**能不能关
-   * （spec「`ui.close`：mod 能拦下关闭」）。
+   * `ui.close`：用户要收起面板时先问一遍**画它的那个 mod**能不能关。
    *
    * 只在终端的交互关闭这条路上问：宿主自己关（`$.ui.close`、插件重载、会话
-   * 销毁）是命令而不是请求，`notifyPaneClosed` 那条 fire-and-forget 照旧；桌面端
-   * 与 IDE 端的 tab 关闭同样是乐观的，等不到回执。拦下就留着 —— mod 自己已经把
-   * 面板画回了上一级（差异面板详情里的 `Esc` 回列表就是这个用法）。
+   * 销毁）是命令而不是请求，`notifyPaneClosed` 那条 fire-and-forget 照旧。
+   * 拦下就留着 —— mod 自己已经把面板画回了上一级（差异面板详情里的 `Esc`
+   * 回列表就是这个用法）。
    *
    * 回执是 Claude Code 的 `{ deny }`：`deny` 给理由（字符串）或 `true`（不给
    * 理由）就是拦下。别的形状按不拦处理并 warn —— 一个坏掉的 mod 不该把面板
@@ -3004,29 +2928,23 @@ export class ModManager {
     if (payload.kind === "close") {
       const pane = this.panes.get(key);
       if (!pane) return {};
-      // 只有终端等得起回执：那边按 `Esc` 是「问一句」的形态。桌面端与 IDE 端的
-      // tab 关闭是乐观的（webview 先删 tab 再发这个事件），在这里拦下只会让下一次
-      // 推送把 tab 又画回来 —— 关掉照旧，`ui.close` 仍作为通知发给 mod。
-      if (this.currentSurface() === "terminal") {
-        const decision = await this.dispatchUiClose(pane);
-        if (decision.denied) {
-          logger.debug(
-            `[Lewis] ${payload.modId} 拦下了 ${payload.paneId} 的关闭：${decision.reason ?? "未给理由"}`,
-          );
-          return { handled: true };
-        }
-        // 已经问过了，别再发第二条 `ui.close`。
-        this.closePane(payload.modId, payload.paneId, false);
-        return {};
+      // 终端按 `Esc` 是「问一句」的形态：先问 mod，拦下了就留着。
+      const decision = await this.dispatchUiClose(pane);
+      if (decision.denied) {
+        logger.debug(
+          `[Lewis] ${payload.modId} 拦下了 ${payload.paneId} 的关闭：${decision.reason ?? "未给理由"}`,
+        );
+        return { handled: true };
       }
-      this.closePane(payload.modId, payload.paneId);
+      // 已经问过了，别再发第二条 `ui.close`。
+      this.closePane(payload.modId, payload.paneId, false);
       return {};
     }
     if (!payload.key && payload.kind !== "scroll") {
       logger.warn(`[Lewis] ${payload.modId} 的 ${payload.kind} 事件缺少 key`);
       return {};
     }
-    // 滚动（spec「`ui.scroll`：mod 自己滚」）：不问控件回调表，只把「接没接」
+    // 滚动：不问控件回调表，只把「接没接」
     // 回给 surface —— 它据此决定自己滚还是让 mod 重画一帧。
     if (payload.kind === "scroll") {
       if (payload.scroll === undefined) {
@@ -3052,7 +2970,7 @@ export class ModManager {
     // （`payload` 在 try 里被读过，TS 不会据它收窄）。
     const kind = payload.kind;
     if (kind === "focus") {
-      // 方向键的落点（spec「`ui.focus`：方向键先问 mod」）：不走控件的回调表，
+      // 方向键的落点：不走控件的回调表，
       // 只把插件接没接、接到哪儿回给 surface —— 它据此决定换焦点还是滚正文。
       try {
         return (await this.dispatchUiFocus(payload, loaded.plugin)) ?? {};
@@ -3063,7 +2981,7 @@ export class ModManager {
       }
     }
     try {
-      // 控件自己的回调之前先跑一遍同名钩子（spec「控件的交互事件」）：钩子能
+      // 控件自己的回调之前先跑一遍同名钩子：钩子能
       // 把这次交互改派给别的控件、换掉回调收到的值。
       const target = await this.dispatchUiInteraction(
         { ...payload, kind },
@@ -3093,19 +3011,19 @@ export class ModManager {
   /** 会话结束 / agent 销毁：关掉所有面板、撤销所有定时器与外部进程，进入终态。 */
   async dispose(): Promise<void> {
     this.cancelAllTimers();
-    // 未完成的 `$.clock.sleep` 一并 reject（spec「时钟：等待」）：留着就是一个
+    // 未完成的 `$.clock.sleep` 一并 reject：留着就是一个
     // resolve 到已销毁会话上的 Promise。
     this.cancelAllSleeps();
-    // 外部进程连同子进程树一起杀（spec「生命周期」）：留下的孤儿会一直跑，
+    // 外部进程连同子进程树一起杀：留下的孤儿会一直跑，
     // 然后往一个已经不存在的会话里写东西。
     this.processes.dispose();
     // 命令的 handler 闭包指着这个沙箱，留下就是一个打到已销毁会话上的僵尸。
     this.dropOwnedCommands();
-    // 工具同理：注销之后模型不再看到它（spec「把我们自己的工具交给模型」）。
+    // 工具同理：注销之后模型不再看到它。
     this.dropOwnedTools();
     // 先关面板再进终态：`closed: true` 是界面关掉 tab 的唯一信号，而
     // `publishUpdate` 在 `disposed` 之后一律静默。这里**不**逐条发 `ui.close`：
-    // 会话销毁只发一次 `session.end`（spec「事件」）。
+    // 会话销毁只发一次 `session.end`。
     this.closeAllPanes(false);
     this.bands.clear();
     this.statusLines.clear();
@@ -3117,14 +3035,14 @@ export class ModManager {
 
   /**
    * 这一刻生效的权限模式，给 `classic.UserPromptSubmit` / `classic.PostToolUse`
-   * 这族载荷用（spec「影子事件」）。取不到时是 `default`。
+   * 这族载荷用。取不到时是 `default`。
    */
   currentPermissionMode(): string {
     return this.facts.permissionMode();
   }
 
   /**
-   * 会话销毁之前派发一次 `session.end`（spec「轮次内外的事件（只读）」）。
+   * 会话销毁之前派发一次 `session.end`。
    *
    * 唯一一个宿主会**等**的 mod 事件：插件要拿它把「这一场结束了」报到自己的服
    * 务端，而 `dispose` 之后实例就没了。并行等所有 mod，各自受 5 秒钩子上限约束；
@@ -3139,7 +3057,9 @@ export class ModManager {
       pending.push(
         runtime.callHook("session.end", {}).then((result) => {
           if (!result.ok) {
-            logger.warn(`[Lewis] ${modId} 的 session.end 失败：${result.error}`);
+            logger.warn(
+              `[Lewis] ${modId} 的 session.end 失败：${result.error}`,
+            );
           }
         }),
       );
@@ -3164,7 +3084,7 @@ export class ModManager {
     // 命令先撤再重建：否则重载后命令表里留着指向旧沙箱的 handler。
     this.dropOwnedCommands();
     this.dropOwnedTools();
-    // 早于 `mods.clear()`：`ui.close` 要发给还活着的旧实例（spec「事件」）。
+    // 早于 `mods.clear()`：`ui.close` 要发给还活着的旧实例。
     this.closeAllPanes(true);
     this.bands.clear();
     this.statusLines.clear();
@@ -3172,12 +3092,11 @@ export class ModManager {
     this.state.clear();
     await this.loadFromPlugins(plugins);
     await this.startSession();
-    // 重载前 `dropOwnedTools()` 把工具表清空了，新的 mod 得重新交一遍规格
-    // （spec「把我们自己的工具交给模型」）。
+    // 重载前 `dropOwnedTools()` 把工具表清空了，新的 mod 得重新交一遍规格。
     await this.dispatchToolRegister();
   }
 
-  // ── 定时器（spec「定时器」） ────────────────────────────────
+  // ── 定时器 ────────────────────────────────
 
   private timersFor(modId: string): Set<ClockTimer> {
     let set = this.timers.get(modId);
@@ -3191,7 +3110,7 @@ export class ModManager {
   /**
    * 登记一个定时器。
    *
-   * 间隔下限与数量上限都在这里强制（spec「限额」）：下限**夹取**而不报错
+   * 间隔下限与数量上限都在这里强制：下限**夹取**而不报错
    * （`0` / 负值 / 非数字几乎一定是写错了，但没必要让整个面板变成错误态），
    * 上限则报错 —— 一个 mod 起了第 17 个定时器是设计问题，不该静默成功。
    */
@@ -3310,7 +3229,7 @@ export class ModManager {
     this.timers.delete(modId);
   }
 
-  // ── 等待（spec「时钟：等待」） ──────────────────────────────
+  // ── 等待 ──────────────────────────────
 
   private sleepsFor(modId: string): Set<SleepWait> {
     let set = this.sleeps.get(modId);
@@ -3383,7 +3302,7 @@ export class ModManager {
     for (const wait of [...set]) wait.cancel();
   }
 
-  // ── prompt 投递（spec「把 prompt 送进对话」） ────────────────
+  // ── prompt 投递 ────────────────
 
   /**
    * 把 mod 的一条 prompt 投进本会话。
@@ -3407,7 +3326,7 @@ export class ModManager {
   }
 
   /**
-   * 收掉一轮（spec「收掉一轮」）。
+   * 收掉一轮。
    *
    * 与 `submitPrompt` 同一条纪律：会话已销毁、宿主没接通道都抛错 —— 静默成功会
    * 让插件以为自己叫停了。`turnId` 对不对得上由 `AIManager` 判。
@@ -3425,7 +3344,7 @@ export class ModManager {
   }
 
   /**
-   * 把草稿填进界面上的输入框（spec「把草稿填进输入框」）。
+   * 把草稿填进界面上的输入框。
    *
    * 与 `submitPrompt` 相反的两处：这条路**不抛错**（填不上是正常结果，mod 拿到
    * `false` 自己降级），也**不改会话**（不开轮次、不进上下文）。会话已经结束、
@@ -3442,7 +3361,7 @@ export class ModManager {
   }
 
   /**
-   * 读输入框里此刻的草稿（spec「输入框里现在有什么」）。
+   * 读输入框里此刻的草稿。
    *
    * 与 `fillPrompt` 一样不抛错：没人画、宿主没接、读失败都给空输入框。
    */
@@ -3458,7 +3377,7 @@ export class ModManager {
   }
 
   /**
-   * 把一段文本交给界面写进剪贴板（spec「剪贴板」）。
+   * 把一段文本交给界面写进剪贴板。
    *
    * 三种失败态都由界面那一端判；没接通道时是 `no-surface` —— 「没有人能接」
    * 与「接了但写不进去」是两句话，别混成一个 `false`。
@@ -3480,13 +3399,12 @@ export class ModManager {
   }
 
   /**
-   * 换掉一块已画出来的 `Raster` 的像素（spec「画一张 cell 画布」）。
+   * 换掉一块已画出来的 `Raster` 的像素。
    *
-   * 第一道闸是**这一端有没有字符画布**：`Raster` 只在终端元素表里（桌面端 /
-   * IDE 画不出逐 cell 的画），没画布时答 `{ deny }` 而不是抛错 —— 动画的下一帧
-   * 还会来，插件靠这个返回值自己降级（Claude Code 里是 `kit.Raster ===
-   * undefined`，同一件事的两种说法）。第二道闸是宿主有没有把通道接上：`lewis
-   * -p` 也声明 `terminal` 却不画，所以两道都要判。
+   * 第一道闸是**有没有表面在画**：`Raster` 只有终端画得出，`lewis -p` 既没声明
+   * 表面也没接画布通道。没画布时答 `{ deny }` 而不是抛错 —— 动画的下一帧还会
+   * 来，插件靠这个返回值自己降级（Claude Code 里是 `kit.Raster ===
+   * undefined`，同一件事的两种说法）。
    */
   private async blitRaster(
     modId: string,
@@ -3506,8 +3424,7 @@ export class ModManager {
       };
     }
     try {
-      // `modId` 一起往下带：画布归画它的那个 mod（spec「画一张 cell 画布」的
-      // 归属）。宿主那一端拿它对一遍，别的 mod 拿同一个 `key` 碰不到这块布。
+      // `modId` 一起往下带：画布归画它的那个 mod。宿主那一端拿它对一遍，别的 mod 拿同一个 `key` 碰不到这块布。
       return await blit({ ...request, modId });
     } catch (error) {
       logger.debug("[Lewis] $.ui.blit 失败", error);
@@ -3528,15 +3445,9 @@ export class ModManager {
     return window.count <= MOD_LIMITS.rasterBlitsPerSecond;
   }
 
-  /** 这一刻在画的表面里，有没有一端能画 `Raster`。 */
+  /** 这一刻有没有表面在画（终端有字符画布，`lewis -p` 没有）。 */
   private canDrawRaster(): boolean {
-    return this.facts.surfaces().some((surface) => {
-      // `mobile` 这类没有元素表的端名由 `?? []` 兜过去：没表就是画不出。
-      const elements =
-        MOD_SURFACE_ELEMENTS[surface as keyof typeof MOD_SURFACE_ELEMENTS] ??
-        [];
-      return (elements as readonly string[]).includes("Raster");
-    });
+    return this.facts.surfaces().length > 0;
   }
 
   /**
@@ -3623,7 +3534,7 @@ export class ModManager {
   }
 
   private listPanes(modId: string): readonly ModUiPane[] {
-    // `isPlaced` 与 `$.ui.open()` 同一个判据（spec「面板放得下吗」）：这一帧有没有
+    // `isPlaced` 与 `$.ui.open()` 同一个判据：这一帧有没有
     // 表面在画，不是「宿主登记成功没」。
     const isPlaced = !this.disposed && this.facts.surfaces().length > 0;
     return [...this.panes.values()]
@@ -3641,7 +3552,7 @@ export class ModManager {
   }
 
   /**
-   * surface 上报「现在摊开的是哪个、键盘在哪个」（spec「面板的显示与焦点」）。
+   * surface 上报「现在摊开的是哪个、键盘在哪个」。
    *
    * 台账里没有的 pane 一律归成 `null` —— 与 Claude Code 的「An id not open changes
    * nothing」同一个效果：刚关掉的那个不会因为一条迟到的上报又「活过来」。
@@ -3702,10 +3613,9 @@ export class ModManager {
     // `rows` 相反：它是持续状态，`undefined`（没申报）才清掉，否则覆盖下去。
     if (rows !== undefined) pane.rows = rows;
     this.panes.set(key, pane);
-    // 新开一块、且键盘没有人持着 ⇒ 它就是摊开的那个（spec「面板的显示与焦点」，
-    // 与 Claude Code 的 `shownId: focusedId ?? 新 id` 同一条）。重新打开不算。
+    // 新开一块、且键盘没有人持着 ⇒ 它就是摊开的那个。重新打开不算。
     if (!existing && this.focusedPaneKey === null) this.shownPaneKey = key;
-    // 只登记 + 通知 surface 来要树，不在这里渲染（spec「架构约束」）。
+    // 只登记 + 通知 surface 来要树，不在这里渲染。
     this.publishUpdate(pane, { stale: true, focus });
     return true;
   }
@@ -3723,7 +3633,7 @@ export class ModManager {
     if (pane.pending) clearTimeout(pane.pending);
     this.panes.delete(key);
     // 关掉的正是摊开 / 持着键盘的那个 ⇒ 两个标记一起清空，不自动顶到相邻 tab
-    // （随后由该端上报它实际显示的那一个，spec「面板的显示与焦点」）。
+    // （随后由该端上报它实际显示的那一个）。
     if (this.shownPaneKey === key) this.shownPaneKey = null;
     if (this.focusedPaneKey === key) this.focusedPaneKey = null;
     if (notifyMod) this.notifyPaneClosed(pane);
@@ -3731,11 +3641,11 @@ export class ModManager {
   }
 
   /**
-   * 标记过期：100ms 内的多次调用合并成一次 `stale` 通知（spec「限额」）。
+   * 标记过期：100ms 内的多次调用合并成一次 `stale` 通知。
    *
    * mod 在一次交互里改三个 state 再 invalidate 一次是常态，但如果它在一个
    * 循环里 invalidate，合并能避免把 stdio 打爆。这里**不渲染** —— 树由
-   * surface 收到 stale 后自己来要（spec「架构约束」）。
+   * surface 收到 stale 后自己来要。
    *
    * `target` 是**渲染站点的生产者**，两个目标各管各的：
    *
@@ -3782,7 +3692,7 @@ export class ModManager {
   }
 
   /**
-   * 输入框上方那条带的 stale 通知（spec「用户交互的结果」）。
+   * 输入框上方那条带的 stale 通知。
    *
    * 带不是 panel，没有 `PaneState` 可挂：这里直接发一条元信息，`paneId` 用固定
    * 的 `above-prompt`。surface 收到后只重拉带、不建 tab —— 这是只画带的 mod
@@ -3813,21 +3723,7 @@ export class ModManager {
   }
 
   /**
-   * 这一帧由哪一端画：`ui.render` 的 `e.surface`（spec「在 IDE 插件里画」）。
-   *
-   * 一条会话只有一个 surface（桌面端，或 IDE 插件那两端共用的 `vscode`），所以
-   * 直接取 `surfaces()` 的第一个；取不到（终端、`lewis -p`）时按 `desktop` 兜底 ——
-   * 那些端根本不会来要树，走到这里只可能是测试或内部调用，不该崩。
-   */
-  private currentSurface(): DrawnSurface {
-    const first = this.facts.surfaces()[0];
-    // `mobile` 之类我们没接的值按桌面端兜底：那些端根本不会来要树，走到这里只
-    // 可能是测试或内部调用，不该崩；但也不能让它拿到一张不存在的元素表。
-    return first === "terminal" || first === "vscode" ? first : "desktop";
-  }
-
-  /**
-   * surface 来要树：跑一次 `ui.render` 并把结果回给它（spec「架构约束」）。
+   * surface 来要树：跑一次 `ui.render` 并把结果回给它。
    *
    * 失败时返回**上一帧成功的树** + 错误摘要 —— 面板保留可点的内容，错误只
    * 叠在顶上；把整棵树换成一行错误文字会让面板一次性报废。
@@ -3849,7 +3745,7 @@ export class ModManager {
     if (loaded.error || !loaded.runtime) {
       return this.renderFailed(pane, loaded.error ?? "mod 未加载");
     }
-    // inline 时正文上限是 12 行（spec「在 IDE 插件里画」）：再高就把输入框挤出
+    // inline 时正文上限是 12 行：再高就把输入框挤出
     // 视口。dock 按面板行数上限。surface 报了实测的正文行数（终端知道自己的面板
     // 正好多高）就用它 —— 自己分页的 mod 靠 `props.scroll.bodyRows` 决定窗口大小，
     // 报缺省值会让它按 12 行剪、把面板剩下的那半截留白。
@@ -3865,15 +3761,14 @@ export class ModManager {
       // 是画这棵树的那一端（决定 `$.ui.resolve(e)` 给哪张元素表），`component`
       // 是画哪个站点，`requestId` 是该站点的哪个实例 —— `Pane` 的实例就是
       // `$.ui.open({ id })` 的 id，`plugin` 是这棵树归哪个插件。
-      surface: this.currentSurface(),
+      surface: "terminal",
       component: "Pane",
       requestId: pane.paneId,
       plugin: loaded.plugin,
       // 站点的 `props`：社区 mod 会读 `e.props.bodyColumns` 这类事实（见
       // `paneSiteProps`）。宽度是 surface 量到的**这块面板自己的宽**，不是视口
-      // 宽。`placement` 是**这一端把它摆在哪**（spec「在 IDE 插件里画」）：宽面板
-      // dock 在对话右侧、窄面板落到输入框上方，mod 可以据此换一种排布；桌面端
-      // 只有 dock 一种。
+      // 宽。`placement` 是**这一端把它摆在哪**：宽面板
+      // dock 在对话右侧、窄面板落到输入框上方，mod 可以据此换一种排布。
       props: paneSiteProps(
         pane.title,
         this.focusedPaneKey === key,
@@ -3881,7 +3776,7 @@ export class ModManager {
         rows,
         layout.bodyColumns ?? MOD_RENDER_BODY_COLUMNS,
       ),
-      // 视口事实（与 CC 的 `e.viewport` 同形）：IDE 聊天面板就是整个视口。
+      // 视口事实（与 CC 的 `e.viewport` 同形）。
       viewport: viewportOf(layout),
     });
     if (!result.ok) {
@@ -3894,7 +3789,7 @@ export class ModManager {
       pane.revision += 1;
       return { modId, paneId, revision: pane.revision, tree: null };
     }
-    const validated = validateModTree(result.value, this.currentSurface());
+    const validated = validateModTree(result.value);
     if (!validated.ok) {
       return this.renderFailed(pane, validated.error);
     }
@@ -3908,7 +3803,7 @@ export class ModManager {
   }
 
   /**
-   * 输入框上方那条带：surface 来要（spec「状态带、状态行与提示」）。
+   * 输入框上方那条带：surface 来要。
    *
    * 只问注册了 `ui.render` 的 mod（没注册的压根不该占位置）；钩子返回
    * `undefined` 的 mod 回一条空树 —— surface 按「空树不占位置」处理，下一帧它
@@ -3932,7 +3827,7 @@ export class ModManager {
       const result = await loaded.runtime.callHook("ui.render", {
         // 与面板同一个信封，只是 `component` 换成第二个站点、`requestId` 是固定值
         // （一期一个 mod 一条带，不按实例区分）。
-        surface: this.currentSurface(),
+        surface: "terminal",
         component: "AbovePrompt",
         requestId: MOD_BAND_INSTANCE_ID,
         plugin: loaded.plugin,
@@ -3960,7 +3855,7 @@ export class ModManager {
         });
         continue;
       }
-      const validated = validateModTree(result.value, this.currentSurface());
+      const validated = validateModTree(result.value);
       if (!validated.ok) {
         bands.push({
           modId,
@@ -3979,16 +3874,11 @@ export class ModManager {
         tree: validated.tree,
       });
     }
-    // `AbovePromptList` 只在桌面端发（spec「在 IDE 插件里画」）：IDE 聊天面板
-    // 把行收进输入框上方的栈里画，没有「摊开所有行再让 mod 重排」这一步。
-    return this.currentSurface() === "desktop"
-      ? this.applyBandList(bands, metrics)
-      : bands;
+    return bands;
   }
 
   /**
-   * 第四个渲染站点 `PromptHint`：输入框那行提示（spec「`PromptHint`：输入框那行
-   * 提示」）。
+   * 第四个渲染站点 `PromptHint`：输入框那行提示。
    *
    * 只问**显式在 matcher 里点名这个站点的** mod（`hasSiteHook`）—— 与
    * `AbovePromptList` 同一条纪律：没写 matcher 的处理器会收到每一个站点，「只画
@@ -4011,7 +3901,7 @@ export class ModManager {
       const runtime = loaded.runtime;
       if (!runtime.hasSiteHook("ui.render", "PromptHint")) continue;
       const result = await runtime.callHook("ui.render", {
-        surface: this.currentSurface(),
+        surface: "terminal",
         component: "PromptHint",
         requestId: MOD_PROMPT_HINT_INSTANCE_ID,
         plugin: loaded.plugin,
@@ -4025,75 +3915,12 @@ export class ModManager {
         viewport: viewportOf(metrics),
       });
       if (!result.ok || result.value === undefined) continue;
-      const validated = validateModTree(result.value, this.currentSurface());
+      const validated = validateModTree(result.value);
       if (!validated.ok) continue;
       const text = hintTextOf(validated.tree);
       if (text !== "") return text;
     }
     return "";
-  }
-  /**
-   * 第三个渲染站点 `AbovePromptList`：把这一帧所有行摊给 mod 看，让它重排/隐藏
-   * （spec「状态带、状态行与提示」）。
-   *
-   * 做法与 Claude Code 同一条：行是**交给** mod 的（`e.props.rows[].tree`），mod
-   * 答一棵树回来，宿主从这棵树里认出它留下了哪些行、按什么顺序 —— 「What it
-   * leaves is what core stacks」。所以既有「换个顺序」也有「不把某行放进去」，
-   * 而不需要另一种返回值形状。
-   *
-   * 四个刻意的取舍：
-   *
-   * - **fail-open 只覆盖失败**：钩子抛错/超时按**原顺序**画（把带清空是更坏的
-   *   默认值，用户会以为插件坏了）。想 fail-closed 就在自己 `.catch` 里返回一棵
-   *   不含任何行的树 —— 那被读成「把带清空」，正是 Claude Code 的写法。
-   * - **只问显式注册了这个站点的 mod**（`hasSiteHook`）：没写 matcher 的
-   *   `ui.render` 处理器会收到每一个站点，而「只画自己那一行」的插件在收到这个
-   *   站点时会照样返回自己那棵树 —— 那棵树里恰好有它自己那一行，按「留下哪些
-   *   行」的语义等于把所有别人的行都隐藏了。
-   * - **不支持「包一层再排版」**：跨插件嵌套之后，`revision`、归属、失败隔离都
-   *   要按子树重算；按行重排已经覆盖合并/置顶/折叠。
-   * - **不跨 mod 接力**：第一个给出可认结果的 mod 说了算，`next(e)` 之后没有
-   *   第二个排序器可问（面板与带也是「一个 mod 一份」，只有这一个站点是全体的）。
-   */
-  private async applyBandList(
-    bands: ModBandRenderResult[],
-    metrics: ModSurfaceMetrics,
-  ): Promise<ModBandRenderResult[]> {
-    if (this.disposed) return bands;
-    const rows = bands.filter((band) => band.tree !== null);
-    if (rows.length === 0) return bands;
-    const trees = rows.map((row) => row.tree as ModPanelTree);
-    const handed = rows.map((row) => ({ plugin: row.plugin, tree: row.tree }));
-    // 没有树的带不占位置，重排之后按原相对顺序缀在末尾即可。
-    const empty = bands.filter((band) => band.tree === null);
-    for (const loaded of this.mods.values()) {
-      if (loaded.error || !loaded.runtime) continue;
-      if (!loaded.runtime.hasSiteHook("ui.render", "AbovePromptList")) continue;
-      const result = await loaded.runtime.callHook("ui.render", {
-        surface: this.currentSurface(),
-        component: "AbovePromptList",
-        requestId: MOD_BAND_INSTANCE_ID,
-        plugin: loaded.plugin,
-        props: {
-          ...bandSiteProps(metrics.bodyColumns),
-          rows: handed,
-        },
-        viewport: viewportOf(metrics),
-      });
-      if (!result.ok) {
-        logger.debug(
-          `[Lewis] ${loaded.plugin} 的 AbovePromptList 钩子失败，按原顺序画：${result.error}`,
-        );
-        continue;
-      }
-      if (result.value === undefined) continue;
-      // 显式注册过的排序器答了树，就按它留下的行画 —— 一行都没留下就是**把带
-      // 清空**（Claude Code 的「to fail closed, answer no rows in its
-      // `.catch`」正是这么写的）。它想「没有意见」就该返回 `undefined`。
-      const picked = pickBandRows(result.value, trees);
-      return [...picked.map((index) => rows[index]!), ...empty];
-    }
-    return bands;
   }
 
   private renderFailed(pane: PaneState, error: string): ModPanelRenderResult {
@@ -4126,7 +3953,7 @@ export class ModManager {
   }
 
   /**
-   * `$.ui.status` 的出口（spec「状态带、状态行与提示」）。
+   * `$.ui.status` 的出口。
    *
    * 宿主不替 mod 记住这一行：真实来源是 mod 自己的 `$.state`，surface 重连后由
    * mod 下次贴一次。没人画状态行的宿主（CLI）不传 `onStatus`，调用照常成功、
@@ -4158,7 +3985,7 @@ export class ModManager {
   }
 
   /**
-   * `$.ui.log` 的出口（spec「在对话流里留一行」）。
+   * `$.ui.log` 的出口。
    *
    * 与 toast 不同，这一行属于会话：出口接的是 `MessageManager.addNoticeBlock`，
    * 所以它会随会话落盘、但不进模型上下文。没有落点（没人接）时丢弃并记 debug
@@ -4174,7 +4001,7 @@ export class ModManager {
   }
 
   /**
-   * `$.tool.register`（spec「把我们自己的工具交给模型」）。
+   * `$.tool.register`。
    *
    * 名字已经是 `mcp__<plugin>__<name>`：那个前缀让 `isRestrictedTool()` 把它归
    * 进受限工具，于是它与 MCP 工具走同一条审批路 —— 用户看得见、能拒。
@@ -4235,7 +4062,7 @@ export class ModManager {
   }
 
   /**
-   * `$.agent.spawn`（spec「派子代理」）。
+   * `$.agent.spawn`。
    *
    * resolve 在子代理 **started** 之后，不等它跑完：结果在它自己的
    * `turn.complete` 里。并发上限按 mod 数（不是按插件）：拆成三个 mod 的插件
@@ -4272,7 +4099,7 @@ export class ModManager {
     /** 链尾拿到的那次派发的结局；链没走到尾就是 undefined。 */
     let settled: Promise<unknown> | undefined;
     try {
-      // 同一条链（spec「派子代理」）：mod 自己派的子代理，别的插件也拦得住 ——
+      // 同一条链：mod 自己派的子代理，别的插件也拦得住 ——
       // 「让 mod 拦下**任何**子代理起跑之前」。
       const decision = await this.dispatchAgentSpawn(
         {
@@ -4327,7 +4154,7 @@ export class ModManager {
   }
 
   /**
-   * `$.model.complete`（spec「让模型替插件答一次」）。
+   * `$.model.complete`。
    *
    * 额度用完**抛错**而不是答一个 `reason`：CC 的 `reason` 说的是「这次请求怎么
    * 了」，而额度是「根本没发这次请求」，混进同一个联合里会让插件以为 provider
@@ -4366,7 +4193,7 @@ export class ModManager {
   }
 
   /**
-   * `$.prompt.suggest`（spec「输入框里的建议与焦点」）。
+   * `$.prompt.suggest`。
    *
    * 与 `fillPrompt` 一样不抛错：没人画输入框（终端、headless）时答
    * `{ isShown: false }`，mod 自己降级。
@@ -4377,7 +4204,7 @@ export class ModManager {
   }): Promise<{ isShown: boolean }> {
     const suggest = this.promptSuggestionSink;
     if (this.disposed || !suggest) return { isShown: false };
-    // 与引擎自己的推荐走同一条链（spec「输入框里的建议与焦点」）：`e.origin`
+    // 与引擎自己的推荐走同一条链：`e.origin`
     // 标明是谁提的，别的 mod 能换 `text`，也能用 `{ isShown: false }` 否掉。
     // 链尾才是「问宿主摆不摆」——真摆了之后回包里的 `text` 就是摆上去的那条。
     const result = await this.dispatchPromptSuggest(
@@ -4404,7 +4231,7 @@ export class ModManager {
   }
 
   /**
-   * `$.command.register`（spec「注册命令」）。
+   * `$.command.register`。
    *
    * 归属记在 `ownedCommands` 里：重载与销毁要按 mod 撤销（命令的 handler 闭包指
    * 向这个沙箱，留着就是一个打到已销毁会话上的僵尸）；重名则原样抛给 mod。
@@ -4447,7 +4274,7 @@ export class ModManager {
   /**
    * 派一条 `command.run` 钩子，取出它答的结论。
    *
-   * 两档（spec「注册命令」）：`{ text }` 是给模型的一句话，`{}`（没有 `text`）是
+   * 两档：`{ text }` 是给模型的一句话，`{}`（没有 `text`）是
    * 「这次命令只是我自己的动作」—— 差异插件的 `/diff` 就靠后一档只切面板、不
    * 发消息。三种「没人答得上来」都返回 `undefined`：mod 没注册对应 matcher、
    * 钩子抛错、返回的既不是 `{ text: string }` 也不是对象。由命令表那边统一报

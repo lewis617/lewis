@@ -80,7 +80,7 @@ describe("Agent 的 $.prompt.fill 往返", () => {
   });
 
   it("宿主没接这条通道时立刻答 false，不发请求", async () => {
-    // 终端 CLI 就是这一种（spec 场景 4）：不抛错，mod 自己降级。
+    // 终端 CLI 就是这一种：不抛错，mod 自己降级。
     const agent = await Agent.create({ workdir });
     activeAgent = agent;
 

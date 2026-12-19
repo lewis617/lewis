@@ -8,18 +8,18 @@
  * （`Text({ children: "hi" })`，Claude Code 官方示例就这么写）。这里的导出只给
  * 插件作者的 TypeScript 提供 props 类型，运行时值就是 tag 名。
  *
- * 因此这里的每个 props 接口都要跟两侧保持一致（名单与 Claude Code 的 `desktop`
- * 表逐项对齐，只差 `Client`）：
+ * 因此这里的每个 props 接口都要跟渲染侧保持一致（名单与 Claude Code 的表逐项
+ * 对齐，只差 `Client`）：
  * - `runtime.ts` 的 `h()`：哪些 prop 会被摘走（`onPress`/`onSubmit`/`onSelect`），
  *   哪些值可序列化（其余一律丢弃；只有 `Select.options` 是对象数组）；
- * - `packages/webview/src/components/ModPanelRenderer.tsx`：哪些 prop 会被画出来。
+ * - `src/components/mods/ModTreeView.tsx`：哪些 prop 会被画出来。
  */
 
 /** 间距档位，与渲染器的 `SPACE_SCALE` 对齐。 */
 export type ModSpace = "xs" | "sm" | "md" | "lg" | "xl";
 
 /**
- * 颜色：主题 token 或裸色（spec「元素」）。
+ * 颜色：主题 token 或裸色。
  *
  * token 名与 Claude Code 的 `ThemeKey` 同名、跟随用户的明暗主题；表外的字符串
  * 当 CSS 颜色原样用（`"#f60"`、`"red"`），不做白名单校验。
@@ -27,7 +27,7 @@ export type ModSpace = "xs" | "sm" | "md" | "lg" | "xl";
 export type ModColor = string;
 
 /**
- * `Box` 的悬停态（spec「元素」）。
+ * `Box` 的悬停态。
  *
  * 值是对象，所以它是节点的**独立字段**、不在 props 里：JSX 上照常写
  * `hover={{ backgroundColor: "error" }}`，`h()` 会把它摘到节点上。
@@ -185,7 +185,7 @@ export interface ButtonProps {
   dimColor?: boolean;
   /**
    * `"dismiss"` = 这个按钮关闭它所在的站点（纯绘制提示，关了之后发生什么由
-   * `onPress` 决定）。桌面端把它画成关闭控件、`label` 当无障碍名。
+   * `onPress` 决定）。界面把它画成关闭控件、`label` 当无障碍名。
    *
    * 只有这一个值：别的值当场点名（与 Claude Code 的 `role is "dismiss" or
    * absent` 同一档）。
@@ -195,7 +195,7 @@ export interface ButtonProps {
   autoFocus?: boolean;
   /**
    * 一个数字或一个小写字母：面板**有键盘焦点时**按这个键等于点了它
-   * （守卫类插件的 `y` 放行 / `n` 拒绝；spec「用户交互的结果」）。
+   * （守卫类插件的 `y` 放行 / `n` 拒绝）。
    *
    * 同一个面板里两个可见按钮撞同一个键时，**后写的那个**赢（与 Claude Code 一
    * 样）；焦点在 `Input` 里时所有可打印键都归输入框。
@@ -285,7 +285,7 @@ export interface CodeProps {
   /**
    * 只有 `"diff"`：`source` 是一段统一差异文本（行首 `+`/`-`/` `/`@@`），
    * surface 按行首着色（`+` 绿、`-` 红、`@@` 青）。不写就是纯文本 ——
-   * 颜色不从内容猜，必须声明（spec「元素」）。
+   * 颜色不从内容猜，必须声明。
    */
   format?: "diff";
   /** 只有这两个值（`Text.wrap` 的其它拼法在这里没有意义）。 */
@@ -311,8 +311,7 @@ export const Progress = element<ProgressProps>("Progress");
 export const Fragment = element<{ children?: ModChild }>("Fragment");
 
 /**
- * `atom` / `read` / `update` —— 社区的「声明一个值，然后读写它」（spec
- *「兼容社区 mod」）。
+ * `atom` / `read` / `update` —— 社区的「声明一个值，然后读写它」。
  *
  * 与元素构造器一样，这三个只是给插件作者的 TypeScript 用的：运行时由沙箱自己
  * 的 `require` 提供**同一份**实现（见 `./atoms.js`），这个文件在沙箱里不会被

@@ -19,30 +19,19 @@ vi.mock("@core/index.js", async (importOriginal) => {
   };
 });
 
-// The three servers are wiring, not the subject: never start a real socket
-// server or a readline interface on the worker's stdin.
+// The daemon server is wiring, not the subject: never start a real socket.
 const daemonStart = vi.fn(async () => {});
 vi.mock("../src/stdio/daemonServer.js", () => ({
   DaemonServer: vi.fn().mockImplementation(function () {
     return { start: daemonStart };
   }),
 }));
-const stdioStart = vi.fn();
-vi.mock("../src/stdio/stdioServer.js", () => ({
-  StdioServer: vi.fn().mockImplementation(function () {
-    return { start: stdioStart, stop: vi.fn() };
-  }),
-}));
+// The TUI itself is not the subject: never mount Ink on the worker's stdio.
 vi.mock("ink", () => ({
   render: vi.fn().mockReturnValue({
     unmount: vi.fn(),
     waitUntilExit: vi.fn().mockResolvedValue(undefined),
   }),
-}));
-// Print mode reads piped stdin before it does anything; with none, its
-// empty-input check ends the entry before an Agent is ever built.
-vi.mock("../src/utils/stdin.js", () => ({
-  readPipedStdin: vi.fn(async () => ""),
 }));
 vi.mock("../src/contexts/useChat.js", async (importOriginal) => {
   const actual =
@@ -55,7 +44,6 @@ import { logger } from "../src/utils/logger.js";
 import { startCli, type CliOptions } from "../src/cli.js";
 import { startDaemonCli } from "../src/daemon-cli.js";
 import { startPrintCli, type PrintCliOptions } from "../src/print-cli.js";
-import { startStdioCli } from "../src/stdio-cli.js";
 
 /** The host object the entry handed the installer. */
 function installed(): {
@@ -82,8 +70,6 @@ let stderrOutput: MockInstance;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Kept out of the suite output: the stdio crash path writes the stack to
-  // stderr and calls process.exit — which would end the whole worker.
   // Recorded instead of exiting — ending the worker would take the suite with it.
   // `process.exit` is typed `never`, hence the cast on the way in.
   processExit = vi
@@ -94,12 +80,11 @@ beforeEach(() => {
   stderrOutput = vi
     .spyOn(process.stderr, "write")
     .mockImplementation(() => true);
-  // stdio mode reports its startup stage on stdout; this suite is not about it.
   stdoutOutput = vi
     .spyOn(process.stdout, "write")
     .mockImplementation(() => true);
   errorOutput = vi.spyOn(console, "error").mockImplementation(() => {});
-  // cli.log is where two of the four hosts report; the logger writes files, so
+  // cli.log is where the interactive CLI reports; the logger writes files, so
   // the channel is asserted through it rather than through the terminal.
   vi.spyOn(logger, "warn").mockImplementation(() => {});
   vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -122,23 +107,6 @@ describe("rejection claim wiring", () => {
     // Unclaimed, it is what this process did before the listener existed:
     // Node's own default (rethrow → uncaught exception → exit 1).
     expect(() => host.crash(reason)).toThrow(reason);
-  });
-
-  it("keeps the stdio host's own crash handler for an unclaimed rejection", async () => {
-    await startStdioCli();
-
-    const host = installed();
-    host.report(NOTE);
-    expect(logger.warn).toHaveBeenCalledWith("[stdio] " + NOTE);
-    expect(exit).not.toHaveBeenCalled();
-
-    host.crash(reason);
-    // The host's pre-existing semantics: full error into cli.log, then exit(1).
-    expect(logger.error).toHaveBeenCalledWith(
-      "[stdio] unhandledRejection:",
-      reason,
-    );
-    expect(exit).toHaveBeenCalledWith(1);
   });
 
   it("lets the interactive CLI claim a script rejection instead of losing the TUI", async () => {

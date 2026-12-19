@@ -200,8 +200,7 @@ describe("Agent Plugin Integration", () => {
     expect(textBlock.customCommandContent).toBe("Hello World!");
   });
 
-  // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-  // 场景 2 / 3）：同一个会话里换装，会话 id 不变，卸载掉的能力随之消失。
+  // 插件变更的就地重载：同一个会话里换装，会话 id 不变，卸载掉的能力随之消失。
   it("should swap plugin capabilities in place without touching the session", async () => {
     const mockManifest = {
       name: "test-plugin",

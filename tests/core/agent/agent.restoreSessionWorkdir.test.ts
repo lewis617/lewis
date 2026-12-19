@@ -77,9 +77,7 @@ describe("Agent.restoreSession - target workdir", () => {
   };
 
   const mockTarget = async (id: string, workdir: string) => {
-    const { loadSessionFromJsonl } = await import(
-      "@core/services/session.js"
-    );
+    const { loadSessionFromJsonl } = await import("@core/services/session.js");
     vi.mocked(loadSessionFromJsonl).mockResolvedValue(sessionData(id, workdir));
     return vi.mocked(loadSessionFromJsonl);
   };
@@ -109,9 +107,7 @@ describe("Agent.restoreSession - target workdir", () => {
     const onWorkdirChange = vi.fn();
     const agent = await createAgent({ onWorkdirChange });
     const currentSessionId = agent.sessionId;
-    const { loadSessionFromJsonl } = await import(
-      "@core/services/session.js"
-    );
+    const { loadSessionFromJsonl } = await import("@core/services/session.js");
     vi.mocked(loadSessionFromJsonl).mockResolvedValue(null);
 
     onWorkdirChange.mockClear();
@@ -141,7 +137,7 @@ describe("Agent.restoreSession - target workdir", () => {
   });
 
   it("恢复会话时发影子事件 classic.SessionStart(resume)", async () => {
-    // spec「影子事件」：恢复一场旧会话也是「开局」的一种。装配在这里钉，是因为
+    // 恢复一场旧会话也是「开局」的一种。装配在这里钉，是因为
     // 它和「从哪个目录恢复」是同一段流程。
     const notifyMods = vi.spyOn(ModManager.prototype, "notifyMods");
     const agent = await createAgent();
@@ -183,9 +179,7 @@ describe("Agent.restoreSession - target workdir", () => {
   it("adopts the title recovered from the transcript on resume", async () => {
     const agent = await createAgent();
     const targetSessionId = randomUUID();
-    const { loadSessionFromJsonl } = await import(
-      "@core/services/session.js"
-    );
+    const { loadSessionFromJsonl } = await import("@core/services/session.js");
     vi.mocked(loadSessionFromJsonl).mockResolvedValue(
       sessionData(
         targetSessionId,

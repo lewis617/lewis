@@ -50,8 +50,7 @@ import {
  * the first script of every session start with a search.
  *
  * Aligned with Claude Code's code-mode-only core set, minus `NotebookEdit` (we do
- * not have it) and plus `Write` / `Edit` (it leaves those flat), which is what
- * `docs/specs/core/repl-tool.md` fixes as our tier 1.
+ * not have it) and plus `Write` / `Edit` (it leaves those flat) — our tier 1.
  *
  * The names are the constants, not literals, so a rename cannot silently shrink
  * this list.

@@ -44,8 +44,7 @@ export interface WorkflowRun {
   /**
    * The thresholds this run was judged against, after the
    * `LEWIS_WORKFLOW_SIZE_WARNING_*` env overrides. Carried on the snapshot so the
-   * UI can print the numbers that actually applied instead of the constants
-   * (spec「预算与规模硬上限」场景 7). Optional for the same reason as above —
+   * UI can print the numbers that actually applied instead of the constants. Optional for the same reason as above —
    * read it as `run.sizeLimits ?? <the constants>`.
    */
   sizeLimits?: { agents: number; tokens: number };
@@ -81,7 +80,7 @@ export interface WorkflowRun {
   logs?: string[];
   /**
    * Whether this run has crossed either size threshold, i.e. whether the
-   * workflow UI should mark it as oversized (spec「预算与规模硬上限」场景 7).
+   * workflow UI should mark it as oversized.
    * Derived from `totalAgents` / `totalTokens` when the run snapshot is handed
    * to a UI (`listRuns()`), never persisted and never sent to the model — the
    * marker is the human's cue to stop the run.
@@ -94,10 +93,10 @@ export interface WorkflowRun {
   /**
    * Per-agent state, one entry per `agent()` call that got as far as starting
    * (or being replayed from the resume journal). Read by the workflow detail
-   * view's agent list — spec `multi-agent/workflow.md`「查看单个 agent 的执行详情」.
+   * view's agent list .
    *
    * Deliberately lightweight: the hosts re-push the whole run list on every
-   * progress event (and the remote page gets it as one frame), so this carries
+   * progress event (one frame each time), so this carries
    * counters and ≤400-char previews, never tool-call lines or full results. The
    * agent's activity log (`agents/<index>.log`) is read on demand instead.
    *

@@ -95,7 +95,7 @@ describe("addUserMessageToMessages", () => {
     // A pasted image carries its bytes inline (`path` is a data URL) plus the
     // file the host wrote those same bytes to (`filePath`). The bytes stay in
     // the block so every GUI can preview it; the path is only for
-    // `[Image source: <path>]`. See docs/specs/ui/image-pasting.md
+    // `[Image source: <path>]`.md
     // 「图片源路径元数据」.
     const images = [
       {

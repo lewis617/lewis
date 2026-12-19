@@ -1,6 +1,5 @@
 /**
- * Structured output for the workflow `agent({ schema })` path
- * (docs/specs/multi-agent/workflow.md 「来自 agent 的结构化输出」).
+ * Structured output for the workflow `agent({ schema })` path.
  *
  * The constraint is enforced the way Claude Code 2.1.293 enforces it — by
  * registering a `StructuredOutput` tool whose input schema is the caller's

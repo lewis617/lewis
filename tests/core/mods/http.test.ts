@@ -5,7 +5,7 @@ import { modFetch } from "@core/mods/http.js";
 import { MOD_LIMITS } from "@core/types/mods.js";
 
 /**
- * `$.http.fetch` 的宿主实现（spec「发 HTTP 请求」）。
+ * `$.http.fetch` 的宿主实现。
  *
  * 这里起一个**真的本机 server**：白名单、重定向次数、Content-Length 拒绝、
  * 流式截断、超时全都在真连接上才有意义 —— mock 掉 `fetch` 就只剩自证的假流。

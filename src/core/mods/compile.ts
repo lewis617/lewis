@@ -83,8 +83,7 @@ function formatMessage(message: EsbuildMessage, fallbackFile: string): string {
 /**
  * 编译一组 mod 文件。
  *
- * 单个文件失败不影响其它文件（spec「加载纪律」：该 mod 不生效，其余不受
- * 影响），所以返回的是「每个文件一个结果」而不是整体抛错。
+ * 单个文件失败不影响其它文件，所以返回的是「每个文件一个结果」而不是整体抛错。
  */
 export async function compileMods(
   esbuild: EsbuildApi,

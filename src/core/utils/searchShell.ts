@@ -12,8 +12,7 @@ import { VCS_DIRECTORIES } from "./vcsDirectories.js";
  * A function is visible only to the command line the model wrote; anything that
  * re-executes `grep` in a *new* context (`xargs grep`, `timeout grep`,
  * `find -exec grep`, a nested `bash -c 'grep ...'`) gets the system binary. That
- * is the intended split (`bash-tools.md`, scenario 2): the common case gets
- * .gitignore-aware search, and the escape hatch that would otherwise need our
+ * is the intended split (`bash-tools.md`, scenario 2): the common case gets.gitignore-aware search, and the escape hatch that would otherwise need our
  * wrapper to behave perfectly under `-print0` / `exec` keeps GNU semantics.
  * Exporting the functions (`export -f`) would erase that line, so they are
  * deliberately not exported.
@@ -34,7 +33,7 @@ import { VCS_DIRECTORIES } from "./vcsDirectories.js";
  *   *file* (`gitdir: …`), so `grep -rn` from a worktree root still reports
  *   `.git:1:gitdir: …`. ripgrep drops the name outright (`--glob '!.git'`), so
  *   the two do differ here — kept in step with Claude Code rather than fixed
- *   unilaterally; see the boundary note in docs/specs/core/bash-tools.md.
+ *   unilaterally.
  *
  * `find` → bfs, with `-S dfs` to keep traversal order predictable, and
  * `-regextype findutils-default` because bfs's default regex dialect is POSIX

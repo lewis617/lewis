@@ -110,12 +110,6 @@ export async function main() {
         type: "string",
         global: false,
       })
-      .option("stdio", {
-        description: "Start in stdio mode (JSON-RPC over stdin/stdout)",
-        type: "boolean",
-        default: false,
-        global: false,
-      })
       .option("daemon", {
         description:
           "Start as a background daemon (JSON-RPC over a unix socket at PATH)",
@@ -682,15 +676,10 @@ export async function main() {
             .demandCommand(1, "Please specify a daemon subcommand");
         },
       )
-      .command(
-        "update",
-        "Update Lewis to the latest version",
-        {},
-        async () => {
-          const { updateCommand } = await import("./commands/update.js");
-          await updateCommand();
-        },
-      )
+      .command("update", "Update Lewis to the latest version", {}, async () => {
+        const { updateCommand } = await import("./commands/update.js");
+        await updateCommand();
+      })
       .version()
       .alias("v", "version")
       .example("$0", "Start CLI with default settings")
@@ -949,12 +938,6 @@ export async function main() {
         model: argv.model as string | undefined,
         mcpServers,
       });
-    }
-
-    // Handle stdio mode
-    if (argv.stdio) {
-      const { startStdioCli } = await import("./stdio-cli.js");
-      return startStdioCli();
     }
 
     // Handle daemon mode (remote background sessions)

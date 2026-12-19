@@ -82,9 +82,9 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 // Keep the real temp dir (BackgroundTaskManager writes its logs there) but make
 // the writability probe and the statfs reading controllable per test.
 vi.mock("@core/utils/tempDir.js", async () => {
-  const actual = await vi.importActual<
-    typeof import("@core/utils/tempDir.js")
-  >("@core/utils/tempDir.js");
+  const actual = await vi.importActual<typeof import("@core/utils/tempDir.js")>(
+    "@core/utils/tempDir.js",
+  );
   return {
     ...actual,
     resolveTempDir: vi.fn(() => os.tmpdir()),
@@ -229,7 +229,7 @@ describe("bashTool", () => {
 
       const result = await bashTool.execute({ command: "cp a b" }, context);
 
-      // 非零退出不是这次调用失败（spec core/bash-tools.md「退出码不是工具成败」）。
+      // 非零退出不是这次调用失败。
       expect(result.success).toBe(true);
       expect(result.content).toContain("Disk nearly full");
       expect(result.content).toContain("1 MB free");
@@ -314,7 +314,7 @@ describe("bashTool", () => {
     it("pushes nothing while the command runs — output arrives once, at the end", async () => {
       // Output is buffered for the whole run: real commands almost always end
       // with a pipe that buffers until EOF (`tail -n`, `| head`), so a live
-      // stream would rarely show anything (specs/core/bash-tools.md).
+      // stream would rarely show anything.
       const progress: string[] = [];
       const mockProcess = {
         pid: 1234,
@@ -539,7 +539,7 @@ describe("bashTool", () => {
       const toolDescription = bashTool.prompt?.() ?? "";
 
       // The ceiling the model reads must be the real one (600000 / 10 minutes),
-      // not the default (120000 / 2 minutes). See docs/specs/core/bash-tools.md.
+      // not the default (120000 / 2 minutes).
       expect(parameterDescription).toContain("max 600000");
       expect(toolDescription).toContain("up to 600000ms / 10 minutes");
       expect(toolDescription).toContain("after 120000ms (2 minutes)");
@@ -548,7 +548,7 @@ describe("bashTool", () => {
     it("should accept a timeout above the advertised maximum", async () => {
       // An upper bound is deliberately not enforced — matching Claude Code,
       // which leaves the type check to its schema and applies whatever value
-      // the model sends. See docs/specs/core/bash-tools.md.
+      // the model sends.
       const mockProcess = {
         pid: 1234,
         stdout: {
@@ -1233,10 +1233,7 @@ EOF
       };
 
       mockSpawn.mockReturnValue(
-        createMockProcess(
-          0,
-          "/home/dev/other-dir",
-        ) as unknown as ChildProcess,
+        createMockProcess(0, "/home/dev/other-dir") as unknown as ChildProcess,
       );
 
       const result = await bashTool.execute(

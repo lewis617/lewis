@@ -1,6 +1,5 @@
 /**
- * Tests for the standard attribute surface (see
- * docs/specs/enterprise/opentelemetry.md): what every record carries, and how
+ * Tests for the standard attribute surface (see): what every record carries, and how
  * the opt-in repository dimension is derived from a git remote.
  */
 
@@ -75,7 +74,10 @@ describe("standard attributes", () => {
   describe("getServiceVersion", () => {
     it("should report the version of the package it shipped in", () => {
       const manifest = JSON.parse(
-        readFileSync(new URL("../../../package.json", import.meta.url), "utf-8"),
+        readFileSync(
+          new URL("../../../package.json", import.meta.url),
+          "utf-8",
+        ),
       ) as { version: string };
 
       expect(attributes.getServiceVersion()).toBe(manifest.version);
@@ -159,9 +161,7 @@ describe("standard attributes", () => {
 
   describe("getRepositoryAttributes", () => {
     it("should read the origin remote of the working directory", () => {
-      execFileSyncMock.mockReturnValue(
-        "git@github.com:acme/lewis.git\n",
-      );
+      execFileSyncMock.mockReturnValue("git@github.com:acme/lewis.git\n");
 
       expect(attributes.getRepositoryAttributes("/repo")).toMatchObject({
         "vcs.repository.name": "lewis",
@@ -240,8 +240,8 @@ describe("standard attributes", () => {
 
     it("should carry the entrypoint the session's creator declared", () => {
       expect(
-        attributes.standardAttributes({ entrypoint: "jetbrains" }),
-      ).toMatchObject({ "app.entrypoint": "jetbrains" });
+        attributes.standardAttributes({ entrypoint: "cli" }),
+      ).toMatchObject({ "app.entrypoint": "cli" });
     });
 
     it("should carry no entrypoint when nothing was declared", () => {

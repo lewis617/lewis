@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compileMods } from "@core/mods/compile.js";
 import {
   ModRuntime,
-  renderSurfacesOf,
   type CompiledModule,
   type ModRuntimeHost,
 } from "@core/mods/runtime.js";
@@ -91,8 +90,8 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
     openPane: vi.fn(() => true),
     closePane: vi.fn(),
     listPanes: vi.fn(() => []),
-    // 默认「桌面端在画」：`$.ui.open` 的 isPlaced 默认该是 true。
-    surfaces: vi.fn(() => ["desktop"] as const),
+    // 默认「终端在画」：`$.ui.open` 的 isPlaced 默认该是 true。
+    surfaces: vi.fn(() => ["terminal"] as const),
     invalidate: vi.fn(),
     // 默认「这一帧画上了」：只有终端会收到 blit，拒与不拒由各用例自己覆盖。
     blit: vi.fn(async () => ({})),
@@ -133,7 +132,7 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
     })),
     appendLog: vi.fn(),
     askUser: vi.fn(async () => "允许一次"),
-    // `$` 上的只读事实（spec「会话事实」「环境变量与设置」）：默认给一份能用的
+    // `$` 上的只读事实：默认给一份能用的
     // 值，具体断言在各用例里用 `mockReturnValue` 覆盖。
     sessionId: vi.fn(() => "session-1"),
     workspaceRoot: vi.fn(() => path.resolve("/fake/project")),
@@ -158,12 +157,11 @@ function host(overrides: Partial<ModRuntimeHost> = {}): ModRuntimeHost {
     registerCommand: vi.fn((spec: ModCommandSpec) => ({ command: spec.name })),
     listCommands: vi.fn(() => []),
     runCommand: vi.fn(async () => {}),
-    // 三个写入型 API 的出口（spec「把我们自己的工具交给模型」「派子代理」
-    // 「让模型替插件答一次」）：默认都成功，断言看各用例怎么改。
+    // 三个写入型 API 的出口：默认都成功，断言看各用例怎么改。
     registerTool: vi.fn(async (spec: { name: string }) => ({
       name: spec.name,
     })),
-    // 工具面的两个探针（spec「主动问一次工具面」）：默认「没人拦」。
+    // 工具面的两个探针：默认「没人拦」。
     checkTool: vi.fn(async () => ({ decision: "allow" as const })),
     callTool: vi.fn(async () => ({})),
     spawnAgent: vi.fn(async () => ({
@@ -438,7 +436,7 @@ describe("ModRuntime 的隔离", () => {
   });
 
   it("未知钩子名被拒绝而不是静默登记", async () => {
-    // 钩子名单是白名单（spec「事件」）：Claude Code 有、我们没有的事件名不该
+    // 钩子名单是白名单：Claude Code 有、我们没有的事件名不该
     // 悄悄生效，否则插件作者会以为那条路径通了。`classic.` 只镜像「影子事件」
     // 那张表里的事件，其余（`classic.Setup`、`classic.TaskCompleted`…）照旧拒。
     const { mod } = runtime(`
@@ -455,7 +453,7 @@ describe("ModRuntime 的隔离", () => {
   });
 
   it("三个只读的观察事件可以注册", async () => {
-    // spec「完成与审批的观察」「工具跑完之后」：它们只报告事实，宿主丢弃返回值。
+    // 它们只报告事实，宿主丢弃返回值。
     // 审批那个用 Claude Code 的 `classic.<Event>` 名字；`tool.call` 拦不下调用。
     const { mod } = runtime(`
       exports.register = function ($, on) {
@@ -480,7 +478,7 @@ describe("ModRuntime 的隔离", () => {
   });
 
   it("影子事件的 15 个 classic.* 镜像都能注册，载荷原样交给 handler", async () => {
-    // spec「影子事件」：全是只读镜像，返回值由宿主丢弃（这里只看名字收下了、
+    // 全是只读镜像，返回值由宿主丢弃（这里只看名字收下了、
     // 载荷没被改写）。
     const names = [
       "classic.SessionStart",
@@ -770,7 +768,7 @@ describe("ModRuntime 的交互路由", () => {
 
   it("Select 的 options 是对象数组，照样搬进树里", async () => {
     // `h()` 对 prop 的默认纪律是「非原始值一律丢」——`options` 是唯一的例外，
-    // 丢了它下拉就是空的（spec「元素」里 `Select` 那一行）。
+    // 丢了它下拉就是空的。
     const { mod } = runtime(`
       exports.register = function ($, on) {
         on("ui.render", function () {
@@ -973,7 +971,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
   });
 
   it("$.turn.abort 只转一手：turnId 原样交给宿主，空的在 runtime 就拒", async () => {
-    // spec「`$.turn`」：判据（这一轮在不在、id 对不对）全在宿主，runtime 只转发
+    // 判据（这一轮在不在、id 对不对）全在宿主，runtime 只转发
     // 并把宿主的错误原样交给 mod —— 静默成功会让插件以为自己叫停了。
     const hostApi = host({ turnAbort: vi.fn() });
     const { mod } = runtime(
@@ -1196,7 +1194,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
       undefined,
     );
 
-    const desktop = host();
+    const visible = host();
     const { mod: lit } = runtime(
       `
       exports.register = function ($, on) {
@@ -1205,13 +1203,13 @@ describe("ModRuntime 的 $ 命名空间", () => {
         });
       };
       `,
-      { host: desktop },
+      { host: visible },
     );
     await lit.load();
     const placed = await lit.callHook("session.start", {});
     expect(placed.ok && placed.value).toEqual({ isPlaced: true });
     // `focus: true` 要原样透给宿主：surface 靠它把键盘直接送进这块面板。
-    expect(desktop.openPane).toHaveBeenCalledWith(
+    expect(visible.openPane).toHaveBeenCalledWith(
       "p1",
       "守卫",
       true,
@@ -1220,7 +1218,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
   });
 
   it("$.ui.open 的 rows 是申报高度：原样交给宿主，非整数当场点名", async () => {
-    // spec「面板放得下吗」：申报值是上限意愿，取不取由 surface 决定，但 runtime
+    // 申报值是上限意愿，取不取由 surface 决定，但 runtime
     // 必须把它交给宿主 —— 静默丢掉会让作者以为申报生效了，面板还是默认那几行。
     const hostApi = host();
     const { mod } = runtime(
@@ -1277,7 +1275,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
     expect(hostApi.openPane).not.toHaveBeenCalled();
   });
 
-  it("$.session.surfaces 原样给出宿主入口的答案（空数组也是正常结果）", async () => {
+  it("$.session.surfaces 原样给出宿主声明的答案（空数组也是正常结果）", async () => {
     const { mod } = runtime(
       `
       exports.register = function ($, on) {
@@ -1291,7 +1289,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
 
     await mod.load();
     const result = await mod.callHook("session.start", {});
-    expect(result.ok && result.value).toEqual({ count: 1, first: "desktop" });
+    expect(result.ok && result.value).toEqual({ count: 1, first: "terminal" });
 
     const { mod: dark } = runtime(
       `
@@ -1320,7 +1318,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
 
     await mod.load();
     await expect(
-      mod.callHook("ui.render", { surface: "desktop", component: "Pane" }),
+      mod.callHook("ui.render", { surface: "terminal", component: "Pane" }),
     ).resolves.toMatchObject({
       ok: true,
       value: {
@@ -1352,7 +1350,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
 
     await mod.load();
     const result = await mod.callHook("ui.render", {
-      surface: "desktop",
+      surface: "terminal",
       component: "AbovePrompt",
     });
     expect(result).toMatchObject({
@@ -1379,16 +1377,16 @@ describe("ModRuntime 的 $ 命名空间", () => {
           var cases = [
             {},
             { surface: "mobile", component: "Pane" },
-            { surface: "desktop", component: "Hint" },
+            { surface: "terminal", component: "Hint" },
           ];
           for (var bad of cases) {
             try { $.ui.resolve(bad); messages.push("no error"); }
             catch (e) { messages.push(String(e.message || e)); }
           }
           // 两个站点都得认：宿主两处都会发 ui.render，漏一个那处的 mod 就全抛错。
-          var band = $.ui.resolve({ surface: "desktop", component: "AbovePrompt" });
+          var band = $.ui.resolve({ surface: "terminal", component: "AbovePrompt" });
           messages.push("band:" + band.Box.elementType + "," + typeof band.Button);
-          // 按端裁剪：终端那张表没有 Svg（spec「元素表按端分」）。
+          // 按端裁剪：终端那张表没有 Svg。
           var term = $.ui.resolve({ surface: "terminal", component: "Pane" });
           messages.push("terminal:" + typeof term.Svg + "," + typeof term.Progress);
           return messages;
@@ -1400,9 +1398,9 @@ describe("ModRuntime 的 $ 命名空间", () => {
     const result = await mod.callHook("session.start", {});
     expect(result.ok).toBe(true);
     const messages = (result.ok ? result.value : []) as string[];
-    // 不是 render 事件、或不是我们画的端：同一句，并列出支持的那三端。
+    // 不是 render 事件、或不是我们画的端：同一句，并列出支持的那个端。
     expect(messages[0]).toContain("需要一个 ui.render 的事件");
-    expect(messages[0]).toContain("terminal / desktop / vscode");
+    expect(messages[0]).toContain("terminal");
     expect(messages[1]).toContain("需要一个 ui.render 的事件");
     // 报错要点名拿到的是什么，否则 mod 作者不知道该改哪。
     expect(messages[1]).toContain('"mobile"');
@@ -1414,39 +1412,6 @@ describe("ModRuntime 的 $ 命名空间", () => {
     expect(messages[3]).toBe("band:Box,function");
     // 终端表：Svg 拿不到，Progress 照常有。
     expect(messages[4]).toBe("terminal:undefined,function");
-  });
-
-  it("renderSurfacesOf 把宿主入口映射成 ui.render 的 surface（JetBrains 与 VS Code 同一个）", () => {
-    expect(renderSurfacesOf("desktop")).toEqual(["desktop"]);
-    // VS Code 与 JetBrains 画的是同一份 webview，共用 `vscode`（spec「在 IDE 插件里画」）。
-    expect(renderSurfacesOf("vscode")).toEqual(["vscode"]);
-    expect(renderSurfacesOf("jetbrains")).toEqual(["vscode"]);
-    // 终端与远控页一期不画 mod 的树，宿主也不会来要。
-    expect(renderSurfacesOf("cli")).toEqual([]);
-    expect(renderSurfacesOf("remote")).toEqual([]);
-    expect(renderSurfacesOf(undefined)).toEqual([]);
-  });
-
-  it("$.ui.resolve 认 vscode 这一端（IDE 聊天面板发来的事件）", async () => {
-    const { mod } = runtime(`
-      exports.register = function ($, on) {
-        on("ui.render", function (e) {
-          var t = $.ui.resolve(e);
-          return t.Text({ children: e.surface });
-        });
-      };
-    `);
-
-    await mod.load();
-    await expect(
-      mod.callHook("ui.render", {
-        surface: "vscode",
-        component: "AbovePrompt",
-      }),
-    ).resolves.toMatchObject({
-      ok: true,
-      value: { type: "Text", props: {}, children: ["vscode"] },
-    });
   });
 
   it("$.ui.status 转发到宿主：纯文本、过长的截断、null 与空串都表示清除", async () => {
@@ -1894,7 +1859,7 @@ describe("ModRuntime 的 $ 命名空间", () => {
   });
 
   it("prompt.fill 宿主答 false 时原样透传，不抛错", async () => {
-    // 「填不上」是正常结果（spec 场景 4）：终端宿主、对话框占键、超时都走这条。
+    // 「填不上」是正常结果：终端宿主、对话框占键、超时都走这条。
     const hostApi = host({ fillPrompt: vi.fn(async () => false) });
     const { mod } = runtime(
       `
@@ -2009,7 +1974,7 @@ describe("ModRuntime 的树构造", () => {
 });
 
 describe("插件作者的真实写法", () => {
-  // 前面几组用手写 CJS 测执行；这一组从 TSX 源码出发，把「作者照 spec 写」到
+  // 前面几组用手写 CJS 测执行；这一组从 TSX 源码出发，把「作者照文档写」到
   // 「沙箱跑出树」整条链走一遍 —— 编译与执行分属两个模块，接缝只有这里能钉住。
   const esbuild = getEsbuild();
   const requireEsbuild = esbuild ? it : it.skip;
@@ -2078,7 +2043,7 @@ describe("ModRuntime 的 $.ui.log 与 $.session.cwd", () => {
   });
 
   it("$.ui.log 不认 transcript / debug 以外的落点，也不接受空行", async () => {
-    // 拼错一个落点就安静写进对话流，比报错更难查（spec「在对话流里留一行」）。
+    // 拼错一个落点就安静写进对话流，比报错更难查。
     const { mod, host: hostApi } = runtime(`
       exports.register = function ($, on) {
         on("session.start", function () {
@@ -2128,7 +2093,7 @@ describe("ModRuntime 的 $.ui.log 与 $.session.cwd", () => {
   });
 });
 
-describe("ModRuntime 的 $.command（spec「注册命令」）", () => {
+describe("ModRuntime 的 $.command", () => {
   it("注册只交元数据，返回值原样透传", async () => {
     const { mod, host: hostApi } = runtime(`
       exports.register = function ($, on) {
@@ -2401,7 +2366,7 @@ describe("ModRuntime 的 $.session 事实与 $.env / $.settings", () => {
   });
 });
 
-describe("ModRuntime 的只读清单与 UI 小件（spec「配了哪些、能调什么、有谁在跑」「工具行下面的一行」「剪贴板」）", () => {
+describe("ModRuntime 的只读清单与 UI 小件", () => {
   it("$.config.list / $.tool.list / $.agent.list 原样给出宿主的三份清单，且是副本", async () => {
     const hostApi = host({
       listConfigRows: vi.fn(() => [
@@ -2613,7 +2578,7 @@ describe("ModRuntime 的只读清单与 UI 小件（spec「配了哪些、能调
       exports.register = function ($, on) {
         on("session.start", async function () {
           var ok = await $.ui.copy({ text: "一段话" });
-          var scoped = await $.ui.copy({ text: "另一段", surface: "desktop" });
+          var scoped = await $.ui.copy({ text: "另一段", surface: "terminal" });
           return [ok, scoped];
         });
       };
@@ -2628,7 +2593,7 @@ describe("ModRuntime 的只读清单与 UI 小件（spec「配了哪些、能调
     });
     expect(copyText.mock.calls).toEqual([
       [{ text: "一段话" }],
-      [{ text: "另一段", surface: "desktop" }],
+      [{ text: "另一段", surface: "terminal" }],
     ]);
   });
 
@@ -2689,7 +2654,7 @@ describe("ModRuntime 的只读清单与 UI 小件（spec「配了哪些、能调
   });
 });
 
-describe("ModRuntime 的 $.fs.ancestors（spec「沿目录链找指令文件」）", () => {
+describe("ModRuntime 的 $.fs.ancestors", () => {
   const ROOT_DIR = path.resolve("/fake/project");
   const SUB_DIR = path.join(ROOT_DIR, "sub");
   const DEEP_DIR = path.join(SUB_DIR, "deep");
@@ -2799,7 +2764,7 @@ describe("ModRuntime 的 $.fs.ancestors（spec「沿目录链找指令文件」�
   });
 });
 
-describe("ModRuntime 的 $.clock.sleep（spec「时钟：等待」）", () => {
+describe("ModRuntime 的 $.clock.sleep", () => {
   it("转发到宿主并透传 signal；负数与 NaN 当场报错", async () => {
     const signals: unknown[] = [];
     const hostApi = host({
@@ -2838,7 +2803,7 @@ describe("ModRuntime 的 $.clock.sleep（spec「时钟：等待」）", () => {
   });
 });
 
-describe("兼容社区 mod（spec「兼容社区 mod」）", () => {
+describe("兼容社区 mod", () => {
   it("register(on, options)：第一个实参可调用、第二个带 userConfig 的值", async () => {
     const { mod } = runtime(
       `
@@ -3354,7 +3319,7 @@ describe("兼容社区 mod（spec「兼容社区 mod」）", () => {
 
     await mod.load();
     const mine = await mod.callHook("ui.render", {
-      surface: "vscode",
+      surface: "terminal",
       component: "Pane",
       requestId: "blast-radius",
       plugin: "todo",

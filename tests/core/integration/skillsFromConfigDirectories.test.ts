@@ -1,7 +1,6 @@
 /**
  * `permissions.additionalDirectories` 里的技能，端到端跑真磁盘。
  *
- * spec ecosystem/agent-skills「按来源限定本次会话加载哪些技能」与
  * core/tool-permission-system「附加目录」：配置键声明的目录与工作目录一样是**项目级
  * 技能来源** —— 那里的 `.lewis/skills` / `.claude/skills` / `.agents/skills` 要作为
  * 项目技能加载。这条接线曾经只由一条启动旗标喂（旗标已删），现在只能由配置键
@@ -62,7 +61,9 @@ describe("permissions.additionalDirectories 里的技能（真磁盘）", () => 
   };
 
   it("配置键点到的目录，它的 .lewis/skills 当场就是项目级技能", async () => {
-    root = await fs.mkdtemp(path.join(longFormTempDir(), "lewis-config-skill-"));
+    root = await fs.mkdtemp(
+      path.join(longFormTempDir(), "lewis-config-skill-"),
+    );
     const workdir = path.join(root, "project");
     const extra = path.join(root, "extra");
 

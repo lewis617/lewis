@@ -60,7 +60,7 @@ vi.mock("@core/index.js", async (importOriginal) => {
   };
 });
 
-// Daemon commands auto-start a daemon on connect failure (spec: 按需即用);
+// Daemon commands auto-start a daemon on connect failure;
 // stub spawn so tests never launch a real `lewis --daemon` child process.
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -385,6 +385,33 @@ function connectClient(socketPath: string) {
   };
 }
 
+/**
+ * Wait until the bridge reports a pending approval: `listPendingPermissions`
+ * is the only announcement — the daemon pushes approvals to nobody, clients
+ * ask.
+ */
+async function waitForPendingRequest(
+  client: ReturnType<typeof connectClient>,
+): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const id = 1000 + attempt;
+    await client.send({
+      id,
+      method: "listPendingPermissions",
+      params: {},
+    });
+    const reply = client.lines
+      .map((l) => JSON.parse(l) as { id?: number; result?: unknown })
+      .find((m) => m.id === id);
+    const listed = (reply?.result ?? {}) as { requests?: unknown[] };
+    if (listed.requests?.length) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(
+    "no pending approval ever showed up in listPendingPermissions",
+  );
+}
+
 /** Create a session via a raw client and trigger a pending permission request. */
 async function createPendingRequest(
   toolName: string,
@@ -398,56 +425,13 @@ async function createPendingRequest(
     permissionMode: "default",
     toolInput,
   }) as Promise<PermissionDecision>;
-  await vi.waitFor(() => {
-    expect(
-      client.lines.some((l) => JSON.parse(l).method === "permissionRequest"),
-    ).toBe(true);
-  });
+  await waitForPendingRequest(client);
   client.close();
   return { permissionPromise };
 }
 
 const stdoutLines = () => logSpy.mock.calls.map((c) => c.join(" "));
 const stderrText = () => errorSpy.mock.calls.map((c) => c.join(" ")).join("");
-
-/** The reply to `id` among the lines a raw client received — notifications
- * (loadingChange and friends) interleave with replies, so never take line 0. */
-function replyFor(
-  lines: unknown[],
-  id: number,
-): {
-  result?: {
-    sessionId?: string;
-    sessions?: unknown[];
-    messages?: Message[];
-  };
-  error?: { message: string };
-} {
-  const found = lines.find((line) => (line as { id?: number }).id === id);
-  return (found ?? {}) as ReturnType<typeof replyFor>;
-}
-
-/** Send a request and wait for ITS reply specifically: an RPC that emits
- * notifications (updateConfig pushes loadingChange as it tears the old agent
- * down) answers later than the first line it causes. */
-async function requestReply(
-  client: ReturnType<typeof connectClient>,
-  request: { id: number; method: string; params?: unknown; sessionId?: string },
-): Promise<ReturnType<typeof replyFor>> {
-  const received = client.send(request);
-  await vi.waitFor(() => {
-    expect(
-      client.lines.some(
-        (line) => (JSON.parse(line) as { id?: number }).id === request.id,
-      ),
-    ).toBe(true);
-  });
-  await received.catch(() => {});
-  return replyFor(
-    client.lines.map((line) => JSON.parse(line)),
-    request.id,
-  );
-}
 
 /** stdout of ONE command run (the log spy is cumulative across a test). Every
  * command terminates via process.exit, so the ExitSignal rejection is the
@@ -937,7 +921,7 @@ test("status: nonexistent session fails, destroys the junk fresh session, regist
 // ── wait ───────────────────────────────────────────────────────
 
 test("wait: an already-idle session settles immediately with exit 0 and the status snapshot", async () => {
-  // Also the regression guard for spec scenario 12: the existence check only
+  // Also the regression guard for scenario 12: the existence check only
   // asks whether the sessionId is in the live registry, so a normal idle
   // session must never be mistaken for a vanished one.
   const agent = createMockAgent();
@@ -1499,7 +1483,7 @@ interface MockSession {
 }
 
 /**
- * Host one session per spec through a raw client, each backed by its own mock
+ * Host one session through a raw client, each backed by its own mock
  * Agent (`busy` ones start generating). The mock is built with the callbacks the
  * daemon handed `Agent.create`, so its `destroy()` pushes the
  * `loadingChange:false` every attached client receives — the cross-session push
@@ -1525,7 +1509,7 @@ async function hostMockSessions(
     session.callbacks = options.callbacks!;
     return agent;
   });
-  // One initialize per spec: each hosts a session (and calls Agent.create once).
+  // One initialize: each hosts a session (and calls Agent.create once).
   for (let i = 0; i < specs.length; i++) {
     const client = connectClient(socketPath);
     await client.send({ id: 1, method: "initialize", params: {} });
@@ -1653,227 +1637,7 @@ test("wait: a destroy that stalls after its abort push still exits 1, never a fa
   expect(exitSpy).toHaveBeenCalledWith(1);
 });
 
-// ── wait: the session is reconfigured / re-keyed while we block ──
-
-test("wait: a session being reconfigured (updateConfig) keeps waiting instead of exiting 1", async () => {
-  waitPollInterval.ms = 10;
-  let releaseTeardown!: () => void;
-  const teardownStalled = new Promise<void>((resolve) => {
-    releaseTeardown = resolve;
-  });
-  const created: Array<ReturnType<typeof createMockAgent>> = [];
-  vi.mocked(Agent.create).mockImplementation(async (options) => {
-    const outgoing = created.length === 0;
-    const agent = createMockAgent(
-      { sessionId: "session-x", isLoading: outgoing },
-      options.callbacks,
-    );
-    if (outgoing) {
-      // `updateConfig` destroys the outgoing agent before building its
-      // replacement; hold that teardown open so the registry is read exactly
-      // while the session has an entry but no usable agent. This is the window
-      // that used to look like a settled (or a vanished) session.
-      agent.destroy = vi.fn(async () => {
-        setLoading(agent, false);
-        options.callbacks?.onLoadingChange?.(false);
-        await teardownStalled;
-      });
-    }
-    created.push(agent);
-    return agent;
-  });
-
-  const host = connectClient(socketPath);
-  await host.send({ id: 1, method: "initialize", params: {} });
-  created[0].messages.push(userMsg("u1", "在做的任务"));
-
-  let settled: number | undefined;
-  const waitPromise = daemonWaitCommand(socketPath, "session-x").then(
-    () => {
-      settled = -1; // unreachable: the command exits via process.exit
-    },
-    (err: unknown) => {
-      settled = (err as ExitSignal).code;
-    },
-  );
-  await vi.waitFor(() => {
-    expect(stderrText()).toContain("Waiting for session session-x");
-  });
-
-  // Reconfigure in place (the settings page saving a config): the entry must stay
-  // in the registry — the session was not destroyed — but it must never read as
-  // "listed + idle" while its agent is being replaced.
-  const reconfigured = requestReply(host, {
-    id: 2,
-    method: "updateConfig",
-    params: { model: "m2" },
-    sessionId: "session-x",
-  });
-  await new Promise((r) => setTimeout(r, 60));
-
-  // Both facts in one assertion: a regression shows the false success (exit 0)
-  // right next to the idle snapshot it printed for a session whose agent is
-  // mid-replacement.
-  expect([settled, stdoutLines()]).toEqual([undefined, []]);
-
-  const listed = connectClient(socketPath);
-  const sessionsReply = await requestReply(listed, {
-    id: 1,
-    method: "listDaemonSessions",
-    params: {},
-  });
-  expect(sessionsReply).toEqual({
-    id: 1,
-    result: {
-      sessions: [
-        {
-          sessionId: "session-x",
-          sessionCwd: "/test/workdir",
-          isLoading: true,
-          // The two background flags mirror the (already aborted) outgoing agent
-          // as-is; `isLoading: true` is what keeps this session out of the idle
-          // predicate during the rebuild.
-          hasRunningBackgroundWork: false,
-          hasPendingMessages: false,
-          messageCount: 1,
-          // The label fields are read off the outgoing agent's transcript, same
-          // as the read-only RPCs further down.
-          firstMessage: "在做的任务",
-          lastActiveAt: "t",
-        },
-      ],
-    },
-  });
-  // State-changing RPCs refuse the reconfiguring session (a message would go to
-  // the agent that is being thrown away); read-only ones still answer from the
-  // outgoing agent's transcript.
-  const refused = await requestReply(listed, {
-    id: 3,
-    method: "abortMessage",
-    params: {},
-    sessionId: "session-x",
-  });
-  expect(refused.error?.message).toContain(
-    "is being reconfigured (config reload in progress), retry shortly",
-  );
-  const read = await requestReply(listed, {
-    id: 4,
-    method: "getMessages",
-    params: {},
-    sessionId: "session-x",
-  });
-  expect(read.result?.messages?.map((m) => m.id)).toEqual(["u1"]);
-  // `getSessionInfo` is a read too — it is what `destroy --remove-worktree` uses to
-  // resolve the worktree, and it must keep answering off the outgoing agent rather
-  // than failing just because the session is mid-rebuild.
-  const info = await requestReply(listed, {
-    id: 6,
-    method: "getSessionInfo",
-    params: {},
-    sessionId: "session-x",
-  });
-  expect(info.result?.sessionId).toBe("session-x");
-  // Destroying the session mid-rebuild is refused: the rebuild would go on to
-  // re-register a replacement for a session the caller just destroyed.
-  const destroyed = await requestReply(listed, {
-    id: 7,
-    method: "destroy",
-    params: {},
-    sessionId: "session-x",
-  });
-  expect(destroyed.error?.message).toContain("is being reconfigured");
-  // A restore into the outgoing agent (another conversation loaded into an agent
-  // that is about to be destroyed — the load would be silently thrown away with
-  // it) is refused too.
-  const restore = await requestReply(listed, {
-    id: 5,
-    method: "restoreSession",
-    params: { sessionId: "session-y" },
-    sessionId: "session-x",
-  });
-  expect(restore.error?.message).toContain("is being reconfigured");
-  listed.close();
-
-  releaseTeardown();
-  const updated = await reconfigured;
-  expect(updated.result?.sessionId).toBe("session-x");
-
-  // The replacement is idle, so the wait settles normally — the reconfiguration
-  // was never mistaken for "the session no longer exists".
-  setLoading(created[1], false);
-  await waitPromise;
-  expect(settled).toBe(0);
-  expect(stdoutLines()).toContain("Status: idle");
-  expect(exitSpy).toHaveBeenCalledWith(0);
-  host.close();
-});
-
-test("wait: a failed reconfiguration drops the session (exit 1, no half-dead entry)", async () => {
-  waitPollInterval.ms = 10;
-  let created = 0;
-  vi.mocked(Agent.create).mockImplementation(async (options) => {
-    const outgoing = created++ === 0;
-    const agent = createMockAgent(
-      { sessionId: "session-x", isLoading: outgoing },
-      options.callbacks,
-    );
-    if (outgoing) {
-      // The teardown itself fails: no replacement agent is ever built.
-      agent.destroy = vi.fn(async () => {
-        setLoading(agent, false);
-        options.callbacks?.onLoadingChange?.(false);
-        throw new Error("teardown exploded");
-      });
-    }
-    return agent;
-  });
-
-  const host = connectClient(socketPath);
-  await host.send({ id: 1, method: "initialize", params: {} });
-
-  let settled: number | undefined;
-  const waitPromise = daemonWaitCommand(socketPath, "session-x").then(
-    () => {
-      settled = -1;
-    },
-    (err: unknown) => {
-      settled = (err as ExitSignal).code;
-    },
-  );
-  await vi.waitFor(() => {
-    expect(stderrText()).toContain("Waiting for session session-x");
-  });
-
-  const rejected = requestReply(host, {
-    id: 2,
-    method: "updateConfig",
-    params: { model: "m2" },
-    sessionId: "session-x",
-  });
-  const failed = await rejected;
-  expect(failed.error?.message).toContain("teardown exploded");
-
-  // Nothing usable is left, so the session is gone from the registry like any
-  // destroyed one: a half-dead entry (listed, unusable) is worse than an honest
-  // "no longer exists".
-  const listed = connectClient(socketPath);
-  const sessionsReply = await requestReply(listed, {
-    id: 1,
-    method: "listDaemonSessions",
-    params: {},
-  });
-  listed.close();
-  expect(sessionsReply).toEqual({ id: 1, result: { sessions: [] } });
-
-  await waitPromise;
-  expect(settled).toBe(1);
-  expect(stderrText()).toContain(
-    "lewis daemon wait failed: Session session-x no longer exists (destroyed while waiting)",
-  );
-  expect(stdoutLines()).toEqual([]);
-  expect(exitSpy).toHaveBeenCalledWith(1);
-  host.close();
-});
+// ── wait: the session is re-keyed while we block ──
 
 test("wait: a session re-keyed while waiting is followed, not reported gone", async () => {
   waitPollInterval.ms = 10;
@@ -1894,9 +1658,9 @@ test("wait: a session re-keyed while waiting is followed, not reported gone", as
     expect(stderrText()).toContain("Waiting for session session-target");
   });
 
-  // `clearMessages` (and a from-another-id restore) re-keys the live session: the
-  // SDK announces the new id, the daemon moves the registry entry with it. The
-  // waiter must follow the same session — a re-key is not a destroy.
+  // A live session re-keyed under the waiter (a restore that mints a new id):
+  // the SDK announces the new id, the daemon moves the registry entry with it.
+  // The waiter must follow the same session — a re-key is not a destroy.
   target.callbacks.onSessionIdChange?.("session-renamed");
   await new Promise((r) => setTimeout(r, 60));
   // Both facts in one assertion: a regression ends the wait with exit 1 and the
@@ -1921,75 +1685,6 @@ test("wait: a session re-keyed while waiting is followed, not reported gone", as
   expect(out).toContain("Status: idle");
   expect(out.join("\n")).toContain("[assistant] 最终汇报");
   expect(exitSpy).toHaveBeenCalledWith(0);
-});
-
-test("wait: an updateConfig that cannot restore the transcript re-keys the session", async () => {
-  waitPollInterval.ms = 10;
-  let calls = 0;
-  vi.mocked(Agent.create).mockImplementation(async (options) => {
-    const call = calls++;
-    if (call === 1) {
-      // The rebuild cannot load the old transcript (cleared chat / never
-      // persisted): the bridge fails soft and recreates WITHOUT
-      // `restoreSessionId`, which mints a NEW id for the same session slot.
-      throw new Error("Session not found: session-x");
-    }
-    return createMockAgent(
-      {
-        sessionId: call === 0 ? "session-x" : "session-x-recovered",
-        isLoading: call === 0, // the outgoing agent is mid-turn
-      },
-      options.callbacks,
-    );
-  });
-
-  const host = connectClient(socketPath);
-  await host.send({ id: 1, method: "initialize", params: {} });
-
-  let settled: number | undefined;
-  const waitPromise = daemonWaitCommand(socketPath, "session-x").then(
-    () => {
-      settled = -1; // unreachable: the command exits via process.exit
-    },
-    (err: unknown) => {
-      settled = (err as ExitSignal).code;
-    },
-  );
-  await vi.waitFor(() => {
-    expect(stderrText()).toContain("Waiting for session session-x");
-  });
-
-  const reconfigured = await requestReply(host, {
-    id: 2,
-    method: "updateConfig",
-    params: { model: "m2" },
-    sessionId: "session-x",
-  });
-  expect(reconfigured).toEqual({
-    id: 2,
-    result: { sessionId: "session-x-recovered" },
-  });
-  // The re-key is announced with the OLD id as the envelope — the client bound to
-  // it is the one that has to hear about it — and the registry entry moves with it.
-  const rename = host.lines
-    .map((line) => JSON.parse(line) as Record<string, unknown>)
-    .find((msg) => msg.method === "sessionIdChange");
-  expect(rename).toEqual({
-    method: "sessionIdChange",
-    params: { sessionId: "session-x-recovered" },
-    sessionId: "session-x",
-  });
-
-  // The waiter follows the rename instead of mourning the old id, and settles on
-  // the NEW one: exit 1 with "no longer exists" here would report a live session
-  // as destroyed.
-  await waitPromise;
-  expect(settled).toBe(0);
-  expect(stderrText()).not.toContain("no longer exists");
-  expect(stdoutLines()).toContain("Session: session-x-recovered");
-  expect(stdoutLines()).toContain("Status: idle");
-  expect(exitSpy).toHaveBeenCalledWith(0);
-  host.close();
 });
 
 test("wait: destroying another session does not disturb the wait", async () => {
@@ -2381,8 +2076,8 @@ test("send: a session re-keyed mid-turn still delivers its reply (no false timeo
     agent.sendMessage = vi.fn(async () => {
       agent.messages.push(userMsg("u1", "继续"));
       callbacks.onUserMessageAdded?.({ content: "继续" });
-      // The session is re-keyed mid-turn (clearMessages / a from-another-id
-      // restore). The reply and the settle push arrive on the NEW id, so a
+      // The session is re-keyed mid-turn (a restore that mints a new id). The
+      // reply and the settle push arrive on the NEW id, so a
       // waiter still bound to the old one drops them and times out — for a turn
       // that finished.
       callbacks.onSessionIdChange?.("test-session-renamed");
@@ -2802,11 +2497,7 @@ test("respond: another session's request is refused and left untouched", async (
     permissionMode: "default",
     toolInput: { command: "ls" },
   }) as Promise<PermissionDecision>;
-  await vi.waitFor(() => {
-    expect(
-      client.lines.some((l) => JSON.parse(l).method === "permissionRequest"),
-    ).toBe(true);
-  });
+  await waitForPendingRequest(client);
   client.close();
 
   await expect(
@@ -3110,7 +2801,9 @@ test("destroy: --remove-worktree reports a surviving directory instead of claimi
   );
   expect(stderrText()).toContain("kept branch worktree-feature-x");
   // The two commands that actually finish the job, for a human to paste.
-  expect(stderrText()).toContain("rm -rf /repo/main/.lewis/worktrees/feature-x");
+  expect(stderrText()).toContain(
+    "rm -rf /repo/main/.lewis/worktrees/feature-x",
+  );
   expect(stderrText()).toContain(
     "git -C /repo/main branch -D worktree-feature-x",
   );
@@ -3481,8 +3174,8 @@ test("create --name: the name is printed, recorded on the session, and listed", 
     await stdoutOf(() => daemonCreateCommand(socketPath, { name: "fix-1275" })),
   ).toEqual([ID_A, "Name: fix-1275"]);
 
-  // The name is the session's existing title, written through the same RPC the
-  // desktop sidebar uses — that is what makes it visible to every host.
+  // The name is the session's existing title, written through `renameSession` —
+  // that is what makes it visible to every reader of the transcript.
   expect(agent.renameSession).toHaveBeenCalledWith("fix-1275");
   const listed = await stdoutOf(() => daemonListCommand(socketPath));
   expect(listed[0]).toContain("Name");

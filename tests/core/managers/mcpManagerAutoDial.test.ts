@@ -10,8 +10,7 @@ import {
 import { Container } from "@core/utils/container.js";
 import type { McpServerConfig } from "@core/types/index.js";
 
-// Real stdio child-process tests for the startup dial (spec ecosystem/mcp.md
-// 「连接 MCP 服务器的时机与超时」): `Agent.create()` → `initialize(dir, true)`
+// Real stdio child-process tests for the startup dial: `Agent.create()` → `initialize(dir, true)`
 // starts one dial per server and waits for none of them, so the server list is
 // complete before any process is up, while the turn path (`waitForTurnDials`)
 // is the only place a deadline is applied. Mocked-SDK suites cannot see the
@@ -304,7 +303,7 @@ describe("McpManager automatic dial at startup (real stdio child)", () => {
       // 所以再等它退出：全部连上之后不该还有拨号挂着。
       await vi.waitFor(() => expect(inFlight).toBe(0), { timeout: DIAL_WAIT });
 
-      // 场景 5 的批大小就是 3：改了它得先改 spec。
+      // 批大小就是 3。
       expect(MCP_CONNECT_BATCH_SIZE).toBe(3);
       // 在途峰值不得超过批大小；6 台慢服务器必须真的把闸门占满，否则上限断言是空的。
       expect(peak).toBeLessThanOrEqual(MCP_CONNECT_BATCH_SIZE);
@@ -321,7 +320,10 @@ describe("McpManager automatic dial at startup (real stdio child)", () => {
   it("场景 7：自动拨号失败后不再进入待拨列表", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const harness = await makeHarness({
-      broken: { type: "stdio", command: join(tmpdir(), "lewis-no-such-binary") },
+      broken: {
+        type: "stdio",
+        command: join(tmpdir(), "lewis-no-such-binary"),
+      },
     });
     const { manager } = harness;
     try {

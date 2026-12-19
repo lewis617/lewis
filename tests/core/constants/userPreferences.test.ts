@@ -5,8 +5,7 @@ import {
 } from "@core/constants/userPreferences.js";
 
 /**
- * 写盘失败提示的键名翻译（spec core/agent-config.md「设置页控件的保存时机」
- * 与 desktop/desktop-settings.md「设置页反馈语义」）：失败文案是
+ * 写盘失败提示的键名翻译：失败文案是
  * 「设置未写入「<键名>」：<原因>」，键名必须是人话，不能漏出 `contextLength`。
  */
 describe("describeUserPreferencePatch", () => {

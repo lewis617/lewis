@@ -11,7 +11,7 @@ import { McpManager } from "@core/managers/mcpManager.js";
 import { Container } from "@core/utils/container.js";
 import type { McpServerConfig } from "@core/types/index.js";
 
-// Tool-snapshot cache (spec ecosystem/mcp.md 场景 9-15): because servers are
+// Tool-snapshot cache: because servers are
 // dialed lazily, the panel has to be able to say what a server brings without a
 // process. These tests pin both halves — the snapshot is shown while idle, and
 // it is *never* a source of callable tools.

@@ -5,8 +5,8 @@
  * with a platform-issued token (a token with a lifetime, revocable server
  * side) cannot be served by a `headers` map. A static token has to be written
  * into every machine's config (or baked into the distribution) and re-shipped
- * whenever it rotates, and the long-lived hosts (desktop, VS Code) would have
- * to restart — interrupting sessions — to pick the new one up.
+ * whenever it rotates, and a long-lived host (the daemon) would have to restart
+ * — interrupting sessions — to pick the new one up.
  *
  * So the config names a *command*, its stdout is the header object, and the
  * result is cached with a TTL and re-read before every batch export. Aligned

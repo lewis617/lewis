@@ -70,8 +70,7 @@ export interface ConvertMessagesOptions {
   /**
    * Attach the ordered thinking blocks as `anthropic_thinking` on assistant
    * messages. Only set when the target endpoint is the native Messages API:
-   * the blocks carry the per-block `signature` that endpoint verifies on replay
-   * (spec core/anthropic-messages-api.md「signature 全链路」). For every other
+   * the blocks carry the per-block `signature` that endpoint verifies on replay. For every other
    * endpoint the field would be a body key the server rejects.
    */
   reasoningSignatures?: boolean;
@@ -182,7 +181,7 @@ export async function convertMessagesForAPI(
 
             // Always add a proper tool message to satisfy tool_call_id pairing.
             // 工具结果原样交给模型（不剥 ANSI，与转录、UI 同一份文本）——完全
-            // 对齐 Claude Code，见 specs/core/bash-tools.md「ANSI 颜色代码」。
+            // 对齐 Claude Code。
             //
             // 块上的 `result` 就是模型当时读到的那份全文（双写：转录里另有一份剥
             // 过大块载荷的 `data` 给宿主，见 `tools/resultData/strip.ts`）。

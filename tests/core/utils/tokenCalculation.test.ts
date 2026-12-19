@@ -377,8 +377,7 @@ describe("estimateContextTokens", () => {
 
   // 压缩边界：折表把「压缩前那批响应」的轮次留在列表里，它们的 usage 量的
   // 是已经折掉的历史。把它当锚点，压缩后估算就原样等于压缩前（真机 505 个
-  // 压缩点里 497 个如此），下一次请求前检查立刻又超阈值、再压一遍
-  // （spec core/message-compact.md 场景 6 /「压缩后估算基准」）。
+  // 压缩点里 497 个如此），下一次请求前检查立刻又超阈值、再压一遍。
   it("压缩后不再把压缩前的 usage 当成上下文（估算与显示同一条规则）", () => {
     const preCompactUsage: Usage = {
       prompt_tokens: 166_000,

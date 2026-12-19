@@ -2,7 +2,7 @@ import type { Message } from "../core/index.js";
 import { estimateTokens } from "../core/index.js";
 
 /**
- * 这一轮到现在已经流出多少 token（纯字符估算，spec ui/focus-view.md 场景 3）。
+ * 这一轮到现在已经流出多少 token（纯字符估算）。
  *
  * 一轮里模型会被请求多次（每调完一次工具就再来一次），每次都是新的一条
  * assistant 消息，所以要从末尾一直数到用户那条输入：第二次响应**接着涨**、
@@ -15,13 +15,13 @@ import { estimateTokens } from "../core/index.js";
  *
  * 口径与 webview 卡头同一套 —— 正文 + 思考 + 工具入参，不含工具结果与通知行，
  * 用 `estimateTokens` 的 CJK 感知估值，不拿 `usage` 回写。真实上下文用量不在
- * 这行：它归右下角通知组件的百分比与远控页的上下文环，每轮响应结束才更新一次。
+ * 这行：它归右下角通知组件的百分比，每轮响应结束才更新一次。
  */
 export function estimateTurnStreamedTokens(
   messages: Message[],
   /**
    * 这一段的起点（毫秒时间戳）。后台任务 / 子代理完成的通知**唤醒起来的是新的一轮**
-   * （轮末注入，spec core/background-task-notification.md 场景 9），那一段只数唤醒
+   * （轮末注入），那一段只数唤醒
    * 之后的输出；轮中注入的通知（场景 8）仍在同一轮里，按整轮累计。
    *
    * 起点由 SDK 打在开启新一段的那条注入行上（`Message.startsTurn`），不是靠消息形状

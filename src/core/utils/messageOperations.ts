@@ -602,7 +602,7 @@ export function sliceFromLastCompact(messages: Message[]): Message[] {
  * 它们的 `usage.total_tokens` 量的是**已经折掉的历史**。留在列表上，请求前估算
  * （`estimateContextTokens`）、用量环（`latestTotalTokens`）与会话列表都会把它
  * 当成「现在的上下文有多大」——真机上压缩完环仍是 100%，下一次输入又触发一次
- * 自动压缩（spec `core/message-compact.md` 场景 6）。
+ * 自动压缩。
  *
  * 折表（`compactMessagesAndUpdateSession`）与恢复（`initializeFromSession`）都要
  * 过一遍：恢复时这些 usage 还在转录里，切片切得掉消息、切不掉数字。摘要块自身

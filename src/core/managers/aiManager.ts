@@ -124,7 +124,6 @@ import {
   wrapInSystemReminder,
 } from "../prompts/planModeReminders.js";
 import { Container } from "../utils/container.js";
-import { AsyncWorkRegistry } from "../utils/asyncWorkRegistry.js";
 import type { WorktreeSession } from "../utils/worktreeSession.js";
 import { recoverTruncatedJson } from "../utils/stringUtils.js";
 import { ConfigurationService } from "../services/configurationService.js";
@@ -170,7 +169,7 @@ const MAX_AUTO_MEMORY_FORK_TURNS = 5;
 const MAX_OUTPUT_TOKENS_RECOVERY_LIMIT = 3;
 
 /**
- * 侧聊的一段在引擎侧的状态（spec commands/btw-command.md「侧聊分段与上下文冻结」）。
+ * 侧聊的一段在引擎侧的状态。
  *
  * 一段侧聊 = 一次 fork：前缀在首次提问那一刻取一次，段内每轮原样复用，主 Agent
  * 之后产出的新消息进不来；关闭该段即丢弃。
@@ -248,14 +247,13 @@ function linkAbortSignals(signals: Array<AbortSignal | undefined>): {
 }
 
 // Truncate text to `max` chars and append a "… [+N chars]" marker when exceeded.
-// Used for background_tasks description/command fields (≤1000 chars per spec FR-063).
+// Used for background_tasks description/command fields (≤1000 chars).
 function truncateWithMarker(text: string, max: number): string {
   if (text.length <= max) return text;
   return text.slice(0, max) + `… [+${text.length - max} chars]`;
 }
 
-// Add one response's usage into a turn's totals (`turn.complete`, spec
-// ecosystem/plugin-mods.md「完成与审批的观察」). `prompt` keeps the cache hits —
+// Add one response's usage into a turn's totals (`turn.complete`). `prompt` keeps the cache hits —
 // same convention as `$.session.usage().tokens`.
 function accumulateTurnUsage(totals: ModTokenTotals, usage: Usage): void {
   totals.prompt += usage.prompt_tokens ?? 0;
@@ -303,7 +301,7 @@ export interface AIManagerCallbacks {
    * Streaming content from the compaction fork, as a **delta** of newly
    * produced text (same family as `chunk` on `onAssistantContentUpdated`):
    * consumers append it, and its size is independent of how much has already
-   * streamed (spec: ui/stdio-transport.md「流式通知纯增量负载」场景 7).
+   * streamed.
    * Reasoning deltas fall back to this channel when no reasoning callback is
    * provided. Consumed by the CLI to show the compaction loading tail; the
    * tail is cleared when compaction ends, so nothing re-reads this stream.
@@ -314,8 +312,7 @@ export interface AIManagerCallbacks {
   onUsageAdded?: (usage: Usage) => void;
   onCwdChange?: (newCwd: string) => void;
   /**
-   * Full plan-file content after a successful `Write`/`Edit` of the plan file
-   * (spec: 计划文件更新后刷新计划面板). Inherited from AgentCallbacks via the
+   * Full plan-file content after a successful `Write`/`Edit` of the plan file. Inherited from AgentCallbacks via the
    * spread in container setup.
    */
   onPlanFileUpdated?: (content: string) => void;
@@ -392,25 +389,23 @@ export class AIManager {
    */
   private stopHookActive = false;
   /**
-   * 这一轮里 mods 的 `classic.Stop` 已经让这一轮续跑过几次（spec ecosystem/
-   * plugin-mods.md「一轮收尾时的非错误反馈」）。到 `stopHookContinuationCap` 就
+   * 这一轮里 mods 的 `classic.Stop` 已经让这一轮续跑过几次。到 `stopHookContinuationCap` 就
    * 不再续 —— 插件的 `additionalContext` 写得再贪也不能把用户困在死循环里。
    */
   private modStopContextCount = 0;
   /**
-   * `prompt.context` 已经问过的那一场会话（spec「系统提示词与附件」：一条会话
-   * 一次）。存的是 session id 而不是布尔值 —— 换会话时不需要额外的重置点。
+   * `prompt.context` 已经问过的那一场会话。存的是 session id 而不是布尔值 —— 换会话时不需要额外的重置点。
    */
   private sessionPromptContextFor?: string;
   /**
-   * 正在跑的那一轮的 id（spec「收掉一轮」）。`turn.start` 时写入、收尾时清空。
+   * 正在跑的那一轮的 id。`turn.start` 时写入、收尾时清空。
    *
    * 只给 `$.turn.abort({ turnId })` 判「你叫的是不是这一轮」：id 对不上或没有
    * 一轮在跑，一律 reject —— 静默成功会让插件以为自己叫停了。
    */
   private currentTurnId?: string;
   /**
-   * `prompt.compose` / `prompt.section` 在这一轮问出来的结果（spec「一轮一次」）。
+   * `prompt.compose` / `prompt.section` 在这一轮问出来的结果。
    *
    * 一轮里工具循环会连着发好几次模型请求，逐请求重问会让带时间戳或计数器的插件
    * 让同一轮各步的系统提示词不同 —— 那正是这套分段要保住的缓存前缀。键里带上
@@ -428,7 +423,7 @@ export class AIManager {
    *
    * 循环本身把「到限」当正常收尾（不抛错，与 CC 一致），所以这条事实必须留在
    * 实例上，由信封层决定怎么报：print 模式据此报 `error_max_turns`，而不是
-   * 把它混进「模型报错」（spec automation/headless-eval.md 验收场景 2）。
+   * 把它混进「模型报错」。
    */
   private turnLimitReached = false;
   /** Start turns without project/user memory injection (`omitAgentsMd` subagents) */
@@ -442,7 +437,7 @@ export class AIManager {
     | "required"
     | { type: "function"; function: { name: string } };
   /**
-   * 侧聊分段状态（spec commands/btw-command.md「侧聊分段与上下文冻结」）。宿主
+   * 侧聊分段状态。宿主
    * 只带 `segmentId` 过来，冻结的父对话前缀与在途请求的取消信号都留在这里。
    */
   private btwSegments = new Map<string, BtwSegmentState>();
@@ -498,10 +493,6 @@ export class AIManager {
 
   private get backgroundTaskManager(): BackgroundTaskManager | undefined {
     return this.container.get<BackgroundTaskManager>("BackgroundTaskManager");
-  }
-
-  private get asyncWorkRegistry(): AsyncWorkRegistry | undefined {
-    return this.container.get<AsyncWorkRegistry>("AsyncWorkRegistry");
   }
 
   private get hookManager(): HookManager | undefined {
@@ -603,7 +594,7 @@ export class AIManager {
   }
 
   /**
-   * `/context` 的数据收集（spec `commands/context-command.md`）。
+   * `/context` 的数据收集。
    *
    * 各部分体积都是本地估算（`estimateTokens`），总量优先用上一次响应报出的
    * `total_tokens` —— 与输入框旁那个用量环同源。**不额外发 token 计数请求**
@@ -1044,7 +1035,7 @@ export class AIManager {
     // Guard: no task tools available. Reachability, not declaration — a deferred
     // tool is absent from `tools[]` yet callable from the sandbox, so reading the
     // declarations alone would silence the reminder for every pooled tool (see
-    // `docs/specs/core/repl-tool.md`). The channel is optional, same as the catalog
+    // `). The channel is optional, same as the catalog
     // announcement's guard: a host or test double without it means "no sandbox",
     // not "the pool is gone".
     const sandboxToolNames =
@@ -1111,7 +1102,7 @@ export class AIManager {
   }
 
   /**
-   * 收掉某一轮（`$.turn.abort`，spec「收掉一轮」）。
+   * 收掉某一轮（`$.turn.abort`）。
    *
    * 与用户按 Esc 同一条路（`abortAIMessage`）：打断正在跑的请求、停掉还没跑完
    * 的工具，**不动**排队等着的用户消息，也不碰 Bash 命令与斜杠命令（它们不是
@@ -1234,8 +1225,7 @@ export class AIManager {
       logger?.debug("No messages to compact");
       return;
     }
-    // Reported to the mods once the summary replaces the history (spec
-    // ecosystem/plugin-mods.md「轮次内外的事件」).
+    // Reported to the mods once the summary replaces the history.
     const tokensBefore = estimateContextTokens(messagesToCompact);
     const trigger = options.trigger ?? "manual";
     const compactionStartedAt = Date.now();
@@ -1246,7 +1236,7 @@ export class AIManager {
       return;
     }
 
-    // 影子事件 `classic.PreCompact`（spec「影子事件」）：压缩真的开始之前报一次
+    // 影子事件 `classic.PreCompact`：压缩真的开始之前报一次
     // —— 与 `classic.PostCompact` 配对，插件据此在压缩前后各取一次快照（状态带
     // 上「正在压缩…」就是这么来的）。被上面的断路器挡掉的那次不报：什么都没发
     // 生，报一个开始会让等 `PostCompact` 的插件永远悬着。
@@ -1260,8 +1250,7 @@ export class AIManager {
     // 压缩绑定发起时的会话：LLM fork 期间用户可能已把 agent 原地切到另一会话
     // （IDE「历史对话」restoreSession / CLI 与插件 `/clear` 都会换 sessionId，
     // 且均不被 isCompacting 阻拦）。写入阶段前必须复核，否则摘要块会追加进
-    // 切换后会话的内存列表并持久化进其转录文件（spec message-compact「压缩
-    // 期间的会话保护」；PM 缺陷 3478352534577408）。
+    // 切换后会话的内存列表并持久化进其转录文件。
     const sessionIdAtStart = this.messageManager.getSessionId();
 
     // 1. Run PreCompact hooks
@@ -1311,9 +1300,8 @@ export class AIManager {
       // request prefix matches exactly and the prompt cache is reused.
       //
       // Both compaction channels leave the SDK as deltas — every consumer (CLI,
-      // the four hosts, the remote page behind them) appends them, and a frame
-      // that re-sent the whole tail would grow with the already-streamed length
-      // (spec: ui/stdio-transport.md「流式通知纯增量负载」场景 7). The delta is
+      // every host) appends them, and a frame
+      // that re-sent the whole tail would grow with the already-streamed length. The delta is
       // taken straight from the stream (`onContentDelta` / `onReasoningDelta`),
       // not diffed here: this path never holds the accumulated text anywhere, so
       // there is nothing to diff against.
@@ -1408,8 +1396,7 @@ export class AIManager {
 
       this.consecutiveCompactionFailures = 0;
 
-      // Tell the mods the history was compacted (spec ecosystem/plugin-mods.md
-      // 「轮次内外的事件」). Fires only after the summary actually replaced the
+      // Tell the mods the history was compacted. Fires only after the summary actually replaced the
       // messages; the abandoned-write path above (session switched) returns
       // without it.
       if (!this.subagentType) {
@@ -1426,7 +1413,7 @@ export class AIManager {
             this.messageManager.getMessages(),
           ),
         });
-        // 影子事件 `classic.PostCompact`（spec「影子事件」）：与 `session.compact`
+        // 影子事件 `classic.PostCompact`：与 `session.compact`
         // 同一时刻（摘要已经替换了历史），载荷是 CC 那一份 —— `trigger` 与压缩后
         // 写回历史的那段摘要正文。
         this.getModManager()?.notifyMods("classic.PostCompact", {
@@ -1478,8 +1465,7 @@ export class AIManager {
               this.subagentType,
             );
           if (sessionStartResult.additionalContext) {
-            // `prompt.attachment` 的 `session-start` 档（spec「系统提示词与附
-            // 件」）：SessionStart 钩子塞进来的附加上下文，插件可改可压。
+            // `prompt.attachment` 的 `session-start` 档：SessionStart 钩子塞进来的附加上下文，插件可改可压。
             const sessionStartText = await this.rewriteAttachment(
               "session-start",
               `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
@@ -1575,8 +1561,7 @@ export class AIManager {
    * compaction fork can mirror it exactly — the forked request prefix must
    * match the main conversation's for the prompt cache to be reused.
    *
-   * This is where `prompt.compose` / `prompt.section` land (spec
-   * ecosystem/plugin-mods.md「系统提示词与附件」): the host builds the named
+   * This is where `prompt.compose` / `prompt.section` land: the host builds the named
    * sections, mods get `prompt.compose` once per turn to settle the table, then
    * every section goes through `prompt.section` — `null` drops it. Without a
    * ModManager both hooks are skipped and the sections are joined as-is, so a
@@ -1614,7 +1599,7 @@ export class AIManager {
     for (const section of composed) {
       const text = await mods.collectPromptSection(section);
       // `null` means "this section should not appear" — not an empty string in
-      // its place (spec 验收场景 2).
+      // its place.
       if (text === null) continue;
       applied.push({ id: section.id, text, scope: section.scope });
     }
@@ -1823,7 +1808,7 @@ export class AIManager {
       return;
     }
 
-    // `agent.offer` (spec「派子代理」): this announcement is the listing moment,
+    // `agent.offer`: this announcement is the listing moment,
     // the other one being the Agent tool's own dispatch. A plugin hides a type
     // here by answering `{ isOffered: false }`, and the tool refuses to spawn it
     // too — the two moments share one event.
@@ -1841,7 +1826,7 @@ export class AIManager {
       configs = configs.filter((_, index) => offered[index]);
     }
 
-    // The fork is synthetic (spec multi-agent/fork-subagent-tool): the model has
+    // The fork is synthetic: the model has
     // to be able to select it, but it is not a definition on disk, so it enters
     // the listing here rather than through `getConfigurations()` — `/agents`
     // lists editable definitions, and a fork has no file to edit. Appended after
@@ -1906,8 +1891,7 @@ export class AIManager {
    * subagents available" — the reminder then says the name did not match, which
    * is still better than throwing away the turn.
    *
-   * This is the `agent_mention` slot of `prompt.attachment` (spec
-   * ecosystem/plugin-mods.md「系统提示词与附件」): a mod can rewrite the
+   * This is the `agent_mention` slot of `prompt.attachment`: a mod can rewrite the
    * reminder or drop it with `{ text: null }`. The name is CC's, underscore
    * included — a plugin filtering on the real type gets nothing otherwise.
    */
@@ -1978,7 +1962,7 @@ export class AIManager {
    *   `# Using your tools` gates its entries on. Reachability, not declaration: a
    *   deferred tool is absent from `tools[]` yet callable from the sandbox, so
    *   gating that section on declarations alone silently drops its guidance line
-   *   (e.g. the TaskCreate entry; see `docs/specs/core/repl-tool.md`).
+   *   (e.g. the TaskCreate entry; see `).
    */
   private resolveFilteredTools() {
     const toolsConfig = this.getFilteredToolsConfig();
@@ -2034,7 +2018,7 @@ export class AIManager {
     // Mirror the main loop's memory injection so the request prefix matches.
     const { prependContent } =
       await this.messageManager.getMemoryForInjection();
-    // `prompt.attachment` 的 `memory` 档（spec「系统提示词与附件」）：AGENTS.md
+    // `prompt.attachment` 的 `memory` 档：AGENTS.md
     // 与用户记忆走的就是这一条，插件可以改也可以压掉。
     const memoryAttachment = await this.rewriteAttachment(
       "memory",
@@ -2349,8 +2333,7 @@ export class AIManager {
    * are never executed — the wrapped question instructs the model to answer
    * directly; an attempted tool call is surfaced as an error string.
    *
-   * `segmentId` names one段侧聊 (spec commands/btw-command.md「侧聊分段与上下文
-   * 冻结」): the parent-conversation prefix is captured once, on that segment's
+   * `segmentId` names one段侧聊: the parent-conversation prefix is captured once, on that segment's
    * first question, and reused verbatim for the rest of the segment — new main
    * messages produced meanwhile never enter it. `releaseBtwSegment` drops it.
    *
@@ -2540,7 +2523,7 @@ ${question}`;
     // Mirror the main loop's memory injection so the request prefix matches.
     const { prependContent } =
       await this.messageManager.getMemoryForInjection();
-    // Same `memory` attachment slot as the main loop (spec「系统提示词与附件」).
+    // Same `memory` attachment slot as the main loop.
     const memoryAttachment = await this.rewriteAttachment(
       "memory",
       prependContent,
@@ -2573,8 +2556,7 @@ ${question}`;
   }
 
   /**
-   * 丢弃一段侧聊（关闭面板）：释放冻结前缀并中止在途的那一轮（spec
-   * commands/btw-command.md「侧聊分段与上下文冻结」场景 6）。关闭之后的迟到回包
+   * 丢弃一段侧聊（关闭面板）：释放冻结前缀并中止在途的那一轮。关闭之后的迟到回包
    * 由界面按 `requestId` 丢弃，这里只负责别再往下跑。
    */
   releaseBtwSegment(segmentId: string): void {
@@ -2631,15 +2613,14 @@ ${question}`;
           // Re-inject what the model actually saw (already substituted, with the
           // base-directory header). Re-render from the file only when that
           // record is missing — never hand the model a raw SKILL.md, whose
-          // `${LEWIS_SKILL_DIR}` would be a literal placeholder
-          // (spec core/message-compact 场景 4). A re-rendered body goes through
+          // `${LEWIS_SKILL_DIR}` would be a literal placeholder. A re-rendered body goes through
           // `skill.prompt` again so the model sees the same text it saw the
           // first time; the recorded body already did.
           //
           // 内置技能是例外：它的覆盖段带**本进程**的事实（这一会话自己的 CLI
           // 绝对路径、运行时、是不是 Electron）。冻结的那份会把调用时的路径原样
-          // 回灌——换端 `--resume` 之后（例如卸载了桌面端，改用 npm 的 CLI 恢复
-          // 该会话）模型拿到的是一条跑不通的命令。所以内置技能按当前进程重渲染，
+          // 回灌——换一份安装恢复该会话之后（例如从打包运行时改用 PATH 上的
+          // `lewis`），模型拿到的是一条跑不通的命令。所以内置技能按当前进程重渲染，
           // 参数用调用时记录的那份，正文与段落与调用时同形。重渲染不跑
           // `executeBashInSkillContent`——内置技能正文里目前没有 `!`cmd`` 注入；
           // 往内置技能正文里加注入要改这里，否则回灌的是命令原文而不是它的输出。
@@ -2840,8 +2821,7 @@ ${question}`;
     // Turn boundary for the shared output-token ledger. Only the MAIN agent
     // starts a turn: a subagent turn (including every workflow agent) nests
     // inside its parent's and its tokens count toward the same budget, so it must
-    // not re-baseline the ledger (spec multi-agent/workflow.md 场景 5 — the main
-    // loop and every workflow of the turn share one `spent()`).
+    // not re-baseline the ledger.
     //
     // The target is re-read from the last user prompt on each turn: that keeps a
     // "+500k"/"use 500k tokens" instruction in force across notification-driven
@@ -2862,8 +2842,7 @@ ${question}`;
     let myGeneration = this.turnGeneration;
     this.setIsLoading(true);
 
-    // Timed from here so the `turn.complete` mod event (spec ecosystem/plugin-mods.md
-    // 「完成与审批的观察」) covers the whole turn, including the Stop-hook and
+    // Timed from here so the `turn.complete` mod event covers the whole turn, including the Stop-hook and
     // notification restarts below: from the user's side those are still one turn.
     // Same for the token totals — every model request in the turn adds to them, so
     // a turn that restarted still reports one set of numbers.
@@ -2878,12 +2857,11 @@ ${question}`;
     };
     let turnAborted = false;
     // 最后一次模型请求的失败原因（成功一次就清空）。决定这一轮收尾发
-    // `classic.Stop` 还是 `classic.StopFailure`（spec「影子事件」）。
+    // `classic.Stop` 还是 `classic.StopFailure`。
     let turnError: { kind: ErrorCategory; message: string } | undefined;
 
     // The MCP servers were registered and their dials already started at
-    // `Agent.create()`; all a turn does here is wait for them, for at most 5 s
-    // (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 1-5). When the
+    // `Agent.create()`; all a turn does here is wait for them, for at most 5 s. When the
     // deadline is reached this turn goes out with whatever happened to be
     // connected — the connection keeps running in the background and the next
     // turn's tool config picks it up. A server configured with `alwaysLoad: true`
@@ -2892,8 +2870,7 @@ ${question}`;
     // not gain an extra yield point over one built before auto-dialing existed.
     //
     // Before waiting: a server that is down but whose backoff window has
-    // expired is redialed here, so the next call to it can go through
-    // (spec ecosystem/mcp.md「使用前重拨」). Deliberately not awaited — the dial
+    // expired is redialed here, so the next call to it can go through. Deliberately not awaited — the dial
     // runs in the background (`recoverServers()` marks it background), so
     // reviving a dead server never adds another wait to this turn.
     const mcp = this.mcpManager;
@@ -2909,7 +2886,7 @@ ${question}`;
           })
         : undefined;
 
-    // Tell the mods a turn started (spec ecosystem/plugin-mods.md「轮次内外的事件」).
+    // Tell the mods a turn started.
     // Same scope rule as `turn.complete`: only the main agent's turns own the
     // event. Deliberately outside the restart loop below — a Stop-hook
     // continuation or a notification drain is still the same turn, so the step
@@ -2917,7 +2894,7 @@ ${question}`;
     //
     // `turnId` 是这一轮的身份：`turn.start` / `turn.step` / `turn.complete` /
     // `classic.MessageDisplay` 四处共用同一个值，也是 `$.turn.abort({ turnId })`
-    // 的凭据（spec「收掉一轮」）。子代理的嵌套轮次不对外报这些，但 id 照给 ——
+    // 的凭据。子代理的嵌套轮次不对外报这些，但 id 照给 ——
     // 它只在本实例内流转，不会有第二个消费者。
     const turnId = randomUUID();
     if (!this.subagentType) {
@@ -2963,8 +2940,7 @@ ${question}`;
 
       // Scan the last user message once per turn: `@path` triggers conditional
       // rules, `@agent:<name>` (what the three hosts insert when the user picks a
-      // subagent from the `@` dropdown) becomes a delegation reminder — spec
-      // `multi-agent/subagent.md`「用户故事：显式子代理调用」.
+      // subagent from the `@` dropdown) becomes a delegation reminder .
       if (turnOffset === 0) {
         const messages = this.messageManager.getMessages();
         const lastMessage = messages[messages.length - 1];
@@ -3037,7 +3013,7 @@ ${question}`;
       inner: while (true) {
         try {
           // 这一轮最后为什么结束：跑成功一次请求就清掉，出错就记下来。影子事件
-          // `classic.Stop` / `classic.StopFailure` 靠它二选一（spec「影子事件」）。
+          // `classic.Stop` / `classic.StopFailure` 靠它二选一。
           turnError = undefined;
 
           // Save session in each iteration to ensure message persistence
@@ -3069,7 +3045,7 @@ ${question}`;
           const nestedMemories =
             (await this.messageManager.collectNestedMemoryFiles?.()) ?? [];
           for (const memory of nestedMemories) {
-            // `prompt.attachment`（spec「系统提示词与附件」）：`nested_memory`
+            // `prompt.attachment`：`nested_memory`
             // 是 CC 那一档的真名（下划线），插件按它过滤。返回 `null` 就不注
             // 入这一条。
             const nestedMemoryText = await this.rewriteAttachment(
@@ -3081,7 +3057,7 @@ ${question}`;
               content: wrapInSystemReminder(nestedMemoryText),
               isMeta: true,
             });
-            // 影子事件 `classic.InstructionsLoaded`（spec「影子事件」）：这里只
+            // 影子事件 `classic.InstructionsLoaded`：这里只
             // 有「沿目录链注入」这一档（`nested_traversal`），开局常驻的那几份
             // 由 Agent 在启动时统一报。子树里的那份按定义属于项目档
             // （`Local` 只认 `AGENTS.local.md` 这个名字，且只在会话根上找）。
@@ -3117,8 +3093,7 @@ ${question}`;
           /**
            * Id of the assistant message this iteration streams into. Needed to
            * drop that message if the streamed attempt dies mid-body and the
-           * request is re-issued non-streaming (spec: 流式响应正文中途断连时
-           * 降级为非流式重发).
+           * request is re-issued non-streaming.
            */
           let assistantMessageId: string | undefined;
           const ensureAssistantMessage = () => {
@@ -3169,8 +3144,7 @@ ${question}`;
           // estimateContextTokens).
           await this.maybeAutoCompactBeforeRequest(abortController);
 
-          // Tell the mods a request is going out (spec ecosystem/plugin-mods.md
-          // 「轮次内外的事件」). `turn.start` opened the turn; from here on every
+          // Tell the mods a request is going out. `turn.start` opened the turn; from here on every
           // request is a step, numbered from 0 within this turn — the pair is
           // what lets a status band show "step 3" without watching messages.
           //
@@ -3209,8 +3183,7 @@ ${question}`;
           // Background-task notifications are drained at the request boundary:
           // a task that finished while this turn's tools were running lands in
           // the request about to be sent, so the model can act on it inside the
-          // same turn instead of waiting for the turn to end (spec:
-          // core/background-task-notification「注入时机」).
+          // same turn instead of waiting for the turn to end.
           //
           // `turnDepth > turnOffset` is the whole gate: it says this turn has
           // already made at least one request, i.e. the hop we are in was
@@ -3273,7 +3246,7 @@ ${question}`;
           };
 
           // Prepend: AGENTS.md + user memory + unconditional rules as system-reminder.
-          // 这是 `prompt.attachment` 的 `memory` 档（spec「系统提示词与附件」）。
+          // 这是 `prompt.attachment` 的 `memory` 档。
           const memoryAttachment = await this.rewriteAttachment(
             "memory",
             prependContent,
@@ -3390,8 +3363,7 @@ ${question}`;
             // The streamed attempt died mid-body and the request was re-issued
             // without streaming. Whatever it had already streamed in is void, so
             // drop that message (and tell the hosts) rather than leaving half an
-            // answer above the real one; its tool calls were never executed
-            // (spec: 流式响应正文中途断连时降级为非流式重发).
+            // answer above the real one; its tool calls were never executed.
             this.messageManager.discardAssistantMessage(assistantMessageId);
             assistantMessageId = undefined;
             assistantMessageCreated = false;
@@ -3442,14 +3414,13 @@ ${question}`;
             this.messageManager.appendCurrentMessageContent(result.content);
           }
 
-          // 影子事件 `classic.MessageDisplay`（spec「影子事件」）：一条 assistant
+          // 影子事件 `classic.MessageDisplay`：一条 assistant
           // 消息的正文到这里就齐了 —— 一条报一次，`index` 恒 0、`final` 恒真。
           this.notifyMessageDisplay(turnId, assistantMessageId);
 
           // The Messages endpoint signs each thinking block and verifies those
           // boundaries on replay, so the per-block signatures have to land on the
-          // turn's reasoning blocks before the message is persisted (spec
-          // core/anthropic-messages-api.md「signature 全链路」). Absent on every
+          // turn's reasoning blocks before the message is persisted. Absent on every
           // other endpoint.
           if (result.thinking_blocks && result.thinking_blocks.length > 0) {
             this.messageManager.attachThinkingSignatures(
@@ -3482,8 +3453,7 @@ ${question}`;
             // Charge the turn's budget ledger before anything else can fail:
             // the tokens were spent whether or not the message is persisted.
             this.recordTurnOutputTokens(usage);
-            // Per-turn totals for `turn.complete` (spec ecosystem/plugin-mods.md
-            // 「完成与审批的观察」): every request the turn makes counts, tool
+            // Per-turn totals for `turn.complete`: every request the turn makes counts, tool
             // loops included.
             accumulateTurnUsage(turnUsage, usage);
             const messages = this.messageManager.getMessages();
@@ -3578,7 +3548,7 @@ ${question}`;
               }
             }
 
-            // 影子事件 `classic.PostToolBatch`（spec「影子事件」）：这次模型响应
+            // 影子事件 `classic.PostToolBatch`：这次模型响应
             // 里的整批工具都跑完之后报一次。「一批」指的是这一批（一次响应），不
             // 是上面为了并发切出来的那些小块。子代理的嵌套轮次不报。
             if (batchOutcomes.length > 0 && !this.subagentType) {
@@ -3592,7 +3562,7 @@ ${question}`;
           // pre-request, see maybeAutoCompactBeforeRequest)
           this.updateLatestTotalTokens(result.usage);
           // 拿到一次 usage 就是「量了一次」：`session.measure` 是 mod 刷新用量
-          // 类面板/带的唯一节拍，不靠用户去点（spec「用量的变化」）。子代理的
+          // 类面板/带的唯一节拍，不靠用户去点。子代理的
           // 嵌套轮次不报 —— 它用的是自己的 AIManager，mod 只关心主会话这一条。
           if (result.usage && !this.subagentType) {
             this.getModManager()?.notifyMods("session.measure", {
@@ -3689,8 +3659,7 @@ ${question}`;
           // No tool calls (or stop conditions) → inner loop done
           break inner;
         } catch (error) {
-          // 用户取消不是故障（spec: enterprise/opentelemetry.md「事件级别与错误的
-          // 可监控性」）：中断不记 error 事件，否则每按一次 Esc 都往监控里灌一条
+          // 用户取消不是故障：中断不记 error 事件，否则每按一次 Esc 都往监控里灌一条
           // ERROR，告警曲线直接失去意义。判据取中断信号本身 —— aiService 会把
           // AbortError 换成普通 Error，按文案判断会随文案改动失效（与上面取子任务
           // 结果时同一个口径）。中断后的界面收尾照旧走下面几步。
@@ -3708,10 +3677,9 @@ ${question}`;
               message: error instanceof Error ? error.message : String(error),
             };
             // 配置类失败（未选模型、拿不到凭据）在 CC 那边没走出客户端就结束了，
-            // 所以没有 `api_error`；我方同样不发（spec 同上「配置类失败不上报」）。
+            // 所以没有 `api_error`；我方同样不发。
             //
-            // 其余失败：事件名与字段面逐字对齐 Claude Code 的 api_error（spec:
-            // `enterprise/opentelemetry.md`「事件级别与上游 API 失败的可监控性」）：
+            // 其余失败：事件名与字段面逐字对齐 Claude Code 的 api_error：
             // 事件名不叫 error，也没有自创的闭集分类；分类交给上游给的
             // status_code 与错误文本。拿不到的 attempt / speed / duration_ms
             // 一律不带 —— 宁缺，不造恒值。
@@ -3845,7 +3813,7 @@ ${question}`;
           !isCurrentlyAborted
         ) {
           // 这一批通知开启的是**新的一段**：界面据此把进行态的秒数与 tokens 从
-          // 它之后重新起算（spec ui/focus-view.md 场景 3）。轮中那次 drain 不标。
+          // 它之后重新起算。轮中那次 drain 不标。
           await this.injectTaskNotifications(
             messageQueue.drainNotifications(),
             true,
@@ -3864,8 +3832,7 @@ ${question}`;
         }
 
         // 一轮真的要收尾之前，最后问一遍 mods：`classic.Stop` / `classic.SubagentStop`
-        // 是仅有的两条带返回通道的影子事件（spec ecosystem/plugin-mods.md「一轮收尾
-        // 时的非错误反馈」）。插件要说的话（`additionalContext`）会作为一条 meta 消息
+        // 是仅有的两条带返回通道的影子事件。插件要说的话（`additionalContext`）会作为一条 meta 消息
         // 回到对话里（子代理那条回到**子代理自己的**对话）、这一轮继续跑；因此它在这
         // 里（`turn.complete` 之前）发 —— 只有拿到返回值才知道这一轮算不算收尾，有反
         // 馈时 `turn.complete` 留给真正收尾的那一次报（`turnUsage` / `turnStartedAt`
@@ -3953,8 +3920,7 @@ ${question}`;
         if (ownsTurnSnapshot) {
           this.liveConfigManager?.onTurnEnd();
         }
-        // Tell the mods the conversation is done (spec ecosystem/plugin-mods.md
-        // 「完成与审批的观察」). Read-only and fire-and-forget: a mod reporting to
+        // Tell the mods the conversation is done. Read-only and fire-and-forget: a mod reporting to
         // its own server must not hold up the idle state we just released. Only
         // the main agent's turns own this event — a subagent's nested turn is
         // not what the user sees as "the answer finished", and `turnOffset !== 0`
@@ -3968,7 +3934,7 @@ ${question}`;
             answer: this.lastAssistantText() ?? "",
             usage: turnUsage,
           });
-          // 影子事件（spec「影子事件」）：因错误结束的一轮补发 `StopFailure`
+          // 影子事件：因错误结束的一轮补发 `StopFailure`
           // （`classic.Stop` 已经在上面、收尾判断之前发过了 —— 它要拿返回值，见
           // 那段注释）。
           if (turnError) {
@@ -4006,8 +3972,7 @@ ${question}`;
   }
 
   /**
-   * 派发 `prompt.attachment`：宿主自己要往对话里加一条消息之前（spec
-   * ecosystem/plugin-mods.md「系统提示词与附件」）。
+   * 派发 `prompt.attachment`：宿主自己要往对话里加一条消息之前。
    *
    * 返回 `null` 表示这条不要 —— 这是插件唯一能压掉一条宿主消息的通道。交给插
    * 件的是**没包 `system-reminder` 的正文**：那层标签是宿主与模型之间的约定，
@@ -4023,8 +3988,7 @@ ${question}`;
   }
 
   /**
-   * 派发 `prompt.context`：这场会话的上下文块，**一条会话一次**（spec「系统提
-   * 示词与附件」）。
+   * 派发 `prompt.context`：这场会话的上下文块，**一条会话一次**。
    *
    * 落在第一轮的消息快照之前，所以第一个请求就带上了它；用 session id 记住问
    * 过哪一场 —— `/clear`、恢复会话、压缩都会换 session id，换了就等于新的一场，
@@ -4054,8 +4018,7 @@ ${question}`;
    * The last assistant message's text, trimmed — `undefined` when there is none.
    *
    * Two readers: the Stop hook context (so a hook can inspect the final response
-   * without reading the transcript) and the `turn.complete` mod event's `answer`
-   * (spec ecosystem/plugin-mods.md「完成与审批的观察」).
+   * without reading the transcript) and the `turn.complete` mod event's `answer`.
    */
   private lastAssistantText(): string | undefined {
     const lastAssistant = [...this.messageManager.getMessages()]
@@ -4072,7 +4035,7 @@ ${question}`;
   }
 
   /**
-   * 影子事件 `classic.MessageDisplay`（spec「影子事件」）：一条 assistant 消息
+   * 影子事件 `classic.MessageDisplay`：一条 assistant 消息
    * 的正文定型时报一次。
    *
    * 我们不分 flush：CC 每攒够几行派发一次、`index` 递增、`final` 只在最后一次
@@ -4114,8 +4077,7 @@ ${question}`;
    * Callers pass already-drained XML, so injection *is* the consumption step —
    * the same notification can never be injected twice.
    *
-   * 这是 `prompt.attachment` 的 `background-task` 档（spec「系统提示词与附
-   * 件」）：插件拿到的是那条通知的原文（XML），可以改也可以
+   * 这是 `prompt.attachment` 的 `background-task` 档：插件拿到的是那条通知的原文（XML），可以改也可以
    * 用 `{ text: null }` 压掉 —— 压掉即当它没来过，不会重投。
    */
   public async injectTaskNotifications(
@@ -4148,8 +4110,7 @@ ${question}`;
   }
 
   /**
-   * 把 mods 在 `classic.Stop` 里塞回来的 `additionalContext` 写进对话（spec
-   * ecosystem/plugin-mods.md「一轮收尾时的非错误反馈」）。
+   * 把 mods 在 `classic.Stop` 里塞回来的 `additionalContext` 写进对话。
    *
    * 与后台任务通知同一种形态：`isMeta` 的用户消息 —— 模型会读到它，界面不当成
    * 用户说的话。开头那一句是给模型看的，说明这不是用户、也不是错误，免得它去
@@ -4182,7 +4143,7 @@ ${question}`;
 
       // For main-agent Stop events, snapshot running background tasks and
       // session cron jobs so the hook can decide whether to block stopping.
-      // SubagentStop does not include these fields (per spec FR-065).
+      // SubagentStop does not include these fields.
       const backgroundTasks: BackgroundTaskInfo[] | undefined =
         hookName === "Stop"
           ? (this.backgroundTaskManager?.getAllTasks() ?? [])
@@ -4295,7 +4256,7 @@ ${question}`;
    *
    * Returns what `classic.PostToolBatch` reports per call: whether it ran at all
    * is no longer the whole answer — the batch payload carries `tool_input` and
-   * `tool_response` (spec「影子事件」), so the parsed args and the result text
+   * `tool_response`, so the parsed args and the result text
    * come back from here instead of being re-derived in the caller.
    */
   private async executeToolCall(
@@ -4455,8 +4416,7 @@ ${question}`;
         toolImages = persistToolImages(toolImages);
       }
 
-      // Budget the images *here* rather than only on the way out (spec
-      // ui/image-pasting.md「工具产图与 Read 图片在入口就降到预算内」): the block
+      // Budget the images *here* rather than only on the way out: the block
       // stores the shrunk bytes, so the request body, the host's message cache
       // and the renderer all hold one small copy instead of the original
       // base64. See utils/toolImageIngest.ts.
@@ -4514,15 +4474,14 @@ ${question}`;
         timestamp: Date.now(),
       });
 
-      // 工具调用结束（成功或失败都算）：把 mod 贴在这次调用下面的 notice 撤掉
-      // （spec「工具行下面的一行」）。位置就是「结果块定型之后」——
+      // 工具调用结束（成功或失败都算）：把 mod 贴在这次调用下面的 notice 撤掉。位置就是「结果块定型之后」——
       // `classic.PostToolUse` 与 PostToolUse 钩子都在 `toolManager.execute()` 里
       // 就报完了（toolManager 那边 `notifyModToolOutcome` 与钩子都在 execute 返回
       // 之前），所以那一刻贴的行到这里也算「工具已经结束」，一并收掉；插件不必在
       // `turn.complete` 里自己清理。
       this.getModManager()?.clearToolNotices(toolId);
 
-      // Plan panel refresh (spec: 计划文件更新后刷新计划面板): a successful
+      // Plan panel refresh: a successful
       // Write/Edit of the plan file broadcasts the new content so hosts can
       // update an already-open plan panel without waiting for ExitPlanMode.
       await this.notifyPlanFileUpdate(
@@ -4563,14 +4522,14 @@ ${question}`;
         timestamp: Date.now(),
       });
       // 同一条收口也走异常路径：mod 可能在这个工具里已经贴过一行，工具抛了不该
-      // 把它留在块下面（spec「工具行下面的一行」：成功与失败都算结束）。
+      // 把它留在块下面。
       this.getModManager()?.clearToolNotices(toolId);
       return { ok: false, toolInput: toolArgs };
     }
   }
 
   /**
-   * Plan panel refresh (spec: 计划文件更新后刷新计划面板).
+   * Plan panel refresh.
    *
    * When a successful `Write`/`Edit` targets the current plan file, read it and
    * emit the full content so hosts can update an already-open plan panel. The

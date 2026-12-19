@@ -274,8 +274,7 @@ describe("AIManager MCP image persistence", () => {
   });
 
   it("should store the shrunk image, not the original, when it is over budget", async () => {
-    // Ingest-time budget (spec ui/image-pasting.md「工具产图与 Read 图片在入口就降
-    // 到预算内」): the block keeps the small copy so the request, the host cache
+    // Ingest-time budget: the block keeps the small copy so the request, the host cache
     // and the renderer all hold the same bytes.
     const note =
       "[Image: original 4000x3000, displayed at 2000x1500. Multiply coordinates by 2.00 to map to the original image.]";

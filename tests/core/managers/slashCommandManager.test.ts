@@ -3,11 +3,7 @@ import { SlashCommandManager } from "@core/managers/slashCommandManager.js";
 import { MessageManager } from "@core/managers/messageManager.js";
 import { TaskManager } from "@core/services/taskManager.js";
 import { AIManager } from "@core/managers/aiManager.js";
-import {
-  CustomSlashCommand,
-  SkillMetadata,
-  Skill,
-} from "@core/types/index.js";
+import { CustomSlashCommand, SkillMetadata, Skill } from "@core/types/index.js";
 import { Container } from "@core/utils/container.js";
 import * as markdownParser from "@core/utils/markdownParser.js";
 import type { SubagentManager } from "@core/managers/subagentManager.js";
@@ -251,8 +247,7 @@ describe("SlashCommandManager", () => {
       );
     });
 
-    // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-    // 场景 3 / 12）：命令按插件名逐条反注册。
+    // 插件变更的就地重载：命令按插件名逐条反注册。
     it("should drop every command of one plugin on unregisterPluginCommands", () => {
       slashCommandManager.registerPluginCommands("test-plugin", [
         { id: "a", name: "a", content: "A" },
@@ -480,7 +475,7 @@ describe("SlashCommandManager", () => {
       const lastMessage = messages[messages.length - 1];
       const textBlock = lastMessage.blocks[0] as TextBlock;
       // A command has no skill directory, so the token stays — but not
-      // silently: spec `commands/slash-commands`「插件命令正文可用插件根占位符」.
+      // silently.
       expect(textBlock.customCommandContent).toContain(
         "Path is ${LEWIS_SKILL_DIR}",
       );
@@ -489,7 +484,6 @@ describe("SlashCommandManager", () => {
       );
     });
 
-    // spec ecosystem/agent-skills「给技能起几个短名字」
     it("registers an alias as a command that runs the same skill", async () => {
       slashCommandManager.registerSkillCommands([
         {
@@ -707,7 +701,7 @@ describe("SlashCommandManager", () => {
       );
     });
 
-    // spec `ecosystem/agent-skills` / 注入命令执行前的权限校验
+    // 注入命令执行前的权限校验
     it("registers allowed-tools before bash and gates injected commands", async () => {
       const checkPermission = vi.fn().mockResolvedValue({
         behavior: "deny",
@@ -755,7 +749,6 @@ describe("SlashCommandManager", () => {
       );
     });
 
-    // spec `commands/slash-commands`「插件命令正文可用插件根占位符」
     it("resolves the plugin root in a plugin command's body", async () => {
       slashCommandManager.registerPluginCommands("acme", [
         {
@@ -834,7 +827,7 @@ describe("SlashCommandManager", () => {
     });
 
     it("fills frontmatter-declared names in the body", () => {
-      // spec commands/slash-commands.md「命令可以给位置参数起名字」：`arguments`
+      // `arguments`
       // 决定 `$名字` 取第几个参数，与 `$ARGUMENTS`／`$1` 在同一次替换里。
       const prepared = prepareCommandForTest(
         slashCommandManager,
@@ -1244,8 +1237,7 @@ describe("SlashCommandManager", () => {
 
   describe("Subtask Command", () => {
     /**
-     * 派发卡与 `!cmd` / 手动 fork 技能同一种形态（spec
-     * `multi-agent/subtask-command.md` 场景 9）：user 消息挂一个到手就收尾的
+     * 派发卡与 `!cmd` / 手动 fork 技能同一种形态：user 消息挂一个到手就收尾的
      * 工具块，不再是 notice + isMeta 双载体。
      */
     it("leaves a finished Agent tool block on a user message", async () => {
@@ -1342,7 +1334,7 @@ describe("SlashCommandManager", () => {
   });
 
   describe("registerModCommand（mod 注册的命令）", () => {
-    /** spec「注册命令」：注册只给菜单元数据，逻辑在 `command.run` 钩子里。 */
+    /** 注册只给菜单元数据，逻辑在 `command.run` 钩子里。 */
     const modCommand = (
       overrides: Partial<
         Parameters<SlashCommandManager["registerModCommand"]>[0]
@@ -1436,7 +1428,7 @@ describe("SlashCommandManager", () => {
     });
 
     it("返回 `{}` 是本地动作：什么都不发，也不报「没人回答」", async () => {
-      // spec「注册命令」：`/diff` 那种「只开面板、不进对话」的命令就是这一档，
+      // `/diff` 那种「只开面板、不进对话」的命令就是这一档，
       // 与 Claude Code 同形 —— 它不是「钩子没答」，不该长出错误提示。
       const before = messageManager.getMessages().length;
       slashCommandManager.registerModCommand(

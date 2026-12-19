@@ -80,7 +80,7 @@ describe("builtin skill code hooks", () => {
   });
 
   it("feeds this process's own CLI into the lewis-daemon section", () => {
-    // 三项事实只能从本进程取（spec ecosystem/agent-skills 场景 1）：换掉它们，
+    // 三项事实只能从本进程取：换掉它们，
     // 段落里的前缀必须跟着换，否则读到的是别处的拼法或者旧事实。
     const argv = process.argv;
     const execPath = process.execPath;

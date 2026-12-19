@@ -88,7 +88,7 @@ describe("Plugin Install Scope Integration Tests", () => {
       ),
     );
 
-    // 安装与启用一次完成：安装记录与启用作用域同源（spec plugin A-015）
+    // 安装与启用一次完成：安装记录与启用作用域同源
     expect(mockPluginCore.installPlugin).toHaveBeenCalledWith(
       "test-plugin@market",
       "user",
@@ -136,7 +136,7 @@ describe("Plugin Install Scope Integration Tests", () => {
       ),
     );
 
-    // 安装与启用一次完成：安装记录与启用作用域同源（spec plugin A-015）
+    // 安装与启用一次完成：安装记录与启用作用域同源
     expect(mockPluginCore.installPlugin).toHaveBeenCalledWith(
       "test-plugin@market",
       "user",

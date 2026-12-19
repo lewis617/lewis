@@ -53,7 +53,7 @@ interface McpConnection {
 
 /**
  * How long a turn may wait for MCP dials before it builds its tool config
- * without them (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 3).
+ * without them.
  *
  * The deadline is a *waiting* budget, not a connection timeout: the dial keeps
  * running in the background and simply is not waited for any more. Aligned with
@@ -62,7 +62,7 @@ interface McpConnection {
 export const MCP_CONNECT_DEADLINE_MS = 5000;
 
 /**
- * How many stdio servers may be dialing at once (spec ecosystem/mcp.md 场景 5):
+ * How many stdio servers may be dialing at once:
  * spawning a whole config at once starts one `uvx`/`npx` tree each, which is
  * what a batch size keeps from happening. Aligned with Claude Code 2.1.329's
  * `MCP_SERVER_CONNECTION_BATCH_SIZE` default.
@@ -70,8 +70,7 @@ export const MCP_CONNECT_DEADLINE_MS = 5000;
 export const MCP_CONNECT_BATCH_SIZE = 3;
 
 /**
- * How many transport-level errors in a row recycle a connection
- * (spec ecosystem/mcp.md 边界情况「下行通知流（SSE GET）断开不等于服务器不可用」).
+ * How many transport-level errors in a row recycle a connection.
  *
  * A dead downstream notification stream — an SSE GET body timeout, `terminated`,
  * the SDK giving up on reconnecting — does **not** mean the server is gone:
@@ -139,8 +138,7 @@ type DialPhase = "initialize" | "lazy";
 /**
  * Why a dial decided not to spawn anything. None of these are failures — no
  * process was started and no connection was attempted — so none of them
- * reaches the failure telemetry (spec ecosystem/mcp.md 边界情况「没有真正尝试的
- * 连接不算失败」). They exist so the skip is still explainable from the log.
+ * reaches the failure telemetry. They exist so the skip is still explainable from the log.
  */
 type McpDialSkipReason =
   | "not_registered"
@@ -365,13 +363,13 @@ export class McpManager {
   private disconnecting: Set<string> = new Set();
   /**
    * Servers the *user* disconnected. The automatic dial must not undo that
-   * decision (spec ecosystem/mcp.md「手动断开不得被自动重连撤销」); only an
+   * decision; only an
    * explicit `connectMcpServer()` clears it.
    */
   private userDisconnected: Set<string> = new Set();
   /**
    * Servers this session already promised a first dial to, so a failure is not
-   * retried on every turn (spec ecosystem/mcp.md 场景 7).
+   * retried on every turn.
    */
   private autoDialAttempted: Set<string> = new Set();
   /**
@@ -397,8 +395,7 @@ export class McpManager {
   /** Set by `cleanup()`: a destroyed manager never spawns another process. */
   private destroyed: boolean = false;
   /**
-   * OAuth for remote servers (spec ecosystem/mcp.md「远程 MCP 服务器的 OAuth
-   * 授权」). One per manager: the pending authorization and the loopback listener
+   * OAuth for remote servers. One per manager: the pending authorization and the loopback listener
    * belong to the process that owns the transports, and the callback has to land
    * where the dial that asked for it lives.
    */
@@ -422,7 +419,7 @@ export class McpManager {
   /**
    * Merged env for this session: OS env overlaid with the per-session settings
    * snapshot. MCP env-var expansion (${VAR}) resolves against this so multiple
-   * sessions in one `lewis --stdio` process don't read each other's settings env.
+   * sessions in one `lewis --daemon` process don't read each other's settings env.
    */
   private get envSnapshot(): Record<string, string> {
     return (
@@ -441,7 +438,7 @@ export class McpManager {
    * complete right after `Agent.create()` — the `/mcp` panel and the settings
    * page read it — while the processes are still starting. What a turn waits
    * for, and for how long, is `waitForTurnDials()`'s decision (5 s deadline,
-   * `alwaysLoad: true` exempt), not this one's. See spec ecosystem/mcp.md
+   * `alwaysLoad: true` exempt), not this one's.md
    * 「连接 MCP 服务器的时机与超时」. Config reading is separate (`loadConfig()`),
    * so the caller can make the server list visible without spawning anything.
    */
@@ -476,8 +473,7 @@ export class McpManager {
   }
 
   /**
-   * Start the session's automatic dial and return immediately
-   * (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 1).
+   * Start the session's automatic dial and return immediately.
    *
    * One pass per session and one dial per server: servers were registered at
    * `Agent.create()`, and this spawns each of them at most once — a failure
@@ -508,8 +504,7 @@ export class McpManager {
   }
 
   /**
-   * Wait for this session's MCP dials, for at most `deadlineMs`
-   * (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 2-4).
+   * Wait for this session's MCP dials, for at most `deadlineMs`.
    *
    * Returns `undefined` — synchronously, adding no yield point — when there is
    * nothing to wait for (nothing configured, everything connected, already
@@ -527,7 +522,7 @@ export class McpManager {
    *
    * Recovery dials (`recoverServers()`) are deliberately not waited for: they
    * exist so a broken server comes back on its own, not so every turn pays for
-   * a dead one (spec ecosystem/mcp.md「使用前重拨」).
+   * a dead one.
    *
    * Never throws.
    */
@@ -630,8 +625,7 @@ export class McpManager {
   }
 
   /**
-   * Dial every server that still needs it and await all of them
-   * (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 6-9).
+   * Dial every server that still needs it and await all of them.
    *
    * Only servers that were never dialed in this session are picked up: a
    * server that already failed is left in `error` rather than costing every
@@ -756,8 +750,7 @@ export class McpManager {
     if (!sessionId) return;
     // The message goes to the log as-is: this is the last diagnostic resort and
     // the paths in it are the customer's own. Nothing leaves the process — an
-    // unreachable MCP server has no telemetry event of its own (spec
-    // `enterprise/opentelemetry.md`「可感知的失败里，只有工具执行有遥测出口」).
+    // unreachable MCP server has no telemetry event of its own.
     reportMcpConnectionFailure({
       error: failure.error,
       reason: failure.reason,
@@ -906,8 +899,7 @@ export class McpManager {
   }
 
   /**
-   * Attach the last-known tool snapshot to servers that are not connected
-   * (spec ecosystem/mcp.md 场景 10-11).
+   * Attach the last-known tool snapshot to servers that are not connected.
    *
    * Runs on every config load, so a server whose command/args/env/url (or
    * workdir) changed loses its snapshot — the fingerprint no longer matches,
@@ -1068,7 +1060,7 @@ export class McpManager {
    * a token still on disk the SDK refreshes it (or accepts it unchanged) and
    * answers "authorized" without a browser, so the server answers 401 again and
    * the panel is back where it started — the dead end where a failed login could
-   * only be escaped by deleting the server (spec ecosystem/mcp.md 场景 26).
+   * only be escaped by deleting the server.
    */
   async reauthorizeServer(name: string): Promise<boolean> {
     if (this.destroyed || !this.servers.has(name)) return false;
@@ -1127,7 +1119,7 @@ export class McpManager {
 
   /**
    * Dial again as soon as an authorization completes, without the user having to
-   * press "connect" (spec ecosystem/mcp.md 场景 26).
+   * press "connect".
    *
    * The backoff is reset first: the previous failure was "we have no grant", which
    * is no longer true, so a 10-minute cooldown would be nonsense here.
@@ -1163,7 +1155,7 @@ export class McpManager {
     // dropping it first the redial below is a no-op: the server stays in
     // `reconnecting` forever, its tools stay in the announcement, and every call
     // answers "not found on any connected MCP server" — the user authorized
-    // successfully and the server is still dead (spec ecosystem/mcp.md 场景 13).
+    // successfully and the server is still dead.
     const stale = this.connections.get(name);
     if (stale) {
       // Drop it from the map first so the transport's own `onclose` sees a stale
@@ -1493,7 +1485,7 @@ export class McpManager {
 
   /**
    * Switch one configured server on or off, persisting the decision in the
-   * file it came from (spec ecosystem/mcp.md「MCP 服务器的启用与禁用」).
+   * file it came from.
    *
    * `disabled: true` is the one bit of an MCP entry the user owns from the
    * panel: the server stays registered (so the panel can list it and turn it
@@ -1663,8 +1655,7 @@ export class McpManager {
       return { ok: false, kind: "skipped", skip: "disconnecting" };
     }
 
-    // A destroyed manager must never spawn another process (spec
-    // ecosystem/mcp.md 边界情况「拨号与销毁竞态」): the Agent's teardown already
+    // A destroyed manager must never spawn another process: the Agent's teardown already
     // ran, so nothing would ever reap what we spawn here.
     if (this.destroyed) {
       logger?.debug(
@@ -1675,8 +1666,7 @@ export class McpManager {
 
     // A disabled server is not dialed by anyone, including a manual connect:
     // the config file says the user turned it off, and spawning it back would
-    // contradict the very list they are looking at (spec ecosystem/mcp.md
-    // 「MCP 服务器的启用与禁用」). The one path that may proceed is
+    // contradict the very list they are looking at. The one path that may proceed is
     // `setServerEnabled(name, true)`, which clears the flag first.
     if (server.disabled) {
       logger?.debug(
@@ -1818,7 +1808,7 @@ export class McpManager {
 
         // Base env = OS env overlaid with this session's settings snapshot, so
         // custom env vars from settings.json reach the MCP server subprocess
-        // without polluting other sessions sharing one `lewis --stdio` process.
+        // without polluting other sessions sharing one `lewis --daemon` process.
         const env: Record<string, string> = {
           ...this.envSnapshot,
           ...(server.config.env || {}),
@@ -1933,8 +1923,7 @@ export class McpManager {
       const connectedClient: Client = client;
       const connectedTransport: Transport = transport;
 
-      // A transport error is **not** a terminal state
-      // (spec ecosystem/mcp.md 边界情况「下行通知流（SSE GET）断开不等于服务器不可用」).
+      // A transport error is **not** a terminal state.
       // What arrives here is a dead downstream stream — SSE GET body timeout
       // (`Body Timeout Error`), `terminated`, or the SDK giving up on its own
       // reconnection — while `tools/call` is a separate POST that still works.
@@ -1986,8 +1975,7 @@ export class McpManager {
         process: null,
       });
 
-      // The dial outlived the Agent it was dialing for (spec
-      // ecosystem/mcp.md「拨号与销毁竞态」): `cleanup()` can cancel timers but
+      // The dial outlived the Agent it was dialing for: `cleanup()` can cancel timers but
       // cannot see a handshake in flight, so the ownership check has to happen
       // here — whatever this dial produced must be reaped immediately, or it
       // becomes a process tree nobody owns.
@@ -2039,7 +2027,7 @@ export class McpManager {
         auth: undefined,
       });
       // Refresh the display snapshot the panel falls back to while this server
-      // is not connected (spec ecosystem/mcp.md 场景 16).
+      // is not connected.
       await this.rememberTools(name, tools);
 
       return { ok: true };
@@ -2063,7 +2051,7 @@ export class McpManager {
       // The third possibility: the server wants a login and this machine cannot
       // run one. Not folded into `auth` — the server answered correctly — and not
       // into `auth_required` — there is no URL to offer, so "open the page" would
-      // be advice that cannot work (spec ecosystem/mcp.md 场景 18).
+      // be advice that cannot work.
       const authorizationUnavailable =
         !needsAuthorization && authState.unavailable === true && authReason;
       const failureReason: McpFailureReason = needsAuthorization
@@ -2124,7 +2112,7 @@ export class McpManager {
    *
    * The MCP SDK's stdio `close()` only ends stdin and signals the **direct**
    * child, so `uvx → uv → server → python×2` can lose its root and leave the
-   * rest running (spec ecosystem/mcp.md 边界情况「断开后整树终止」). On Windows
+   * rest running. On Windows
    * the tree kill has to come first: once `uvx` is gone, its children are
    * re-parented and `taskkill /PID <pid> /T /F` has no tree left to walk.
    */
@@ -2315,9 +2303,7 @@ export class McpManager {
   }
 
   /**
-   * Redial the servers this turn may need that are currently down
-   * (spec ecosystem/mcp.md「使用前重拨」, Claude Code 2.1.331's
-   * `ensureConnectedClient`).
+   * Redial the servers this turn may need that are currently down.
    *
    * Idempotent, never throws, and never blocks the turn: only servers whose
    * throttle window has expired are picked up (`reconnectDelay()`), the dial
@@ -2660,7 +2646,7 @@ export class McpManager {
    * refresh would have happened — so a refusal at this point means "there is no
    * usable grant and the browser has to be involved". Letting that surface as a
    * bare "Unauthorized" would leave a server that looks connected and offers no
-   * way out (spec ecosystem/mcp.md 场景 13).
+   * way out.
    */
   private async callToolWithAuthRecovery(
     connection: McpConnection,
@@ -2727,7 +2713,7 @@ export class McpManager {
    * port would open: the request is refused 401 mid-session, and the only honest
    * state is "authorization is impossible here". Reporting it as `required` would
    * offer a 「去授权」 that fails the same way; reporting it as `failed` would blame
-   * the server (spec ecosystem/mcp.md 场景 18).
+   * the server.
    */
   private surfaceAuthUnavailable(name: string): boolean {
     if (this.destroyed) return false;
@@ -2855,8 +2841,7 @@ export class McpManager {
   /**
    * Tear every connection down and make this manager permanently inert.
    *
-   * Idempotent by contract (spec ecosystem/mcp.md 边界情况「销毁必须先于引用丢弃、
-   * 且回收不得被前置失败阻断」): the callers drop their own reference to the Agent
+   * Idempotent by contract: the callers drop their own reference to the Agent
    * before/while the teardown runs, so a second call — or a call after a partial
    * failure — has to be harmless rather than throwing.
    */

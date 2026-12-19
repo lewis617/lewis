@@ -25,8 +25,7 @@ export interface SkillMetadata {
    *   as the "Base directory for this skill";
    * - `SkillManager.deleteSkill` removes this path with `rm(recursive)`.
    * Callers that need the file itself must `join(skillPath, "SKILL.md")`
-   * (misreading this as the file path broke the desktop "Edit" action,
-   * bug 3466438649392128).
+   * (misreading this as the file path sends them to the directory).
    */
   skillPath: string;
   allowedTools?: string[];
@@ -43,8 +42,7 @@ export interface SkillMetadata {
   /**
    * Hooks that come with this skill (frontmatter `hooks`), registered when the
    * skill is invoked. **Exactly the same shape** as `settings.json`'s `hooks` —
-   * a table may be moved between the two files unchanged (spec
-   * `automation/skill-hooks`).
+   * a table may be moved between the two files unchanged.
    *
    * Parsing has already resolved the directory placeholders inside every
    * `command` (the same rules `allowedTools` follows): `${LEWIS_SKILL_DIR}` /
@@ -167,7 +165,6 @@ export interface SkillManagerOptions {
   personalSkillsPath?: string;
   personalClaudeSkillsPath?: string;
   personalAgentsSkillsPath?: string;
-  scanTimeout?: number;
   workdir?: string;
   watch?: boolean;
   /**
@@ -212,7 +209,7 @@ export interface SkillParseOptions {
 
 /**
  * A skill invocation recorded for context restoration (post-compaction
- * re-injection, spec core/message-compact 场景 4).
+ * re-injection).
  */
 export interface InvokedSkillRecord {
   skillName: string;

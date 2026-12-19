@@ -13,11 +13,7 @@ import { SlashCommandManager } from "@core/managers/slashCommandManager.js";
 import { MessageManager } from "@core/managers/messageManager.js";
 import { ToolManager } from "@core/managers/toolManager.js";
 import type { SubagentConfiguration } from "@core/utils/subagentParser.js";
-import type {
-  GatewayConfig,
-  Message,
-  ModelConfig,
-} from "@core/types/index.js";
+import type { GatewayConfig, Message, ModelConfig } from "@core/types/index.js";
 import { EXIT_PLAN_MODE_TOOL_NAME } from "@core/constants/tools.js";
 
 import { Container } from "@core/utils/container.js";
@@ -499,8 +495,7 @@ describe("SlashCommandManager - /subtask", () => {
       "帮我改接口\n然后跑一下测试",
     );
 
-    // One carrier for both readers (spec `multi-agent/subtask-command.md`
-    // 场景 9/10): a user message holding a tool block that is finished on
+    // One carrier for both readers: a user message holding a tool block that is finished on
     // arrival — the same shape bash mode's `!cmd` and a manually started fork
     // skill already use. No notice, no `isMeta` message.
     expect(addUserMessage).toHaveBeenCalledTimes(1);

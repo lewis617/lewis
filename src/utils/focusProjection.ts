@@ -12,7 +12,7 @@ import { lastStartedToolLabel } from "./toolHeadLabel.js";
  * Rows are cut on **assistant text blocks**: every text block stays, and the
  * process that sits between two of them (tool calls, thinking, compaction
  * blocks) folds into a single `fold` row per segment. Same split rule as the
- * webview's focus view (docs/specs/ui/focus-view.md); only the folded shape
+ * webview's focus view; only the folded shape
  * differs, because terminal history cannot be expanded again.
  *
  * Rows carry the index of the round's **last** message rather than of the block
@@ -77,8 +77,7 @@ export type FocusRow =
  * screen exactly once, when it ends (`stage "end"`); nothing of it is drawn
  * while it grows. Redrawing a growing paragraph moves rows that are already
  * visible, and on a Windows pseudo-console the in-between frames are pushed
- * into the scrollback, so scrolling up shows the same paragraph over and over
- * (docs/specs/ui/focus-view.md, 「CLI 的正文不流式渲染」).
+ * into the scrollback, so scrolling up shows the same paragraph over and over.
  */
 export interface FocusLive {
   /**
@@ -91,8 +90,7 @@ export interface FocusLive {
    *
    * It names the last call, not the one running right now: once a call is done
    * the line keeps saying it, and only the next call — or a paragraph that
-   * lands, which closes the segment — changes it (spec ui/focus-view.md 场景 2,
-   * 2026-12-15). Same judgement, same string as the webview's folded card
+   * lands, which closes the segment — changes it. Same judgement, same string as the webview's folded card
    * header (only the language differs: this side stays English).
    *
    * Always set while the round is live. It is a row of its own at the bottom of
@@ -105,7 +103,7 @@ export interface FocusLive {
    * The name of the last call that started executing in the open segment;
    * absent while the segment has none (the wording is the resting `Thinking`).
    * The renderer needs the distinction to hold the resting label for a minimum
-   * dwell (spec ui/focus-view.md 场景 5) without comparing rendered strings.
+   * dwell without comparing rendered strings.
    */
   lastTool?: string;
 }
@@ -375,7 +373,7 @@ const projectRound = (
         // `Poll` is the wait of the REPL's async lane (a dispatched script has
         // not come back yet): naming it says nothing, so the line stays on the
         // last call that actually did something — the same exception the
-        // webview's card header makes (spec ui/focus-view.md 场景 3).
+        // webview's card header makes.
         if (
           block.type === "tool" &&
           block.name &&

@@ -30,7 +30,7 @@ export class LspManager implements ILspManager {
   private workdir: string = "";
   private config: LspConfig = {};
 
-  constructor(private container: Container) {}
+  constructor(_container: Container) {}
 
   async initialize(workdir: string): Promise<void> {
     this.workdir = workdir;
@@ -128,7 +128,10 @@ export class LspManager implements ILspManager {
       if (config.pluginRoot) {
         env.LEWIS_PLUGIN_ROOT = config.pluginRoot;
         env.CLAUDE_PLUGIN_ROOT = config.pluginRoot;
-        command = command.replace(/\$\{LEWIS_PLUGIN_ROOT\}/g, config.pluginRoot);
+        command = command.replace(
+          /\$\{LEWIS_PLUGIN_ROOT\}/g,
+          config.pluginRoot,
+        );
         command = command.replace(
           /\$\{CLAUDE_PLUGIN_ROOT\}/g,
           config.pluginRoot,

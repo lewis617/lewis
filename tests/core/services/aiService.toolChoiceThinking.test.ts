@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Logger } from "@core/types/core.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
-import { clearGlobalLogger, setGlobalLogger } from "@core/utils/globalLogger.js";
+import {
+  clearGlobalLogger,
+  setGlobalLogger,
+} from "@core/utils/globalLogger.js";
 
 const TEST_GATEWAY_CONFIG: GatewayConfig = {
   apiKey: "test-api-key",
@@ -51,8 +54,7 @@ function mockCreateWithResponse(content = "processed") {
 const warnSpy = vi.fn();
 
 /**
- * The request-layer conflict rule (spec multi-agent/workflow.md「来自 agent 的
- * 结构化输出」场景 6): a FORCED `tool_choice` is demoted to "auto" while
+ * The request-layer conflict rule: a FORCED `tool_choice` is demoted to "auto" while
  * extended thinking is on, and the request never fails because of the conflict.
  */
 describe("AI Service - tool_choice demotion with extended thinking", () => {

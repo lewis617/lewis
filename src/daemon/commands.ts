@@ -13,11 +13,9 @@
  * All subcommands are non-interactive: results go to stdout, diagnostics to
  * stderr, and every handler calls process.exit() itself (yargs would fall
  * through to the TUI otherwise). Every command connects to the fixed default
- * socket — `~/.lewis/daemon.sock` on POSIX, its named-pipe form on Windows (see
- * ./socketPath.ts) — and no `--socket` override is offered, so the same commands
+ * socket — `~/.lewis/daemon.sock` on POSIX, its named-pipe form on Windows (see./socketPath.ts) — and no `--socket` override is offered, so the same commands
  * address this machine's daemon whether it hosts remote-background sessions or
- * the local delegation sessions the lewis-daemon skill creates
- * (spec: daemon-command.md).
+ * the local delegation sessions the lewis-daemon skill creates.
  *
  * Attach semantics: `initialize {workdir, restoreSessionId}` + `restoreSession`
  * re-attach to a live session in the daemon's in-memory registry, or reload a
@@ -71,7 +69,7 @@ import {
 } from "./sessionRef.js";
 
 /**
- * Fixed default daemon socket (spec: 默认 socket 固定，无 --socket 覆盖). The
+ * Fixed default daemon socket. The
  * shape is platform-dependent — a file socket on POSIX, a named pipe on Windows —
  * and both sides derive it from the same function (see ./socketPath.ts).
  */
@@ -120,8 +118,7 @@ interface LaunchedDaemon {
 
 /**
  * Start a lewis daemon on demand, detached — the local equivalent of the remote
- * nohup launcher `nohup <lewis> --daemon <socket> </dev/null >/dev/null 2>&1 &`
- * (spec: daemon-command.md 按需即用). Re-execs the current lewis CLI (`node
+ * nohup launcher `nohup <lewis> --daemon <socket> </dev/null >/dev/null 2>&1 &`. Re-execs the current lewis CLI (`node
  * <this script> --daemon <socket>`) with no stdio and unrefs the child so the
  * client exits without waiting; the daemon cleans stale socket files itself on
  * start.
@@ -322,8 +319,7 @@ interface PendingPermission {
  *
  * The filter is bound to a session only once `initialize` returns, but the
  * subscription must be installed BEFORE it — the attach replay that carries the
- * settle-time snapshot is emitted from inside `restoreSession`
- * (spec: 订阅早于 initialize/restoreSession 以接收重放). Until `bind` runs
+ * settle-time snapshot is emitted from inside `restoreSession`. Until `bind` runs
  * nothing matches, which is correct: no session of ours can push yet. See
  * `attachSession`'s `onInitialized` for that hand-off point.
  */
@@ -349,7 +345,7 @@ function sessionNotificationFilter(): {
  *   what a *name* (or a typo of one) looks like to the SDK, and it is refused
  *   before any transcript lookup.
  *
- * Both are reported as the miss the caller is prepared for (spec: 会话不存在错误);
+ * Both are reported as the miss the caller is prepared for;
  * letting the raw error through would tell a user who typed a name that their
  * "session ID format" is wrong.
  */
@@ -402,7 +398,7 @@ async function attachSession(
       restoreSessionId: sessionId,
       // A daemon restart leaves the session on disk and re-hosts it here; the
       // re-hosting client is the CLI, and the session file carries no record of
-      // its original creator (see the entrypoint story in the telemetry spec).
+      // its original creator (see the entrypoint story in the telemetry).
       entrypoint: "cli",
     })) as { sessionId: string; currentWorkdir: string };
   } catch (err) {
@@ -420,7 +416,7 @@ async function attachSession(
   } catch (err) {
     if (isMissError(err)) {
       // initialize silently started a junk fresh session — remove it from the
-      // registry so the failed attach leaves no trace (spec: 会话不存在错误).
+      // registry so the failed attach leaves no trace.
       await client.request("destroy", undefined, initId).catch(() => {});
       failMiss();
     }
@@ -504,7 +500,7 @@ function liveCandidates(rows: DaemonSessionEntry[]): SessionCandidate[] {
  *
  * Only named rows are returned — unnamed ones cannot be addressed by name, and
  * the id prefixes they could offer are deliberately answered by the live
- * registry alone (spec: 前缀匹配作用于 daemon 当前托管或按 id 可寻址的会话).
+ * registry alone.
  */
 async function diskNameCandidates(
   client: SocketClient,
@@ -565,7 +561,7 @@ type SessionRefResolution =
  *
  * The on-disk index is only read when the reference is not a live session — a
  * session that exists on disk but is not hosted right now is re-hosted by the
- * attach that follows (spec: 重托管以会话记录的工作目录为准), so its name has to
+ * attach that follows, so its name has to
  * resolve before that happens.
  */
 async function resolveSessionRef(
@@ -746,11 +742,11 @@ async function takenSessionNames(client: SocketClient): Promise<string[]> {
  * its name, plus the worktree path/branch when --worktree was used.
  *
  * Every new session gets a name, because a sessionId is not something a user can
- * dictate or remember (spec: 按名字寻址会话) — `--name` when given, the
+ * dictate or remember — `--name` when given, the
  * worktree's name next, and `<workdir basename>-<n>` (n chosen to avoid names
  * already in use) otherwise. The name is the session's `customTitle`, written
- * through the same `renameSession` RPC the desktop app uses, so every host and
- * the session picker show it. A name that is already in use is only warned
+ * through the `renameSession` RPC, so the session list and the session picker
+ * show it. A name that is already in use is only warned
  * about (titles are allowed to repeat); resolution then reports the ambiguity.
  */
 export async function daemonCreateCommand(
@@ -816,8 +812,8 @@ export async function daemonCreateCommand(
         taken,
       );
     if (taken.includes(name)) {
-      // Not a failure: two sessions may share a title (the desktop app allows
-      // it). It does mean the name alone can no longer address this one.
+      // Not a failure: titles are allowed to repeat. It does mean the name
+      // alone can no longer address this one.
       console.error(
         `Warning: another session is already named "${name}"; addressing it by that name will report an ambiguity (use the sessionId, or \`lewis daemon rename\` one of them)`,
       );
@@ -916,9 +912,8 @@ function getAskUserQuestions(
 }
 
 /**
- * Multi-line full render of an AskUserQuestion tool input, mirroring the
- * desktop ConfirmationDialog layout so the CLI user sees every question and
- * option (spec: daemon-command.md AskUserQuestion 多行完整渲染). Question
+ * Multi-line full render of an AskUserQuestion tool input, so the CLI user
+ * sees every question and option. Question
  * lines carry the 1-based question number + header; option lines carry the
  * 0-based number that `respond --answer` accepts.
  */
@@ -940,7 +935,7 @@ function renderAskUserQuestions(context: ToolPermissionContext): string {
 /**
  * Parse `respond --answer` for an AskUserQuestion request. Legacy format — a
  * valid JSON object keyed by the full question text (value = the option label,
- * exactly what the desktop dialog would submit) — passes through untouched.
+ * exactly what a dialog submits) — passes through untouched.
  * Anything else is parsed as comma-separated option numbers: the i-th number
  * answers the i-th question (as numbered Q1..Qn by `lewis daemon status`),
  * 0-based like the status rendering, and is mapped to that option's label so
@@ -1086,7 +1081,7 @@ export async function daemonStatusCommand(
       resolved.kind === "found" ? resolved.sessionId : sessionRef;
 
     // Subscribe BEFORE initialize/restoreSession so the replayed loadingChange
-    // snapshot is captured (spec: 依据重放的 loadingChange 快照显示状态); drop
+    // snapshot is captured; drop
     // other sessions' pushes so the snapshot reports THIS session (a foreign
     // turn's loadingChange used to flip this flag).
     let loading = false;
@@ -1102,8 +1097,7 @@ export async function daemonStatusCommand(
     });
     const initId = init.sessionId;
 
-    // listPendingPermissions is the authoritative "waiting for approval" signal
-    // (spec: 单凭消息无法区分等审批与执行中，须结合 listPendingPermissions).
+    // listPendingPermissions is the authoritative "waiting for approval" signal.
     const pending = (await listPendingPermissions(client)).filter(
       (r) => r.sessionId === initId || r.sessionId === sessionId,
     );
@@ -1160,12 +1154,12 @@ export interface WaitOptions {
 /**
  * How often the wait re-asks the daemon registry (`listDaemonSessions`) and the
  * pending-approval list (`listPendingPermissions`) — the facts that cannot be
- * trusted to a push. Approvals push nothing at all (spec: 单凭消息无法区分等审批与执行中);
+ * trusted to a push. Approvals push nothing at all;
  * a destroyed session pushes only `loadingChange:false`, which is what a
  * finished turn looks like; and the loading flag itself is re-read from the
  * registry rather than taken from the push. This is "go ask the daemon about
  * the facts", not the "poll the status every N seconds" pattern the push-driven
- * wait exists to replace (spec: `wait` 的退出码是契约): a wake-up still comes
+ * wait exists to replace: a wake-up still comes
  * from our own session's `loadingChange`, and this tick is only the backstop for
  * pushes that never arrive. A local socket round-trip is cheap but busy-polling
  * it is still wrong — never faster than 1s. Mutable so tests can shorten it.
@@ -1212,11 +1206,11 @@ export const waitPollInterval = { ms: 2_000 };
  * hangs (which is what happened before this check existed).
  *
  * A session that gets RE-KEYED while we block on it is followed, not mourned:
- * `clearMessages` / `initializeFromSession` / a recovery-recreating
- * `updateConfig` move the daemon registry entry to a new sessionId and announce
- * it with `sessionIdChange` (envelope = the id we know, payload = the new one),
+ * a restore that loads a transcript under a different id moves the daemon
+ * registry entry to a new sessionId and announces it with `sessionIdChange`
+ * (envelope = the id we know, payload = the new one),
  * so the waiter rebinds its filter and its id and keeps watching the same
- * session — a re-key is not a destroy (spec: 换键不等于销毁).
+ * session — a re-key is not a destroy.
  */
 export async function daemonWaitCommand(
   socketPath: string,
@@ -1247,7 +1241,7 @@ export async function daemonWaitCommand(
     // Push-driven wake: the deferred is re-armed on every bump and the loop
     // re-reads the registry after every await, so no state change can be
     // missed. Foreign sessions are filtered out so a crowded daemon cannot turn
-    // their pushes into wake-ups (spec: 只认本会话的推送).
+    // their pushes into wake-ups.
     let resolveWake: (() => void) | undefined;
     let wakePromise = new Promise<void>((resolve) => {
       resolveWake = resolve;
@@ -1278,10 +1272,9 @@ export async function daemonWaitCommand(
       bump();
     });
 
-    // A session can be RE-KEYED while we block on it — `clearMessages` (which
-    // mints a fresh id) or `initializeFromSession` with another id moves the
-    // daemon registry entry to a new sessionId; `updateConfig` does the same when
-    // its recreate cannot restore the transcript. The re-key is announced (this
+    // A session can be RE-KEYED while we block on it: a restore that loads a
+    // transcript under a different id moves the daemon registry entry to a new
+    // sessionId. The re-key is announced (this
     // notification, envelope = the id we know, payload = the new one) and the
     // registry key moves in the same tick, so a waiter that keeps using the old id
     // both misses it in `listDaemonSessions` (⇒ false "no longer exists", exit 1,
@@ -1336,8 +1329,7 @@ export async function daemonWaitCommand(
       }
     };
 
-    // listPendingPermissions is the authoritative "waiting for approval" signal
-    // (spec: 单凭消息无法区分等审批与执行中，须结合 listPendingPermissions).
+    // listPendingPermissions is the authoritative "waiting for approval" signal.
     const pendingForSession = (): Promise<PendingPermission[]> =>
       read(async (id) => {
         const all = await listPendingPermissions(socket);
@@ -1423,7 +1415,7 @@ export async function daemonWaitCommand(
       timeoutMs !== undefined ? Date.now() + timeoutMs : undefined;
     let announced = false;
     while (true) {
-      // Session existence FIRST (spec: 阻塞等待会话空闲 场景 10). A session
+      // Session existence FIRST. A session
       // destroyed by another client — `lewis daemon destroy <id>` while this
       // daemon keeps running — announces itself only as `loadingChange:false`
       // (destroy aborts the turn, which clears the loading flag) plus a few
@@ -1525,8 +1517,7 @@ export interface SendOptions {
    * `--now`: interrupt the turn that is running right now (its unfinished
    * output is discarded) and dispatch this message instead of queueing it
    * behind that turn. Queued messages that are not this one are kept and go
-   * out afterwards (the daemon's `sendMessage {force}` path — the same one the
-   * desktop app's "send now" uses).
+   * out afterwards (the daemon's `sendMessage {force}` path).
    */
   now?: boolean;
 }
@@ -1538,14 +1529,14 @@ export interface SendOptions {
  * Default (no --wait) is async dispatch: the command exits 0 as soon as the
  * message is delivered (the message lands in history on an idle session, or is
  * enqueued when the session is busy) — the sender never blocks on the reply,
- * progress is tracked via `status` (spec: send 默认异步派单).
+ * progress is tracked via `status`.
  *
  * `--now` changes *where the message lands*, not how the command waits: the
  * running turn is interrupted (its unfinished output is discarded), the rest of
  * the queue is kept, and this message starts immediately. That is the daemon's
- * `force` path — the same one the desktop app's "send now" uses — rather than
- * "abort, then send" from the shell, which would let the abort resume the queue
- * and push this message to the tail (spec: send --now).
+ * `force` path, rather than "abort, then send" from the shell, which would let
+ * the abort resume the queue
+ * and push this message to the tail.
  *
  * Completion detection (wait mode): `sendMessage` on an idle session resolves
  * only after the whole turn finishes (InteractionService awaits
@@ -1641,8 +1632,7 @@ export async function daemonSendCommand(
   // `--now` is the only thing that ever sets `force`: the daemon's `force`
   // handler already does the whole "interrupt the running turn (without
   // resuming the queue), then send this message" sequence in one go
-  // (agentBridge `sendMessage` — the path the desktop app's "send now" uses),
-  // so the CLI has nothing to re-implement. Without the flag the key is absent,
+  // (agentBridge `sendMessage`), so the CLI has nothing to re-implement. Without the flag the key is absent,
   // so the default path stays byte-identical to before — a default send must
   // never quietly start interrupting turns.
   const sendParams = options.now
@@ -1658,7 +1648,7 @@ export async function daemonSendCommand(
     // message lands in history before the turn starts) and the RPC response
     // itself (busy: enqueued immediately). The daemon keeps running the turn
     // after this client disconnects (attach 语义) — progress is tracked via
-    // `status` (spec: send 默认异步派单).
+    // `status`.
     const sendPromise = client.request("sendMessage", sendParams, watch.id);
     const userMessage = new Promise<"userMessageAdded">((resolve) => {
       client.onNotification("userMessageAdded", (params, sessionId) => {
@@ -1685,14 +1675,13 @@ export async function daemonSendCommand(
   }
 
   // Wait for the reply that corresponds to our message (--wait N mode). N is
-  // the seconds bound of the wait; the loop never hangs indefinitely (spec:
-  // --wait 兜底避免无限挂起).
+  // the seconds bound of the wait; the loop never hangs indefinitely.
   const started = Date.now();
   const timeoutMs = options.wait * 1000;
   while (!(loading === false && replyMessageId !== undefined)) {
     if (Date.now() - started > timeoutMs) {
       // Timeout backstop: the most likely cause is a session waiting on a
-      // permission approval — point the user at respond (spec: 不无限期挂起).
+      // permission approval — point the user at respond.
       const pending = (await listPendingPermissions(client)).filter(
         (r) => r.sessionId === sessionId || r.sessionId === watch.id,
       );
@@ -1719,7 +1708,7 @@ export async function daemonSendCommand(
     };
     const reply = result.messages.find((m) => m.id === replyMessageId);
     // Pure final-reply text only; streaming deltas / subagent internals never
-    // reach stdout (spec: send 输出纯净性).
+    // reach stdout.
     if (reply) {
       const content = getMessageContent(reply).replace(/\s+/g, " ").trim();
       if (content) {
@@ -1727,7 +1716,7 @@ export async function daemonSendCommand(
       } else if (reply.blocks.some((b) => b.type === "reasoning")) {
         // Interrupted mid-generation (e.g. `lewis daemon abort`): the reply was
         // finalized with reasoning but no text. Surface the interruption
-        // instead of silently exiting 0 with no output (spec: 中断需明确提示).
+        // instead of silently exiting 0 with no output.
         fail("Message aborted before producing a reply");
       }
     } else {
@@ -1795,8 +1784,8 @@ export async function daemonRespondCommand(
     if (options.deny) {
       decision = { behavior: "deny", message: options.reason };
     } else {
-      // Per-tool auto-completion, mirroring the desktop ConfirmationDialog
-      // semantics (spec: 决策并非单一 allow/deny，须按工具智能补全).
+      // Per-tool auto-completion: the decision itself carries what the tool
+      // needs to complete.
       const toolName = req.context.toolName;
       if (toolName === ENTER_PLAN_MODE_TOOL_NAME) {
         decision = { behavior: "allow", newPermissionMode: "plan" };
@@ -1825,8 +1814,8 @@ export async function daemonRespondCommand(
       }
     }
 
-    // Mirror desktop stdioAgent.sendPermissionResponse: envelope sessionId
-    // present, decision built from the pending request's tool.
+    // The envelope carries the sessionId; the decision is built from the
+    // pending request's tool.
     client.notify("permissionResponse", { requestId, decision }, sessionId);
     console.log(`Handled approval request: ${requestId}`);
   } catch (err) {
@@ -1858,7 +1847,7 @@ export async function daemonAbortCommand(
     });
     // abortMessage is idempotent: a no-op on idle sessions, interrupts
     // in-flight generation (incl. subagents / bash / slash / queued messages)
-    // otherwise (spec: 中断幂等，无需先确认是否正在生成).
+    // otherwise.
     await client.request("abortMessage", undefined, init.sessionId);
     console.log(`Aborted session: ${sessionId}`);
   } catch (err) {
@@ -1991,8 +1980,7 @@ export async function daemonDestroyCommand(
   try {
     client = await connectDaemonOrExit(socketPath);
     // Name / id-prefix addressing (see resolveSessionRef). A miss keeps the
-    // idempotent no-op below — an unknown reference is not an error here (spec:
-    // 销毁幂等) — but says so on stderr instead of letting a typo look like a
+    // idempotent no-op below — an unknown reference is not an error here — but says so on stderr instead of letting a typo look like a
     // successful destroy.
     const resolved = await resolveSessionRef(client, sessionRef);
     if (resolved.kind === "ambiguous") {
@@ -2064,8 +2052,8 @@ export async function daemonDestroyCommand(
  * `lewis daemon rename <会话> <新名字>` — set a session's name.
  *
  * The name is the session's existing title (`customTitle`), written through the
- * same `renameSession` RPC the desktop app's sidebar uses, so the rename shows up
- * everywhere that reads the transcript (and survives a daemon restart). Works on
+ * `renameSession` RPC, so the rename shows up everywhere that reads the
+ * transcript (and survives a daemon restart). Works on
  * any session this machine knows: a live one keeps the title in memory and
  * writes it back at its next flush point, a session that is only on disk gets
  * the `custom-title` entry appended directly.
@@ -2173,7 +2161,7 @@ async function stopDaemon(socketPath: string): Promise<boolean> {
 }
 
 /**
- * Gracefully stop the daemon (spec: daemon-command.md stop/restart). Sends the
+ * Gracefully stop the daemon. Sends the
  * `shutdown` RPC so sessions are destroyed and transcripts flushed before the
  * process exits — not a pkill. Idempotent: with no daemon running it prints
  * "Daemon is not running" and exits 0 without starting one.
@@ -2190,8 +2178,7 @@ export async function daemonStopCommand(socketPath: string): Promise<void> {
 }
 
 /**
- * Restart the daemon (spec: daemon-command.md stop/restart — the main scenario
- * is restarting after a CLI upgrade so the fresh daemon runs the new code).
+ * Restart the daemon.
  * A running daemon is gracefully stopped first (shutdown RPC + wait), then a
  * fresh daemon is started on demand from the current CLI; when none is
  * running this just starts one. Exits 1 with a clear error if the daemon

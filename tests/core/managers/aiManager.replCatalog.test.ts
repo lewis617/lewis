@@ -228,8 +228,7 @@ describe("AIManager on-demand tool announcement", () => {
       "connected servers are `alpha`",
     );
     // And the prompt itself never carries it: the pool is a function of the session,
-    // and rewriting the prompt would drop the whole cached prefix
-    // (docs/specs/core/prompt-cache-control.md 边界情况 9).
+    // and rewriting the prompt would drop the whole cached prefix.
     expect(JSON.stringify(lastCallOptions().systemPrompt)).not.toContain(
       "connected servers are",
     );

@@ -63,7 +63,7 @@ lewis daemon rename <session> <new name>
 - **Addressing.** Every \`<sessionId>\` in this skill also accepts a unique id prefix (at least 4 characters of hex) or the session's name — the three are interchangeable, and the full id always works (use that in scripts). \`lewis daemon list\` prints the name.
 - **Names never guess.** An ambiguous reference fails with the candidates listed (id, name, status, working directory, last message) and the command is **not** run; a name that matches nothing fails with \`No session id, id prefix or name matches "x". Known names: …\`. Duplicate names are allowed (a warning at create time), and they collide exactly here.
 - Prints the new sessionId on the first line (scripts read it from there), then \`Name: <name>\`, then the worktree path and branch when \`--worktree\` was used.
-- \`--name <name>\` sets the session's name; without it the name is the worktree name, else \`<workdir basename>-<n>\` with n picked so the name is not taken. \`rename\` changes it later — the name **is** the session title the desktop app and IDE plugins show, so a rename shows up there too.
+- \`--name <name>\` sets the session's name; without it the name is the worktree name, else \`<workdir basename>-<n>\` with n picked so the name is not taken. \`rename\` changes it later — the name **is** the session title any client attached to the daemon shows, so a rename shows up there too.
 - \`--worktree\` creates the session in a fresh git worktree, so it never touches your main checkout.
 - \`--permission-mode\` defaults to \`bypassPermissions\` for daemon-created sessions, so a session created this way raises no approval prompts at all. Passing the flag explicitly is redundant but fine and self-documenting. Valid modes: \`default\`, \`bypassPermissions\`, \`acceptEdits\`, \`plan\`, \`dontAsk\`.
 - \`--workdir\` defaults to the current directory.
@@ -188,7 +188,7 @@ lewis daemon respond <sessionId> <requestId> --allow --answer '{"<full question 
 
 Whether to answer at all depends on whether the user is around:
 
-- If the user can see the session (they have the desktop app open), do not answer for them — relay the question and let them choose.
+- If the user can see the session (they have a client attached to it), do not answer for them — relay the question and let them choose.
 - If the user has explicitly handed the work over and is away ("I'm offline, it's on you"), answer with the recommended option (the first one, or an option the question marks as recommended), then report what you answered so they can override it.
 
 Answering resolves the request and the session resumes generating on its own — no extra nudge is needed, though \`status\` may briefly still read \`generating\`.
@@ -204,7 +204,7 @@ lewis daemon destroy <sessionId> --remove-worktree
 - Because it is two steps, an interrupted \`destroy --remove-worktree\` can be **half-done**: the worktree directory, its branch and uncommitted changes are already gone while the session is still alive. After such an interruption verify all three: \`lewis daemon list\` / \`status\` (is the session still there?), \`git worktree list\` and the repo's worktree directory (folder + branch), and \`~/.lewis/projects/\` (transcript). A session that was killed but whose transcript survives is still recoverable from the jsonl.
 - Destroy is destructive and irreversible: confirm with the user before running it.
 
-Whose session is it? Only tear down sessions you created with \`lewis daemon create\`. Never destroy a session created by the desktop app — the user may still be using it — or one you do not recognize. If you cannot tell who created it, ask.
+Whose session is it? Only tear down sessions you created with \`lewis daemon create\`. Never destroy a session created by another client — the user may still be using it — or one you do not recognize. If you cannot tell who created it, ask.
 
 ## 9. Checklist
 
@@ -216,15 +216,15 @@ Whose session is it? Only tear down sessions you created with \`lewis daemon cre
 - An approval flood means the daemon process restarted and the mode fell back — recover with \`--mode bypassPermissions\`.
 - After a CLI upgrade, \`lewis daemon restart\` (kill the old process first if \`restart\` times out).
 - \`destroy --remove-worktree\` last, after user confirmation, only for sessions you created.
-- Sessions the desktop app manages churn quickly on their own; a shifting \`lewis daemon list\` is normal, not a fault.
+- Sessions another client manages churn quickly on their own; a shifting \`lewis daemon list\` is normal, not a fault.
 `,
 };
 
 /**
  * `/lewis-daemon` 的段落选择：把正文里的 `lewis` 换成本会话自己的 CLI。
  *
- * 桌面端与 IDE 插件把 CLI 打包在安装包里、用自带运行时执行，客户机的 PATH 上
- * 没有 `lewis`——正文里那几十条 `lewis daemon …` 在那些端上全是 command not found。
+ * 把 CLI 打包进安装包、用自带运行时执行的宿主（例如 Electron 应用）里，客户机的
+ * PATH 上没有 `lewis`——正文里那几十条 `lewis daemon …` 全是 command not found。
  * 命令本身不用变：客户端连接失败时拉起 daemon 走的是重执行自己
  * （`process.execPath` + `process.argv[1]`），所以只要把前缀告诉模型，socket、
  * 协议与输出口径全都不动。
@@ -263,7 +263,7 @@ export function buildLewisDaemonPrompt(ctx: SkillPromptContext): string {
 
   return [
     "## This session's own CLI",
-    "Desktop apps and IDE extensions ship this CLI inside the app and run it on the app's own runtime, so `lewis` is not necessarily on `PATH`. Where it is missing, put this prefix in place of a leading `lewis` and copy the rest of the line unchanged — `lewis daemon list` becomes:",
+    "A host that ships this CLI inside its own bundle runs it on its own runtime, so `lewis` is not necessarily on `PATH`. Where it is missing, put this prefix in place of a leading `lewis` and copy the rest of the line unchanged — `lewis daemon list` becomes:",
     ["```", `${prefix} daemon list`, "```"].join("\n"),
     powerShellNote,
     "- The socket is unchanged (`~/.lewis/daemon.sock`), so this reaches the same daemon `lewis daemon …` would, and a daemon missing at that socket is started on demand from this same bundle.",

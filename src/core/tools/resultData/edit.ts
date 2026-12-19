@@ -62,8 +62,7 @@ export function renderEditResultData(data: EditResultData): string {
 /**
  * `Edit` 的 `data` 形状（JSON Schema）。
  *
- * 用途只有一个：REPL 把工具签名渲染成真实返回类型（spec core/repl-tool.md「公告
- * 分档呈现」），模型据此直接写 `const r = await Edit(...); r.linesAdded`，不用先
+ * 用途只有一个：REPL 把工具签名渲染成真实返回类型，模型据此直接写 `const r = await Edit(...); r.linesAdded`，不用先
  * 探一次。与 {@link EditResultData} 逐字段对应，改一处必须改另一处。
  */
 export const editOutputSchema: Record<string, unknown> = {

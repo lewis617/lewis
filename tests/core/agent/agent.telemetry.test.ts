@@ -139,7 +139,7 @@ describe("Agent - Telemetry Initialization", () => {
     await Agent.create({
       apiKey: "test-key",
       workdir: "/tmp/test-telemetry-entrypoint",
-      entrypoint: "vscode",
+      entrypoint: "cli",
       callbacks: {
         onLoadingChange: vi.fn(),
       },
@@ -148,7 +148,7 @@ describe("Agent - Telemetry Initialization", () => {
     // Agent option → container → record context: the whole chain, not just the
     // builder at the end of it.
     expect(recordSessionMock.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ entrypoint: "vscode" }),
+      expect.objectContaining({ entrypoint: "cli" }),
     );
   });
 

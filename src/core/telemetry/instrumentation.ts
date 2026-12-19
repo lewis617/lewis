@@ -62,11 +62,11 @@ let currentConfig: TelemetryConfig | undefined;
 let headersProvider: HeadersProvider | undefined;
 
 /**
- * Whether stdout is a structured channel in this host (`--stdio` JSON-RPC,
- * `--print` result stream). The CLI entries turn this on before any agent
- * exists; console exporters print to stdout and would corrupt those channels,
- * so they are stripped at config resolution — same treatment as Claude Code's
- * stream-json mode, which removes `console` from the exporter env vars.
+ * Whether stdout is a structured channel in this host (`--print` result
+ * stream). The CLI entry turns this on before any agent exists; console
+ * exporters print to stdout and would corrupt that channel, so they are
+ * stripped at config resolution — same treatment as Claude Code's stream-json
+ * mode, which removes `console` from the exporter env vars.
  */
 let stdoutProtected = false;
 
@@ -165,7 +165,7 @@ function resolveExporter(
 
 /**
  * Drop the console exporter on hosts whose stdout is a structured channel
- * (`--stdio` / `--print`); see `setTelemetryStdoutProtected`.
+ * (`--print`); see `setTelemetryStdoutProtected`.
  */
 function stripConsoleOnProtectedStdout(
   target: ExporterTarget | undefined,
@@ -595,8 +595,8 @@ export async function initializeTelemetry(
  * Flush pending telemetry without tearing anything down.
  *
  * The providers are process-scoped: agents come and go inside one process (the
- * daemon hosts every session of a remote desktop, `--stdio` re-creates the
- * agent on `updateConfig`), and one of them finishing must not stop collection
+ * daemon hosts several sessions and re-creates an agent on `restoreSession`),
+ * and one of them finishing must not stop collection
  * for the sessions still running. So an agent's teardown only flushes — the
  * lifetime teardown is `shutdownTelemetry()`, which callers reach for when the
  * process itself is done. Respects shutdownTimeoutMs config.

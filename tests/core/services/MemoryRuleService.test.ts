@@ -54,8 +54,7 @@ This is the rule.`;
     });
 
     it("should parse a rule whose paths use a block scalar", async () => {
-      // 块标量写法以前会让 paths 变成字面量 ">-"，规则永远匹配不到文件
-      // （spec core/memory-management 场景 4）。
+      // 块标量写法以前会让 paths 变成字面量 ">-"，规则永远匹配不到文件。
       const content = `---
 paths: >-
   src/api/**/*.ts

@@ -29,7 +29,7 @@ describe("ensurePlainNodeArgv", () => {
   });
 
   it("marks the process as the default Electron app under RUN_AS_NODE", () => {
-    // The exact environment the desktop app spawns the CLI with: yargs'
+    // The exact environment a bundled Electron host spawns the CLI with: yargs'
     // hideBin() would otherwise keep the script path in argv and the CLI would
     // exit 1 with `Unknown argument: <script>`.
     setElectronVersion("37.0.0");

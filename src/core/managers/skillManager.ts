@@ -90,7 +90,6 @@ export class SkillManager extends EventEmitter {
   private personalSkillsPath: string;
   private personalClaudeSkillsPath: string;
   private personalAgentsSkillsPath: string;
-  private scanTimeout: number;
   private workdir: string;
   /** 允许加载的来源；undefined = 全开，[] = user 与 project 都关。 */
   private skillsSources: SkillSource[] | undefined;
@@ -137,7 +136,6 @@ export class SkillManager extends EventEmitter {
       options.personalClaudeSkillsPath || join(homedir(), ".claude", "skills");
     this.personalAgentsSkillsPath =
       options.personalAgentsSkillsPath || join(homedir(), ".agents", "skills");
-    this.scanTimeout = options.scanTimeout || 5000;
     this.workdir = options.workdir || process.cwd();
     this.watchEnabled = options.watch ?? false;
     this.skillsSources = options.skillsSources;
@@ -151,7 +149,7 @@ export class SkillManager extends EventEmitter {
    * 名单**压过**来源：`skillsSources` 决定「从哪发现」，名单决定「留哪些」，两者
    * 不求交集。过滤必须落在读取层，不能只收窄清单渲染 —— 「技能不存在」的报错体
    * 自带全量 `Available skills:` 段（`prepareSkill` 里那份），只收窄清单会让被
-   * 排除的技能从报错里漏出去（spec automation/headless-eval.md 验收场景 6）。
+   * 排除的技能从报错里漏出去。
    */
   private isSkillAllowed(name: string): boolean {
     if (this.skillsAllowlist === undefined) return true;
@@ -281,8 +279,7 @@ export class SkillManager extends EventEmitter {
    *
    * A rescan replaces every `Skill` object, so a registration left untouched
    * would keep running the pre-refresh parse — and would survive even a skill
-   * that disappeared or lost its `hooks` (spec automation/skill-hooks
-   * 「技能热更新」: 旧条目不得残留).
+   * that disappeared or lost its `hooks`.
    *
    * Only the roots that already have a live registration are revisited.
    * Re-registering every skill in the new snapshot would activate skills the
@@ -860,7 +857,7 @@ export class SkillManager extends EventEmitter {
     // A skill's hooks and its `allowed-tools` live and die together.
     // `hooks` are how a skill watches what its own steps do; `allowed-tools` is
     // the author's claim that those steps are safe to run unconfirmed. When the
-    // per-source budget refuses the hooks (spec automation/skill-hooks 故事④),
+    // per-source budget refuses the hooks,
     // keeping that pre-authorization would hand the model exactly the commands
     // the skill meant to supervise, with the supervision gone — and a partially
     // registered set would be no better, since the author would believe the
@@ -903,8 +900,7 @@ export class SkillManager extends EventEmitter {
     }
     // `disallowed-tools` lands in the same place and the same moment, because
     // deny is resolved before allow: whatever this skill bans is banned even
-    // for a tool it also listed in `allowed-tools` (spec ecosystem/agent-skills
-    //「技能里的工具黑名单」). Registered whether or not the hooks made it in:
+    // for a tool it also listed in `allowed-tools`. Registered whether or not the hooks made it in:
     // deny only takes options away, so applying it can never widen what the
     // model may do at the moment the skill's own guard rails failed to install.
     const disallowedTools = prepared.skill.disallowedTools;
@@ -952,7 +948,7 @@ export class SkillManager extends EventEmitter {
    * that ships `hooks` usually means "these steps are supervised", and the
    * supervision is now absent while the skill body still reads as if it were
    * there. Saying it only in a debug log would leave the user believing the
-   * interception is on (spec automation/skill-hooks 故事④).
+   * interception is on.
    */
   private static skillHooksBudgetNotice(registration: {
     hookCount: number;
@@ -967,11 +963,10 @@ export class SkillManager extends EventEmitter {
   }
 
   /**
-   * 派发 `skill.prompt`：一个技能的正文要展开给模型时问一次（spec
-   * ecosystem/plugin-mods.md「给工具、技能、命令写描述」），返回 `text` 换掉正文。
+   * 派发 `skill.prompt`：一个技能的正文要展开给模型时问一次，返回 `text` 换掉正文。
    *
    * 与 `tool.describe` 同一条纪律：宿主不缓存，每次重新问。`path` 是技能文件；
-   * 内置技能没有真实文件，按 spec 不给。
+   * 内置技能没有真实文件，不给。
    */
   async applySkillPrompt(skill: Skill, text: string): Promise<string> {
     const mods = this.container.has("ModManager")
@@ -1037,8 +1032,7 @@ export class SkillManager extends EventEmitter {
    * `Base directory for this skill: <path>` header prepended.
    *
    * Public because the post-compaction re-injection has to render the same
-   * text when it cannot reuse the content recorded at invocation time
-   * (spec core/message-compact 场景 4).
+   * text when it cannot reuse the content recorded at invocation time.
    */
   renderSkillContent(skill: Skill, argsString = ""): string {
     return this.prepareSkillContent(skill, argsString);
@@ -1151,7 +1145,7 @@ export class SkillManager extends EventEmitter {
   /**
    * A mis-authored skill must say so where its author will see it: a rule left
    * holding an unresolvable placeholder was dropped, so the command it meant to
-   * pre-authorize will ask for confirmation (spec ecosystem/agent-skills 场景 5).
+   * pre-authorize will ask for confirmation.
    */
   private skillWarningNotice(skill: Skill): string {
     if (!skill.warnings?.length) return "";
@@ -1347,8 +1341,7 @@ export class SkillManager extends EventEmitter {
     // Belt and braces on the registration: the rescan above already drops a
     // root whose skill is gone, but if it failed, the catch branch keeps only
     // the in-memory entry removal — and a skill that no longer exists on disk
-    // must not keep running hooks in this session (spec automation/skill-hooks
-    // 「删除/禁用技能不执行它的 hooks」).
+    // must not keep running hooks in this session.
     if (this.container.has("HookManager")) {
       this.container
         .get<HookManager>("HookManager")

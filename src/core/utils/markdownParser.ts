@@ -23,8 +23,7 @@ interface ParsedMarkdownFile {
  * Parse YAML frontmatter from markdown content.
  *
  * Value parsing is shared with skills, subagents and memory files — see
- * `frontmatterYaml.ts` (spec `ui/slash-commands` 场景 3,
- * `core/memory-management` 场景 4/13).
+ * `frontmatterYaml.ts`.
  */
 export function parseFrontmatter(
   content: string,
@@ -272,7 +271,7 @@ export interface BashCommandGate {
 /**
  * Thrown when an injected command is denied. Aborts the whole skill / command
  * invocation so the body never reaches the model, and carries the user-facing
- * text (spec `ecosystem/agent-skills` / 注入命令执行前的权限校验).
+ * text.
  */
 export class BashCommandPermissionError extends Error {
   constructor(
@@ -330,7 +329,7 @@ export async function executeBashCommands(
     try {
       // argv form, not `exec`: the shell is chosen explicitly (bash `-c` /
       // PowerShell `-Command`), so the command never reaches cmd.exe's parser.
-      // The wrapper forces `windowsHide` — the desktop main process has no
+      // The wrapper forces `windowsHide` — a GUI-less host (the daemon) has no
       // console, so without it every skill-injected command allocates a visible
       // console window.
       const { stdout, stderr } = await execFileAsyncHidden(

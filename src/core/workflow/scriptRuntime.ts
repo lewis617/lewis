@@ -219,8 +219,7 @@ export interface WorkflowScriptApis {
    * agent() calls started so far (entries replayed from a resumed journal
    * included) and the per-outcome tallies. Same counters the completion
    * notification's `<usage>` block reports, exposed so a script can ration its
-   * own fan-out — or state how much it dropped — without guessing
-   * (spec「预算与规模硬上限」场景 6).
+   * own fan-out — or state how much it dropped — without guessing.
    */
   getAgentCount: () => number;
   getStats: () => WorkflowApiStats;

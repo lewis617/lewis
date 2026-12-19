@@ -54,7 +54,7 @@ const MAX_FAILURES_IN_SUMMARY = 5;
  * returns findings + sources + stats — useful as-is, but a run whose agents each
  * returned a long document could hand the model hundreds of KB it has to pay
  * for. Past this the notification carries a prefix plus the path of the full
- * result (spec「停止运行并如实上报失败」场景 9).
+ * result.
  */
 const MAX_RESULT_CHARS_IN_SUMMARY = 8000;
 
@@ -126,11 +126,11 @@ function summarizeRunResult(
  *
  * `result` is the script's return value — the whole payload, and the one field
  * no interface renders: a real 405,600-byte snapshot was 404,371 bytes of it.
- * Hosts re-push the list on every progress event (a single `log()` line is a
- * `notifyTasksChange` too), so shipping it in full costs an IPC copy per line on
- * desktop/IDE and blows the remote channel's 512 KiB single-frame budget
- * outright — and an over-budget read is answered with an error, never a
- * truncation, so `/workflows` comes up empty on the phone and stays that way.
+ * The list is re-pushed on every progress event (a single `log()` line is a
+ * `notifyTasksChange` too), so shipping it in full costs a copy per line and
+ * blows the 512 KiB single-frame budget outright — and an
+ * over-budget read is answered with an error, never a truncation, so
+ * `/workflows` comes up empty and stays that way.
  *
  * A value the completion notification would not truncate is handed over
  * **untouched**: this is a transport trim, not a re-shape — `result` keeps its
@@ -140,7 +140,6 @@ function summarizeRunResult(
  * notification gets (truncated, with the `run-state.json` path), and never by a
  * mutation of the run itself: the notification and the state file still read
  * the value in full.
- * Spec: `multi-agent/workflow.md`「工作流管理对话框」场景 7.
  */
 function toUiRunSnapshot(run: WorkflowRun): WorkflowRun {
   const value = run.result;
@@ -274,15 +273,10 @@ export class WorkflowManager {
     return this.container.get<SubagentManager>("SubagentManager")!;
   }
 
-  private get workdir(): string {
-    return this.container.get<string>("workdir") || process.cwd();
-  }
-
   /**
    * The turn's output-token ledger. It is registered by the agent container
    * setup, so this resolves the SAME instance the main agent loop counts into
-   * and every concurrent workflow of the turn reads (spec
-   * multi-agent/workflow.md 场景 5). A standalone container (tests, embedders)
+   * and every concurrent workflow of the turn reads. A standalone container (tests, embedders)
    * gets its own, whose `total` stays null — no cap, no shared spend.
    */
   private get turnBudgetLedger(): TurnBudgetLedger {
@@ -295,9 +289,7 @@ export class WorkflowManager {
 
   /**
    * The turn's token target, or null when the user gave none — the number the
-   * start receipt states back to the model, next to the agent call cap
-   * (spec「预算与规模硬上限」场景 8: the model must be able to name the
-   * constraint it just launched under before the user asks).
+   * start receipt states back to the model, next to the agent call cap.
    */
   getTurnTokenTarget(): number | null {
     return this.turnBudgetLedger.total;
@@ -317,7 +309,7 @@ export class WorkflowManager {
    *    session keeps its id, so its runs stay reachable.
    *
    * Both come from the same place as the transcript path, so they are consistent
-   * by construction (spec multi-agent/workflow.md「从日志恢复工作流」场景 3).
+   * by construction.
    */
   private get runsDir(): string {
     const messageManager =
@@ -369,8 +361,7 @@ export class WorkflowManager {
    * Save one of this session's run scripts into the script library.
    *
    * The saved file is the run's own `script.js` copy, byte for byte — no
-   * re-serialization and no `meta` rewriting (spec「把脚本存进库并按名字复用」
-   * 场景 2). `project` scope writes with `wx` so the existence check and the
+   * re-serialization and no `meta` rewriting. `project` scope writes with `wx` so the existence check and the
    * write are one syscall; `user` scope writes atomically behind the same
    * precondition. Both report the same conflict message, verbatim from Claude
    * Code (场景 4).
@@ -635,7 +626,7 @@ export class WorkflowManager {
       // One entry per `agent()` call, upserted by its index: the run snapshot a
       // UI reads carries the per-agent state, and the activity log's tail is
       // read separately (`getAgentActivity`) so a long log never rides along
-      // with every progress push (spec「查看单个 agent 的执行详情」场景 1).
+      // with every progress push.
       onAgentState: (state: WorkflowAgentState) => {
         const agents = (run.agents ??= []);
         const at = agents.findIndex((agent) => agent.index === state.index);
@@ -740,8 +731,7 @@ export class WorkflowManager {
 
         // The failed run points at the same files as a completed one: the journal
         // carries every agent's prompt/result and `agents/<index>.meta.json` links
-        // each one to its transcript, so the model can read before concluding
-        // (spec「停止运行并如实上报失败」场景 6).
+        // each one to its transcript, so the model can read before concluding.
         const failureJournalPath = journal.filePath;
         this.messageQueue.enqueueNotification(
           taskNotificationToXml({
@@ -773,7 +763,7 @@ export class WorkflowManager {
 
   /**
    * Log the moment a run crosses a size threshold. Crossing marks the run as
-   * oversized in the workflow UI (spec「预算与规模硬上限」场景 7); the model is
+   * oversized in the workflow UI; the model is
    * not told, so this log line is the only trace left for whoever debugs a run
    * that got big.
    *
@@ -794,8 +784,7 @@ export class WorkflowManager {
   /**
    * Text of the completion/failure notification.
    *
-   * The information surface follows the spec (「停止运行并如实上报失败」场景 4
-   * 与 6 / 「预算与规模硬上限」): the per-agent tallies in a `<usage>` block, the
+   * The information surface covers: the per-agent tallies in a `<usage>` block, the
    * failure details recorded by pipeline()/parallel()/the script itself, where the
    * per-agent result files live, and Claude Code's resume instruction verbatim
    * (evidence §4: "relaunch with Workflow({scriptPath, resumeFromRunId}) …
@@ -957,8 +946,7 @@ export class WorkflowManager {
    * lives in the process that started it, so a persisted run that is still
    * marked `running` while this process has no in-memory record of it was
    * interrupted by a process exit (host closed, Ctrl-C, crash) and must stop
-   * claiming to run (spec「停止运行并如实上报失败」场景 8 — no cross-process
-   * takeover is required or attempted). The correction is written back to disk
+   * claiming to run. The correction is written back to disk
    * and announced once per interrupted run, so a later process — and the user —
    * inherits the truth instead of an eternally "running" ghost.
    */
@@ -997,8 +985,7 @@ export class WorkflowManager {
     // The oversized marker is derived here, at the one boundary every UI
     // surface reads (`getWorkflowRuns()`), rather than tracked as state: the
     // verdict is a function of the counters, so a run read back from disk is
-    // marked exactly like a live one, and nothing has to be persisted
-    // (spec「预算与规模硬上限」场景 7).
+    // marked exactly like a live one, and nothing has to be persisted.
     const runs = Array.from(this.runs.values());
     // A run read back from disk predates the field (or came from a host that
     // builds snapshots itself), so pin the thresholds now — the UI reads them
@@ -1015,7 +1002,7 @@ export class WorkflowManager {
   /**
    * The run list as every UI reads it — same order and same fields as
    * `listRuns()`, with each run's `result` reduced to a snippet. The hosts call
-   * this rather than `listRuns()` (spec「工作流管理对话框」场景 7).
+   * this rather than `listRuns()`.
    */
   async listUiRuns(): Promise<WorkflowRun[]> {
     const runs = await this.listRuns();
@@ -1029,8 +1016,7 @@ export class WorkflowManager {
   }
 
   /**
-   * The tail of one agent's activity log, for the agent card
-   * (spec「查看单个 agent 的执行详情」场景 2).
+   * The tail of one agent's activity log, for the agent card.
    *
    * Read on demand rather than shipped in the run snapshot: a log grows with
    * every tool call, and the run list is re-pushed on every progress event.
@@ -1060,8 +1046,7 @@ export class WorkflowManager {
     run.endTime = run.endTime ?? Date.now();
     run.error = "interrupted: the process that was running it exited";
     // The agents that were in flight died with the process: leaving them
-    // `running` would show a spinner nothing will ever advance
-    // (spec「查看单个 agent 的执行详情」场景 2 的 Outcome).
+    // `running` would show a spinner nothing will ever advance.
     const endTime = run.endTime;
     for (const agent of run.agents ?? []) {
       if (agent.status !== "running") continue;

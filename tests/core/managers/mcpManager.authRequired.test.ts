@@ -1,5 +1,5 @@
 /**
- * How a dial that needs a login is reported (spec ecosystem/mcp.md 场景 26).
+ * How a dial that needs a login is reported.
  *
  * The transport is mocked, so the OAuth service is mocked too: what is under
  * test here is the manager's *decision* — "needs authorization" vs "credentials
@@ -205,7 +205,7 @@ describe("MCP server that needs authorization", () => {
     expect(mockReportMcpConnectionFailure.mock.calls[0][0].reason).toBe("auth");
   });
 
-  // The third bucket (spec ecosystem/mcp.md 场景 18): the server wants a login and
+  // The third bucket: the server wants a login and
   // this machine cannot run one. It must not be reported as the server refusing
   // credentials, and it must not offer a URL that cannot exist.
   it("reports the machine, not the server, when the callback port never opened", async () => {
@@ -324,7 +324,7 @@ describe("MCP server that needs authorization", () => {
     await manager.connectServer("plane");
 
     // The stdio credential model is the config's `env`; nothing else may touch
-    // it (spec ecosystem/mcp.md 边界情况).
+    // it.
     expect(mockService.prepare).not.toHaveBeenCalled();
     expect(manager.getServer("plane")?.auth).toBeUndefined();
   });

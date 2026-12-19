@@ -100,7 +100,7 @@ export const SAFE_ENV_VARS: ReadonlySet<string> = new Set([
 /**
  * Shell builtins that only read stdin into shell variables / print, and do not
  * touch the filesystem. Auto-allowed like READ_ONLY_COMMANDS when they carry no
- * write redirections (spec: `while read -r line; do …` must auto-allow).
+ * write redirections.
  */
 export const SAFE_SHELL_BUILTINS: ReadonlySet<string> = new Set([
   "read",

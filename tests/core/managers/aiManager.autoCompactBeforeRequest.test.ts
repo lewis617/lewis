@@ -541,7 +541,6 @@ describe("AIManager - pre-request auto compaction", () => {
     expect(aiService.callAgent).toHaveBeenCalledTimes(2);
   });
 
-  // spec core/message-compact.md 场景 6「压缩刚完成…不得基于压缩前的估算值再次
   // 触发压缩」。折表后的列表是 [摘要, ...保留轮次]，保留轮次带着压缩前那一次响应
   // 的 usage（真机 505 个压缩点里 497 个的锚点就在阈值上或之上）。只要锚点还认
   // 它，手动压缩之后用户随便发一句话就会再自动压一次。

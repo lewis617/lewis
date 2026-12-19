@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Mock } from "vitest";
 import { ToolManager } from "@core/managers/toolManager.js";
 import { McpManager } from "@core/managers/mcpManager.js";
 import { Container } from "@core/utils/container.js";
@@ -14,7 +13,6 @@ vi.mock("@core/services/replAvailability.js", () => ({
   isReplCoreToolsEnabled: () => false,
   getNonDeferrableBuiltins: () => new Set<string>(),
 }));
-
 
 describe("ToolManager tool filtering", () => {
   beforeEach(() => {
@@ -149,4 +147,3 @@ describe("ToolManager tool filtering", () => {
     expect(toolNames).toContain("Write");
   });
 });
-

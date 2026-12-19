@@ -211,8 +211,7 @@ export class PluginManager {
       // Refresh registry after potential auto-installs
       installedRegistry = await marketplaceService.getInstalledPlugins();
 
-      // 同一插件在本机可能有多条安装记录（各作用域/各项目各一条，spec plugin
-      // A-015）；按插件去重，否则同一个 cachePath 会被加载多次。
+      // 同一插件在本机可能有多条安装记录（各作用域/各项目各一条）；按插件去重，否则同一个 cachePath 会被加载多次。
       const loaded = new Set<string>();
       for (const p of installedRegistry.plugins) {
         const pluginId = `${p.name}@${p.marketplace}`;
@@ -244,7 +243,7 @@ export class PluginManager {
 
       const plugin: Plugin = {
         ...manifest,
-        // A manifest without `version` is legal (spec plugin A-022); the default
+        // A manifest without `version` is legal; the default
         // matches what the install path files under `installed_plugins.json`.
         version: manifest.version || DEFAULT_PLUGIN_VERSION,
         path: absolutePath,
@@ -260,7 +259,7 @@ export class PluginManager {
         workflows: (await PluginLoader.loadWorkflows(absolutePath)) ?? [],
         mods: await PluginLoader.loadMods(absolutePath, manifest.name),
         // 只取默认值：`userConfig` 里的 `type` / `title` / `description` 描述的是
-        // 将来配置界面的形状，mod 只要拿到当前值（spec「兼容社区 mod」）。
+        // 将来配置界面的形状，mod 只要拿到当前值。
         modOptions: Object.fromEntries(
           Object.entries(manifest.userConfig ?? {}).flatMap(([key, field]) =>
             field && typeof field === "object" && "default" in field
@@ -294,7 +293,7 @@ export class PluginManager {
           plugin.mcpConfig.mcpServers,
         )) {
           // One unusable server declaration must not take the rest of the plugin
-          // down with it (spec plugin A-023).
+          // down with it.
           try {
             const configWithPluginRoot = { ...config, pluginRoot: plugin.path };
             this.mcpManager.addServer(name, configWithPluginRoot);

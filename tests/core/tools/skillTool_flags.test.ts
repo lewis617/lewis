@@ -114,7 +114,6 @@ describe("skillTool flags", () => {
     });
   });
 
-  // spec ecosystem/agent-skills「技能里的工具黑名单」
   describe("tool rules", () => {
     it("applies both tool lists to the permission manager", async () => {
       const mockSkill: SkillMetadata = {

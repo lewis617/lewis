@@ -10,7 +10,7 @@ import type { Message } from "@core/types/index.js";
 import type { ToolContext } from "@core/tools/types.js";
 import { Container } from "@core/utils/container.js";
 
-// Spec multi-agent/fork-subagent-tool: the fork as an Agent-tool subagent_type.
+// The fork as an Agent-tool subagent_type.
 // The manager is mocked — what is under test here is the tool's own guards and
 // the parameters it hands to createInstance, not the fork machinery itself
 // (that has its own tests in subagentManager.inheritParentContext.test.ts).

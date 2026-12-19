@@ -43,13 +43,13 @@ export const REPL_SEALED_MESSAGE =
   'Use the tools instead — for example await Glob({ pattern: "..." }), await Grep({ pattern: "..." }), ' +
   "or await $`rg ...` for a shell command.";
 
-/** Array entries moved across the boundary (spec: 4096). */
+/** Array entries moved across the boundary. */
 export const REPL_MAX_ARRAY_ITEMS = 4096;
 
 /** Nesting depth allowed before the boundary reports a clear error. */
 export const REPL_MAX_VALUE_DEPTH = 64;
 
-/** Default step budget for one script (spec: 300,000,000). */
+/** Default step budget for one script. */
 export const REPL_DEFAULT_STEP_BUDGET = 300_000_000;
 
 /** Host-side timer plumbing for one run; handles are plain numbers inside the sandbox. */

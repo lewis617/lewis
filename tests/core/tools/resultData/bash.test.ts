@@ -58,9 +58,9 @@ vi.mock("fs", async () => {
 
 // 保留真实的临时目录（落盘路径就在它下面），只把探测结果与 statfs 变成可控的。
 vi.mock("@core/utils/tempDir.js", async () => {
-  const actual = await vi.importActual<
-    typeof import("@core/utils/tempDir.js")
-  >("@core/utils/tempDir.js");
+  const actual = await vi.importActual<typeof import("@core/utils/tempDir.js")>(
+    "@core/utils/tempDir.js",
+  );
   return {
     ...actual,
     resolveTempDir: vi.fn(() => os.tmpdir()),
@@ -234,7 +234,7 @@ describe("Bash 的 data → 文本 golden", () => {
     const result = await bashTool.execute({ command: "false" }, context);
 
     // 非零退出是命令自己的答案，不是这次调用失败；`Exit code N` 那一行照 CC 由工具
-    // 写进 `stdout`（spec core/bash-tools.md「退出码不是工具成败」）。
+    // 写进 `stdout`。
     expect(result.success).toBe(true);
     expect(result.content).toBe("line 1\nline 2\nExit code 1");
     expect(result.data).toEqual({

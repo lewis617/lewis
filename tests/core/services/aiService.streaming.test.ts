@@ -32,7 +32,8 @@ vi.mock("@core/utils/openaiClient.js", () => ({
 
 // Mock constants
 vi.mock("@core/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@core/utils/constants.js")>();
+  const actual =
+    await importOriginal<typeof import("@core/utils/constants.js")>();
   return { ...actual, AGENT_MODEL_ID: "gpt-4o" };
 });
 
@@ -142,8 +143,7 @@ describe("AI Service - Streaming", () => {
           ],
         };
         // Healthy streams always end with the protocol's completion marker; a
-        // stream without one is treated as truncated (ai-error-handling spec,
-        // 场景 7) and would re-issue non-streaming.
+        // stream without one is treated as truncated (ai-error-handling) and would re-issue non-streaming.
         yield { choices: [{ delta: {}, finish_reason: "stop" }] };
       })();
 
@@ -305,7 +305,7 @@ describe("AI Service - Streaming", () => {
 
     it("surfaces the fallback error when the stream dies mid-body and the re-issue fails too", async () => {
       // First attempt: a stream that dies after one chunk. The re-issue (which
-      // runs without streaming, spec: 流式响应正文中途断连时降级为非流式重发)
+      // runs without streaming)
       // fails here, so its error is what reaches the caller.
       const mockStream = (async function* () {
         yield {
@@ -534,8 +534,7 @@ describe("AI Service - Streaming", () => {
       });
 
       // Without this the stream carries no usage at all, and every usage
-      // consumer degrades silently (spec enterprise/usage-tracking-callback.md
-      // 「流式调用必须显式索要用量」场景 1).
+      // consumer degrades silently.
       expect(mockCreate.mock.calls[0][0].stream_options).toEqual({
         include_usage: true,
       });

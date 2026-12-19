@@ -83,8 +83,7 @@ export function renderCronListResultData(data: CronListResultData): string {
 }
 
 /**
- * `CronList` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link CronListResultData} /
+ * `CronList` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link CronListResultData} /
  * {@link CronListJobData} 逐字段对应，改一处必须改另一处（口径见本文件头）。
  *
  * `jobs` 恒在；`recurring` / `durable` 是条件字段（execute 里按真值展开），不进

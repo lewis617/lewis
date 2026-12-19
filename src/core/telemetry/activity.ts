@@ -1,6 +1,5 @@
 /**
- * Active time, for the `lewis.active_time` counter
- * (see docs/specs/enterprise/opentelemetry.md).
+ * Active time, for the `lewis.active_time` counter.
  *
  * Two kinds of active time, the same split Claude Code draws with
  * `claude_code.active_time.total`'s `type` attribute:

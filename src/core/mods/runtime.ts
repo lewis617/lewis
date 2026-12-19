@@ -75,7 +75,7 @@ import { logger } from "../utils/globalLogger.js";
  *
  * - **所有跨入沙箱的执行都从 `invokeInContext` 进**。`vm` 的 `timeout` 是 V8 的
  *   terminate，只在 `runInContext` 那一层生效；宿主直接 `fn()` 是裸调，
- *   `while (true) {}` 能把整个 `lewis --stdio` 卡死（5 秒预算的 `setTimeout` 和
+ *   `while (true) {}` 能把整个 `lewis --daemon` 卡死（5 秒预算的 `setTimeout` 和
  *   它同一个事件循环，根本轮不到）。
  * - **本 realm 的内置一律冻结**，并锁掉 `Error.prepareStackTrace` /
  *   `captureStackTrace`：堆栈是**我们**写日志时要读的东西，mod 能改写它就能让
@@ -178,38 +178,16 @@ function tagOf(type: unknown): string {
  * 画这棵树的那一端 —— `ui.render` 的 `e.surface`，也是 `$.ui.resolve(e)` 选
  * 元素表的键。
  *
- * Claude Code 的表里有四端：`terminal` / `desktop` / `mobile` / `vscode`，各自的
- * 元素集不同（`terminal` 有 `Raster` / `Image` 没有 `Svg`，`desktop` 反过来）。
- * 我们发三端：`desktop`（webview 右侧面板与带）、`terminal`（`lewis` 的输入框
- * 上方）、`vscode` —— 后者同时覆盖 VS Code 与 JetBrains（spec「在 IDE 插件里
- * 画」：两端画的是同一份 webview，没有理由分名字）。`mobile` 没接，别的值当错
- * 处理，别让它悄悄拿到某一张表。
+ * 本仓库只发 `terminal`（`lewis` 的输入框上方与右侧面板）；别的值当错处理，别让它
+ * 悄悄拿到某一张表。
  */
-const SURFACES: readonly ModRenderSurface[] = ["terminal", "desktop", "vscode"];
-
-/**
- * 这一刻有谁在画这条会话（spec「会话事实」的 `$.session.surfaces()`）。
- *
- * 宿主在 `AgentOptions.renderSurfaces` 里显式声明时以声明为准（终端 CLI 声明
- * `["terminal"]`，而 `lewis -p` 同样是 `entrypoint: "cli"` 却不画，所以不能靠入口
- * 区分）。没声明时按入口推导：桌面端 ⇒ `["desktop"]`；VS Code 与 JetBrains ⇒
- * `["vscode"]`（两端共用同一个 surface 名，见 spec「在 IDE 插件里画」）；远控 ⇒
- * `[]`（「没有界面」）。判据是**有没有界面**而不是「能不能画面板」：`$.ui.open()`
- * 的 `isPlaced` 与它同一个数据源。
- */
-export function renderSurfacesOf(
-  entrypoint: "cli" | "desktop" | "vscode" | "jetbrains" | "remote" | undefined,
-): readonly ModRenderSurface[] {
-  if (entrypoint === "desktop") return ["desktop"];
-  if (entrypoint === "vscode" || entrypoint === "jetbrains") return ["vscode"];
-  return [];
-}
+const SURFACES: readonly ModRenderSurface[] = ["terminal"];
 
 /** 我们对外推荐的 mod 模块名（`@lewis617/lewis/mods` 子路径）。 */
 const MODULE_SPECIFIER = "@lewis617/lewis/mods";
 
 /**
- * 社区 mod 里写的裸模块名，解析到**同一份**模块（spec「兼容社区 mod」）。
+ * 社区 mod 里写的裸模块名，解析到**同一份**模块。
  *
  * 不是依赖：这个 specifier 由沙箱自己的 `require` 接管，返回的是元素构造器表
  * 与 `atom` / `read` / `update`，不存在任何按包名去 `node_modules` 找的路径。
@@ -217,13 +195,13 @@ const MODULE_SPECIFIER = "@lewis617/lewis/mods";
 const COMMUNITY_MODULE_SPECIFIER = "claude-code";
 
 /**
- * 这一端上能画的站点：`ui.render` 的 `e.component`。
+ * 宿主会问的站点：`ui.render` 的 `e.component`。
  *
- * 一期四处：右侧面板（`Pane`）、输入框上方的带（`AbovePrompt`）、「带里的行
- * 怎么排」（`AbovePromptList`，见 spec「状态带、状态行与提示」）与输入框那行提示
- * （`PromptHint`，见 spec「`PromptHint`：输入框那行提示」）—— 宿主这四处的
- * 发点里，漏一个就等于让那一处的 mod 在 `$.ui.resolve(e)` 上抛错。CC 的表里还
- * 有十四个（`ToolUse`、`SessionMode`…），加站点时往这里加，别在别处另写一份。
+ * 本仓库发三处：右侧面板（`Pane`）、输入框上方的带（`AbovePrompt`）与输入框那
+ * 行提示（`PromptHint`）—— 漏一处就等于让那一处的 mod 在 `$.ui.resolve(e)` 上
+ * 抛错。`AbovePromptList`（把这一帧所有行摊给 mod 重排）本仓库没有发它的位置，
+ * 留在名单里是为了照 Claude Code 写的 mod 注册站点时不被打回。CC 的表里还有
+ * 十四个（`ToolUse`、`SessionMode`…），加站点时往这里加，别在别处另写一份。
  */
 const RENDER_SITES: readonly string[] = [
   "Pane",
@@ -235,11 +213,10 @@ const RENDER_SITES: readonly string[] = [
 /**
  * 一张元素表（`$.ui.resolve(e)` 与 `require("claude-code")` 拿到的是同一份）。
  *
- * 名字全部取自 {@link MOD_SURFACE_ELEMENTS}：两端各 10 个，差别只有一对 —— 桌面端
- * / IDE 有 `Svg` 没有 `Raster`，终端反过来（像素画布只有终端画得出）。
- * 模块导入拿到的是**并集**（两端名字都在），按端裁剪只发生在 `$.ui.resolve(e)`
- * 与校验 —— 给了画不出的名字，mod 编出的树会被 `validateModTree` 拒掉，错误离
- * 原因更远。
+ * 名字全部取自 {@link MOD_SURFACE_ELEMENTS}：本仓库只画终端（没有 `Svg`、有逐
+ * cell 的 `Raster`）。模块导入拿到的是**并集**（名字都在），裁剪发生在
+ * `$.ui.resolve(e)` 与校验 —— 给了画不出的名字，mod 编出的树会被
+ * `validateModTree` 拒掉，错误离原因更远。
  *
  * **每个 mod 实例一份、且在构造时冻结**：构造器要闭包住这个实例的 `h()`（事件
  * 回调登记在实例上），所以不能是模块级共享的那一份。
@@ -332,7 +309,7 @@ function normalizeStatus(text: unknown): string | null {
  * 第二个参数是 Claude Code 的 `{ timeoutMs }` —— 社区 mod 一律这么写（
  * `$.ui.toast("已保存", { timeoutMs: 8000 })`），收成裸数字会让它们的
  * `session.start` 当场抛错、后面的 `$.ui.open` 都跑不到。裸数字我们早期的示例
- * 是这么写的，所以照样认（spec「状态带、状态行与提示」）。
+ * 是这么写的，所以照样认。
  */
 function toastMs(options: unknown): number {
   if (options === undefined || options === null) {
@@ -371,7 +348,7 @@ function isWithinPath(child: string, parent: string): boolean {
 }
 
 /**
- * 校验 `$.fs.ancestors` 的参数（spec「沿目录链找指令文件」）。
+ * 校验 `$.fs.ancestors` 的参数。
  *
  * `names` 只收文件名：给了带 `/` 的路径就当场报错，而不是拿它去 `join` 出一
  * 个跑到祖父目录外面的路径。
@@ -415,7 +392,7 @@ function normalizeAncestorRequest(request: unknown): {
 }
 
 /**
- * 校验 `$.ui.ask` 的参数，归一成宿主那张提问卡片要的形状（spec「问用户一个问题」）。
+ * 校验 `$.ui.ask` 的参数，归一成宿主那张提问卡片要的形状。
  *
  * Claude Code 的签名是 `ask(question, options?)`，第二个参数可以是标签数组，也可
  * 以是 `{ options, header, multiSelect }`；标签 2–4 个，少于两个按「是 / 否」补
@@ -531,7 +508,7 @@ function validateCommandSpec(spec: unknown): ModCommandSpec {
 }
 
 /**
- * 校验 `$.tool.register` 的参数（spec「把我们自己的工具交给模型」）。
+ * 校验 `$.tool.register` 的参数。
  *
  * 名字由 runtime 补前缀：模型看到的是 `mcp__<plugin>__<name>`。`<plugin>` 归一
  * 成 `[a-z0-9_-]+`（插件名可能带空格、大写、点），与 MCP 工具名同一个字符集 ——
@@ -596,7 +573,7 @@ function normalizeToolRegisterSpec(
 }
 
 /**
- * 校验 `$.tool.check` / `$.tool.call` 的参数（spec「主动问一次工具面」）。
+ * 校验 `$.tool.check` / `$.tool.call` 的参数。
  *
  * 两个方法收同一个形状 `{ tool, input? }`。`tool` 必须是非空字符串：名字拼错
  * 时链上一条 matcher 都匹配不上，静默答「没人拦」比当场报错更难查。
@@ -618,7 +595,7 @@ function normalizeToolProbeRequest(
 }
 
 /**
- * 校验 `$.agent.spawn` 的参数（spec「派子代理」）。
+ * 校验 `$.agent.spawn` 的参数。
  *
  * 与 Claude Code 的 `AgentSpawnArgs` 同一个形状：`prompt` 必填，其余可选。
  */
@@ -657,7 +634,7 @@ function normalizeAgentSpawnArgs(args: unknown): {
 }
 
 /**
- * 校验 `$.model.complete` 的参数（spec「让模型替插件答一次」）。
+ * 校验 `$.model.complete` 的参数。
  *
  * `maxTokens` 缺省与上限都照 Claude Code：缺省 1024，上限是「模型自己的输出上限
  * 与 64000 中较小者」—— 我们这一层只知道后一半，前一半由模型配置那边夹。
@@ -721,7 +698,7 @@ function normalizeCompleteRequest(request: unknown): {
 }
 
 /**
- * 校验 `$.settings.read` 的参数（spec「环境变量与设置（只读）」）。
+ * 校验 `$.settings.read` 的参数。
  * 四种形式：`read()` / `read({ source })` / `read({ key })` /
  * `read({ source, key })`。`source` 只认我们自己有的三层 —— Claude Code 的表里
  * 还有 `flag` / `policy`，我们没有那两层，写错了要当场报出来并列出可用值，
@@ -774,7 +751,7 @@ export interface ModElementBuilder {
   readonly elementType: ModElementType;
 }
 
-/** 事件钩子能拿到的 `$`（见 spec「$（一期）」）。 */
+/** 事件钩子能拿到的 `$`。 */
 export interface ModDollar {
   plugin: {
     name: string;
@@ -788,32 +765,32 @@ export interface ModDollar {
   };
   ui: {
     /**
-     * `ui.render` 的事件 → **这一端**可用的元素构造器表（spec「元素表按端分」）。
+     * `ui.render` 的事件 → **这一端**可用的元素构造器表。
      *
-     * 表按 `e.surface` 裁剪（两端各 10 个，桌面端没有 `Raster`、终端没有 `Svg`）。所以返回类型
-     * 是部分表 —— 照桌面端写的 `const { Svg } = $.ui.resolve(e)` 在终端里拿到
-     * `undefined`，与 Claude Code 同一个行为。
+     * 表按 `e.surface` 裁剪（本仓库只有终端：没有 `Svg`、有 `Raster`）。所以返回
+     * 类型是部分表 —— 照 Claude Code 桌面端写的 `const { Svg } = $.ui.resolve(e)`
+     * 在这里拿到 `undefined`，与 Claude Code 同一个行为。
      */
     resolve(
       event: unknown,
     ): Readonly<Partial<Record<ModElementType, ModElementBuilder>>>;
     /**
-     * 打开一块面板（spec「面板放得下吗」）。
+     * 打开一块面板。
      *
      * 返回「这一帧有人接住了吗」：`isPlaced: false` 带一句 `reason`（没有能画
      * 面板的表面以 `no-surface` 开头、会话正在销毁）。**不等待用户做任何事**，
      * 也不表示面板已经可见 —— 守卫类插件据此决定要不要把命令冻在等人按键上。
      *
-     * `focus` 只接受 `true`（与 Claude Code 一样，传 `false` 报错）：一期桌面端
-     * 每个 mod 面板的第一帧都会激活它的 tab，所以这个字段目前不改变行为，收它
-     * 只为让 CC 插件原样能跑。
+     * `focus` 只接受 `true`（与 Claude Code 一样，传 `false` 报错）：面板打开
+     * 的第一帧本来就是激活态，所以这个字段目前不改变行为，收它只为让 CC 插件
+     * 原样能跑。
      */
     open(pane: {
       id: string;
       title?: string;
       focus?: true;
       /**
-       * 申报高度（spec「面板放得下吗」）：这块面板画这么多行才够。
+       * 申报高度：这块面板画这么多行才够。
        *
        * 是申报不是命令 —— surface 取它与「这一端放得下多少」里较小的那个。只
        * 收 ≥1 的整数，写别的当场点名。内容变高变矮时再 `open` 一次覆盖它。
@@ -823,7 +800,7 @@ export interface ModDollar {
     /** 关掉一块面板（`{ id }` 是 Claude Code 的形状）；没开的 id 什么也不做。 */
     close(pane: { id: string }): Promise<void>;
     /**
-     * 这个 mod 自己开着哪些面板（spec「面板的显示与焦点」）。
+     * 这个 mod 自己开着哪些面板。
      *
      * 每项 `{ id, title, isPlaced, isShown, isFocused }`，与 Claude Code 的
      * `UiPane` 逐字段同形同义。`isShown` / `isFocused` 是这一端的事实（surface
@@ -832,7 +809,7 @@ export interface ModDollar {
     panes(): Promise<readonly ModUiPane[]>;
     /**
      * 「我这个 mod 画的东西过期了」——参数是**渲染站点的生产者**：`"ui.render"`
-     * （spec「用户交互的结果」）或 `"tool.describe"`（工具行上那段描述）。
+     *  或 `"tool.describe"`（工具行上那段描述）。
      *
      * 不是面板 id：一次调用作用于该 mod 的**所有**站点，面板与输入框上方那条
      * 带都重画。带平时只在 surface 挂载时拉一次，没有这条通道就只能永远停在
@@ -847,7 +824,7 @@ export interface ModDollar {
      */
     toast(text: string, options?: { timeoutMs?: number } | number): void;
     /**
-     * 在**对话流**里留一行（spec「在对话流里留一行」）。
+     * 在**对话流**里留一行。
      *
      * 与 `status` / `toast` 的区别是它属于这次对话：随会话落盘、切回来还在，
      * 但不进模型上下文。`to` 两个落点：`"transcript"`（默认，对话流）与
@@ -855,21 +832,21 @@ export interface ModDollar {
      */
     log(text: string, options?: { to?: "transcript" | "debug" }): void;
     /**
-     * 问用户一个问题（spec「问用户一个问题」）。
+     * 问用户一个问题。
      *
      * resolve 成选中的那个标签，或用户在「其他」里打的自由文本 —— 所以要跟标签
      * 做**精确**比较。没人能答（没有界面、用户关掉了对话框）时 reject。
      */
     ask(question: string, options?: ModAskOptions): Promise<string>;
     /**
-     * 贴在某个工具调用下面的一行（spec「工具行下面的一行」）。
+     * 贴在某个工具调用下面的一行。
      *
      * `text` 传 `undefined` 是撤掉那一行。tool_use_id 对不上当场报错：静默丢弃
      * 会让作者以为自己画上了。
      */
     notice(toolUseId: string, text: string | undefined): void;
     /**
-     * 把文本写进剪贴板（spec「剪贴板」）。
+     * 把文本写进剪贴板。
      *
      * 拿不到剪贴板（终端 CLI、用户拒绝）也走返回值、不 reject —— 失败是正常
      * 结果，插件据此换一种交付方式（与 `prompt.fill` 同一条纪律）。
@@ -879,7 +856,7 @@ export interface ModDollar {
       surface?: ModRenderSurface;
     }): Promise<ModUiCopyResult>;
     /**
-     * 换掉一块已经画出来的 `Raster` 的像素（spec「画一张 cell 画布」）。
+     * 换掉一块已经画出来的 `Raster` 的像素。
      *
      * 与 `invalidate` 的分工：`invalidate` 让宿主重跑 `ui.render` 重新画一棵
      * 树（一次 5 秒预算里跑得完，但一帧一帧的动画跑不起），`blit` 只把 cells
@@ -896,7 +873,7 @@ export interface ModDollar {
     set(key: string, value: unknown): void;
   };
   /**
-   * 插件自己的持久化 KV（spec「`$`（一期）」的 `$.store` 行）。
+   * 插件自己的持久化 KV。
    *
    * 四个方法都是异步的、值是任意 JSON —— 社区插件按 Claude Code 的契约写
    * `store.get(k).catch(…)` 与 `await store.set(k, {…})`。
@@ -910,7 +887,7 @@ export interface ModDollar {
     keys(): Promise<string[]>;
   };
   /**
-   * 定时器（spec「定时器」）与等待（spec「时钟：等待」）。
+   * 定时器 与等待。
    *
    * 沙箱里没有 `setTimeout`/`setInterval`：定时器登记在宿主上，会话销毁或插件
    * 重载时才撤销得掉 —— 裸定时器会留在进程里继续跑，然后打到已经销毁的会话上。
@@ -924,7 +901,7 @@ export interface ModDollar {
     every(ms: number, fn: () => unknown): ModTimerHandle;
   };
   /**
-   * 外部进程（spec「外部进程」）。
+   * 外部进程。
    *
    * 沙箱里没有 `child_process`；与 `$.clock` 同一条纪律，进程归宿主所有，
    * 会话销毁或插件重载时由宿主一起杀掉。
@@ -936,7 +913,7 @@ export interface ModDollar {
     run(argv: string[], options?: ModRunOptions): Promise<ModRunResult>;
   };
   /**
-   * 文件（spec「读写文件」）。
+   * 文件。
    *
    * 沙箱里没有 `fs`。相对路径按会话**当前**工作目录解析（会随 `cd` 动），与
    * `$.process.spawn` 的 `cwd` 缺省值同一条口径。
@@ -951,7 +928,7 @@ export interface ModDollar {
     stat(filePath: string): Promise<ModFsStat>;
     exists(filePath: string): Promise<boolean>;
     /**
-     * 沿目录链往上找同名的指令文件（spec「沿目录链找指令文件」）。
+     * 沿目录链往上找同名的指令文件。
      *
      * 从 `of`（缺省是会话**当前**工作目录，与其余 `$.fs` 方法同一条口径）逐级
      * 往上，到 `below`（缺省是会话工作根 —— `cd` 不会把它带走）为止，收集
@@ -964,7 +941,7 @@ export interface ModDollar {
     }): Promise<readonly ModFsAncestor[]>;
   };
   /**
-   * 网络（spec「发 HTTP 请求」）。
+   * 网络。
    *
    * 沙箱里没有 `fetch`。只允许 `https:` 与本机回环的 `http:`。
    */
@@ -980,7 +957,7 @@ export interface ModDollar {
     ): Promise<ModFetchResult>;
   };
   /**
-   * 把一条 prompt 投进**当前会话**（spec「把 prompt 送进对话」）。
+   * 把一条 prompt 投进**当前会话**。
    *
    * 不是「用户当前看着的会话」：mod 活在某个会话的进程里，这份 `$` 就只属于
    * 那个会话。跨会话是另一件事，一期没有。
@@ -988,7 +965,7 @@ export interface ModDollar {
   prompt: {
     submit(options: { text: string; asUser?: boolean }): Promise<void>;
     /**
-     * 把草稿填进用户正看着的输入框、**不发送**（spec「把草稿填进输入框」）。
+     * 把草稿填进用户正看着的输入框、**不发送**。
      *
      * `isFilled: false` 是正常结果：终端 CLI、没有 surface 接手、对话框占着
      * 键、5 秒没有回执，都是这一种。mod 拿它决定要不要降级成 `submit`。
@@ -998,15 +975,14 @@ export interface ModDollar {
       mode?: ModPromptFillMode;
     }): Promise<{ isFilled: boolean }>;
     /**
-     * 读用户**此刻**打在输入框里的草稿（spec「输入框里现在有什么」）。
+     * 读用户**此刻**打在输入框里的草稿。
      *
      * `fill` 的反向操作：没有界面接手时给 `{ text: "", cursor: 0 }`，不 reject
      * —— 「现在没人画输入框」和「用户还没打字」对插件是同一个答案。
      */
     read(): Promise<ModPromptBox>;
     /**
-     * 把这个建议摆成输入框里的暗色建议、Tab 采纳（spec「输入框里的建议与焦
-     * 点」）。
+     * 把这个建议摆成输入框里的暗色建议、Tab 采纳。
      *
      * 与 `fill` 的区别是它只是「提议」：用户不按 Tab 就不进输入框。走同一条
      * `prompt.suggest` 事件链，`e.origin` 是 `{ kind: "plugin", name }`，别的
@@ -1016,7 +992,7 @@ export interface ModDollar {
     suggest(options: { text: string }): Promise<{ isShown: boolean }>;
   };
   /**
-   * 只读的会话快照（spec「会话用量」）。
+   * 只读的会话快照。
    *
    * 现取现算、不订阅：`usage()` 每次返回一份新对象，mod 拿它画画，改不动会话
    * 里的任何东西。要看它变化就在自己的定时器或 `ui.render` 里再问一次。
@@ -1030,7 +1006,7 @@ export interface ModDollar {
      */
     cwd(): string;
     /**
-     * 会话 id（spec「会话事实：id、根目录、模型」）。
+     * 会话 id。
      *
      * 异步是照 Claude Code 的形状：那边的 `session.id()` 也是 Promise。**要用
      * 时现取** —— `/clear` 与恢复会话会换 id，存死在 `session.start` 里就过期了。
@@ -1044,30 +1020,30 @@ export interface ModDollar {
     /** 当前生效的模型名（没配时是空串），与 `usage().model` 同一处解析。 */
     model(): Promise<string>;
     /**
-     * 这一刻有谁在画这条会话（spec「会话事实」）：`["desktop"]` 或 `[]`。
+     * 这一刻有谁在画这条会话：`["terminal"]` 或 `[]`。
      *
      * **永远不会 reject**：空数组是「没有界面」（`lewis -p` 也是正常会话），不是
      * 错误，直接判 `length`。与 `$.ui.open()` 的 `isPlaced` 同一个数据源。
      */
     surfaces(): Promise<readonly ModRenderSurface[]>;
     /**
-     * 用户在这条会话里发过几轮话（spec「七个只读事实」）。
+     * 用户在这条会话里发过几轮话。
      *
      * 只数真实输入：工具结果、系统注入、`$.prompt.submit` 送进去的都算用户轮
      * （它们确实是用户侧发言），meta 消息不算。
      */
     turns(): Promise<number>;
     /**
-     * 会话所在的 git 仓库（spec「七个只读事实」）。
+     * 会话所在的 git 仓库。
      *
      * 不在仓库里给 `null`、不抛错 —— 社区写法就是 `(await $.session.repo())?.root`。
      * `root` 用会话工作根：进 worktree 该跟，`cd` 进子目录不该让插件以为换了仓库。
      */
     repo(): Promise<ModSessionRepo | null>;
-    /** 引擎版本（spec「七个只读事实」）：`{ version }`，读不到给空串。 */
+    /** 引擎版本：`{ version }`，读不到给空串。 */
     version(): Promise<ModSessionVersion>;
     /**
-     * 这条会话**已经存下**的消息，最新的在最后（spec「会话消息」）。
+     * 这条会话**已经存下**的消息，最新的在最后。
      *
      * 只读、且有硬上限：最多 `MOD_LIMITS.sessionMessages` 条、单条按
      * `sessionMessageChars` 截断。它和 `session.append` 的 `e.message` 同形，
@@ -1076,7 +1052,7 @@ export interface ModDollar {
     messages(): Promise<ModSessionMessage[]>;
   };
   /**
-   * 收掉一轮（spec「收掉一轮」）。
+   * 收掉一轮。
    *
    * 与 `session` 那一片**故意**分开：`session` 全是只读快照，这一个会真的改动
    * 会话（打断正在跑的请求、停掉还没跑的工具）。只认 `turn.start` 给的 id。
@@ -1092,7 +1068,7 @@ export interface ModDollar {
     abort(options: { turnId: string }): Promise<void>;
   };
   /**
-   * 环境变量（spec「环境变量与设置（只读）」）。
+   * 环境变量。
    *
    * 沙箱里没有 `process`：读到的值与工具、钩子看到的是同一份（会话 env 快照
    * 覆盖 OS env）。未设置给 `undefined`、不抛错 —— Claude Code 同语义，社区
@@ -1102,7 +1078,7 @@ export interface ModDollar {
     get(name: string): Promise<string | undefined>;
   };
   /**
-   * 设置快照（spec「环境变量与设置（只读）」）。
+   * 设置快照。
    *
    * 只读：不给 `set`，改配置会牵连正在跑的工具与子进程，且用户不知道是谁改的。
    */
@@ -1113,7 +1089,7 @@ export interface ModDollar {
     }): Promise<unknown>;
   };
   /**
-   * 注册斜杠命令（spec「注册命令」）。
+   * 注册斜杠命令。
    *
    * 注册只给菜单元数据，逻辑写在 `command.run` 钩子里：用户敲下 `/name args`
    * 后引擎派钩子，钩子返回 `{ text }` 才是这次命令要送进会话的那句话（与
@@ -1125,7 +1101,7 @@ export interface ModDollar {
     run(options: { command: string; args?: string }): Promise<void>;
   };
   /**
-   * 有哪些工具可调（spec「配了哪些、能调什么、有谁在跑」）。
+   * 有哪些工具可调。
    *
    * 只给名字、说明、是不是 MCP；工具自己的参数 schema 不给 —— 那是给模型看
    * 的，插件拿它没有用途。
@@ -1133,7 +1109,7 @@ export interface ModDollar {
   tool: {
     list(): ModToolInfo[];
     /**
-     * 把自己带来的一个工具交给模型（spec「把我们自己的工具交给模型」）。
+     * 把自己带来的一个工具交给模型。
      *
      * 规格里**没有 handler**：执行体是同一个 mod 的另一条 `tool.call` 钩子，它
      * 返回 `{ result }` 就是模型读到的结果。`name` 由 runtime 补成
@@ -1141,8 +1117,7 @@ export interface ModDollar {
      */
     register(spec: ModToolRegisterSpec): Promise<{ name: string }>;
     /**
-     * 问一句「按现在这些规则与插件，这个调用会不会被拦 / 会不会被要求审批」
-     * （spec「主动问一次工具面」）。
+     * 问一句「按现在这些规则与插件，这个调用会不会被拦 / 会不会被要求审批」。
      *
      * 只跑 `tool.check` 那条链，**不执行工具**：基底是 `allow`（没有真实调用
      * 就没有宿主的决定），链上只会让它更严或更松。
@@ -1157,8 +1132,7 @@ export interface ModDollar {
       input?: unknown;
     }): Promise<{ decision: ModToolCheckDecision; reason?: string }>;
     /**
-     * 跑一遍 `tool.call` + `classic.PreToolUse` 链，看有没有人拦（spec「主动
-     * 问一次工具面」）。
+     * 跑一遍 `tool.call` + `classic.PreToolUse` 链，看有没有人拦。
      *
      * 同样不执行工具：链尾在这条路上没有宿主侧执行体，`next(e)` 走到尾是空对
      * 象，所以返回里没有 `{ result }`。发起者同 {@link check}。
@@ -1169,7 +1143,7 @@ export interface ModDollar {
     }): Promise<{ deny?: string }>;
   };
   /**
-   * 生效的配置项（spec「配了哪些、能调什么、有谁在跑」）。
+   * 生效的配置项。
    *
    * 只列标量（`boolean` / `string` / `number` / 字符串数组），嵌套对象整棵跳过：
    * 配置面板画不出树，`isLocked` 这种判断也只对标量有意义。
@@ -1178,14 +1152,14 @@ export interface ModDollar {
     list(): ModConfigRow[];
   };
   /**
-   * 这条会话里跑过的子代理（spec「配了哪些、能调什么、有谁在跑」）。
+   * 这条会话里跑过的子代理。
    *
    * 只读、瞬时快照；状态是归一化后的五个值，没有「空闲」这个中间态。
    */
   agent: {
     list(): ModAgentInfo[];
     /**
-     * 自己派一个子代理（spec「派子代理」）。
+     * 自己派一个子代理。
      *
      * resolve 在它 **started** 之后，不等它跑完：结果在它自己的 `turn.complete`
      * 里，`agentId` 是串起两边的那一个值。并发上限、深度、归属记账归宿主。
@@ -1198,7 +1172,7 @@ export interface ModDollar {
     }): Promise<{ model: string; agentId?: string }>;
   };
   /**
-   * 让模型替插件答一次（spec「让模型替插件答一次」）。
+   * 让模型替插件答一次。
    *
    * 唯一一条**刻意**不占 5 秒钩子预算的调用：一次请求通常 3–60 秒，塞进钩子预
    * 算等于废掉这个能力。超时由 `timeoutMs` 自己给。
@@ -1227,7 +1201,7 @@ export interface ModRuntimeHost {
    * 登记一块面板；返回「挂上了没有」（会话正在销毁时 false）。
    *
    * `focus` 是 `$.ui.open({ focus: true })` 的那一次要求：surface 收到推送里的
-   * `focus: true` 就把键盘直接送进这块面板（spec「终端形态」）。之后的重绘不带。
+   * `focus: true` 就把键盘直接送进这块面板。之后的重绘不带。
    */
   openPane(
     paneId: string,
@@ -1238,14 +1212,15 @@ export interface ModRuntimeHost {
   closePane(paneId: string): void;
   /**
    * `$.ui.panes()`：这个插件的面板台账，每项含「放得下吗 / 摊开的是哪个 / 键盘
-   * 在哪个」（spec「面板的显示与焦点」）。后两项由 surface 经 `modPaneView`
+   * 在哪个」。后两项由 surface 经 `modPaneView`
    * 上报，宿主没报过时是 `false`。
    */
   listPanes(): readonly ModUiPane[];
   /**
    * 这一刻有谁在画（`$.session.surfaces()` 与 `$.ui.open()` 的同一份数据源）。
    *
-   * 由宿主入口决定，见 {@link renderSurfacesOf}。
+   * 宿主显式声明的那份（`AgentOptions.renderSurfaces`）：交互 CLI 是 `["terminal"]`，
+   * `lewis -p` 是 `[]`。
    */
   surfaces(): readonly ModRenderSurface[];
   /**
@@ -1255,7 +1230,7 @@ export interface ModRuntimeHost {
    * 什么就照着重画什么，不要再自己猜别的站点名。
    */
   invalidate(target: string): void;
-  /** 输入框下方那一行常驻状态；`null` 清除（spec「状态带、状态行与提示」）。 */
+  /** 输入框下方那一行常驻状态；`null` 清除。 */
   setStatus(text: string | null): void;
   /** 短暂提示；`timeoutMs` 由 runtime 夹进限额后交下来。 */
   showToast(text: string, timeoutMs: number): void;
@@ -1265,7 +1240,7 @@ export interface ModRuntimeHost {
    * `$.ui.ask`：问用户一个问题，resolve 成选中的那个标签（或用户自己打的文本）。
    *
    * 参数已由 runtime 校验并归一成 `{ labels }`；「有没有人能答」「对话框怎么
-   * 画」「用户关掉了算 reject」都是实现方的事（见 spec「问用户一个问题」）。
+   * 画」「用户关掉了算 reject」都是实现方的事。
    */
   askUser(
     question: string,
@@ -1303,7 +1278,7 @@ export interface ModRuntimeHost {
   /** 把一条 prompt 投进当前会话。 */
   submitPrompt(text: string): Promise<void>;
   /**
-   * 把草稿填进 surface 的输入框（spec「把草稿填进输入框」）。
+   * 把草稿填进 surface 的输入框。
    *
    * 返回「填了没有」。宿主链路（通知 → webview → 回执）与超时都由实现方
    * 负责：这里只看结果，不关心是哪一端放弃的。
@@ -1323,7 +1298,7 @@ export interface ModRuntimeHost {
   /**
    * `$.session.turns()`：用户已经发过几条 prompt。
    *
-   * 数的是真实输入，不含工具结果与系统注入（spec「会话事实」）。
+   * 数的是真实输入，不含工具结果与系统注入。
    */
   sessionTurns(): number;
   /** `$.session.repo()`：会话所在的 git 仓库；不在仓库里给 `null`。 */
@@ -1337,8 +1312,7 @@ export interface ModRuntimeHost {
   /** `$.agent.list()`：这条会话派过、还没被宿主丢掉的子代理。 */
   listAgentInfos(): ModAgentInfo[];
   /**
-   * `$.tool.register`：把一个 mod 自己的工具挂进这一轮的工具清单（spec
-   * 「把我们自己的工具交给模型」）。
+   * `$.tool.register`：把一个 mod 自己的工具挂进这一轮的工具清单。
    *
    * 名字已经由 runtime 归一成 `mcp__<plugin>__<name>`、限额也校验过了；重名判
    * 定、真正注册、卸载都在实现方（只有它知道当前注册了些什么）。
@@ -1349,7 +1323,7 @@ export interface ModRuntimeHost {
     inputSchema: Record<string, unknown>;
   }): Promise<{ name: string }>;
   /**
-   * `$.tool.check`：跑一遍 `tool.check` 链（spec「主动问一次工具面」）。
+   * `$.tool.check`：跑一遍 `tool.check` 链。
    *
    * **不执行工具**，也不读权限规则：没有真实调用就没有宿主的决定，基底按
    * `allow` 起算，链上只会让它更严或更松。要看真实决定得在 `tool.check` 事件
@@ -1366,8 +1340,7 @@ export interface ModRuntimeHost {
     origin: ModHookOrigin,
   ): Promise<{ decision: ModToolCheckDecision; reason?: string }>;
   /**
-   * `$.tool.call`：跑一遍 `tool.call` + `classic.PreToolUse` 链（spec「主动问
-   * 一次工具面」）。
+   * `$.tool.call`：跑一遍 `tool.call` + `classic.PreToolUse` 链。
    *
    * 同样**不执行工具**：链尾在 mod 主动发起时没有宿主侧执行体，`next(e)` 走到
    * 尾是空对象。想真的做事用 `$.process` / `$.fs` / `$.http`。`origin` 同上。
@@ -1380,8 +1353,7 @@ export interface ModRuntimeHost {
     origin: ModHookOrigin,
   ): Promise<{ deny?: string }>;
   /**
-   * `$.agent.spawn`：派一个子代理，resolve 在它**started** 之后（spec「派子
-   * 代理」）。
+   * `$.agent.spawn`：派一个子代理，resolve 在它**started** 之后。
    *
    * 不等它跑完：结果在它自己的 `turn.complete` 里，`agentId` 是串起两边的那
    * 个值。并发上限、深度限制、归属记账都是实现方的事。
@@ -1393,7 +1365,7 @@ export interface ModRuntimeHost {
     model?: string;
   }): Promise<{ model: string; agentId?: string }>;
   /**
-   * `$.model.complete`：让模型答一次（spec「让模型替插件答一次」）。
+   * `$.model.complete`：让模型答一次。
    *
    * provider 的失败是**结果**不是异常（`{ isAnswered: false, reason }`）；我们
    * 自己的门槛（模型不在 allowlist、额度用完）由实现方直接 reject —— 那两件事
@@ -1407,8 +1379,7 @@ export interface ModRuntimeHost {
     signal?: AbortSignal;
   }): Promise<ModModelCompleteResult>;
   /**
-   * `$.prompt.suggest`：把这个建议摆成输入框里的暗色建议（spec「输入框里的建
-   * 议与焦点」）。
+   * `$.prompt.suggest`：把这个建议摆成输入框里的暗色建议。
    *
    * 与 `$.prompt.fill` 同一条通道的第三种用法：没人画、没人答都按
    * `{ isShown: false }` 作答，**不 reject**（终端就是这一档）。
@@ -1428,11 +1399,11 @@ export interface ModRuntimeHost {
    * `$.prompt.read()`：surface 输入框里的草稿。
    *
    * 与 {@link fillPrompt} 同一条通道的另一头：没人答、没人画都按
-   * `{ text: "", cursor: 0 }` 作答，**不 reject**（spec「输入框里现在有什么」）。
+   * `{ text: "", cursor: 0 }` 作答，**不 reject**。
    */
   readPromptDraft(): Promise<ModPromptBox>;
   /**
-   * `$.ui.notice`：在某个工具调用下面贴一行，`null` 撤掉（spec「工具行下面的一行」）。
+   * `$.ui.notice`：在某个工具调用下面贴一行，`null` 撤掉。
    *
    * 只推不拉：宿主收不到（CLI 不画工具块）就丢弃，mod 那边照常成功。
    */
@@ -1441,14 +1412,14 @@ export interface ModRuntimeHost {
    * `$.ui.copy()`：把文本写进某一端的剪贴板。
    *
    * 返回值是结果而不是抛错：`no-surface` / `no-clipboard` / `refused` 三种
-   * 失败态都由实现方判（spec「剪贴板」）。
+   * 失败态都由实现方判。
    */
   copyText(request: {
     text: string;
     surface?: ModRenderSurface;
   }): Promise<ModUiCopyResult>;
   /**
-   * `$.ui.blit`：换掉一块 `Raster` 的像素（spec「画一张 cell 画布」）。
+   * `$.ui.blit`：换掉一块 `Raster` 的像素。
    *
    * 形状已由 runtime 校验过（尺寸在限额内、cells 是完整的 base64）；**内容**
    * （逐格码点与颜色、字节数与 `columns × rows` 精确对得上）只有两个尺寸都给
@@ -1494,22 +1465,21 @@ export interface ModRuntimeHost {
 }
 
 /**
- * 允许注册的钩子（spec「事件」）。
+ * 允许注册的钩子。
  *
  * `session.start` / `ui.render` 是「要 mod 做事」的那两个；`turn.complete`、
  * `turn.start`、`turn.step`、`session.measure`、`session.compact`、`session.end`、
  * `ui.close` 与 `classic.PermissionRequest` 之外的大部分 `classic.*` 是只读的
  * 观察事件，返回值一律丢弃。有返回值语义的分两类：**改写宿主算出来的东西**
  * （`tool.check` / `tool.describe` / `prompt.*` / `session.append` / `skill.prompt`
- * / `command.describe`，见各条 spec 小节），以及**拦下或改写一次流程**
+ * / `command.describe`，见各条），以及**拦下或改写一次流程**
  * ——`tool.call` 答 `{ deny }` 或 `{ result }`（拦下这次调用 / 给出它的结果，
  * `next(e)` 就是执行）、`prompt.submit` 答 `{ context }`、`command.run` 答
  * `{ text }`、`classic.Stop` 答 `{ additionalContext }`（这一轮别急着收尾，把
  * 这几句读给模型听）、`classic.PreToolUse` 答 `{ deny }`（与 `tool.call` 是同一条
  * 链的另一个名字）、`ui.press` / `ui.input` / `ui.select` 答 `{ element?, value? }`
  * （改写这次交互派给哪个控件、带什么值）。`classic.` 前缀是照 Claude Code 的规矩：
- * 它把每个 settings hook 事件都镜像成 `classic.<Event>`，我们镜像其中 20 个
- * （spec「影子事件」），`e` 的形状也照那份 stdin JSON（`PreToolUse` 例外，照 CC
+ * 它把每个 settings hook 事件都镜像成 `classic.<Event>`，我们镜像其中 20 个，`e` 的形状也照那份 stdin JSON（`PreToolUse` 例外，照 CC
  * 自己的排法给 `tool.call` 那个信封）。别的名字一律拒收，免得插件作者依赖一个
  * 不存在的钩子。
  *
@@ -1535,8 +1505,7 @@ const HOOK_NAMES = new Set([
   "session.end",
   "tool.call",
   "command.run",
-  // A 档（spec「第二判定源」「系统提示词与附件」「给工具、技能、命令写描述」
-  // 「转录写入前改写」）：都是「改写宿主算出来的东西」而不是「观察」。
+  // A 档：都是「改写宿主算出来的东西」而不是「观察」。
   "tool.check",
   "tool.describe",
   "prompt.compose",
@@ -1546,21 +1515,20 @@ const HOOK_NAMES = new Set([
   "session.append",
   "skill.prompt",
   "command.describe",
-  // 第二判定源之外的三个「让插件做事」的落点（spec「把我们自己的工具交给模型」
-  // 「派子代理」「输入框里的建议」）。
+  // 第二判定源之外的三个「让插件做事」的落点。
   "tool.register",
   "agent.offer",
   "agent.spawn",
   "prompt.edit",
   "prompt.suggest",
-  // 控件的交互事件（spec「控件的交互事件」）：都在控件自己的回调**之前**跑，
+  // 控件的交互事件：都在控件自己的回调**之前**跑，
   // 返回值能改写这次交互派给哪个控件、带什么值。
   "ui.press",
   "ui.input",
   "ui.select",
   "ui.focus",
   "ui.scroll",
-  // 影子事件（spec「影子事件：`classic.*`」）：除 `PreToolUse` / `Stop` 外都是
+  // 影子事件：除 `PreToolUse` / `Stop` 外都是
   // 只读镜像，返回值忽略。
   "classic.PermissionRequest",
   "classic.SessionStart",
@@ -1599,11 +1567,11 @@ const HOOK_NAMES = new Set([
 const MATCHER_EVENTS = new Set([
   "command.run",
   "ui.render",
-  // 这两条按 `{ tool }` 匹配（spec「第二判定源」「给工具、技能、命令写描述」）：
+  // 这两条按 `{ tool }` 匹配：
   // 一个只想管 `Bash` 的守卫没必要在每次 `Read` 上被叫起来。
   "tool.check",
   "tool.describe",
-  // `prompt.section` 按 `{ name }` 匹配（spec「系统提示词与附件」）：只想管
+  // `prompt.section` 按 `{ name }` 匹配：只想管
   // 「记忆段」的插件没必要在每一段上被叫起来（lossless-claude 就是
   // `on("prompt.section", { name: "memory" }, …)`）。
   "prompt.section",
@@ -1617,20 +1585,20 @@ const MATCHER_EVENTS = new Set([
   "classic.PostToolUseFailure",
   "classic.PostToolBatch",
   "tool.call",
-  // `agent.offer` / `agent.spawn` 按子代理类型匹配（spec「派子代理」）：只想管
+  // `agent.offer` / `agent.spawn` 按子代理类型匹配：只想管
   // `Explore` 的插件没必要在每次派发上被叫起来。
   "agent.offer",
   "agent.spawn",
-  // 三个控件事件按 `{ plugin }` 匹配（spec「控件的交互事件」）：不写 matcher
+  // 三个控件事件按 `{ plugin }` 匹配：不写 matcher
   // 只收到自己画的控件，写别人的名字才能看别人的（`plugin` 是这条事件上唯一
   // 被钉住的键，见 `matchingHooks`）。
   "ui.press",
   "ui.input",
   "ui.select",
-  // `ui.focus` 在同一组里（spec「`ui.focus`：方向键先问 mod」）：方向键的
+  // `ui.focus` 在同一组里：方向键的
   // 候选落点先问一遍 mod，接住就换选中、不接就落回 surface 的滚动。
   "ui.focus",
-  // `ui.scroll` 也是（spec「`ui.scroll`：mod 自己滚」）：想自己分页的插件按
+  // `ui.scroll` 也是：想自己分页的插件按
   // `{ requestId }` 钉住自己那块面板，别人的滚动请求不该叫醒它。
   "ui.scroll",
 ]);
@@ -2012,7 +1980,7 @@ const STRUCTURED_PROPS: Readonly<Record<string, (value: unknown) => unknown>> =
  * 一个 mod 的沙箱实例：执行入口文件、收集钩子、承载 `$`。
  *
  * 每个 mod 一个实例（各自一个 vm context），所以两个 mod 的全局状态、模块
- * 缓存、处理函数表互不可见 —— spec「多个 mod 互不影响」。
+ * 缓存、处理函数表互不可见 。
  */
 export class ModRuntime {
   private readonly context: vm.Context;
@@ -2045,7 +2013,7 @@ export class ModRuntime {
    * 用它而不是一个计数器：同一个 handler 并发问两次（`Promise.all`）是两个
    * 平级调用，计数器的第二次会拿到「不许套娃」这种误导性错误；真正要拒的是
    * 「在上一次调用还没回来时、从它的回调里再问一次」——那正好是同一条异步
-   * 上下文（spec「让模型替插件答一次」：一次调用只有一层）。
+   * 上下文。
    */
   private readonly modelCallContext = new AsyncLocalStorage<true>();
   private readonly dollar: ModDollar;
@@ -2075,7 +2043,7 @@ export class ModRuntime {
     private readonly entryPath: string,
     compiled: CompiledModule[],
     /**
-     * `plugin.json` 的 `userConfig` 当前取值（只有默认值，spec「兼容社区 mod」）。
+     * `plugin.json` 的 `userConfig` 当前取值（只有默认值）。
      *
      * 社区形状的 `register(on, options)` 读它；我们的形状用不到，但两种形状
      * 都拿到同一对实参（见 {@link load}）。
@@ -2151,7 +2119,7 @@ export class ModRuntime {
     for (const surface of SURFACES) {
       elementsBySurface[surface] = elementTableOf(
         h,
-        MOD_SURFACE_ELEMENTS[surface as "desktop" | "terminal" | "vscode"],
+        MOD_SURFACE_ELEMENTS[surface],
       );
     }
     this.elementsBySurface = Object.freeze(elementsBySurface);
@@ -2176,7 +2144,7 @@ export class ModRuntime {
             throw new Error("$.ui.open 的 focus 只能写 true 或者不写");
           }
           // `rows` 是申报高度：只收 ≥1 的整数。静默忽略会让作者以为申报生效了、
-          // 面板却还是默认那几行（spec「面板放得下吗」）。
+          // 面板却还是默认那几行。
           const rows = pane.rows;
           if (
             rows !== undefined &&
@@ -2225,8 +2193,7 @@ export class ModRuntime {
           }
           host.invalidate(target);
         },
-        // 只推不拉：不产生树、不进上下文，宿主收到就画（spec「状态带、状态行
-        // 与提示」）。
+        // 只推不拉：不产生树、不进上下文，宿主收到就画。
         status: (text) => host.setStatus(normalizeStatus(text)),
         toast: (text, options) => {
           const trimmed = normalizeStatus(text);
@@ -2258,7 +2225,7 @@ export class ModRuntime {
           host.appendLog(line);
         },
         // 借引擎自己的提问通道（`AskUserQuestion` 那条审批链路），所以宿主不
-        // 需要为 mod 单独画一个对话框（spec「问用户一个问题」）。
+        // 需要为 mod 单独画一个对话框。
         ask: (question, options) => {
           const { question: text, ...rest } = normalizeAskQuestion(
             question,
@@ -2268,7 +2235,7 @@ export class ModRuntime {
           // 等人的时间不算钩子预算：与 `$.process.run` 同一条口径。
           return this.withBudget(() => host.askUser(text, rest));
         },
-        // 贴在某个工具调用下面的一行（spec「工具行下面的一行」）：只推不拉，
+        // 贴在某个工具调用下面的一行：只推不拉，
         // 对不上 id 当场报错 —— 默默丢弃会让作者以为画上了。
         notice: (toolUseId, text) => {
           if (typeof toolUseId !== "string" || toolUseId.length === 0) {
@@ -2279,8 +2246,7 @@ export class ModRuntime {
           }
           host.showNotice(toolUseId, text === undefined ? null : text);
         },
-        // 剪贴板：哪一端接得住由宿主判，失败也走返回值不走抛错
-        // （spec「剪贴板」）。
+        // 剪贴板：哪一端接得住由宿主判，失败也走返回值不走抛错。
         copy: (args) => {
           const request = args as
             | { text?: unknown; surface?: unknown }
@@ -2302,7 +2268,7 @@ export class ModRuntime {
           }
           return this.withBudget(() => host.copyText({ text, surface }));
         },
-        // 只换像素、不重画树（spec「画一张 cell 画布」）：动画一帧一帧地来，
+        // 只换像素、不重画树：动画一帧一帧地来，
         // 每帧走一次 `invalidate` 就得把整棵树的构建 + 校验都算进去，5 秒预算
         // 撑不住几个 140ms 的帧。校验放这里与其它 `$` 方法同一条纪律 —— 形状
         // 错了是 mod 写错了，要在调用点带着能改的文案报出来。
@@ -2354,7 +2320,7 @@ export class ModRuntime {
         get: (key) => cloneValue(host.stateGet(key)),
         set: (key, value) => host.stateSet(key, cloneValue(value)),
       },
-      // 插件自己的持久化 KV（spec「`$`（一期）」）：异步 + 任意 JSON，与
+      // 插件自己的持久化 KV：异步 + 任意 JSON，与
       // Claude Code 同名方法一致 —— 社区插件写的是 `store.get(k).catch(…)`，
       // 同步返回会让它当场 `TypeError: … reading 'catch'`；只收字符串则把
       // `set("last", { at, count })` 存成 `"[object Object]"`。
@@ -2399,7 +2365,7 @@ export class ModRuntime {
           this.withBudget(() => this.fileApi().stat(filePath)),
         exists: (filePath) =>
           this.withBudget(() => this.fileApi().exists(filePath)),
-        // 沿目录链找指令文件（spec「沿目录链找指令文件」）；上界是会话工作根，
+        // 沿目录链找指令文件；上界是会话工作根，
         // 不走到文件系统根。
         ancestors: (request) =>
           this.withBudget(() => this.ancestorFiles(request)),
@@ -2444,10 +2410,9 @@ export class ModRuntime {
           });
           return { isFilled };
         },
-        // 与 fill 同一条通道的另一头；没人画 / 没人答都按空输入框作答
-        // （spec「输入框里现在有什么」）。
+        // 与 fill 同一条通道的另一头；没人画 / 没人答都按空输入框作答。
         read: () => this.withBudget(() => host.readPromptDraft()),
-        // 把一个建议摆成输入框里的暗色建议（spec「输入框里的建议与焦点」）。
+        // 把一个建议摆成输入框里的暗色建议。
         // 与 `fill` 的区别是它只是「提议」：用户按 Tab 才采纳。事件链上
         // `e.origin` 是 `{ kind: "plugin", name }`，别的 mod 据此分辨是谁提的。
         suggest: (options) => {
@@ -2517,7 +2482,7 @@ export class ModRuntime {
           return cloned;
         },
       },
-      // 命令的三件事：注册元数据、看命令表、执行一条（spec「注册命令」）。
+      // 命令的三件事：注册元数据、看命令表、执行一条。
       command: {
         register: (spec) => host.registerCommand(validateCommandSpec(spec)),
         list: () => cloneValue(host.listCommands()),
@@ -2537,17 +2502,16 @@ export class ModRuntime {
           await host.runCommand(command, options?.args);
         },
       },
-      // 三个只读清单（spec「配了哪些、能调什么、有谁在跑」）：形状照 Claude
+      // 三个只读清单：形状照 Claude
       // Code 的 ConfigRow / ToolInfo / AgentInfo，一次读取无副作用。
       tool: {
         list: () => cloneValue(host.listToolInfos()),
-        // 写的一端：把自己带来的工具交给模型（spec「把我们自己的工具交给模
-        // 型」）。名字与限额在这里归一，重名与真正注册归宿主。
+        // 写的一端：把自己带来的工具交给模型。名字与限额在这里归一，重名与真正注册归宿主。
         register: (spec) =>
           this.withBudget(() =>
             host.registerTool(normalizeToolRegisterSpec(spec, host.pluginName)),
           ),
-        // 方法形态的两个探针（spec「主动问一次工具面」）：只跑链、不执行工具。
+        // 方法形态的两个探针：只跑链、不执行工具。
         // 与 `register` 一样要过预算闸 —— 它们会跑别的 mod 的钩子，那 5 秒上限
         // 是整条链的事，不是「谁发起」的事。发起者是**这个 mod**（`next.origin`
         // 的 `tier: "user"`）：链上的守卫要靠它认出「这是插件自己来问的」。
@@ -2573,11 +2537,11 @@ export class ModRuntime {
       },
       agent: {
         list: () => cloneValue(host.listAgentInfos()),
-        // 派子代理：resolve 在它 started 之后，不等它跑完（spec「派子代理」）。
+        // 派子代理：resolve 在它 started 之后，不等它跑完。
         spawn: (args) =>
           this.withBudget(() => host.spawnAgent(normalizeAgentSpawnArgs(args))),
       },
-      // 让模型替插件答一次（spec「让模型替插件答一次」）。这是唯一一条**刻意**
+      // 让模型替插件答一次。这是唯一一条**刻意**
       // 不占 5 秒钩子预算的调用：`withBudget` 暂停预算，超时由调用方用
       // `timeoutMs` 自己给（与 CC 同一条：缺省不设）。
       model: {
@@ -2643,7 +2607,7 @@ export class ModRuntime {
    *
    * 为什么不能直接 `fn(...)`：`vm` 的 `timeout` 是 V8 的 terminate，只在
    * `runInContext` 那一层生效；宿主直接调用一个从 context 里取出来的函数，它会
-   * 一路裸跑，`while (true) {}` 能把 `lewis --stdio` 整个卡死（5 秒预算的
+   * 一路裸跑，`while (true) {}` 能把 `lewis --daemon` 整个卡死（5 秒预算的
    * `setTimeout` 在同一个事件循环上，根本轮不到）。所以把工作放进槽位、用
    * `runInContext` 触发，让这段同步执行落在 terminate 的覆盖范围里。
    *
@@ -2684,7 +2648,7 @@ export class ModRuntime {
   /**
    * 执行入口文件，调用它导出的 `register`。
    *
-   * 两种注册签名都认（spec「兼容社区 mod」），**按实参形状区分**：两个实参都是
+   * 两种注册签名都认，**按实参形状区分**：两个实参都是
    * 同一个登记函数，只是各自挂了一套属性 ——
    *
    * - 第一个挂着 `$`（`ui` / `store` / `clock`…）。我们的形状把它当对象用；
@@ -2928,8 +2892,8 @@ export class ModRuntime {
         // 社区 `.catch(($, e, next) => …)`：这里的 `next` 多两样东西 ——
         // `error`（为什么失败）与 `called`（失败之前有没有调过 `next`）。
         // 调过就**重放**那次调用的结果，不把下面的链再跑一遍（CC 的 `Caught`）。
-        // 我们自己的形状没有 `$`，但事件与 `next` 照给：spec 写的是「兜底与它
-        // 所在的那条钩子同形状」（`(e, next)`），只塞一个 `error` 会让仓外的
+        // 我们自己的形状没有 `$`，但事件与 `next` 照给：兜底与它
+        // 所在的那条钩子同形状（`(e, next)`），只塞一个 `error` 会让仓外的
         // 自家插件在兜底里拿不到任何上下文。
         const caught = Object.assign(
           this.hookNext(name, signal, scope, (nextEvent) => {
@@ -3156,7 +3120,7 @@ export class ModRuntime {
   }
 
   /**
-   * 派一条命令给它的 `command.run` 钩子（spec「注册命令」）。
+   * 派一条命令给它的 `command.run` 钩子。
    *
    * 参数带斜杠（`"/standup"`）；**事件里的 `e.command` 不带斜杠** —— 社区 mod
    * 直接比 `e.command === "guard"`，那是 Claude Code 的口径。matcher 两边都归
@@ -3239,7 +3203,7 @@ export class ModRuntime {
   }
 
   /**
-   * 在一份可暂停的预算里跑 mod 的代码（spec「限额」的 5 秒）。
+   * 在一份可暂停的预算里跑 mod 的代码。
    *
    * **每次派发一份**，与 Claude Code 的 `HookBudget.ms` 同一个口径（那个类型
    * 写的是 "A hook's budget per dispatch, from its call to its return"）：A 的
@@ -3339,7 +3303,7 @@ export class ModRuntime {
   }
 
   /**
-   * 等一次 I/O 的时间不计入钩子预算（spec「外部进程」）。
+   * 等一次 I/O 的时间不计入钩子预算。
    *
    * 与 {@link streamWithBudget} 同一条规则，只是这里等的是一次性 promise：
    * `$.process.run` 默认 30 秒、`$.http.fetch` 也是 30 秒，都把 5 秒的 hook
@@ -3361,7 +3325,7 @@ export class ModRuntime {
   }
 
   /**
-   * `$.fs.ancestors`：沿目录链向上找 `names` 里的文件（spec「沿目录链找指令文件」）。
+   * `$.fs.ancestors`：沿目录链向上找 `names` 里的文件。
    *
    * 相对路径按会话**当前**工作目录解析（与 `$.fs` 其余方法同一个基准），上界是
    * **会话工作根** —— 那个值 `cd` 不动。拿「会动」的那个当上界的话，`cd` 进子
@@ -3425,7 +3389,7 @@ export class ModRuntime {
    * 执行一个已编译文件，返回它的 `module.exports`。
    *
    * `require` 只接受相对路径与 `@lewis617/lewis/mods` —— 后者返回元素构造器
-   * 表。其余裸包名直接抛错（spec「加载纪律」）。相对路径只在本 mod 已编译的
+   * 表。其余裸包名直接抛错。相对路径只在本 mod 已编译的
    * 文件集合里找，解析不出插件目录（文件本身在加载前已经过 realpath 校验）。
    */
   private execute(filePath: string): unknown {

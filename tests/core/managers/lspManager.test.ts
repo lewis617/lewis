@@ -474,8 +474,7 @@ describe("LspManager (Mocked)", () => {
     );
   });
 
-  // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-  // 场景 3 / 12）：插件来源的 LSP 服务器按 pluginRoot 整批摘掉，其它来源不受
+  // 插件变更的就地重载：插件来源的 LSP 服务器按 pluginRoot 整批摘掉，其它来源不受
   // 影响；已为该插件语言启动的进程一并停掉，免得住留指向旧目录的进程。
   it("should drop only the given plugin root's LSP servers", async () => {
     lspManager.registerServer("typescript", {

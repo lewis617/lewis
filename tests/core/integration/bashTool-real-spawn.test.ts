@@ -95,7 +95,7 @@ describe("bashTool with real shell spawn", () => {
       { command: "printf boom; exit 3" },
       makeContext(workdir),
     );
-    // 命令跑起来了：退出码是它的答案（spec core/bash-tools.md「退出码不是工具成败」）。
+    // 命令跑起来了：退出码是它的答案。
     expect(result.success).toBe(true);
     expect(result.error).toBeUndefined();
     expect(result.data).toEqual(
@@ -190,11 +190,10 @@ describe("bashTool with real shell spawn", () => {
     expect(result.content).not.toContain("\uFFFD");
   });
 
-  // Spec bash-tools.md / 跨平台显式 shell 解析 / 场景 1: process
-  // substitution needs a real bash/zsh, /bin/sh (dash on Debian/Ubuntu)
+  // Process substitution needs a real bash/zsh, /bin/sh (dash on Debian/Ubuntu)
   // fails with "syntax error near '('".
   it.skipIf(isWindows)(
-    "executes bash-only process substitution without syntax errors (bash-tools.md / 跨平台显式 shell 解析 / 场景 1)",
+    "executes bash-only process substitution without syntax errors",
     async () => {
       const result = await bashTool.execute(
         { command: "comm -23 <(echo a) <(echo b)" },

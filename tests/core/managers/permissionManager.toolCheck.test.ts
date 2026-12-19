@@ -12,8 +12,7 @@ import type { ModManager } from "@core/managers/modManager.js";
 import type { ModToolCheckEvent } from "@core/types/mods.js";
 
 /**
- * 第二判定源 `tool.check`（spec ecosystem/plugin-mods.md「第二判定源」与用户故事
- * 「插件能在工具真跑之前多问一次，也能拒绝」）。
+ * 第二判定源 `tool.check`。
  *
  * 落点是 `PermissionManager.checkPermission()`：规则 + 模式先算出**三档**结论，
  * 再交给 `tool.check` 链换掉，最后才决定要不要弹卡片。三个方向都算数（含放宽，

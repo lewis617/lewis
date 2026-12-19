@@ -8,7 +8,7 @@ const MIN_PLAIN_TOKEN_TARGET = 10_000;
  *
  * The main agent loop and EVERY workflow of the same turn share one ledger:
  * `spent()` is what the whole turn has generated so far, not what a single
- * workflow spent (spec: multi-agent/workflow.md「预算与规模硬上限」场景 5).
+ * workflow spent.
  * The counter itself is cumulative for the session; a turn boundary only
  * snapshots a new baseline, so
  * `spent() = cumulative output tokens - baseline at turn start`
@@ -84,15 +84,14 @@ export class TurnBudgetLedger {
 }
 
 /**
- * Parse the token target a user message gives for this turn
- * (spec: multi-agent/workflow.md「预算与规模硬上限」场景 1).
+ * Parse the token target a user message gives for this turn.
  *
  * Recognised, case-insensitive: `+500k`, `+1.5m`, `+250000`, `use 500k tokens`,
  * `use 200000 tokens`, `500k tokens`. Anything else — including no target at all
  * — returns null, which is the state workflow scripts read as
  * `budget.total === null` / `remaining() === Infinity` (场景 2).
  *
- * Evidence strength: the syntax comes from the approved spec, NOT from a
+ * Evidence strength: the syntax comes from documented behavior, NOT from a
  * decompiled Claude Code site — the 2.1.293 binary's parser for this
  * instruction was never located (evidence §5/§6, "尚未取证").
  */

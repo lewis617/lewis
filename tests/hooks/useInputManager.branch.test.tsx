@@ -6,7 +6,7 @@ import { HookTester, HookTesterRef } from "../helpers/HookTester.js";
 
 type InputManagerState = ReturnType<typeof useInputManager>;
 
-// `/branch` 是本地命令（spec commands/branch-command.md「命令登记」）：它不进
+// `/branch` 是本地命令：它不进
 // `onSendMessage`，参数原样交给 `onBranchSession`。
 describe("useInputManager /branch command", () => {
   const onBranchSession = vi.fn();

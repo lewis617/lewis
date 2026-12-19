@@ -36,7 +36,7 @@ describe("buildSearchShellPrelude", () => {
     expect(prelude).toContain("'--exclude-dir=.svn'");
     // Not `--exclude=`: that would also drop the `.git` pointer *file* a worktree
     // has, which Claude Code leaves searchable. Aligned on purpose, not an
-    // oversight — see docs/specs/core/bash-tools.md「边界情况」.
+    // oversight —
     expect(prelude).not.toContain("'--exclude=.git'");
   });
 

@@ -26,8 +26,8 @@ import {
 /**
  * Whether a path names an image file this tool can attach.
  *
- * The extension list is shared with the remote-control page's click targets and
- * its host-side preview gate — see `constants/images.ts`.
+ * The extension list lives in `constants/images.ts` and is shared with every
+ * consumer that routes on an image extension.
  */
 function isImageFile(filePath: string): boolean {
   return isImageFileExtension(extname(filePath).toLowerCase().substring(1));

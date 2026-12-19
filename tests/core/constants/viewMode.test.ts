@@ -5,7 +5,7 @@ import {
 } from "@core/constants/viewMode.js";
 
 /**
- * 视图档位的缺省与判定（spec ui/focus-view.md 场景 1）：缺省档是聚焦视图，
+ * 视图档位的缺省与判定：缺省档是聚焦视图，
  * 四端都经这一个判定口 —— 未设置、`"focus"` 都算开，只有显式 `"verbose"` 才是
  * 普通视图（旧的 `"default"` 已退役，读到它等于未设置）。
  */

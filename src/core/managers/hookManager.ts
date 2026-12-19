@@ -124,7 +124,7 @@ export class HookManager {
    * `once: true` (a skills-dir file change re-parses the skill, a settings
    * reload rebuilds the lewis config), and a fresh copy has no memory of having
    * run. The set is what makes "once" mean once per session rather than once
-   * per registration (spec `automation/skill-hooks` 边界情况).
+   * per registration.
    */
   private readonly exhaustedOnceHooks = new Set<string>();
   private readonly matcher: HookMatcher;
@@ -180,7 +180,9 @@ export class HookManager {
    * Load hooks configuration from a pre-loaded LewisConfiguration
    * Configuration loading is now handled by ConfigurationService
    */
-  loadConfigurationFromLewisConfig(lewisConfig: LewisConfiguration | null): void {
+  loadConfigurationFromLewisConfig(
+    lewisConfig: LewisConfiguration | null,
+  ): void {
     try {
       // Replace (not append) lewis config hooks to avoid duplicates on reload
       this.lewisConfigHooks = {};
@@ -214,8 +216,7 @@ export class HookManager {
    * programmatic (AgentOptions.hooks) → plugin → lewis config (settings.json) →
    * skill.
    *
-   * The order is the spec's, not an accident (spec `automation/skill-hooks`
-   * 故事③场景 3): settings always runs before a skill's hooks. Hooks are never
+   * The order is deliberate: settings always runs before a skill's hooks. Hooks are never
    * merged across sources — every source appends — so this order is the only
    * thing that decides who runs first.
    *
@@ -250,8 +251,7 @@ export class HookManager {
    * Merge one source into the rebuilt view, keeping out the commands that source
    * already contributed.
    *
-   * A source that lists the same hook twice means it once (spec
-   * `automation/skill-hooks` 故事③场景 2) — Claude Code collapses such duplicates
+   * A source that lists the same hook twice means it once — Claude Code collapses such duplicates
    * the same way, its session hook registry replacing an equal entry in the same
    * `matcher` bucket instead of appending. Two sources writing the same command
    * stay two hooks: each has its own directory, its own budget and its own
@@ -1013,15 +1013,14 @@ export class HookManager {
   /**
    * Inject `hookSpecificOutput.additionalContext` from a hook's stdout.
    *
-   * The channel is orthogonal to the exit code (spec `automation/hooks` /
-   * 结构化方式：JSON 输出): Claude Code parses stdout JSON before it looks at the
+   * The channel is orthogonal to the exit code: Claude Code parses stdout JSON before it looks at the
    * exit code, so a hook can add context without manufacturing an error. That is
    * the whole point of the field — exit code 2 + stderr already reaches the
    * model, but it reaches it wearing an error.
    *
    * `SessionStart` is not handled here: it has its own parsing in
    * `executeSessionStartHooks`, which additionally treats non-JSON stdout as
-   * context (spec `automation/session-hooks`).
+   * context.
    */
   private injectAdditionalContext(
     event: HookEvent,
@@ -1408,39 +1407,6 @@ export class HookManager {
   }
 
   /**
-   * Generate a summary of hook execution results
-   */
-  private generateExecutionSummary(
-    event: HookEvent,
-    results: HookExecutionResult[],
-    totalDuration: number,
-  ): string {
-    if (results.length === 0) {
-      return `No hooks executed for ${event}`;
-    }
-
-    const successful = results.filter((r) => r.success).length;
-    const failed = results.length - successful;
-    const timedOut = results.filter((r) => r.timedOut).length;
-    const avgDuration =
-      results.reduce((sum, r) => sum + r.duration, 0) / results.length;
-
-    let summary = `${successful}/${results.length} commands successful`;
-
-    if (failed > 0) {
-      summary += `, ${failed} failed`;
-    }
-
-    if (timedOut > 0) {
-      summary += `, ${timedOut} timed out`;
-    }
-
-    summary += ` (avg: ${Math.round(avgDuration)}ms, total: ${totalDuration}ms)`;
-
-    return summary;
-  }
-
-  /**
    * Merge hook configurations, with the second taking precedence
    */
   private mergeHooksConfiguration(
@@ -1735,8 +1701,7 @@ export class HookManager {
    *
    * Session-scoped and idempotent, exactly like `registerPluginHooks`: the
    * registration is keyed by `skillRoot` and replaces the previous one, so
-   * calling the same skill twice in one session leaves one copy of its hooks
-   * (spec `automation/skill-hooks` 故事②场景 2).
+   * calling the same skill twice in one session leaves one copy of its hooks.
    *
    * A source over {@link HOOK_SOURCE_LIMITS} registers nothing at all — not even
    * the part that fits — and drops whatever it had registered before: a skill
@@ -1956,7 +1921,7 @@ export class HookManager {
       if (!parsed) {
         if (!trimmed.startsWith("{")) {
           // Not structured output at all: on SessionStart the whole stdout is
-          // context (spec `automation/session-hooks`).
+          // context.
           additionalContext = appendHookText(additionalContext, trimmed);
           continue;
         }

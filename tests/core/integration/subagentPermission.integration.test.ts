@@ -263,8 +263,7 @@ describe("Subagent Permission Integration", () => {
     // Task tools must be in instanceDeniedRules
     const denied = subagentPermissionManager.getInstanceDeniedRules();
     // Agent is NOT denied at this level: the default spawn-depth limit is 3, so a
-    // subagent the main agent spawned may delegate once more（spec
-    // multi-agent/subagent「子代理嵌套委派」）。
+    // subagent the main agent spawned may delegate once more。
     expect(denied).not.toContain("Agent");
     expect(denied).toContain("TaskCreate");
     expect(denied).toContain("TaskGet");
@@ -284,7 +283,7 @@ describe("Subagent Permission Integration", () => {
   });
 
   /**
-   * 深度上限（spec multi-agent/subagent「子代理嵌套委派」）：默认 3，主代理是 0。
+   * 深度上限：默认 3，主代理是 0。
    * 到顶那一层的 Agent 工具**根本不进清单**——不是调用后被权限拒。
    */
   it("should hide the Agent tool once the spawn depth limit is reached", async () => {

@@ -46,7 +46,7 @@ async function readLists(pluginCore: PluginCore): Promise<ListsSnapshot> {
     pluginCore.getInstalledPlugins(),
     Promise.resolve(pluginCore.getMergedEnabledPlugins()),
   ]);
-  // 同一插件在本机可能有多条安装记录（各作用域/各项目一条，spec plugin A-015）；
+  // 同一插件在本机可能有多条安装记录（各作用域/各项目一条）；
   // 「已安装」列表按插件去重，否则同一个插件会重复成行。
   const listedPlugins = new Set<string>();
   const allInstalledWithEnabled = installed.plugins
@@ -102,8 +102,7 @@ async function readLists(pluginCore: PluginCore): Promise<ListsSnapshot> {
 
 export function usePluginManager(options?: {
   /**
-   * 插件变更落盘后的回调：宿主据此置「待应用」信号并提示一次，**不重建会话**
-   * （docs/specs/ecosystem/plugin.md「插件变更的就地重载」）。
+   * 插件变更落盘后的回调：宿主据此置「待应用」信号并提示一次，**不重建会话**。
    */
   onPluginChanged?: () => void;
 }): PluginManagerContextType {
@@ -218,8 +217,7 @@ export function usePluginManager(options?: {
     };
   }, [applyLists, pluginCore]);
 
-  // 打开插件管理器即后台刷新各市场检出（只拉清单、不升级任何插件；spec
-  // ecosystem/plugin 场景 5/11）：刷新与列表加载并行、不阻塞界面，完成后重读
+  // 打开插件管理器即后台刷新各市场检出（只拉清单、不升级任何插件）：刷新与列表加载并行、不阻塞界面，完成后重读
   // 列表呈现最新清单（场景 12）。失败静默——界面仍以刷新前的清单展示（场景 9）。
   useEffect(() => {
     let cancelled = false;
@@ -260,7 +258,7 @@ export function usePluginManager(options?: {
         const marketplace = await pluginCore.addMarketplace(source, scope);
         await refresh();
         setSuccessMessage(`Marketplace added successfully (${scope} scope)`);
-        // 焦点落到新加的市场（spec plugin「管理市场」场景 5）：刷新会把市场列表的
+        // 焦点落到新加的市场：刷新会把市场列表的
         // 选中项归零，这里用 addMarketplace 的返回值（市场名由市场自身清单决定，
         // 调用方事先不知道）把选中项设为新市场；失败路径不设置，保持原选中不变。
         setState((prev: PluginManagerState) => ({
@@ -306,7 +304,7 @@ export function usePluginManager(options?: {
   );
 
   // 市场详情的「批量更新插件」项：按当前清单批量升级该市场内已装插件，不拉检出
-  // ——检出已由打开插件管理器时的后台刷新处理（spec ecosystem/plugin A-013 场景 14）。
+  // ——检出已由打开插件管理器时的后台刷新处理。
   const updateMarketplace = useCallback(
     async (name: string) => {
       clearPluginFeedback();
@@ -318,8 +316,7 @@ export function usePluginManager(options?: {
         const updated = await pluginCore.updateMarketplacePlugins(name);
         await refresh();
         setSuccessMessage(`Marketplace '${name}' updated successfully`);
-        // 批量更新同属插件变更：真的升级了插件时才产生「待应用」提示
-        // （spec plugin「插件变更的就地重载」场景 1）。
+        // 批量更新同属插件变更：真的升级了插件时才产生「待应用」提示。
         if (updated > 0) options?.onPluginChanged?.();
       } catch (error) {
         setState((prev: PluginManagerState) => ({

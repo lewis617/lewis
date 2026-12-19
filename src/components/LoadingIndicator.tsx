@@ -15,17 +15,16 @@ export interface LoadingIndicatorProps {
   isLoading?: boolean;
   isCommandRunning?: boolean;
   isCompacting?: boolean;
-  /** 这一轮到现在已经流出多少 token（纯字符估算，spec ui/focus-view.md
-   * 场景 3）。一轮里模型会被请求多次（每次调完工具再来一次），这个数接着
+  /** 这一轮到现在已经流出多少 token（纯字符估算）。一轮里模型会被请求多次（每次调完工具再来一次），这个数接着
    * 累加、不归零。不是上下文用量 —— 真实 `usage.total_tokens` 只喂通知组件
-   * 的百分比与远控页的上下文环。0 时整段不显示。 */
+   * 的百分比。0 时整段不显示。 */
   streamedTokens?: number;
   /** Accumulated streaming text from the compaction fork; its last 30
    * characters render after the compacting hint (same tail style as the
    * main-loop streaming blocks). */
   compactionStream?: string;
   /** 减少动效（settings.json 顶层 `prefersReducedMotion`）：雪花不再轮转，
-   * 压成一颗 `●` 每 2 秒明暗一次（spec ui/focus-view.md 场景 11）。 */
+   * 压成一颗 `●` 每 2 秒明暗一次。 */
   reducedMotion?: boolean;
 }
 

@@ -88,7 +88,7 @@ import type { WorktreeSession } from "../utils/worktreeSession.js";
  * command line or a path. Claude Code pre-authorizes calls this way — a
  * `claude-security` plugin lists `Workflow(claude-security:scan)` in its
  * `allowed-tools` — and lewis previously matched only Bash and path tools, so
- * every such rule failed silently (spec workflow「调用插件携带的工作流」场景 6).
+ * every such rule failed silently.
  * The keys are checked in order; the first non-empty string wins.
  */
 const NAMED_ARGUMENT_RULES: Record<string, string[]> = {
@@ -176,8 +176,7 @@ function userSourceOf(decision: PermissionDecision): PermissionDecisionSource {
 }
 
 /**
- * 规则（deny / allow 列表）+ 权限模式算出来的**三档**结论，「第二判定源」
- * （spec ecosystem/plugin-mods.md「第二判定源」）。
+ * 规则（deny / allow 列表）+ 权限模式算出来的**三档**结论，「第二判定源」。
  *
  * 三档而不是两档，是因为 `ask` 在我们这里的含义是「这张卡片必须弹」：`tool.check`
  * 能把它抬上来，`bypassPermissions` / `dontAsk` 下原本不弹的那条路也照弹。所以
@@ -185,7 +184,7 @@ function userSourceOf(decision: PermissionDecision): PermissionDecisionSource {
  */
 interface HostVerdict {
   decision: ModToolCheckDecision;
-  /** 结论的理由：`deny` 时是规则名、`ask` 时是模式名（同 spec 那一列）。 */
+  /** 结论的理由：`deny` 时是规则名、`ask` 时是模式名（同）。 */
   reason?: string;
   /** 遥测口径（`lewis.code_edit_tool.decision` 的 `source`）。 */
   source: PermissionDecisionSource;
@@ -196,8 +195,7 @@ interface HostVerdict {
 }
 
 /**
- * `tool.check` 判了 `deny` 却没给 `reason` 时，模型读到的那句话（spec：没给就
- * 用一句固定的「被插件拒绝」）。
+ * `tool.check` 判了 `deny` 却没给 `reason` 时，模型读到的那句话。
  */
 const PLUGIN_DENIED_MESSAGE =
   "This tool call was denied by a plugin's tool.check hook.";
@@ -208,7 +206,7 @@ interface PermissionResolution {
   source: PermissionDecisionSource;
   /**
    * 只在 `deny` 时有意义：它是哪一档拒绝（`classic.PermissionDenied` 的
-   * `reason`，spec「影子事件」）。
+   * `reason`）。
    *
    * 省掉时按 `source` 推（见 {@link denyReasonOf}）：规则与安全边界一律算「规则
    * 拒」、用户点的算「用户拒」、没人能答的算「没有审批人」。模式不给问（plan /
@@ -833,14 +831,14 @@ export class PermissionManager {
     context: ToolPermissionContext,
   ): Promise<PermissionDecision> {
     // 三段落：规则 + 模式先算出结论（不碰人）→ 第二判定源 `tool.check` 换掉它
-    // → 结论是 `ask` 才去找人。顺序是 spec「第二判定源」定的：插件能多问一次或
+    // → 结论是 `ask` 才去找人。插件能多问一次或
     // 多拒一次，但只在这张卡片弹出来之前 —— 弹过了再收紧就等于用户白按了一次。
     const host = await this.resolvePermission(context);
     const verdict = await this.applyToolCheck(context, host);
     const resolution =
       verdict.decision === "ask"
         ? // `dontAsk` / `bypassPermissions` 下宿主原本不弹卡；插件抬成 `ask` 就走
-          // 到这里，卡片照弹（spec 用户故事场景 4）。
+          // 到这里，卡片照弹。
           await this.askUserForPermission(
             context,
             verdict.reason === host.reason ? undefined : verdict.reason,
@@ -862,8 +860,7 @@ export class PermissionManager {
       this.telemetryContext(),
     );
 
-    // `tool_decision`（spec `enterprise/opentelemetry.md`「可感知的失败里，
-    // 只有工具执行有遥测出口」）：权限这一层的结论单独成一条记录，取值
+    // `tool_decision`：权限这一层的结论单独成一条记录，取值
     // `accept` / `reject` 与字段名都是 Claude Code 的。放在这个唯一收口里，
     // 规则、模式、没人能答、用户点了拒绝四条路径才不会各漏一条。
     //
@@ -887,7 +884,7 @@ export class PermissionManager {
       ).catch(() => {}); // Non-blocking
     }
 
-    // 影子事件 `classic.PermissionDenied`（spec「影子事件」）：判定落到 deny
+    // 影子事件 `classic.PermissionDenied`：判定落到 deny
     // 之后报一次。放在这个唯一收口里而不是每条拒绝分支上 —— 规则、模式、没人能
     // 答、用户点了拒绝最后都经过这里，漏一条就等于某个插件永远收不到。
     if (decision.behavior === "deny") {
@@ -929,8 +926,7 @@ export class PermissionManager {
   /**
    * 把「问过人之前」的三档结论落成一份最终结果。
    *
-   * `allow` / `deny` 两条不需要人：`deny` 的模型侧文本优先用插件的 `reason`
-   * （spec 场景 3），插件没说才保留宿主自己那段 —— 于是「插件把结论换成 deny 但
+   * `allow` / `deny` 两条不需要人：`deny` 的模型侧文本优先用插件的 `reason`，插件没说才保留宿主自己那段 —— 于是「插件把结论换成 deny 但
    * 没给理由」的调用拿到的拒绝文本与没有这个钩子时逐字相同（场景 2b）。
    */
   private resolutionFrom(
@@ -949,13 +945,13 @@ export class PermissionManager {
       },
       source: verdict.source,
       // `classic.PermissionDenied` 的 `reason` 只由宿主自己定：插件的理由落在
-      // 模型读到的那段文本上，不改这个短码（spec 场景 3）。
+      // 模型读到的那段文本上，不改这个短码。
       denyReason: host.denyReason,
     };
   }
 
   /**
-   * 第二判定源（spec「第二判定源」）：把宿主已经算出来的结论交给 `tool.check`
+   * 第二判定源：把宿主已经算出来的结论交给 `tool.check`
    * 链，拿回一个替换用的结论。
    *
    * 三个方向都算数（含放宽）由 `ModManager.dispatchToolCheck` 兑现；这里只负责
@@ -981,7 +977,7 @@ export class PermissionManager {
       // 主会话的调用上这个键不出现（不是空串），插件据此分辨是谁发起的。
       ...(this.agentId === undefined ? {} : { agentId: this.agentId }),
       // 只读是「工具自己报了」：不在 `RESTRICTED_TOOLS` 里的工具就是这一个口径。
-      // 不是只读时不出现这个键，而不是给 `false`（spec 明确要求）。
+      // 不是只读时不出现这个键，而不是给 `false`。
       ...(this.isRestrictedTool(context.toolName) ? {} : { isReadOnly: true }),
     };
     let result: { decision: ModToolCheckDecision; reason?: string };
@@ -1029,7 +1025,7 @@ export class PermissionManager {
   }
 
   /**
-   * 影子事件 `classic.PermissionDenied`（spec「影子事件」）：一次工具调用被拒
+   * 影子事件 `classic.PermissionDenied`：一次工具调用被拒
    * 之后，只读、不阻塞。
    *
    * `reason` 是四档短码（见 {@link ModPermissionDeniedReason}）：插件据此区分
@@ -1052,8 +1048,8 @@ export class PermissionManager {
   }
 
   /**
-   * Hand one request to the host's user-facing callback (the CLI dialog, the
-   * phone, an SDK host) and turn its answer into a resolution. The single exit
+   * Hand one request to the host's user-facing callback (the CLI dialog, an SDK
+   * host) and turn its answer into a resolution. The single exit
    * for every path that has to reach a person — an automatic allow here would
    * strand the caller with an answer nobody gave.
    *
@@ -1297,8 +1293,7 @@ export class PermissionManager {
     // deny tiers and before every automatic allow, so an allow rule, the sandbox
     // shortcut, `acceptEdits` and `bypassPermissions` cannot approve it — which
     // is exactly the property Claude Code gives its dangerous-removal check
-    // (`classifierApprovable: false`; see `docs/specs/core/tool-permission-system.md`
-    // 「删除自身工作目录的内建硬闸」). The judgment itself is
+    // (`classifierApprovable: false`; see `). The judgment itself is
     // {@link findDangerousRemoval}: pure path arithmetic, no notion of a repo.
     const dangerousRemoval = this.dangerousRemovalVerdict(context);
     if (dangerousRemoval) return dangerousRemoval;
@@ -2161,8 +2156,7 @@ export class PermissionManager {
 
       // Structure-aware expansion: compound commands and command substitutions
       // are reduced to their leaf simple commands; each leaf is classified
-      // exactly like a top-level part of a chained command would be (spec:
-      // "复合命令与命令替换的结构感知判定"). The cutting is per shell — see
+      // exactly like a top-level part of a chained command would be. The cutting is per shell — see
       // `analyzeShellCommand`.
       const analysis = analyzeShellCommand(this.shellKindOf(context), command);
       if (analysis.status === "ok") {

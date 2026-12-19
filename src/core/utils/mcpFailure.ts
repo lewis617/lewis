@@ -10,7 +10,7 @@
  *   the settings panel shows) never reached the reporting call site.
  * - A raw `error.message` can carry an absolute path, a URL with a token in its
  *   query, or a `Bearer …` header pasted in by a server's response body. That
- *   must not leave the process (spec enterprise/opentelemetry.md 属性面).
+ *   must not leave the process.
  *
  * The reason list is deliberately short. Claude Code 2.1.331 has a ~40-value
  * `errorCode` vocabulary plus a message hash channel (`2990:7476-7535`); we only
@@ -30,8 +30,7 @@ export type McpFailureReason =
   /** The server answered and refused us (401 / 403). */
   | "auth"
   /**
-   * The server refused us **and we handed the user an authorization URL**
-   * (spec ecosystem/mcp.md「远程 MCP 服务器的 OAuth 授权」).
+   * The server refused us **and we handed the user an authorization URL**.
    *
    * Split from `auth` because it is the one auth outcome with an action
    * attached: nothing is broken, somebody just has to finish a login. Reported
@@ -43,7 +42,7 @@ export type McpFailureReason =
    * The server refused us **and no authorization could be started here**: this
    * machine could not open the OAuth loopback listener (port taken, or a policy
    * that forbids listening), so there is no URL to click and logging in again
-   * would fail the same way (spec ecosystem/mcp.md 场景 18).
+   * would fail the same way.
    *
    * A value of its own rather than `auth` or `auth_required`, because the three
    * have three different owners: `auth` is the server's answer, `auth_required`

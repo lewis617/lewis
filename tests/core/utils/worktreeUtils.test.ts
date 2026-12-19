@@ -3,7 +3,10 @@ import * as path from "node:path";
 import * as worktreeUtils from "@core/utils/worktreeUtils.js";
 import * as worktreeRemoval from "@core/utils/worktreeRemoval.js";
 import * as gitUtils from "@core/utils/gitUtils.js";
-import { clearGlobalLogger, setGlobalLogger } from "@core/utils/globalLogger.js";
+import {
+  clearGlobalLogger,
+  setGlobalLogger,
+} from "@core/utils/globalLogger.js";
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -586,7 +589,7 @@ describe("worktreeUtils", () => {
         throw failWith("ENOENT");
       }) as unknown as typeof fs.lstatSync);
       // The delete itself walks the tree through `fs.promises` (it runs inside
-      // the long-lived `lewis --stdio` process, so it must not block the event
+      // the long-lived `lewis --daemon` process, so it must not block the event
       // loop); `readdirSync` survives only for `describeWorktreeResidue`, which
       // reads one level to say what a failed removal left behind.
       vi.mocked(fs.readdirSync).mockImplementation(((p: string) => {
@@ -1532,7 +1535,11 @@ describe("worktreeUtils", () => {
       // config/secret.key matches its literal pattern
       expect(vi.mocked(fs.promises.copyFile)).toHaveBeenCalledWith(
         path.join("/repo/root", "config", "secret.key"),
-        path.join("/repo/root/.lewis/worktrees/my-feat", "config", "secret.key"),
+        path.join(
+          "/repo/root/.lewis/worktrees/my-feat",
+          "config",
+          "secret.key",
+        ),
       );
       // config/other.key does not match any pattern
       expect(vi.mocked(fs.promises.copyFile)).not.toHaveBeenCalledWith(

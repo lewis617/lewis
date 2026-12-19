@@ -28,9 +28,8 @@ export class TranscriptUnavailableError extends Error {
 }
 
 /**
- * 读不到转录时给用户看的那句话。两个宿主（CLI 的 `/export`、桌面端的归档导出）
- * 共用它，所以「被 `cleanupPeriodDays` 清掉了」与「读失败」永远说成两句不同的
- * 话——前者是正常终态（等也没用），后者是用户可以报上来的问题。
+ * 读不到转录时给用户看的那句话。把「被 `cleanupPeriodDays` 清掉了」与「读失败」
+ * 说成两句不同的话——前者是正常终态（等也没用），后者是用户可以报上来的问题。
  */
 export function describeTranscriptUnavailable(
   error: TranscriptUnavailableError,
@@ -63,7 +62,7 @@ export interface TranscriptExportStats {
 export interface TranscriptExport {
   messages: Message[];
   stats: TranscriptExportStats;
-  /** 转录文件的字节数（`stat` 的结果；桌面端用它判定 50 MB 上限）。 */
+  /** 转录文件的字节数（`stat` 的结果；导出上限按它判定）。 */
   bytes: number;
   /** 用户起过的会话标题（`custom-title` 条目里最后一条）。 */
   customTitle?: string;

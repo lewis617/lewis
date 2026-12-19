@@ -8,8 +8,7 @@ import { MESSAGE_PAGE_SIZE_MAX } from "@core/constants/messageWindow.js";
 
 /**
  * 转录读页是这套方案的核心原语：内存里的列表从最近一次压缩开始，
- * 更早的页到这里来读（spec ui/message-rendering-system.md「内存只装压缩后的上下文，更早的历史
- * 按页从转录取」）。
+ * 更早的页到这里来读。
  *
  * 两条最容易写错的边界在这里钉住：
  *
@@ -205,8 +204,7 @@ describe("readTranscriptPage", () => {
 
   it("pages across a compaction boundary instead of stopping at it", async () => {
     // 压缩之后内存里只剩边界之后的尾部，边界之前的消息只有转录里有；锚点是消息
-    // id 而不是下标，所以连翻几页必须能穿过摘要块一路翻到第一条
-    // （spec ui/message-rendering-system.md 场景 8）。
+    // id 而不是下标，所以连翻几页必须能穿过摘要块一路翻到第一条。
     serve(
       [
         ...["m0", "m1", "m2"].map(line),
@@ -261,7 +259,7 @@ describe("readTranscriptPage", () => {
 
   it("reports a vanished before-anchor instead of pretending it is the start", async () => {
     // 锚点被 rewind 裁掉 / 从没写过盘：回 anchorLost 让调用方换一个更早的已知 id
-    // 重试。直接判「到底」会让这段历史再也翻不出来（spec 场景 9）。
+    // 重试。直接判「到底」会让这段历史再也翻不出来。
     serve(transcript(["m0", "m1"]));
     const page = await readTranscriptPage(FILE, { before: "gone", limit: 20 });
     expect(page).toEqual({ messages: [], hasMore: false, anchorLost: true });
@@ -370,7 +368,7 @@ describe("transcriptLinesBackward", () => {
 
 /**
  * `from` 是「以这条为起点往后取一页」——会话消息大纲点一条**还没加载**的刻度时
- * 走它（spec ui/transcript-outline.md 场景 17）。与 `before` 方向相反，而且锚点
+ * 走它。与 `before` 方向相反，而且锚点
  * **含**在这一页里：点刻度是为了看这条问句本身。
  *
  * 三条边界在这里钉住：页尾不足一页时不补齐、超过一页时只给紧接锚点的那批（不是

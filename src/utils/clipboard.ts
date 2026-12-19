@@ -10,7 +10,7 @@ import { tmpdir } from "os";
 // 静态导入，不走 `await import("child_process")`：本文件顶部已经静态 import 了
 // `fs` / `path` / `os`，为 `child_process` 单独绕动态 import 没有任何隔离收益，
 // 反而绕开了 .oxlintrc.json 里「子进程一律走 wrapper」的规则 —— exec 的
-// `windowsHide` 默认同样是 false，桌面托管的 `lewis --stdio` 没有控制台，少一个
+// `windowsHide` 默认同样是 false，daemon 没有控制台，少一个
 // key 就是一次闪窗（Windows 分支这里直接跑 powershell.exe）。
 import {
   execAsyncHidden,

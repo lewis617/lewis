@@ -1,8 +1,7 @@
 /**
- * 终端状态行的动效参数（纯函数，无 React）—— spec ui/focus-view.md 场景 11。
+ * 终端状态行的动效参数（纯函数，无 React）。
  *
- * 全部照 Claude Code CLI 的取值（`src/components/Spinner/`）：雪花 12 帧 ping-pong
- * 、每帧 120ms；旁白扫光每 200ms 前进一列、光带 ±1 列、从文案右端走到左端；
+ * 全部照 Claude Code CLI 的取值（`src/components/Spinner/`）：雪花 12 帧 ping-pong、每帧 120ms；旁白扫光每 200ms 前进一列、光带 ±1 列、从文案右端走到左端；
  * 「减少动效」下雪花退成一颗 `●`、每 2 秒明暗一次。CC 里那套是按 `React Ink` 的
  * `useAnimationFrame` 写的，这边只保留算得出的那部分，帧时钟见
  * hooks/useAnimationClock.ts。

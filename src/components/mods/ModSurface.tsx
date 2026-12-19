@@ -8,7 +8,7 @@ import { ModPane } from "./ModPane.js";
 import { ModTreeView } from "./ModTreeView.js";
 
 /**
- * 终端里的 mod 渲染区（spec `ecosystem/plugin-mods.md`「终端形态」）。
+ * 终端里的 mod 渲染区。
  *
  * 纵向自上而下：面板 → 输入框上方的带 → 输入框（后者由 `ChatInterface` 排）。
  * 终端没有右栏，所以面板只能落在输入框上方，一次显示一个：
@@ -20,10 +20,10 @@ import { ModTreeView } from "./ModTreeView.js";
  */
 /**
  * 输入区（输入框上下边框 + 状态行）占的行数，另留几行给消息区。面板与带加起来
- * 不超过终端 `rows` 的 2/3，超出来的行都算在这里（spec「终端形态」的「高度」）。
+ * 不超过终端 `rows` 的 2/3，超出来的行都算在这里。
  */
 const INPUT_AREA_ROWS = 8;
-/** 面板正文与带的上限，以及空间紧张时的下限（spec「终端形态」）。 */
+/** 面板正文与带的上限，以及空间紧张时的下限。 */
 const PANE_MAX_ROWS = 12;
 const PANE_MIN_ROWS = 6;
 const BAND_MAX_ROWS = 6;
@@ -83,7 +83,7 @@ export const ModSurface: React.FC<ModSurfaceProps> = ({ part }) => {
     },
   );
 
-  // 这一端摊开的是哪个面板、键盘在哪个（spec「面板的显示与焦点」）：`$.ui.panes()`
+  // 这一端摊开的是哪个面板、键盘在哪个：`$.ui.panes()`
   // 的 `isShown` / `isFocused` 只认这条通道。`Esc` 收起后面板不再画，两个都报
   // `null` —— 和「没人上报过就是 false」同一个判据。
   const shownPane = isDismissed ? undefined : activePane;
@@ -119,11 +119,11 @@ export const ModSurface: React.FC<ModSurfaceProps> = ({ part }) => {
   if (part === "pane") {
     if (!activePane || isDismissed) return null;
     // 高度：终端 2/3 减去输入区，剩下的给面板；空间不够时面板先压到最低 6 行，
-    // 再不够就面板内部滚（spec「终端形态」的「高度」）。
+    // 再不够就面板内部滚。
     //
     // 插件可以用 `$.ui.open({ rows })` 申报一个更大的高度（差异面板那种「一块块
     // 读」的东西）：申报值是**上限意愿**，取它与默认封顶里大的那个，再被可用空间
-    // 夹住 —— 所以申报小了不会挤、申报大了也不会撑破版面（spec「面板放得下吗」）。
+    // 夹住 —— 所以申报小了不会挤、申报大了也不会撑破版面。
     const budget = Math.floor((rows * 2) / 3) - INPUT_AREA_ROWS;
     const declared = activePane.rows ?? 0;
     const paneRows = Math.min(
@@ -187,7 +187,7 @@ export const ModSurface: React.FC<ModSurfaceProps> = ({ part }) => {
   }
 
   // 带的位置在面板下面：终端 2/3 的行数里面板先拿（有面板时带压到 3 行），没面板
-  // 时带能用到 6 行（spec「终端形态」的「高度」：先压带）。
+  // 时带能用到 6 行。
   const budget = Math.floor((rows * 2) / 3) - INPUT_AREA_ROWS;
   const bandRows =
     panes.length > 0
@@ -206,7 +206,7 @@ export const ModSurface: React.FC<ModSurfaceProps> = ({ part }) => {
 };
 
 /**
- * 输入框上方那条带（spec「状态带、状态行与提示」的 `AbovePrompt` 站点）。
+ * 输入框上方那条带。
  *
  * 一个 mod 一条、按加载顺序纵向排列；`undefined` 的 mod 不占位置（宿主回空树，
  * 这里直接跳过）。
@@ -216,7 +216,7 @@ const ModBand: React.FC<{
   /** 每条带的行数上限（由 `ModSurface` 按终端高度分配）。 */
   maxRows: number;
   renderBand: () => Promise<ModBandRenderResult[]>;
-  /** 已经收到的 blit 帧（spec「画一张 cell 画布」）。 */
+  /** 已经收到的 blit 帧。 */
   rasterFrames?: Record<string, import("./ModRaster.js").ModRasterFrame>;
 }> = ({ revision, maxRows, renderBand, rasterFrames }) => {
   const [bands, setBands] = useState<ModBandRenderResult[]>([]);

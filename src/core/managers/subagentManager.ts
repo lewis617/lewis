@@ -366,8 +366,7 @@ export class SubagentManager {
     return this.cachedConfigurations.filter(
       (config) =>
         !this.isRedundantVisionFallback(config, mainModelReadsImages) &&
-        // `fork` is a reserved built-in name (spec
-        // multi-agent/fork-subagent-tool): the `Agent` tool synthesizes it on
+        // `fork` is a reserved built-in name: the `Agent` tool synthesizes it on
         // `subagent_type: "fork"` before any lookup, so a same-named file on
         // disk can never be dispatched — listing it as an editable definition
         // would advertise an agent nothing can reach.
@@ -523,8 +522,7 @@ export class SubagentManager {
        * Rules the subagent must not use, registered as temporary deny rules in
        * its own PermissionManager — the fork base of a `context: fork` skill
        * passes that skill's `disallowed-tools` here, so the ban travels with
-       * the skill into the subagent (spec ecosystem/agent-skills「技能里的工具
-       * 黑名单」). It is a deny list, so it beats `allowedTools` too.
+       * the skill into the subagent. It is a deny list, so it beats `allowedTools` too.
        */
       disallowedTools?: string[];
       model?: string;
@@ -536,7 +534,6 @@ export class SubagentManager {
       /**
        * Started by a plugin-mod's `$.agent.spawn`. The child gets a
        * `ModAgentDepth` of its own so its Agent tool refuses to spawn again —
-       * spec「派子代理」的「mod 派的子代理不再派（深度 1），防递归」。
        */
       modSpawned?: boolean;
       /**
@@ -598,14 +595,13 @@ export class SubagentManager {
     subagentContainer.register("ReversionManager", undefined);
 
     // A mod-spawned subagent is one level deep: its own Agent tool reads this and
-    // refuses to delegate again (spec「派子代理」的深度 1)。
+    // refuses to delegate again。
     if (parameters.modSpawned) {
       const depth = this.container.get<number>("ModAgentDepth") ?? 0;
       subagentContainer.register("ModAgentDepth", depth + 1);
     }
 
-    // 嵌套委派的深度：主代理是 0，每层 +1（spec multi-agent/subagent
-    // 「子代理嵌套委派」）。Agent 工具与下面那组 deny 规则都读这两个槽。
+    // 嵌套委派的深度：主代理是 0，每层 +1。Agent 工具与下面那组 deny 规则都读这两个槽。
     const childSpawnDepth = (parameters.parentSpawnDepth ?? 0) + 1;
     subagentContainer.register("AgentSpawnDepth", childSpawnDepth);
     // 下一层委派要靠它把新实例记成「这个子代理的子任务」，而不是主代理的
@@ -630,8 +626,7 @@ export class SubagentManager {
       } catch (error) {
         // 创建侧的四个入口（CLI -w / EnterWorktree / 子代理 / 市场）共用同一
         // 层文案，不做逐点特判：缺 git 那句自带安装办法与「装完重启应用」，
-        // 套上「子代理起不来」的前缀会让人以为是隔离配置的问题
-        // （spec multi-agent/worktree.md 场景 3）。
+        // 套上「子代理起不来」的前缀会让人以为是隔离配置的问题。
         if (isGitMissingError(error)) throw error;
         throw new Error(
           `Cannot run subagent in an isolated worktree: ${error instanceof Error ? error.message : String(error)}`,
@@ -674,8 +669,7 @@ export class SubagentManager {
       const subagentPermissionManager = new PermissionManager(
         subagentContainer,
         {
-          // `tool.check` 的 `e.agentId`：子代理发起的调用要能被插件认出来
-          // （spec「第二判定源」）；主会话那个 PermissionManager 不带这一项。
+          // `tool.check` 的 `e.agentId`：子代理发起的调用要能被插件认出来；主会话那个 PermissionManager 不带这一项。
           agentId: subagentId,
           configuredPermissionMode:
             parameters.permissionModeOverride ??
@@ -770,8 +764,7 @@ export class SubagentManager {
       if (parameters.inheritParentContext) {
         this.seedFromParentContext(messageManager, parameters.inheritFrom);
         // A fork's identity, not just its starting history: the Agent tool
-        // refuses another fork from here (spec multi-agent/fork-subagent-tool
-        // 「fork 里不许再要 fork」). Kept as a container slot so the tool reads
+        // refuses another fork from here. Kept as a container slot so the tool reads
         // it through ToolContext like the mod/depth guards.
         subagentContainer.register("ForkChild", true);
       }
@@ -855,7 +848,7 @@ export class SubagentManager {
 
       this.instances.set(subagentId, instance);
 
-      // 影子事件 `classic.SubagentStart`（spec「影子事件」）：实例建好就报。只
+      // 影子事件 `classic.SubagentStart`：实例建好就报。只
       // 读，返回值（CC 的 `additionalContext`）不收 —— 那会改子代理的上下文。
       // 载荷照 CC：只有两个字段，`description` 是我们自造的（CC 的 Start 没有
       // 它），去掉免得插件按 CC 的形状写时拿到一个多余的键。
@@ -1537,8 +1530,7 @@ export class SubagentManager {
   }
 
   /**
-   * 这条会话派过的子代理，按派生的先后排（`$.agent.list()`，spec「配了哪些、
-   * 能调什么、有谁在跑」）。
+   * 这条会话派过的子代理，按派生的先后排（`$.agent.list()`）。
    *
    * 只列还在的：任务被丢掉之后就不在表里了。状态按 Claude Code 的
    * `AgentStatus` 命名，映射见 {@link modAgentStatusOf}。
@@ -1639,7 +1631,7 @@ export class SubagentManager {
       instance.logStream.destroy();
     }
     instance.logStream = undefined;
-    // 影子事件 `classic.SubagentStop`（spec「影子事件」）：**收尾**那一份由子代理
+    // 影子事件 `classic.SubagentStop`：**收尾**那一份由子代理
     // 自己的 AIManager 在收尾点派发（可多次、带 `additionalContext` 续跑），这里只
     // 给「没走到收尾」的出错 / 中止 / 用户停掉补报一次 —— 否则插件在失败路径上就聋
     // 了。补报是终局通知，没有「再跑一轮」的落点，`stop_hook_active` 恒 `false`（那
@@ -1686,7 +1678,7 @@ export class SubagentManager {
   }
 
   /**
-   * 派发一条只读的影子事件给 mods（spec「影子事件」）。子代理自己的容器里没有
+   * 派发一条只读的影子事件给 mods。子代理自己的容器里没有
    * ModManager —— mod 只关心主会话看到的这层，所以走父容器的那个。
    */
   private notifyMods(

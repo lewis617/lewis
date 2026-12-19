@@ -149,7 +149,7 @@ export async function cleanupOldSessionFiles(
  * period and every guard below — one knob, one startup, one "once per process".
  *
  * @param activeWorktreeName Name of the worktree this session was opened in
- *   (`-w` / desktop worktree sessions), which the sweep must never delete.
+ *   (`-w` / daemon worktree sessions), which the sweep must never delete.
  */
 export function runSessionCleanupInBackground(
   workdir: string,

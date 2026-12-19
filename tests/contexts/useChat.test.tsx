@@ -212,7 +212,7 @@ describe("ChatProvider", () => {
       expect(hostNotice.subscribers).toHaveLength(1);
     });
 
-    // SDK 给的原文原样显示（spec「私有化未授权时给出一次性提示」场景 1）。
+    // SDK 给的原文原样显示。
     const message = "产品尚未授权，请联系企业管理员上传 license";
     hostNotice.subscribers.forEach((notify) =>
       notify({ kind: "licenseBlocked", message }),
@@ -1497,7 +1497,7 @@ describe("ChatProvider", () => {
   });
 
   it("mounts with the post-compaction list, not the pre-compaction history", async () => {
-    // spec ui/message-rendering-system.md「CLI 消息列表只加载压缩之后」：屏幕只渲染
+    // 屏幕只渲染
     // 最近几十条、清屏重放也只放这些条数，所以压缩前的历史在 CLI 没有读者——它只
     // 是把图片 base64 挂在堆上。API 上下文（压缩摘要 + 压缩保留的轮次）就是这份
     // 列表；展示流里那份全历史不该被读进来。
@@ -1592,7 +1592,7 @@ describe("ChatProvider", () => {
 
   it("collapses the list when an automatic compaction finishes", async () => {
     // 自动压缩不走 `/compact` 那条刷新路径，靠压缩状态回落时收一次；否则这一轮
-    // 之后列表仍挂着压缩前的全量（spec 同上）。
+    // 之后列表仍挂着压缩前的全量。
     const old = {
       id: "old-1",
       role: "user" as const,
@@ -2440,7 +2440,7 @@ describe("ChatProvider", () => {
       expect(reasoning?.content).toBe("Th");
     });
 
-    // Per-delta application (spec 2026-10-15 分流): subsequent chunks land
+    // Per-delta application: subsequent chunks land
     // without any timer advance
     callbacks.onAssistantReasoningUpdated!({
       messageId: "msg-reason",
@@ -2508,7 +2508,7 @@ describe("ChatProvider", () => {
       expect(lastValue?.messages).toHaveLength(1);
     });
 
-    // Regression (docs/specs/core/stream-content-updates.md, 2026-08-12): the
+    // Regression: the
     // SDK writes the full accumulated value onto the SAME message block
     // (in-place) BEFORE firing the chunk-delta callback. A consumer that
     // pushed the SDK message object by live reference would read the already
@@ -2829,8 +2829,7 @@ describe("ChatProvider", () => {
       expect(lastValue?.messages).toHaveLength(1);
     });
 
-    // Regression (docs/specs/core/stream-content-updates.md, 2026-08-17
-    // 竞态): streaming deltas must never re-append a pre-refresh chunk on top
+    // Regression: streaming deltas must never re-append a pre-refresh chunk on top
     // of the authoritative snapshot ("Let me" + " me" = "Let me me"). Every
     // delta applies immediately (no throttle window since 2026-10-15), so the
     // snapshot replacement simply supersedes what was applied — nothing is
@@ -3090,8 +3089,7 @@ describe("ChatProvider", () => {
   });
 
   /**
-   * `/focus [on|off]`：本会话的临时覆盖，不落盘（spec ui/focus-view.md 场景 1
-   * 的两层模型）。持久默认值是 settings.json 的 `viewMode`，所以这里只验「改的是
+   * `/focus [on|off]`：本会话的临时覆盖，不落盘。持久默认值是 settings.json 的 `viewMode`，所以这里只验「改的是
    * 这一层」，以及参数不认识时不猜用户意思。
    */
   describe("/focus", () => {
@@ -3167,7 +3165,7 @@ describe("ChatProvider", () => {
 
       await vi.waitFor(() => {
         expect(ctx.get().sessionId).toBe("target-session");
-        // 覆盖只对当时那条会话有效（spec focus-view 边界「恢复与跨端」）。
+        // 覆盖只对当时那条会话有效。
         expect(ctx.get().focusView).toBe(false);
       });
     });

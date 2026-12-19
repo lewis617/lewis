@@ -385,7 +385,7 @@ describe("SubagentManager registerPluginAgents", () => {
     expect(pluginAgents[1].name).toBe("plugin-b:agent-a");
   });
 
-  // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」场景 3）。
+  // 插件变更的就地重载。
   it("should drop only the named plugin's agents on unregisterPluginAgents", async () => {
     await subagentManager.loadConfigurations();
     subagentManager.registerPluginAgents("plugin-a", [

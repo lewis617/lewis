@@ -63,7 +63,7 @@ interface SubagentFrontmatter {
  * Parse YAML frontmatter from markdown file content.
  *
  * Value parsing is shared with skills, custom slash commands and memory files —
- * see `frontmatterYaml.ts` (spec `multi-agent/subagent` 场景 6).
+ * see `frontmatterYaml.ts`.
  */
 function parseFrontmatter(
   content: string,
@@ -331,7 +331,7 @@ export async function loadSubagentConfigurations(
   // Resolve user-level dirs via os.homedir() (NOT process.env.HOME): every
   // other user-path resolver in the SDK (settings, skills, MCP, rules, ~/
   // expansion in the Write tool) uses os.homedir(), which on Windows falls
-  // back to USERPROFILE. Windows GUI-launched processes (Electron desktop)
+  // back to USERPROFILE. Windows GUI-launched processes (Electron apps)
   // typically have no HOME set, so process.env.HOME made user-level subagents
   // silently invisible there (`~/.lewis/agents` resolved as a relative path).
   const userLewisDir = join(homedir(), ".lewis", "agents");

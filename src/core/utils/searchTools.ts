@@ -9,7 +9,7 @@ import { isPackageOnDisk } from "./packageOnDisk.js";
  * optional dependency, so a top-level import would drag a resolver into
  * processes that never use it. Resolution is lazy and memoised; a missing
  * package is not an error: the shell integration falls back to the system
- * `grep` / `find` (spec `core/bash-tools.md`, scenario 7).
+ * `grep` / `find`.
  */
 
 /** The binaries this platform ships, keyed by the command they back. */

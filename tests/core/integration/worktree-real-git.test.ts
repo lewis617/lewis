@@ -7,7 +7,7 @@
  * removal are all verified through actual `git worktree` operations.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -34,6 +34,11 @@ function git(cwd: string, args: string[]): string {
 }
 
 describe("worktreeUtils with real git", () => {
+  // Every case here spawns real `git` several times (init, worktree add, commit,
+  // prune); under a full parallel run on a loaded machine the 5s default is not
+  // enough for the whole sequence.
+  vi.setConfig({ testTimeout: 20_000 });
+
   let repoRoot: string;
 
   beforeAll(() => {

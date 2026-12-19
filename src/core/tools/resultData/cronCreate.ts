@@ -41,8 +41,7 @@ export function renderCronCreateResultData(data: CronCreateResultData): string {
 }
 
 /**
- * `CronCreate` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link CronCreateResultData} 逐字段
+ * `CronCreate` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link CronCreateResultData} 逐字段
  * 对应，改一处必须改另一处。
  *
  * 四个字段 execute 都无条件写入（入参缺省时 `recurring` 补 `true`、`durable` 补

@@ -1,7 +1,7 @@
 /**
  * Plan-mode reminder lifecycle integration tests.
  *
- * Covers docs/specs/core/plan-mode.md scenarios that the entry-reminder
+ * Covers scenarios that the entry-reminder
  * tests do not: one-shot entry reminder (一次性计划进入提醒 / 场景 1-2),
  * one-time exit notification (计划模式退出通知 / 场景 1-2) and the re-entry
  * reminder (计划模式重新进入引导 / 场景 1-3).
@@ -29,7 +29,7 @@ vi.mock("@core/services/aiService.js", async (importOriginal) => {
   };
 });
 
-describe("Plan mode reminder lifecycle (spec core/plan-mode.md)", () => {
+describe("Plan mode reminder lifecycle", () => {
   let agent: Agent | undefined;
   let callAgent: ReturnType<typeof vi.fn>;
   let workdir: string;

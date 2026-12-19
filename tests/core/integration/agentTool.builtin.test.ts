@@ -138,7 +138,7 @@ describe("Agent Tool Integration with Built-in Subagents", () => {
           // `inherit`.
           model: "inherit",
           // Depth the calling agent reports (main agent = 0); the new instance
-          // lands at 1（spec multi-agent/subagent「子代理嵌套委派」）。
+          // lands at 1。
           parentSpawnDepth: 0,
         },
         false,

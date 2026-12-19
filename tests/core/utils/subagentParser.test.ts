@@ -111,8 +111,7 @@ You are a file search specialist...`;
     });
 
     it("should parse a folded description and a block tools list", async () => {
-      // 子代理 frontmatter 的块标量写法以前会解析成字面量 ">-"，描述整段丢光
-      // （spec multi-agent/subagent 场景 6）。
+      // 子代理 frontmatter 的块标量写法以前会解析成字面量 ">-"，描述整段丢光。
       const mockFs = await import("fs");
 
       vi.mocked(mockFs.readdirSync).mockImplementation((dirPath) => {
@@ -464,8 +463,8 @@ Lewis version prompt`;
       expect(agent?.systemPrompt).toBe("Lewis version prompt");
     });
 
-    it("should find user-level subagents when HOME is unset (Windows desktop)", async () => {
-      // Windows GUI-launched processes (Electron desktop app) have no HOME env
+    it("should find user-level subagents when HOME is unset (Windows GUI)", async () => {
+      // Windows GUI-launched processes (Electron apps) have no HOME env
       // var. Regression: user-level agents must resolve via os.homedir() (which
       // falls back to USERPROFILE on Windows), NOT process.env.HOME — otherwise
       // `~/.lewis/agents` is treated as a literal relative path and a newly
@@ -519,8 +518,7 @@ Analyze the project architecture.`;
 
   describe("tool blacklist and the AGENTS.md switch", () => {
     // Loads a single project-level agent so the whole frontmatter surface is
-    // visible at once (spec `multi-agent/subagent` 故事「定义文件的上下文开关与
-    // 工具黑名单」).
+    // visible at once.
     const loadAgent = async (content: string) => {
       const mockFs = await import("fs");
 
@@ -539,7 +537,8 @@ Analyze the project architecture.`;
 
       vi.mocked(mockFs.readFileSync).mockImplementation((filePath) => {
         if (
-          filePath === path.join("/test/workdir", ".lewis", "agents", "scout.md")
+          filePath ===
+          path.join("/test/workdir", ".lewis", "agents", "scout.md")
         ) {
           return content;
         }

@@ -1,6 +1,5 @@
 /**
- * Host entrypoints → the `app.entrypoint` attribute
- * (docs/specs/enterprise/opentelemetry.md「宿主入口标识」).
+ * Host entrypoints → the `app.entrypoint` attribute.
  *
  * A closed table rather than free text: the value ends up as an attribute value,
  * so a typo would mint a series nobody ever looks at. Anything outside this list
@@ -8,21 +7,13 @@
  * "not declared" instead of being exported as-is.
  *
  * The entrypoint belongs to whoever CREATES the session, not to the process the
- * session ends up running in: a daemon hosts sessions created locally and ones
- * created from the phone over the remote-control channel, and those must stay
- * distinguishable.
+ * session ends up running in: a daemon hosts sessions created over stdio by
+ * clients other than its own CLI, and those must stay distinguishable from a
+ * session the CLI created itself.
  */
 export const HOST_ENTRYPOINTS = [
   /** Interactive CLI, and `-p` / `--print` */
   "cli",
-  /** Desktop app — one `lewis --stdio` child per session */
-  "desktop",
-  /** VS Code extension */
-  "vscode",
-  /** JetBrains plugin */
-  "jetbrains",
-  /** Remote-control channel: a session created from the phone / Web page */
-  "remote",
 ] as const;
 
 /** One of the entrypoints above. */

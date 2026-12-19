@@ -11,7 +11,7 @@
  *
  * Boundaries:
  * - Tokens, client registrations and PKCE verifiers never enter a log line, a
- *   status object, a UI payload or telemetry (spec ecosystem/mcp.md 场景 25).
+ *   status object, a UI payload or telemetry.
  *   Only `hasTokens`-style booleans leave this module.
  * - Entries are keyed by server name **+ a hash of the server URL**: renaming or
  *   pointing the same name at another endpoint must not silently reuse the old
@@ -22,7 +22,7 @@
  *   overwrite bytes that may be the only copy of a refresh token.
  * - A **failed write is an error**, not a log line. Silently answering "saved"
  *   for a token that never reached the disk turns an authorization into a lie
- *   and a clear into a no-op users cannot see (spec ecosystem/mcp.md 场景 27).
+ *   and a clear into a no-op users cannot see.
  */
 
 import { promises as fs } from "fs";
@@ -174,7 +174,7 @@ function readServers(
  * process.
  *
  * An instance field would only serialize the writes of one `McpManager`, and a
- * daemon (or `lewis --stdio`) hosts several agents: each has its own store, so
+ * daemon hosts several agents: each has its own store, so
  * two sessions writing `~/.lewis/mcp-oauth.json` at the same moment each did
  * their own read-modify-write and the later one dropped the other's entry. The
  * key is the absolute path, so a test that points two stores at one file sees

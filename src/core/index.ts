@@ -1,6 +1,5 @@
 // Export all services
 export * from "./core/session.js";
-export * from "./services/sessionConsumers.js";
 export * from "./services/worktreeHooks.js";
 // `/export`：读整份转录 + 导出用的派生量（统计、默认文件名）。渲染成文字归
 // 宿主（CLI 用 Ink 组件渲染再剥 ANSI，与 Claude Code 同一条路）。
@@ -20,25 +19,12 @@ export type {
   TranscriptExportStats,
   TranscriptUnavailableReason,
 } from "./services/transcriptExport.js";
-export {
-  buildTranscriptManifest,
-  exportTranscriptArchive,
-  renderTranscriptMarkdown,
-  TRANSCRIPT_EXPORT_MAX_JSONL_BYTES,
-} from "./services/transcriptArchive.js";
-export type {
-  TranscriptArchiveOptions,
-  TranscriptManifest,
-  TranscriptManifestInput,
-  TranscriptMarkdownMeta,
-} from "./services/transcriptArchive.js";
-
 // Export constants
 export * from "./constants/telemetry.js";
 export * from "./constants/tools.js";
 
 // 脚本自己留下的 rejection：宿主在当崩溃处理之前，先问 REPL 要不要认领。
-// 三个 CLI 进程宿主（--stdio / --daemon / 交互式 TUI）都在各自入口装上它。
+// 两个 CLI 进程宿主（--daemon / 交互式 TUI）都在各自入口装上它。
 export {
   claimUnhandledRejection,
   installUnhandledRejectionClaim,
@@ -85,9 +71,8 @@ export * from "./utils/tokenCalculation.js";
 export * from "./utils/tokenEstimate.js";
 export * from "./utils/gitUtils.js";
 // One sentence for "git is not installed": the install step for this platform
-// plus "restart the app". `execFileHidden` applies it at the choke point; hosts
-// that need to branch on the reason (the desktop worktree controls) use the
-// predicate.
+// plus "restart the app". `execFileHidden` applies it at the choke point; a
+// caller that needs to branch on the reason uses the predicate.
 export {
   createGitMissingError,
   gitInstallHint,
@@ -116,11 +101,7 @@ export {
   rememberRecentWorkdir,
   recentWorkdirsPath,
 } from "./utils/recentWorkdirs.js";
-// Shrinking an image to fit a transport budget (the remote-control page's
-// on-demand screenshot preview) — same ladder as the outbound rewrite, but with
-// a caller-supplied byte budget. See `shrinkImageForTransport`.
-export { shrinkImageForTransport } from "./utils/imageRewrite.js";
-export type { TransportShrinkOutcome } from "./utils/imageRewrite.js";
+
 // A clipboard image saved as BMP is readable but not sendable (the APIs take
 // jpeg/png/gif/webp), so the Linux reader rewrites it — same as Claude Code,
 // except that a missing codec keeps the BMP instead of failing the read.
@@ -178,6 +159,6 @@ export {
 export * from "./tools/buildTool.js";
 export type { ToolPlugin, ToolResult, ToolContext } from "./tools/types.js";
 
-// Telemetry: stdout protection for structured-output hosts (--stdio / --print);
+// Telemetry: stdout protection for structured-output hosts (--print);
 // console exporters are stripped there so they cannot corrupt the channel.
 export { setTelemetryStdoutProtected } from "./telemetry/instrumentation.js";

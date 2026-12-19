@@ -41,7 +41,7 @@ function exitCodeOf(result: { data?: unknown }): number | undefined {
 
 // How a non-zero exit reads. Since #3087 `success` only answers "did the
 // command run at all", so this — not `error` — is where a failed command shows
-// up (spec `core/powershell-tool.md`「退出码不是工具成败」).
+// up.
 function interpretationOf(result: { data?: unknown }): string | undefined {
   return (result.data as { returnCodeInterpretation?: string } | undefined)
     ?.returnCodeInterpretation;

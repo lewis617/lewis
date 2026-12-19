@@ -351,7 +351,7 @@ describe("AIManager - compactConversation", () => {
     });
 
     it("should emit only the new fragment per update, never the accumulated tail", async () => {
-      // spec ui/stdio-transport.md「流式通知纯增量负载」场景 7：每帧只带新增片段，
+      // 每帧只带新增片段，
       // 单帧大小与已输出长度无关。片段直接取自流里的 `onContentDelta`，压缩路径
       // 不再自己对快照做差分。
       callAgentMock.mockImplementationOnce(
@@ -685,7 +685,7 @@ describe("AIManager - compactConversation", () => {
 
   describe("session switch during compaction (write-phase guard)", () => {
     /**
-     * spec message-compact.md「压缩期间的会话保护」场景 4-8：压缩是一次耗时数秒
+     * 压缩是一次耗时数秒
      * 的 LLM fork，期间 IDE「历史对话」restoreSession / `/clear` 都会把 agent
      * 原地切到另一个会话（换 sessionId）。写入阶段前必须复核发起时的 sessionId，
      * 不一致则整个写入阶段放弃 —— 摘要块绝不写进切换后的会话（PM 缺陷
@@ -771,7 +771,7 @@ describe("AIManager - compactConversation", () => {
   });
 
   /**
-   * `session.compact`（spec ecosystem/plugin-mods.md「轮次内外的事件」）：压缩
+   * `session.compact`：压缩
    * **完成后**给 mod 一条只读通知，带「谁触发的」与前后 token 估值。
    */
   describe("session.compact 事件", () => {
@@ -797,7 +797,7 @@ describe("AIManager - compactConversation", () => {
       await aiManager.compactConversation({ trigger: "auto" });
 
       // 顺序：压缩前一条 `classic.PreCompact`、压缩后一条 `session.compact` 与
-      // 它的镜像 `classic.PostCompact`（spec「影子事件」）。
+      // 它的镜像 `classic.PostCompact`。
       expect(notifyMods.mock.calls.map((call) => call[0])).toEqual([
         "classic.PreCompact",
         "session.compact",
@@ -843,7 +843,7 @@ describe("AIManager - compactConversation", () => {
     });
 
     // 上下文逼近窗口的常见形状：历史远大于摘要，after 明显小于 before。
-    // （不是不变量：窗口极小、历史本来就很短时摘要可能更长，spec 已写明。）
+    // （不是不变量：窗口极小、历史本来就很短时摘要可能更长）
     it("tokensAfter 量的是压缩后的新历史，不跟着压缩前的 usage 走", async () => {
       const notifyMods = withMods();
       const beforeCompaction = [

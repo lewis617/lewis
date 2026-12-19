@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo } from "react";
 import { Box, Text } from "ink";
-import { MOD_RASTER_DEFAULT_COLOR, checkRasterCells } from "../../core/index.js";
+import {
+  MOD_RASTER_DEFAULT_COLOR,
+  checkRasterCells,
+} from "../../core/index.js";
 
 /**
- * 一块 `Raster` 的内容（spec `ecosystem/plugin-mods.md`「画一张 cell 画布」）。
+ * 一块 `Raster` 的内容。
  *
  * `cells` 与树里那个 prop 同一种编码，尺寸另存一份：`$.ui.blit` 只换像素，
  * 换了 `columns` / `rows` 的那一帧必须走 `ui.render` 重画一棵树，所以尺寸对不上
@@ -65,7 +68,7 @@ export function modRasterDimsOf(
 export type ModRasterBlitOutcome = { frame: ModRasterFrame } | { deny: string };
 
 /**
- * 判一帧能不能画上去（spec「画一张 cell 画布」）。
+ * 判一帧能不能画上去。
  *
  * 三件事在这一层判，因为只有这一端知道屏幕上画的是哪块：有没有这块画布、
  * 它归谁、尺寸对不对。尺寸**可以省略** —— 省了就按已经画出来的那块算（与
@@ -161,7 +164,7 @@ export interface ModRasterProps {
 }
 
 /**
- * 一块逐 cell 上色的画布（spec「画一张 cell 画布」）。
+ * 一块逐 cell 上色的画布。
  *
  * 内容有两份来源：树里那份是 `ui.render` 画的，{@link ModRasterProps.frames} 里
  * 那份是 `$.ui.blit` 后来换上去的像素。尺寸与这一帧的树一致才用 blit 那份 ——

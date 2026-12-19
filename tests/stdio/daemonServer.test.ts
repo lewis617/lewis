@@ -172,9 +172,9 @@ test("multiple connections share the same AgentBridge (in-memory sessions)", asy
   };
   expect(result.id).toBe(2);
   expect(result.result.sessionId).toBe(sessionId);
-  // The session-state family the remote page re-reads (spec remote-control
-  // 「Web 页作为第五种宿主」场景 26) rides the same reply; a fresh session
-  // answers the neutral values through the real bridge — `getTasks` included,
+  // The session-state family a client re-reads when it attaches rides the same
+  // reply; a fresh session answers the neutral values through the real bridge —
+  // `getTasks` included,
   // reading the session's (empty) task directory.
   expect(result.result.tasks).toEqual([]);
   expect(result.result.isCompacting).toBe(false);
@@ -219,14 +219,15 @@ test("pending permission survives disconnect; new connection lists and resolves 
     permissionMode: "default",
     toolInput: { command: "ls" },
   });
-  await vi.waitFor(() => {
-    const notif = a.lines
-      .map((l) => JSON.parse(l))
-      .find((m) => m.method === "permissionRequest");
-    expect(notif).toBeDefined();
+  await vi.waitFor(async () => {
+    const listed = (await server.agentBridge.handleRequest(
+      "listPendingPermissions",
+      {},
+    )) as { requests: unknown[] };
+    expect(listed.requests).toHaveLength(1);
   });
 
-  // Desktop quits; daemon and the pending approval survive.
+  // The client quits; daemon and the pending approval survive.
   a.close();
   await new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -308,7 +309,7 @@ test("start() rejects when a live daemon already holds the socket", async () => 
   );
 });
 
-// ── Resident daemon (spec: daemon 常驻，空闲不退出) ─────────────
+// ── Resident daemon ─────────────
 
 test("daemon with no sessions and no clients stays alive (no idle auto-exit)", async () => {
   const localPath = daemonTestSocketPath("resident-empty");
@@ -351,7 +352,7 @@ test("daemon stays resident after clients detach and the session settles", async
   await s.stop();
 });
 
-// ── Graceful shutdown RPC (spec: lewis daemon stop/restart) ─────
+// ── Graceful shutdown RPC ─────
 
 test("shutdown RPC destroys sessions, removes the socket and exits", async () => {
   const localPath = daemonTestSocketPath("shutdown");

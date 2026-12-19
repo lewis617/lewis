@@ -29,7 +29,7 @@ export interface MessageListProps {
   focusProjection?: FocusProjection;
   /**
    * 减少动效（settings.json 顶层 `prefersReducedMotion`）：进行态那行的扫光不
-   * 出现，文案保持常态灰（spec ui/focus-view.md 场景 11）。
+   * 出现，文案保持常态灰。
    */
   prefersReducedMotion?: boolean;
 }
@@ -111,8 +111,7 @@ export const MessageList = React.memo(
     // re-layout at the wider width — leaving a block of blank rows between
     // the last message and the input box on session restore.
     const { columns } = useTerminalSize();
-    // 回落到兜底那句要挂满最低时长：这一段刚打印完，用户不该看到这条文案闪一下
-    // （spec ui/focus-view.md 场景 5）。判据用 projection 的结构（这一段里有没有
+    // 回落到兜底那句要挂满最低时长：这一段刚打印完，用户不该看到这条文案闪一下。判据用 projection 的结构（这一段里有没有
     // 已经开始执行的工具），不比渲染出来的字符串。
     const liveActivity = useMinDwellText(
       focusProjection?.live.activity,
@@ -377,7 +376,7 @@ export const MessageList = React.memo(
         {liveActivity && (
           <Box paddingTop={1}>
             <Text color="gray">{"● "}</Text>
-            {/* 扫光只挂在这条进行态文案上（spec ui/focus-view.md 场景 11）：行首
+            {/* 扫光只挂在这条进行态文案上：行首
                 那个 `● ` 不参与，结算后的摘要行根本不渲染这个组件 —— 它已经进
                 历史（`<Static>`），历史不能就地重绘。 */}
             <GlimmerText

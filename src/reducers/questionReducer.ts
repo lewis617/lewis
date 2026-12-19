@@ -19,8 +19,7 @@ export interface QuestionLike {
 
 /**
  * Whether this question switches to the side-by-side preview layout: single
- * select only, and only when at least one option carries a non-blank preview
- * (spec `ask-user-tool.md`「选项预览」场景 1 / 12).
+ * select only, and only when at least one option carries a non-blank preview.
  */
 export const isPreviewQuestion = (q: {
   options: QuestionOption[];
@@ -35,7 +34,7 @@ export const isPreviewQuestion = (q: {
  * Options the user can navigate: the real options plus the always-present
  * "Other" row. Preview questions keep it too — it is the answer channel for
  * "none of these", and the preview panel just shows a placeholder while it is
- * focused (spec `ask-user-tool.md`「预览态与「其他」的关系」).
+ * focused.
  */
 const navigableOptions = (q: QuestionLike): QuestionOption[] => [
   ...q.options,
@@ -135,7 +134,7 @@ function answerFromBuffers(
  * Build the confirmation message body: `{ answers, annotations? }`. Annotations
  * carry the full preview text of the selected option — the model wrote the
  * previews, so it needs them back to reason about what the user actually
- * compared (spec「选项预览」场景 10). `annotations` is omitted entirely when no
+ * compared. `annotations` is omitted entirely when no
  * preview question produced one, which keeps old hosts (that only understand a
  * bare answers map) working unchanged.
  */
@@ -168,8 +167,7 @@ const currentSave = (state: QuestionState): QuestionSavedState => ({
 /**
  * Answer the current question: record it, then either advance to the next one
  * or, on the last question, emit the decision. The decision only goes out once
- * every question has an answer — Enter with something unanswered is a no-op
- * (spec「多问题循环轮播」场景 7 / 10). "None of these" is the always-present
+ * every question has an answer — Enter with something unanswered is a no-op. "None of these" is the always-present
  * "Other" row, not an empty answer.
  */
 function commitAnswer(

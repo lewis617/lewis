@@ -113,8 +113,8 @@ export interface ToolPermissionContext {
   /**
    * `Write` 覆盖已有文件时的原文，给确认 UI 渲染真实差异。
    *
-   * 确认卡出现在工具执行**之前**，那时还没有 `structuredPatch`，而 webview /
-   * 桌面端不碰文件系统 ⇒ 由 SDK 在把卡片交给宿主之前读一次盘（
+   * 确认卡出现在工具执行**之前**，那时还没有 `structuredPatch`，而终端界面不
+   * 碰文件系统 ⇒ 由 SDK 在把卡片交给宿主之前读一次盘（
    * `PermissionManager.askUserForPermission`）。这张卡正是用户决定「要不要覆盖」
    * 的地方，只显示成整份新增等于没让他看。
    *

@@ -204,8 +204,7 @@ export const workflowTool: ToolPlugin = {
     const resumeFromRunId = args.resumeFromRunId as string | undefined;
 
     // Exactly one script source: inline, path, or name. Two at once is a caller
-    // mistake worth reporting — silently preferring one hides it (spec「把脚本存
-    // 进库并按名字复用」场景 7).
+    // mistake worth reporting — silently preferring one hides it.
     const sources = [script, scriptPath, name].filter(
       (value): value is string => typeof value === "string" && value.length > 0,
     );
@@ -306,8 +305,7 @@ export const workflowTool: ToolPlugin = {
 
       // The constraints the run just launched under: the hard agent cap and the
       // turn's token target (or the fact that there is none), so the model can
-      // state the cost envelope to the user while it is still cheap to change
-      // (spec「预算与规模硬上限」场景 8).
+      // state the cost envelope to the user while it is still cheap to change.
       const tokenTarget = workflowManager.getTurnTokenTarget();
       const phaseTitles = run.meta.phases?.length
         ? run.meta.phases.map((phase) => phase.title)
@@ -337,8 +335,7 @@ export const workflowTool: ToolPlugin = {
         // The run IS a background task, and its task id IS the runId (see
         // `workflowManager.startRun`). Handing the id out here is what lets the
         // tool row itself be an entry into the task pane, instead of making the
-        // UI parse it back out of `content` (spec multi-agent/workflow「从
-        // Workflow 工具行直达运行详情」场景 1).
+        // UI parse it back out of `content`.
         backgroundTaskId: run.runId,
       };
     } catch (error) {

@@ -67,7 +67,7 @@ describe("scanMemoryFiles", () => {
 
   it("reads a folded description instead of its `>-` indicator", async () => {
     // 记忆文件用折叠写法写 description 时，清单里以前会退化成 ">-"，提取子代理
-    // 就看不到这条记忆讲什么（spec core/memory-management 场景 13）。
+    // 就看不到这条记忆讲什么。
     vi.mocked(fsPromises.readdir).mockResolvedValue([
       "topic.md",
     ] as unknown as Awaited<ReturnType<typeof fsPromises.readdir>>);

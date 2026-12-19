@@ -687,8 +687,7 @@ describe("BackgroundTaskManager", () => {
 
   // A workflow background task's id IS its run id, so `/tasks` can show the run's
   // progress instead of the (always empty) text output. The fields come from the
-  // same run data `/workflows` renders (spec multi-agent/workflow「在后台任务面板里
-  // 看到工作流进度」).
+  // same run data `/workflows` renders.
   describe("workflow task progress", () => {
     const workflowTask = {
       id: "wf_123",
@@ -905,7 +904,7 @@ describe("BackgroundTaskManager", () => {
     });
 
     // The script library entry point used to live on the standalone workflow
-    // panel; it moved here with the merge (spec workflow「工作流管理入口」场景 8).
+    // panel; it moved here with the merge.
     it("saves a workflow task's script by name and scope from its detail", async () => {
       const { lastFrame, stdin, agent } = await setup([workflowRun]);
 

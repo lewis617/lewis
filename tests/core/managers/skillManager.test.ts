@@ -2,11 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { SkillManager } from "@core/managers/skillManager.js";
 import { SlashCommandManager } from "@core/managers/slashCommandManager.js";
 import { Container } from "@core/utils/container.js";
-import type {
-  SkillManagerOptions,
-  SkillMetadata,
-  Skill,
-} from "@core/types/index.js";
+import type { SkillMetadata, Skill } from "@core/types/index.js";
 import { readdir, stat, rm } from "fs/promises";
 import * as path from "path";
 import { logger } from "@core/utils/globalLogger.js";
@@ -29,10 +25,7 @@ vi.mock("@core/utils/globalLogger.js", () => ({
   },
 }));
 
-import {
-  parseSkillFile,
-  formatSkillError,
-} from "@core/utils/skillParser.js";
+import { parseSkillFile, formatSkillError } from "@core/utils/skillParser.js";
 import { executeBashCommands } from "@core/utils/markdownParser.js";
 import { BASH_TOOL_NAME } from "@core/constants/tools.js";
 import type { PermissionManager } from "@core/managers/permissionManager.js";
@@ -100,15 +93,6 @@ describe("SkillManager", () => {
   describe("constructor", () => {
     it("should initialize with default options", () => {
       const manager = new SkillManager(container, { workdir: "/test/workdir" });
-      expect(manager).toBeInstanceOf(SkillManager);
-    });
-
-    it("should use provided options", () => {
-      const options: SkillManagerOptions = {
-        scanTimeout: 1000,
-      };
-
-      const manager = new SkillManager(container, options);
       expect(manager).toBeInstanceOf(SkillManager);
     });
   });
@@ -1042,7 +1026,7 @@ describe("SkillManager", () => {
       expect(executedWorkdir).toBe("/new/worktree/path");
     });
 
-    // spec `ecosystem/agent-skills` / 注入命令执行前的权限校验
+    // 注入命令执行前的权限校验
     it("registers allowed-tools before running injected commands and gates them via the shared manager", async () => {
       const checkPermission = vi.fn().mockResolvedValue({
         behavior: "deny",
@@ -1105,7 +1089,6 @@ describe("SkillManager", () => {
       );
     });
 
-    // spec ecosystem/agent-skills「技能里的工具黑名单」
     it("registers disallowed-tools before running injected commands and returns them", async () => {
       const addTemporaryRules = vi.fn();
       const addTemporaryDeniedRules = vi.fn();
@@ -1491,8 +1474,7 @@ describe("SkillManager", () => {
       await manager.destroy();
     });
 
-    // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-    // 场景 3 / 12）：反注册必须连插件专属映射一起清，否则下一次磁盘刷新会把
+    // 插件变更的就地重载：反注册必须连插件专属映射一起清，否则下一次磁盘刷新会把
     // 已卸载插件的技能复活。
     it("should not resurrect unregistered plugin skills on the next refresh", async () => {
       const manager = new SkillManager(container, {

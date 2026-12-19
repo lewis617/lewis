@@ -7,8 +7,7 @@ import {
 } from "@core/utils/mcpInstructions.js";
 import type { Message } from "@core/types/messaging.js";
 
-// The announcement is the only channel a server's own usage notes travel through
-// (docs/specs/ecosystem/mcp.md): once per server, appended as a persisted message,
+// The announcement is the only channel a server's own usage notes travel through: once per server, appended as a persisted message,
 // never rewritten afterwards. The history scan is what makes "once" true, so the
 // fold of added/removed names is the contract worth pinning down here.
 

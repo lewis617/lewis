@@ -48,8 +48,7 @@ import { parseSkillFile } from "@core/utils/skillParser.js";
 import { findNestedSkillRoots } from "@core/utils/nestedSkills.js";
 
 /**
- * `--skills-sources` 与 `permissions.additionalDirectories` 对技能发现的收窄（spec
- * ecosystem/agent-skills 用户故事「按来源限定本次会话加载哪些技能」）。
+ * `--skills-sources` 与 `permissions.additionalDirectories` 对技能发现的收窄。
  *
  * 与 `skillManager.test.ts` 同一套做法：单元测试不碰真磁盘（`.lewis/rules/testing.md`），
  * 把 fs 当成「根路径 → 子技能目录名」的映射，技能名由目录名派生。
@@ -192,7 +191,8 @@ describe("SkillManager skill sources", () => {
       manager.getAvailableSkills().find((s) => s.name === "user-lewis")?.type,
     ).toBe("personal");
     expect(
-      manager.getAvailableSkills().find((s) => s.name === "project-lewis")?.type,
+      manager.getAvailableSkills().find((s) => s.name === "project-lewis")
+        ?.type,
     ).toBe("project");
     // 没有 additionalDirectories，就不该多扫任何目录
     expect(names(manager)).not.toContain("extra-skill");
@@ -346,7 +346,10 @@ describe("SkillManager skill sources", () => {
       skillsAllowlist: ["user-lewis", "project-claude"],
     });
 
-    expect([...names(manager)].sort()).toEqual(["project-claude", "user-lewis"]);
+    expect([...names(manager)].sort()).toEqual([
+      "project-claude",
+      "user-lewis",
+    ]);
   });
 
   it("--skills 空名单一个都不留，内置技能也一起收窄", async () => {
@@ -361,7 +364,9 @@ describe("SkillManager skill sources", () => {
     expect(await manager.loadSkill("project-lewis")).toBeNull();
     expect(manager.getSkillMetadata("project-lewis")).toBeUndefined();
 
-    const prepared = await manager.prepareSkill({ skill_name: "project-lewis" });
+    const prepared = await manager.prepareSkill({
+      skill_name: "project-lewis",
+    });
     expect(prepared.content).toContain('**Skill not found**: "project-lewis"');
     // 报错自带全量 Available skills 段：过滤落在读取层，所以它也不会漏出来
     expect(prepared.content).not.toContain("project-lewis description");

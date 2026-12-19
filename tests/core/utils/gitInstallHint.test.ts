@@ -114,8 +114,7 @@ describe("normalizeGitSpawnFailure", () => {
   it("leaves ENOENT alone when the cwd is gone", () => {
     // Node answers ENOENT for a missing *cwd* as well. Calling that "git is not
     // installed" would be a lie, and it is the path a session opened in a
-    // deleted worktree takes (spec multi-agent/worktree.md「手动删除 worktree 后
-    // 会话自动恢复」).
+    // deleted worktree takes.
     vi.mocked(existsSync).mockReturnValue(false);
     const error = spawnFailure();
 

@@ -10,8 +10,8 @@
  * The information set matches what the webview renders through
  * `WorkflowRunProgress` — same fields, same order, same zero-value rules — but
  * the carrier differs: Ink text lines instead of a DOM block, and the log lines
- * are capped because an Ink panel does not scroll. That split is the spec's
- * cross-renderer rule (docs/specs/multi-agent/workflow.md 边界情况).
+ * are capped because an Ink panel does not scroll. That split is the
+ * cross-renderer rule.
  */
 
 import React from "react";
@@ -137,7 +137,7 @@ const WorkflowRunDetail: React.FC<{
             <Text color="blue">Tokens:</Text> {formatTokens(run.totalTokens)}
           </Text>
         </Box>
-        {/* Oversized marker (spec「预算与规模硬上限」场景 7): the run is bigger
+        {/* Oversized marker: the run is bigger
             than the thresholds, which is the human's cue to stop it — the model
             is never told, so this line has to carry the scale and the
             thresholds itself. Stopping stays with this panel's own affordance
@@ -200,7 +200,7 @@ const WorkflowRunDetail: React.FC<{
         </Box>
       )}
 
-      {/* Agent list (spec「查看单个 agent 的执行详情」场景 1): one row per started
+      {/* Agent list: one row per started
           agent, same fields and order as the webview. A run without any drops
           the block — an empty "Agents:" title reads as missing data. */}
       {(run.agents ?? []).length > 0 && (

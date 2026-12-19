@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
  * 进行态文案摆上屏幕后至少挂多久才允许回落到兜底那一句（毫秒）。
  *
  * 与 webview 折叠卡卡头同一个值、同一条判据 —— 那边是「本卡最后一个工具 ↔ 兜底
- * 那句」，这边是 `Bash` ↔ `Thinking`（spec ui/focus-view.md 场景 5）。段落刚
+ * 那句」，这边是 `Bash` ↔ `Thinking`。段落刚
  * 打印完、工具名该换回兜底那句时，用户不该看到这条文案闪一下，两边都要压住。
  */
 const MIN_DWELL_MS = 650;

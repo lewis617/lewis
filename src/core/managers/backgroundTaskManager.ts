@@ -40,7 +40,7 @@ export class BackgroundTaskManager {
   /**
    * Merged env (OS env overlaid with this session's settings snapshot) for
    * background-task subprocesses, so settings `env` vars reach them without
-   * polluting other sessions in one `lewis --stdio` process.
+   * polluting other sessions in one `lewis --daemon` process.
    */
   private get sessionEnv(): Record<string, string> {
     return (
@@ -270,7 +270,7 @@ export class BackgroundTaskManager {
     }
 
     // ANSI 转义序列原样保留（命令输出、日志文件、交给宿主的文本都是同一份带
-    // 色原文，颜色由 UI 渲染；见 specs/core/bash-tools.md「ANSI 颜色代码」）。
+    // 色原文，颜色由 UI 渲染）。
     // UTF-8 with no guessing: the shell the command runs in has its console
     // code page set to 65001 first (Windows, see `bashProvider`), so a native
     // program's localized text is already encoded as UTF-8 here.
@@ -616,7 +616,7 @@ export class BackgroundTaskManager {
     // reaches the conversation through the completion notification, and both
     // that branch and the failure branch skip themselves on a `killed` task.
     // Without this line the parent waits forever for a result that will never
-    // arrive (spec core/background-task-notification 场景 5).
+    // arrive.
     if (task.type === "subagent" && !this.shuttingDown) {
       const messageQueue = this.container.has("MessageQueue")
         ? this.container.get<MessageQueue>("MessageQueue")

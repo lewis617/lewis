@@ -101,7 +101,7 @@ function quoteShellWord(value: string): string {
  * The prologue every command gets: the session's shell snapshot first (so the
  * user's functions, options and aliases exist), then lewis's search shadows on
  * top — a user `alias grep=…` must not win over the shadow's `.gitignore`
- * semantics (see `docs/specs/core/bash-tools.md`「登录 shell 环境注入」场景 12).
+ * semantics (see `).
  *
  * Both sit inside the command string rather than in front of the spawn so that
  * they also survive the sandbox wrapper, which runs the command under its own

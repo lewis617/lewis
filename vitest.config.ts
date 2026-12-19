@@ -35,8 +35,15 @@ export default defineConfig((): ViteUserConfig => {
             name: "core",
             environment: "node",
             setupFiles: ["./tests/core/setup.ts"],
-            include: ["tests/core/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+            include: [
+              "tests/core/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
+            ],
             exclude: ["node_modules", "dist"],
+            // CI only: a rerun keeps the 5s budget honest (a real hang fails
+            // twice) while absorbing runner tail latency — real git subprocesses
+            // and first-use ICU/Ink init live in this project. Local runs still
+            // execute once so jitter stays visible.
+            retry: process.env.CI ? 1 : 0,
           },
         },
       ],

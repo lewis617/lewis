@@ -1,5 +1,5 @@
 /**
- * `$.fs`（spec「读写文件」）。
+ * `$.fs`。
  *
  * 相对路径按**会话当前**的工作目录解析，与 `$.process.spawn` 的 `cwd` 缺省值
  * 同一条口径（容器 token `CurrentWorkdir`，会随 `cd` 动）：mod 起外部进程时
@@ -9,7 +9,7 @@
  *
  * **不设路径白名单**：同一插件的 hooks 本来就在跑 shell，mod 也能 `spawn`
  * 任意命令读同一个文件。白名单只是让「读」比「读」更难，不提高任何安全性
- * （与 spec「外部进程」的信任论证是同一条）。
+ * （与）。
  */
 
 import { promises as fsp } from "node:fs";

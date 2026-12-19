@@ -1,8 +1,7 @@
 /**
  * OpenTelemetry Standard Attributes
  *
- * The attribute surface every signal shares (see
- * docs/specs/enterprise/opentelemetry.md): which session a record belongs to,
+ * The attribute surface every signal shares (see): which session a record belongs to,
  * who it belongs to, where it ran and — opt-in — which repository it touched.
  *
  * Deliberately free of `instrumentation.js` / `metrics.js` imports: both of

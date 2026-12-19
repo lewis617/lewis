@@ -1,8 +1,7 @@
 /**
  * WorkflowAgentDetail — one workflow agent's own card, rendered for the terminal.
  *
- * Same information model as the webview's agent card (spec
- * `multi-agent/workflow.md`「查看单个 agent 的执行详情」场景 2): title, `Prompt`,
+ * Same information model as the webview's agent card: title, `Prompt`,
  * `Activity`, `Outcome`. The carrier is what differs — Ink text lines, and the
  * activity tail is capped at 10 lines because a TUI panel does not scroll
  * (matching this panel's OUTPUT block convention).
@@ -101,7 +100,7 @@ const WorkflowAgentDetail: React.FC<{
       )}
 
       {/* No log file exists for an agent replayed from the journal, so the block
-          is dropped rather than shown empty (spec 场景 2/5). */}
+          is dropped rather than shown empty. */}
       {!agent.cached && (
         <Box flexDirection="column" marginTop={1}>
           <Text color="cyan" bold>

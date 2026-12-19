@@ -14,7 +14,7 @@ import type { Plugin } from "@core/types/plugins.js";
  * 九条钩子共用这一条链，所以这里挑三条代表（`tool.check` 三档 / `prompt.section`
  * `{ text }` / `session.append` `{ deny }`）测机制本身；各自的归一化细节在上游
  * （`aiManager.promptHooks` / `permissionManager.toolCheck` / `messageManager.sessionAppend`）
- * 与 spec 的验收场景里覆盖。
+ * 与验收场景里覆盖。
  */
 
 const probe = vi.hoisted(() => ({
@@ -160,7 +160,6 @@ describe("value 型钩子链", () => {
 
   it("改事件也能改值：next({ ...e, text }) 之后下游没有别的 mod，改写照样生效", async () => {
     const { manager } = await managerOf([
-      // spec 给 `session.append` 的改写通道就是 `next({ ...e, message })`：
       // 链尾必须按**链尾收到的那份事件**取值，否则下游没人注册时这条通道是死的。
       `
       exports.register = function (on) {

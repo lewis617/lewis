@@ -68,7 +68,7 @@ export interface InputBoxProps {
     serverName: string,
     enabled: boolean,
   ) => Promise<{ ok: boolean; error?: string }>;
-  /** 面板内授权：发起/重新发起、粘贴回调、清除（spec ecosystem/mcp.md 场景 28）。 */
+  /** 面板内授权：发起/重新发起、粘贴回调、清除。 */
   reauthorizeMcpServer?: (serverName: string) => Promise<boolean>;
   completeMcpAuthorization?: (
     serverName: string,
@@ -326,8 +326,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
     }
   };
 
-  // 插件贴的状态行与一次性提示（docs/specs/ecosystem/plugin-mods.md「状态带、状态
-  // 行与提示」）：状态持久可见、最多摆两条再收成 `+N`；提示复用既有 hint 槽位，
+  // 插件贴的状态行与一次性提示：状态持久可见、最多摆两条再收成 `+N`；提示复用既有 hint 槽位，
   // 且比宿主自己的提示优先（用户刚点了面板里的按钮，最该看到的是操作结果）。
   const modStatusLine = useMemo(() => {
     if (modStatuses.length === 0) return null;
@@ -341,7 +340,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
   const modToast =
     modToasts.length > 0 ? modToasts[modToasts.length - 1]! : null;
 
-  // 插件贴在输入框那行的提示（spec「`PromptHint`：输入框那行提示」）：草稿态或
+  // 插件贴在输入框那行的提示：草稿态或
   // 忙碌态一变就按 300ms 节流问一次 mod（与 Claude Code 同一个数）——按每个按键
   // 跑一遍 hook 太贵，等用户停手再问足够。晚到的回包按序号丢弃：两次输入之间 mod
   // 可能给出不同的句子，顺序错了会停在上一拍的提示上。
@@ -363,9 +362,9 @@ export const InputBox: React.FC<InputBoxProps> = ({
   const isPlaceholder = !inputText;
   const placeholderText = INPUT_PLACEHOLDER_TEXT;
 
-  // 参数提示（spec commands/slash-commands.md「命令的作者能给出参数提示」）：
-  // 命令插进输入框后，输入行末尾以暗色给出参数形状，用户一打参数就撤。判据与
-  // 桌面端 / 插件端一致——输入内容 trim 后正好是 `/命令名`，且命令后面**已经有一段
+  // 参数提示：
+  // 命令插进输入框后，输入行末尾以暗色给出参数形状，用户一打参数就撤。判据是
+  // 输入内容 trim 后正好是 `/命令名`，且命令后面**已经有一段
   // 空白**（Tab 补全与弹窗插入都插 `/cmd `；CC 两端同样要求这个空白，提示才与命令
   // 之间留出间隔）。带参数则 find 不到、提示自然消失。
   // 与 CC CLI 的差别只在「必须恰好一个尾随空白」那半条（它 `useTypeahead` 里注明
@@ -611,9 +610,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
                   </Box>
                   <Box justifyContent="space-between">
                     {/* 权限模式提示与 mod 那句提示同走左侧：Claude Code 的
-                        `PromptHint` 就贴在模式指示之后，右端留给通知类
-                        （docs/specs/ecosystem/plugin-mods.md「终端里这三样的
-                        落点」）。 */}
+                        `PromptHint` 就贴在模式指示之后，右端留给通知类。 */}
                     <Box>
                       <StatusLine
                         permissionMode={permissionMode}

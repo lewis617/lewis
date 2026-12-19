@@ -37,8 +37,7 @@ vi.mock("@core/utils/convertMessagesForAPI.js", () => ({
 }));
 
 /**
- * Wiring of the shared turn output-token ledger (spec multi-agent/workflow.md,
- * 用户故事「预算与规模硬上限（P1）」): the main loop owns the turn boundary, the
+ * Wiring of the shared turn output-token ledger: the main loop owns the turn boundary, the
  * target is read from the user's own prompt, and every request is charged
  * output-only.
  */

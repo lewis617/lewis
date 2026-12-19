@@ -63,7 +63,7 @@ describe("MessageManager: transcript adopted from another project directory", ()
     restoreFromOtherProject(messageManager);
 
     expect(messageManager.getTranscriptPath()).toBe(foreignPath);
-    // spec `session-management.md` 验收场景 5: tools keep running in the
+    // tools keep running in the
     // directory the user started in; only the transcript write follows the
     // session.
     expect(messageManager.getCurrentWorkdir()).toBe(workdir);

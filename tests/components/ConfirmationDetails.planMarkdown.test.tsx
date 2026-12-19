@@ -7,8 +7,7 @@ import chalk from "chalk";
 
 // The plan is a Markdown file (the agent writes it to ~/.lewis/plans/<name>.md),
 // so the confirmation details area renders it with the shared Markdown renderer
-// and then linearizes the rendered rows for PgUp/PgDn scrolling (spec:
-// docs/specs/ui/confirm-ui.md「确认详情超高时滚动」场景 9).
+// and then linearizes the rendered rows for PgUp/PgDn scrolling.
 describe("ConfirmationDetails plan rendering", () => {
   beforeEach(() => {
     process.env.FORCE_COLOR = "1";

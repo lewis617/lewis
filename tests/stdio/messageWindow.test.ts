@@ -2,15 +2,15 @@ import { describe, it, expect } from "vitest";
 import {
   InvalidMessageWindowError,
   normalizeMessageWindow,
-} from "../../src/remote/messageWindow.js";
+} from "../../src/stdio/messageWindow.js";
 
 /**
  * The window *validation* is the wire contract shared by every host that
- * answers `getMessages` (spec remote/remote-channel.md 的白名单与增量拉取). The paging arithmetic
- * moved into the SDK (`readTranscriptPage` covers the page walk, the anchor
- * rules and the byte budget), so what is left to pin here is the one thing a
- * caller cannot notice on its own: a malformed window must fail instead of
- * silently widening into a full read.
+ * answers `getMessages`. The paging arithmetic lives in the SDK
+ * (`readTranscriptPage` covers the page walk, the anchor rules and the byte
+ * budget), so what is left to pin here is the one thing a caller cannot notice
+ * on its own: a malformed window must fail instead of silently widening into a
+ * full read.
  */
 
 describe("normalizeMessageWindow", () => {

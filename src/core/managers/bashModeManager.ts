@@ -53,7 +53,7 @@ export class BashModeManager {
   /**
    * Merged env (OS env overlaid with this session's settings snapshot) for
    * bash-mode subprocesses, so settings `env` vars reach them without
-   * polluting other sessions in one `lewis --stdio` process.
+   * polluting other sessions in one `lewis --daemon` process.
    */
   private get sessionEnv(): Record<string, string> {
     return (
@@ -141,9 +141,7 @@ export class BashModeManager {
           : result.success
             ? 0
             : 1;
-      // bash 模式是用户的终端，成败只看退出码（spec `ui/bash-mode.md`「退出码呈现」：
-      // 成功是 exit 0、失败标 `[exit code: N]`）。**不能读 `result.success`**：自
-      // spec `core/bash-tools.md`「退出码不是工具成败」起，命令非零退出也是
+      // bash 模式是用户的终端，成败只看退出码。**不能读 `result.success`**：自
       // `success: true`（解释进 `data.returnCodeInterpretation`），照旧读它会让
       // `!ls /nonexistent` 既没有退出码标注、又亮绿点。
       //

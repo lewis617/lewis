@@ -1,5 +1,5 @@
 /**
- * 外部进程（spec `ecosystem/plugin-mods.md`「外部进程」）。
+ * 外部进程。
  *
  * mod 的沙箱里没有 `child_process`，要跑外部程序只能走 `$.process.spawn`。与
  * `$.clock` 同一条纪律：**进程归宿主所有** —— 会话销毁或插件重载时由宿主
@@ -68,7 +68,7 @@ export class ModProcessManager {
   }
 
   /**
-   * 跑完拿结果（spec「外部进程」）。
+   * 跑完拿结果。
    *
    * 与 `spawn` 共用同一套限额与回收：`run` 结束之前占一个进程名额，会话销毁
    * 时同样被杀 —— 否则「一次调用最长 10 分钟」就是一条活过会话的后门。
@@ -278,7 +278,7 @@ export class ModProcessManager {
     });
 
     if (parsed.input !== undefined) {
-      // 一次性输入：写完就关，不支持长连 stdin（spec「外部进程」）。
+      // 一次性输入：写完就关，不支持长连 stdin。
       child.stdin?.end(parsed.input);
     } else {
       child.stdin?.end();

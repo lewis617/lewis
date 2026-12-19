@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React from "react";
 import { Box } from "ink";
 import { useTerminalSize } from "../contexts/useTerminalSize.js";
 import { MessageList } from "./MessageList.js";
@@ -48,17 +48,14 @@ export const ChatInterface: React.FC = () => {
     version,
     workdir,
     remountKey,
-    getGatewayConfig,
   } = useChat();
 
   const displayMessages = messages;
 
-  // 进行态那枚 tokens 数的是「这一轮已经流出多少」（spec ui/focus-view.md
-  // 场景 3）—— 不是上下文用量；上下文用量归右下角通知组件的百分比与远控页的
-  // 上下文环。只有在一轮真在跑时才数：斜杠命令执行期间没有模型响应。一轮里
+  // 进行态那枚 tokens 数的是「这一轮已经流出多少」 —— 不是上下文用量；上下文用量归右下角通知组件的百分比。只有在一轮
+  // 真在跑时才数：斜杠命令执行期间没有模型响应。一轮里
   // 模型会被请求多次，这个数接着累加、不归零（见 `estimateTurnStreamedTokens`）。
-  // 这一段的起点：被后台任务完成的通知唤醒起来的是**新的一轮**
-  // （spec core/background-task-notification.md 场景 9），只数唤醒之后的输出；
+  // 这一段的起点：被后台任务完成的通知唤醒起来的是**新的一轮**，只数唤醒之后的输出；
   // 通知在轮中注入时仍是同一轮（场景 8），数字接着累加。
   //
   // 起点由 SDK 打在开启新一段的那条注入行上（`Message.startsTurn`），不是靠消息
@@ -140,7 +137,7 @@ export const ChatInterface: React.FC = () => {
           )}
           <TaskList />
           <QueuedMessageList />
-          {/* 终端没有右栏：插件面板落在输入框上方，带紧贴输入框（spec「终端形态」）。 */}
+          {/* 终端没有右栏：插件面板落在输入框上方，紧贴输入框。 */}
           <ModSurface part="pane" />
           <ModSurface part="band" />
           <InputBox

@@ -4,8 +4,7 @@ import type { Message } from "@core/types/messaging.js";
 import { Container } from "@core/utils/container.js";
 
 /**
- * 首屏那一页（spec ui/message-rendering-system.md「首屏按条数填满，压缩边界不截断
- * 这一页」）：内存里的列表从最近一次压缩开始，压缩过的会话可能只剩摘要块加保留的
+ * 首屏那一页：内存里的列表从最近一次压缩开始，压缩过的会话可能只剩摘要块加保留的
  * 轮次，直接发出去用户就只看到压缩块那一小段。所以不足一页时从转录补齐到 `limit`。
  *
  * 读盘在这里被整个 mock 掉：真转录的倒读行为由 `tests/utils/transcriptPage.test.ts`

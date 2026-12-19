@@ -20,7 +20,7 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
 });
 
 const WORKDIR = path.resolve("/test/workdir");
-/** 宿主为派生会话另建的那棵工作树（spec commands/branch-command.md）。 */
+/** 宿主为派生会话另建的那棵工作树。 */
 const FORK_WORKDIR = path.resolve("/test/fork-worktree");
 
 /**
@@ -35,7 +35,7 @@ type Internals = {
   };
 };
 
-describe("/branch 派生之后当前会话怎么办（spec ui/message-actions.md 故事 3 场景 8）", () => {
+describe("/branch 派生之后当前会话怎么办", () => {
   let activeAgent: Agent | undefined;
 
   beforeEach(() => {
@@ -127,8 +127,8 @@ describe("/branch 派生之后当前会话怎么办（spec ui/message-actions.md
 
     expect(created).toMatchObject({ sessionId: expect.any(String) });
     expect(branchSessionTranscript).toHaveBeenCalledTimes(1);
-    // 不切走、也不碰正在跑的那一轮：原对话照常跑完（桌面端与 daemon 型远控页
-    // 自己另开一路承载新会话）。
+    // 不切走、也不碰正在跑的那一轮：原对话照常跑完（daemon 自己另开一路承载
+    // 新会话）。
     expect(restore).not.toHaveBeenCalled();
     expect(abort).not.toHaveBeenCalled();
   });

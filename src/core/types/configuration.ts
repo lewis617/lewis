@@ -151,7 +151,7 @@ export interface LewisConfiguration {
   /** Whether inline code completion is enabled. Unset follows the default (enabled). */
   completionEnabled?: boolean;
   /**
-   * Whether the next-edit suggestion is enabled (spec ui/next-edit-suggestion.md).
+   * Whether the next-edit suggestion is enabled.
    * Unset follows the default (**disabled**): it rewrites code the user already
    * wrote, so it stays opt-in.
    */
@@ -259,37 +259,33 @@ export interface UserPreferenceSettings {
   autoMemoryFrequency?: number;
   /**
    * 行内补全使用的模型（settings.json 顶层 `completionModel`）。未设置时回退
-   * 快速模型（spec ui/code-completion 故事 4）。
+   * 快速模型。
    */
   completionModel?: string;
   /** 是否启用行内补全（settings.json 顶层 `completionEnabled`，缺省为开）。 */
   completionEnabled?: boolean;
   /**
    * 是否启用下一步编辑建议（settings.json 顶层 `nextEditEnabled`，缺省为**关**）。
-   * 与补全不同，它会改写用户已经写下的代码，因此先关闭、由用户显式开启
-   * （spec ui/next-edit-suggestion.md 故事 6）。
+   * 与补全不同，它会改写用户已经写下的代码，因此先关闭、由用户显式开启。
    */
   nextEditEnabled?: boolean;
   /**
    * 是否把七个核心工具（`Read` / `Glob` / `Grep` / `Bash` / `PowerShell` /
    * `Write` / `Edit`）收进 REPL（settings.json 顶层 `enableReplCoreTools`，
    * 缺省为**开**）。总开关 `enableRepl` 不进设置页——它默认开、回退只走服务端
-   * 下发或手改配置，所以这一行不因 `enableRepl: false` 置灰（spec
-   * core/repl-tool.md 边界说明「设置页只露二级开关」）。
+   * 下发或手改配置，所以这一行不因 `enableRepl: false` 置灰。
    */
   enableReplCoreTools?: boolean;
   /**
    * 默认视图（settings.json 顶层 `viewMode`，缺省 `"focus"`）：`"verbose"` 才是
-   * 完整转录。这是**持久默认**——`/focus` 命令改的是会话级覆盖、不落盘（见
-   * spec ui/focus-view.md 场景 1）。旧 `localStorage` 键 `lewis.chat.focusView`
-   * 不迁移，升级后静默回落本键（spec core/agent-config.md 边界说明
-   * 「聚焦视图开关的落点」）。
+   * 完整转录。这是**持久默认**——`/focus` 命令改的是会话级覆盖、不落盘（见）。旧 `localStorage` 键 `lewis.chat.focusView`
+   * 不迁移，升级后静默回落本键。
    */
   viewMode?: ViewMode;
   /**
    * 减少动效（settings.json 顶层 `prefersReducedMotion`，缺省为**关**）：为真时
    * CLI 状态行的动效退化成静止/慢速明暗 —— 雪花不再轮转、进行态那行文案不再
-   * 扫光（spec ui/focus-view.md 场景 11）。终端读不到系统的「减少动效」，所以
+   * 扫光。终端读不到系统的「减少动效」，所以
    * 这里得有一个显式开关；**只影响 CLI**，webview 走 CSS 的
    * `prefers-reduced-motion`。与 Claude Code 的设置键同名。
    */
@@ -401,4 +397,3 @@ interface Logger {
   info: (...args: unknown[]) => void;
   debug: (...args: unknown[]) => void;
 }
-

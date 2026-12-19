@@ -118,7 +118,7 @@ export function rethrowUnhandledRejection(reason: unknown): never {
  *
  * A function rather than a module side effect: importing this file must not
  * change any process's crash behavior. Every host opts in at its own entry
- * point (`--stdio`, `--daemon`, the interactive TUI), and a test can install it
+ * point (`--daemon`, the interactive TUI), and a test can install it
  * without taking over the worker's semantics.
  */
 export function installUnhandledRejectionClaim(

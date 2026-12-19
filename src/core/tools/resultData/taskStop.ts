@@ -39,8 +39,7 @@ export function renderTaskStopResultData(data: TaskStopResultData): string {
 /**
  * `TaskStop` 的 `data` 形状（JSON Schema）。
  *
- * 用途只有一个：REPL 把工具签名渲染成真实返回类型（spec core/repl-tool.md「公告
- * 分档呈现」），模型据此直接读 `r.task_id` / `r.task_type`。与
+ * 用途只有一个：REPL 把工具签名渲染成真实返回类型，模型据此直接读 `r.task_id` / `r.task_type`。与
  * {@link TaskStopResultData} 逐字段对应，改一处必须改另一处。
  *
  * 字段名照抄 CC 的 snake_case。`command` 不写进 `required`：`BackgroundTask` 的

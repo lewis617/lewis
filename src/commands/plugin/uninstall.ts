@@ -8,7 +8,7 @@ export async function uninstallPluginCommand(argv: {
   const pluginCore = new PluginCore(workdir);
 
   try {
-    // Only the given scope is uninstalled (spec plugin A-015). Without --scope
+    // Only the given scope is uninstalled. Without --scope
     // the core picks the scope the plugin is enabled in for this directory.
     const scope = await pluginCore.uninstallPlugin(argv.plugin, argv.scope);
     console.log(

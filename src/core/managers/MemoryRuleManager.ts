@@ -27,10 +27,7 @@ export class MemoryRuleManager {
   private workdir: string;
   private service: MemoryRuleService;
 
-  constructor(
-    private container: Container,
-    options: MemoryRuleManagerOptions,
-  ) {
+  constructor(_container: Container, options: MemoryRuleManagerOptions) {
     this.workdir = options.workdir;
     this.service = new MemoryRuleService();
   }

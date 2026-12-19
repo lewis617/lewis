@@ -146,8 +146,7 @@ describe("BashModeManager", () => {
     });
 
     it("reads the failure from the exit code, not from `success`", async () => {
-      // 真的 shell 工具对非零退出报的是 `success: true`（spec core/bash-tools.md
-      // 「退出码不是工具成败」），成败只能从 `data.exitCode` 读。
+      // 真的 shell 工具对非零退出报的是 `success: true`，成败只能从 `data.exitCode` 读。
       mockExecute.mockResolvedValue({
         success: true,
         content: "ls: /nonexistent: No such file or directory\nExit code 1",

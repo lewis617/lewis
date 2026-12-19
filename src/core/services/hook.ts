@@ -290,9 +290,9 @@ export async function executeCommand(
       {
         stdio: ["pipe", "pipe", "pipe"],
         cwd: spawnCwd,
-        // `spawnHidden` forces `windowsHide: true`. No-op off Windows; the
-        // desktop main process has no console, so without it every hook spawn
-        // would get a visible console window allocated. `stdio` is spelled out
+        // `spawnHidden` forces `windowsHide: true`. No-op off Windows; a host
+        // without a console (the daemon) would otherwise get a visible console
+        // window allocated for every hook spawn. `stdio` is spelled out
         // because hooks write the payload to fd0 — an explicit layout is what
         // keeps the wrapper from pointing fd0 at /dev/null.
         env: {

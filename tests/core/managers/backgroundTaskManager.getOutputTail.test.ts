@@ -62,7 +62,7 @@ describe("BackgroundTaskManager.getOutput — log-file tail fallback", () => {
   });
 
   it("keeps ANSI colors from the file tail", () => {
-    // 命令输出不剥 ANSI（见 specs/core/bash-tools.md「ANSI 颜色代码」）：
+    // 命令输出不剥 ANSI：
     // 读日志尾部与内存缓冲、转录、UI 看到的是同一份带色原文。
     readTailTextSyncMock.mockReturnValue("\u001b[31mred line\u001b[0m\n");
     manager.addTask(subagentTask({ outputPath: "/tmp/task.log" }));

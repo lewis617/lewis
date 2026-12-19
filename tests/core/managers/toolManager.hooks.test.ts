@@ -20,9 +20,10 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 }));
 
 vi.mock("@core/services/hook.js", async () => {
-  const actual = (await vi.importActual(
-    "@core/services/hook.js",
-  )) as Record<string, unknown>;
+  const actual = (await vi.importActual("@core/services/hook.js")) as Record<
+    string,
+    unknown
+  >;
   return {
     ...actual,
     executeCommand: vi.fn(),
@@ -255,7 +256,7 @@ describe("ToolManager built-in funnel runs tool-event hooks", () => {
     expect(mockMessageManager.addUserMessage).toHaveBeenCalledOnce();
   });
 
-  // spec「拦下一次工具调用」：`tool.call` 在执行之前就问，`next(e)` 才是执行
+  // `tool.call` 在执行之前就问，`next(e)` 才是执行
   // 本身。
   it("tool.call 拿到工具名、调用 id、顶层铺开的参数与执行体", async () => {
     const dispatchToolCall = vi.fn(async () => ({}));
@@ -337,7 +338,7 @@ describe("ToolManager built-in funnel runs tool-event hooks", () => {
   });
 
   it("插件替自己注册的工具答了结果：交回模型，但 settings 的 Pre/PostToolUse 照跑", async () => {
-    // spec「把我们自己的工具交给模型」：`mcp__<plugin>__*` 没有宿主侧执行体，
+    // `mcp__<plugin>__*` 没有宿主侧执行体，
     // 结果只能由那条 `tool.call` 给；但 `settings.json` 里的 PreToolUse /
     // PostToolUse 与真 MCP 工具同一条承诺 —— 用户按 `mcp__.*` 写的拒绝与审计
     // 对它们必须有效。
@@ -396,7 +397,7 @@ describe("ToolManager built-in funnel runs tool-event hooks", () => {
   });
 
   it("插件注册的工具要过一次审批：拒绝了就不把结果交给模型", async () => {
-    // spec「把我们自己的工具交给模型」：名字带 `mcp__` 前缀就是为了走 MCP 那条
+    // 名字带 `mcp__` 前缀就是为了走 MCP 那条
     // 审批路 —— 用户看得见、能拒。
     const { toolManager, permissionManager, context } = build({
       dispatchToolCall: vi.fn(async () => ({ result: { id: 7 } })),
@@ -478,8 +479,7 @@ describe("ToolManager MCP funnel keeps a hook block's wording", () => {
   });
 
   it("真 MCP 工具也进 tool.call：插件拦下时不执行工具", async () => {
-    // 名字带 `mcp__` 前缀的既有 mod 工具也有真 MCP 工具，两者必须是同一套语义
-    // （spec「拦下一次工具调用」说的是「一次工具调用执行之前」，没挑工具从哪来）。
+    // 名字带 `mcp__` 前缀的既有 mod 工具也有真 MCP 工具，两者必须是同一套语义。
     const dispatchToolCall = vi.fn(async () => ({
       deny: "这个服务器今天不许调",
     }));

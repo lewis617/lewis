@@ -452,8 +452,7 @@ describe("projectFocusView", () => {
     // written is not on screen at all (only the state line is).
     expect(kinds(whileRunning.rows)).toEqual(["question"]);
     // `lastTool` rides along so the renderer can hold the resting label for
-    // a minimum dwell without comparing rendered strings (spec ui/focus-view.md
-    // 场景 5).
+    // a minimum dwell without comparing rendered strings.
     expect(whileRunning.live).toEqual({
       activity: "Bash …",
       lastTool: "Bash",
@@ -596,7 +595,7 @@ describe("projectFocusView", () => {
 
   it("skips Poll: the line stays on the last call that did something", () => {
     // `Poll` waits for a dispatched REPL script: naming it says nothing, so the
-    // line keeps the call before it (spec ui/focus-view.md 场景 3).
+    // line keeps the call before it.
     const polling = projectFocusView({
       messages: [
         prompt("跑"),
@@ -618,7 +617,7 @@ describe("projectFocusView", () => {
   });
 
   it("writes a call's own line when its tool allows the description", () => {
-    // Same judgement as the webview's card header (spec ui/focus-view.md 场景 3):
+    // Same judgement as the webview's card header:
     // the allow-listed tools declare `description` as a one-line summary, so the
     // call names itself and the tool name is dropped. The task tools have no
     // compactParams formatter, so the description is all the line has.

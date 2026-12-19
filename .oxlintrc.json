@@ -156,8 +156,8 @@
     },
     {
       "files": [
+        "**/src/core/utils/execFileHidden.ts",
         "**/src/utils/execFileHidden.ts",
-        "**/remote/build.mjs",
         "**/tests/**/*",
         "**/e2e/**/*",
         "**/scripts/**/*",

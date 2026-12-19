@@ -8,12 +8,12 @@ import { AVAILABLE_COMMANDS } from "../../src/constants/commands.js";
 import type { SlashCommand } from "@core/index.js";
 
 /**
- * 参数提示（spec commands/slash-commands.md「命令的作者能给出参数提示」）在 CLI
+ * 参数提示 在 CLI
  * 那一侧的形态：命令插进输入框后，输入行末尾以**暗色文本**给出参数形状，用户一
  * 打参数就撤（CC CLI 的 `BaseTextInput` 用同一手法：一个 `dimColor` 的 `Text`
  * 挂在输入内容后面）。
  *
- * 判据与桌面端 / 插件端一致：输入内容 trim 后正好是 `/命令名`。
+ * 判据：输入内容 trim 后正好是 `/命令名`。
  */
 let unmounts: Array<() => void> = [];
 const render = (tree: React.ReactElement) => {
@@ -41,7 +41,7 @@ vi.mock("@core/index.js", async (importOriginal) => {
 vi.mock("../../src/contexts/useChat.js", () => ({
   useChat: () => ({
     permissionMode: "default",
-    // 插件 MODS 的三个面（docs/specs/ecosystem/plugin-mods.md）：没插件在画时分别是「没有面板持焦点 / 没有状态行 / 没有提示」。
+    // 插件 MODS 的三个面：没插件在画时分别是「没有面板持焦点 / 没有状态行 / 没有提示」。
     modFocusPaneId: null,
     modStatuses: [],
     modToasts: [],

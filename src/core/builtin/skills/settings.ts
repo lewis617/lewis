@@ -45,7 +45,7 @@ Lewis uses several environment variables to control its core functionality. Vari
 
 ## Configuration Scopes
 
-Environment variables can be set in different scopes. Lewis merges scopes from lowest to highest priority and stores the result in the agent's **per-session environment snapshot**. The snapshot takes priority over OS environment variables but is **NOT written to \`process.env\`** — this keeps multiple sessions in one \`lewis --stdio\` process from polluting each other.
+Environment variables can be set in different scopes. Lewis merges scopes from lowest to highest priority and stores the result in the agent's **per-session environment snapshot**. The snapshot takes priority over OS environment variables but is **NOT written to \`process.env\`** — this keeps multiple sessions in one \`lewis --daemon\` process from polluting each other.
 
 Precedence (highest to lowest):
 
@@ -65,7 +65,7 @@ You can also define custom environment variables in the \`env\` field. These var
 - **Hooks**: Any shell command executed as a hook will have these variables in its environment (merged on top of OS env).
 - **Tools**: Tools like \`Bash\` will have access to these variables (merged on top of OS env).
 
-In \`lewis --stdio\` mode one process hosts multiple sessions; each session keeps its own snapshot, so sessions with different \`env\` do not pollute each other (no "last session wins").
+In \`lewis --daemon\` mode one process hosts multiple sessions; each session keeps its own snapshot, so sessions with different \`env\` do not pollute each other (no "last session wins").
 
 Example:
 \`\`\`json
@@ -1364,7 +1364,7 @@ Return values divide the events into three kinds. Most are observation: the retu
 
 The optional middle argument is a filter over **the event's own fields**: the object must be a subset of the event, and every key you write has to match. Values compare with \`===\`; an array means "any of these"; a \`RegExp\` is tested against the event value as a string; a nested object is matched partially. \`command\` is normalized on both sides, so \`{ command: "diff" }\` and \`{ command: "/diff" }\` are the same filter. Filters are only legal on 19 events — \`ui.render\` (\`component\` / \`requestId\`), \`tool.call\` and the \`classic.PreToolUse\` family (\`tool\` / \`tool_name\`), \`tool.check\` and \`tool.describe\` (\`tool\`), \`command.run\` (\`command\`), \`prompt.section\` (\`name\`), \`prompt.attachment\` (\`type\`), \`skill.prompt\` (\`skill\`), \`agent.offer\` / \`agent.spawn\` (\`agent\` / \`subagentType\`), \`ui.press\` / \`ui.input\` / \`ui.select\` (\`plugin\`), \`ui.focus\`, \`ui.scroll\` (\`requestId\`). Passing a filter to anything else — \`ui.close\` and \`session.start\` are the ones people try — drops the whole registration with a warning, so filter inside the handler there.
 
-\`ui.render\` is pulled, not pushed. \`$.ui.invalidate("ui.render")\` only marks your trees stale; the surface then asks, and \`ui.render\` runs once per request with \`{ surface, component, requestId, plugin, props, viewport }\`. Keep it cheap and free of side effects, read \`e.props.scroll.bodyRows\` when you need to know how many lines fit, and keep anything that must survive a re-render in module scope, \`$.state\` or \`$.store\`. There are four render sites in the code — \`Pane\`, \`AbovePrompt\`, \`AbovePromptList\`, \`PromptHint\` — and \`$.ui.resolve\` rejects a component it does not know.
+\`ui.render\` is pulled, not pushed. \`$.ui.invalidate("ui.render")\` only marks your trees stale; the surface then asks, and \`ui.render\` runs once per request with \`{ surface, component, requestId, plugin, props, viewport }\`. Keep it cheap and free of side effects, read \`e.props.scroll.bodyRows\` when you need to know how many lines fit, and keep anything that must survive a re-render in module scope, \`$.state\` or \`$.store\`. There are three render sites in the code — \`Pane\`, \`AbovePrompt\`, \`PromptHint\` (\`AbovePromptList\` is accepted but never asked here) — and \`$.ui.resolve\` rejects a component it does not know.
 
 \`PromptHint\` is the one line at the right end of the composer row. Its \`props\` are \`{ isDraft, isWorking, hint, tail }\` (the last two are empty in this version), it is asked again whenever the draft goes empty or non-empty and whenever a turn starts or ends (throttled, so you cannot use it as a frame clock), and \`e.viewport\` carries the composer's measured size. Only the text of your tree reaches the user: the first mod that answers with a non-empty string wins, whitespace is collapsed, and anything past 512 characters is cut. Return \`undefined\` to decline — the line then stays empty and costs no space.
 

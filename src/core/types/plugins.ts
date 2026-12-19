@@ -14,22 +14,19 @@ export interface PluginManifest {
   name: string;
   description: string;
   /**
-   * Optional: plugins in the Claude Code ecosystem often omit it (spec plugin
-   * A-022). Install and load both fall back to `1.0.0`.
+   * Optional: plugins in the Claude Code ecosystem often omit it. Install and load both fall back to `1.0.0`.
    */
   version?: string;
   author?: {
     name: string;
   };
   /**
-   * Inline MCP server declarations, equivalent to a sibling `.mcp.json`
-   * (spec plugin A-023). Claude Code also allows a path string or array of
+   * Inline MCP server declarations, equivalent to a sibling `.mcp.json`. Claude Code also allows a path string or array of
    * paths here; only the object form is supported.
    */
   mcpServers?: Record<string, McpServerConfig>;
   /**
-   * 插件自己的配置 schema（社区写法，spec `ecosystem/plugin-mods.md`
-   *「兼容社区 mod」）。
+   * 插件自己的配置 schema（社区写法）。
    *
    * 只有 `default` 参与取值：mod 的 `register(on, options)` 拿到的 `options`
    * 就是这份默认值（用户改过的值需要一条设置入口，一期还没有）。`type` /
@@ -72,7 +69,7 @@ export interface PluginReloadResult {
  * A workflow script shipped by a plugin (`<pluginRoot>/workflows/<name>.js`).
  *
  * The invocation name is `<pluginName>:<name>`, where `<name>` is the file stem
- * — not `meta.name`, which is display-only (spec workflow「调用插件携带的工作流」).
+ * — not `meta.name`, which is display-only.
  */
 export interface PluginWorkflow {
   /** File stem of the script, e.g. `scan` for `workflows/scan.js`. */
@@ -98,7 +95,7 @@ export interface Plugin extends PluginManifest {
   hooksConfig?: PartialHookConfiguration;
   workflows: PluginWorkflow[];
   /**
-   * TSX/JS mods under `<pluginRoot>/mods/` (spec `ecosystem/plugin-mods.md`).
+   * TSX/JS mods under `<pluginRoot>/mods/`.
    * Loaded but not compiled here — compilation needs esbuild, which is an
    * on-demand runtime dependency, so it happens in `managers/modManager.ts`
    * right before a session uses them.

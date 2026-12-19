@@ -32,12 +32,11 @@ export interface ModelCapabilities {
    *   on, Chat Completions only allows function tools with
    *   `reasoning_effort: "none"`, and the GPT-6 generation has no `none` tier at
    *   all — those models are unusable in Lewis until their requests go to the
-   *   Responses endpoint (spec core/responses-api.md).
+   *   Responses endpoint.
    * - `"messages"` — native Anthropic Messages API (`${baseURL}/messages`).
    *   Required for Claude with extended thinking: the OpenAI-compatible layer
    *   flattens thinking blocks into a plain `reasoning_content` string and drops
-   *   the per-block `signature` Anthropic requires to be replayed verbatim
-   *   (spec core/anthropic-messages-api.md).
+   *   the per-block `signature` Anthropic requires to be replayed verbatim.
    *
    * Anything outside the union (a typo, `true`, an empty string) resolves to
    * `"chat"` with a warning — never silently to some other protocol.
@@ -79,8 +78,7 @@ export interface ModelConfig {
    * `capabilities` above belongs to the **agent** model, but a request can run on
    * a different one (`processWebContent` is always called with `fastModel`), so
    * anything that must hold per model — picking the API endpoint above all — has
-   * to read the capabilities of the model that will actually serve the request
-   * (spec core/responses-api.md 边界情况 8).
+   * to read the capabilities of the model that will actually serve the request.
    */
   fastModelCapabilities?: ModelCapabilities;
   /**
@@ -110,8 +108,7 @@ export interface ModelConfig {
   /**
    * Whether the next-edit suggestion is enabled. Unset follows the default
    * (disabled): unlike completion it rewrites code the user already wrote, so it
-   * ships off until it has been exercised on real edits
-   * (spec ui/next-edit-suggestion.md story 6).
+   * ships off until it has been exercised on real edits.
    */
   nextEditEnabled?: boolean;
 }

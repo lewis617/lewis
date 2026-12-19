@@ -11,8 +11,7 @@ export interface McpServerConfig {
   url?: string;
   headers?: Record<string, string>;
   /**
-   * Server-level opt-out from the turn's 5 s connection deadline
-   * (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」场景 4): the dial starts at
+   * Server-level opt-out from the turn's 5 s connection deadline: the dial starts at
    * creation like every other server's, but a turn waits for *this* server to
    * connect or fail before it builds its tools, however long that takes.
    *
@@ -24,8 +23,7 @@ export interface McpServerConfig {
    */
   alwaysLoad?: boolean;
   /**
-   * The user turned this server off from the `/mcp` panel
-   * (spec ecosystem/mcp.md「MCP 服务器的启用与禁用」).
+   * The user turned this server off from the `/mcp` panel.
    *
    * Lives in the config file rather than in memory because it is a decision
    * about the project, not about this session: a disabled server is never
@@ -38,8 +36,7 @@ export interface McpServerConfig {
   /** Internal: plugin directory path when the server is registered by a plugin */
   pluginRoot?: string;
   /**
-   * OAuth client options for a remote (`http` / `sse`) server
-   * (spec ecosystem/mcp.md「远程 MCP 服务器的 OAuth 授权」).
+   * OAuth client options for a remote (`http` / `sse`) server.
    *
    * Everything here is optional: with nothing configured Lewis registers itself
    * dynamically (RFC 7591) the first time the server answers 401 and keeps the
@@ -137,8 +134,7 @@ export interface McpServerStatus {
    * Which copy a panel draws depends on the field. `command` / `args` / `env` /
    * `headers` come from here: they can carry credentials, and the declaration is
    * what the user edits. The `url` a panel prints is `config.url` — the address
-   * the dial actually uses, because a template there reads as a broken config
-   * (spec ecosystem/mcp.md「`${VAR}` 的展开时机」②). Logs keep the declaration.
+   * the dial actually uses, because a template there reads as a broken config. Logs keep the declaration.
    */
   rawConfig?: McpServerConfig;
   config: McpServerConfig;
@@ -147,7 +143,7 @@ export interface McpServerStatus {
    * env and written without a `:-default`. Their placeholders stay verbatim in
    * `config` (see `expandEnvVars`), so a panel that shows an address still
    * reading `${VAR}` must also say why, or the user reads it as a broken
-   * config (spec ecosystem/mcp.md「`${VAR}` 的展开时机」).
+   * config.
    *
    * Collected by the host while it resolves, and shipped with the server for
    * that reason: a display that recomputed the expansion could put a different
@@ -200,8 +196,7 @@ export interface McpServerStatus {
    * that has not finished connecting (or whose dial the turn did not wait for)
    * has no tool list yet, but the panel still has to say what the server brings.
    *
-   * Display only — never a source of tool declarations or calls (spec
-   * ecosystem/mcp.md 场景 20), which is why only name/description are carried.
+   * Display only — never a source of tool declarations or calls, which is why only name/description are carried.
    * Absent when the config changed since the snapshot (the old tools are no
    * longer trustworthy) or when the server never connected on this machine.
    */
@@ -210,7 +205,7 @@ export interface McpServerStatus {
   toolsCachedAt?: number;
   /**
    * Present when the dial was refused for lack of credentials, so the panel can
-   * offer the one action that helps (spec ecosystem/mcp.md 场景 26).
+   * offer the one action that helps.
    *
    * Kept beside `status: "error"` rather than as a new status value: the state
    * machine, the reconnect backoff and every panel switch already understand
@@ -223,7 +218,7 @@ export interface McpServerStatus {
      * `unavailable`: no authorization can run on this machine at all — the
      * OAuth callback listener could not open, so even a fresh login cannot
      * finish. That one is the environment, not the server, and it is the only
-     * `auth` state whose fix is on the machine (spec ecosystem/mcp.md 场景 18).
+     * `auth` state whose fix is on the machine.
      */
     state: "required" | "failed" | "unavailable";
     /**

@@ -20,7 +20,7 @@ export interface GlimmerTextProps {
 }
 
 /**
- * 一行动态文案上有一道高光自右向左循环扫过 —— spec ui/focus-view.md 场景 11。
+ * 一行动态文案上有一道高光自右向左循环扫过 。
  *
  * 画法照 Claude Code CLI 的 `GlimmerMessage`：按字素簇算列宽，光带只覆盖
  * `[center - 1, center + 1]` 这几列，落在这几列里的字换一种颜色，其余保持常态色。

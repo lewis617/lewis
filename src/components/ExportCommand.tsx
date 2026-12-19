@@ -15,7 +15,7 @@ import type { TranscriptExportStats } from "../core/index.js";
 export interface ExportCommandProps {
   /** 预填的文件名：`<timestamp>-<首条输入>.txt`，与 CC 的默认名同构。 */
   defaultFilename: string;
-  /** 浮层顶部那行摘要用的统计（CC 没有这行，见 spec 的对齐说明）。 */
+  /** 浮层顶部那行摘要用的统计（CC 没有这行）。 */
   stats: TranscriptExportStats;
   onCopy: () => Promise<void>;
   onSave: (filename: string) => Promise<void>;

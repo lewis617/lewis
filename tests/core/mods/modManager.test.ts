@@ -17,7 +17,6 @@ import type {
   ModCommandRunOutcome,
   ModPanelEventResult,
   ModPanelUpdatePayload,
-  ModRenderSurface,
   ModStatusPayload,
   ModToastPayload,
   ModUiPane,
@@ -148,38 +147,12 @@ exports.register = function ($, on) {
     expect(band?.tree).toEqual({
       type: "Text",
       props: {},
-      children: ["desktop:AbovePrompt:above-prompt"],
+      children: ["terminal:AbovePrompt:above-prompt"],
     });
 
     // 每次拉取 revision 都涨（surface 靠它丢晚到的旧帧）。
     const again = await manager.renderBand();
     expect(again.find((b) => b.modId === "todo:band")?.revision).toBe(2);
-
-    await manager.dispose();
-  });
-
-  it("IDE 聊天面板：带与面板的 e.surface 都是 vscode，不是 desktop", async () => {
-    const ideMod = path.join(ROOT, "mods", "ide.tsx");
-    const { manager } = createManager(
-      {
-        [ideMod]: `
-exports.register = function ($, on) {
-  on("session.start", function () { $.ui.open({ id: "p1", title: "IDE" }); });
-  on("ui.render", function (e) {
-    return __lewis.h("Text", null, e.surface + ":" + e.component);
-  });
-};
-`,
-      },
-      { sessionFacts: factsWith({ surfaces: () => ["vscode"] as const }) },
-    );
-    await manager.loadFromPlugins([plugin([{ id: "todo:ide", path: ideMod }])]);
-    await manager.startSession();
-
-    const frame = await manager.renderPane("todo:ide", "p1");
-    expect(frame.tree).toMatchObject({ children: ["vscode:Pane"] });
-    const bands = await manager.renderBand();
-    expect(bands[0]?.tree).toMatchObject({ children: ["vscode:AbovePrompt"] });
 
     await manager.dispose();
   });
@@ -252,7 +225,7 @@ exports.register = function ($, on) {
 
     const pane = await manager.renderPane("todo:rows", "p1");
     // 面板高得多：插件按 24 行分页，一开始就不会溢出（surface 没报尺寸时用的
-    // 保守缺省值 —— spec「ui.render 的 props」）。
+    // 保守缺省值）。
     expect(pane.tree).toMatchObject({
       children: ["Pane:bodyColumns,isFocused,placement,scroll,title,view:24"],
     });
@@ -359,161 +332,6 @@ exports.register = function ($, on) {
     await manager.startSession();
 
     await expect(manager.renderBand()).resolves.toEqual([]);
-
-    await manager.dispose();
-  });
-
-  /** 只画一行文字的最小带（`AbovePrompt` 站点），当排序器的素材。 */
-  const rowMod = (label: string) => `
-exports.register = function ($, on) {
-  on("ui.render", { component: "AbovePrompt" }, function () {
-    return __lewis.h("Text", null, ${JSON.stringify(label)});
-  });
-};
-`;
-
-  /** 只注册 `AbovePromptList` 站点：`body` 里用 `rows` 拼出留下的那些行。 */
-  const sorterMod = (body: string) => `
-exports.register = function ($, on) {
-  on("ui.render", { component: "AbovePromptList" }, function (e) {
-    var rows = e.props.rows;
-    ${body}
-  });
-};
-`;
-
-  /** 带的结果里只挑有树的那些按 pop 顺序记 modId（空树不占位置）。 */
-  const bandOrder = (bands: Array<{ modId: string; tree: unknown }>) =>
-    bands.filter((band) => band.tree !== null).map((band) => band.modId);
-
-  /** 三个各画一行 a / b / c 的 mod + 一个排序器，装载完并画一帧带。 */
-  const renderWithSorter = async (sorterBody: string) => {
-    const rowA = path.join(ROOT, "mods", "row-a.tsx");
-    const rowB = path.join(ROOT, "mods", "row-b.tsx");
-    const rowC = path.join(ROOT, "mods", "row-c.tsx");
-    const sorter = path.join(ROOT, "mods", "sorter.tsx");
-    const { manager } = createManager({
-      [rowA]: rowMod("a"),
-      [rowB]: rowMod("b"),
-      [rowC]: rowMod("c"),
-      [sorter]: sorterMod(sorterBody),
-    });
-    await manager.loadFromPlugins([
-      plugin([
-        { id: "todo:row-a", path: rowA },
-        { id: "todo:row-b", path: rowB },
-        { id: "todo:row-c", path: rowC },
-        { id: "todo:sorter", path: sorter },
-      ]),
-    ]);
-    await manager.startSession();
-    return { manager, bands: await manager.renderBand() };
-  };
-
-  it("AbovePromptList 留下的行就是核心叠的那些：可以重排", async () => {
-    const { manager, bands } = await renderWithSorter(
-      `return __lewis.h("Box", null, rows[2].tree, rows[0].tree, rows[1].tree);`,
-    );
-
-    expect(bandOrder(bands)).toEqual([
-      "todo:row-c",
-      "todo:row-a",
-      "todo:row-b",
-    ]);
-    // 排序器自己不画带（它只注册了 AbovePromptList 站点），也不占位置。
-    expect(bands.find((band) => band.modId === "todo:sorter")).toMatchObject({
-      tree: null,
-    });
-
-    await manager.dispose();
-  });
-
-  it("AbovePromptList 不放进树里的行被隐藏（重排之外的另一半语义）", async () => {
-    const { manager, bands } = await renderWithSorter(
-      `return __lewis.h("Box", null, rows[1].tree);`,
-    );
-
-    expect(bandOrder(bands)).toEqual(["todo:row-b"]);
-
-    await manager.dispose();
-  });
-
-  it("没在 matcher 里点名 AbovePromptList 的 mod 不被问（否则会藏掉别人的行）", async () => {
-    const rowA = path.join(ROOT, "mods", "row-a.tsx");
-    const noMatcher = path.join(ROOT, "mods", "no-matcher.tsx");
-    const { manager } = createManager({
-      [rowA]: rowMod("a"),
-      // 「只画自己那一行」的插件：每个站点都回同一棵树，那棵树恰好等于它自己
-      // 那一行 —— 按「留下哪些行」去读就等于把所有别人的行都隐藏了。
-      [noMatcher]: `
-exports.register = function ($, on) {
-  on("ui.render", function () {
-    return __lewis.h("Text", null, "照旧");
-  });
-};
-`,
-    });
-    await manager.loadFromPlugins([
-      plugin([
-        { id: "todo:row-a", path: rowA },
-        { id: "todo:no-matcher", path: noMatcher },
-      ]),
-    ]);
-    await manager.startSession();
-
-    expect(bandOrder(await manager.renderBand())).toEqual([
-      "todo:row-a",
-      "todo:no-matcher",
-    ]);
-
-    await manager.dispose();
-  });
-
-  it("AbovePromptList 抛错按原顺序画（失败不能把整条带弄没）", async () => {
-    const { manager, bands } = await renderWithSorter(
-      `throw new Error("排序器崩了");`,
-    );
-
-    expect(bandOrder(bands)).toEqual([
-      "todo:row-a",
-      "todo:row-b",
-      "todo:row-c",
-    ]);
-    // 失败记一条 debug（静默吞掉的话没人能解释「为什么没重排」）。
-    expect(vi.mocked(logger.debug)).toHaveBeenCalledWith(
-      expect.stringContaining("AbovePromptList"),
-    );
-
-    await manager.dispose();
-  });
-
-  it("在 .catch 里答一棵不含行的树 = 把带清空（fail closed 的写法）", async () => {
-    const rowA = path.join(ROOT, "mods", "row-a.tsx");
-    const rowB = path.join(ROOT, "mods", "row-b.tsx");
-    const sorter = path.join(ROOT, "mods", "sorter.tsx");
-    const { manager } = createManager({
-      [rowA]: rowMod("a"),
-      [rowB]: rowMod("b"),
-      [sorter]: `
-exports.register = function ($, on) {
-  on("ui.render", { component: "AbovePromptList" }, function () {
-    throw new Error("拿不到行");
-  }).catch(function () {
-    return __lewis.h("Box", null);
-  });
-};
-`,
-    });
-    await manager.loadFromPlugins([
-      plugin([
-        { id: "todo:row-a", path: rowA },
-        { id: "todo:row-b", path: rowB },
-        { id: "todo:sorter", path: sorter },
-      ]),
-    ]);
-    await manager.startSession();
-
-    expect(bandOrder(await manager.renderBand())).toEqual([]);
 
     await manager.dispose();
   });
@@ -726,8 +544,7 @@ function storeFile(name: string): string {
 /**
  * `tool.call` 的答复里只看「拦不拦」。
  *
- * `dispatchToolCall` 还会带回插件替**自己注册的工具**答的 `{ result }`（spec
- * 「把我们自己的工具交给模型」），那是另一组用例的事；守卫用例读的还是「拦下
+ * `dispatchToolCall` 还会带回插件替**自己注册的工具**答的 `{ result }`，那是另一组用例的事；守卫用例读的还是「拦下
  * 给了什么文本」。
  */
 async function denyOf(
@@ -737,13 +554,13 @@ async function denyOf(
   return (await manager.dispatchToolCall(event)).deny;
 }
 
-/** 一份「什么都读得到」的会话事实；默认入口是桌面端，按需覆盖。 */
+/** 一份「什么都读得到」的会话事实；默认报终端在画，按需覆盖。 */
 function factsWith(overrides: Partial<ModSessionFacts> = {}): ModSessionFacts {
   return {
     sessionId: () => "s1",
     workspaceRoot: () => ROOT,
     model: () => "lewis-pro",
-    surfaces: () => ["desktop"] as const,
+    surfaces: () => ["terminal"] as const,
     env: () => undefined,
     settings: async (query) => (query.key === undefined ? {} : undefined),
     turns: () => 0,
@@ -866,7 +683,7 @@ exports.register = function ($, on) {
     expect(frame.tree).toMatchObject({
       type: "Text",
       props: {},
-      children: ["desktop:Pane:p1"],
+      children: ["terminal:Pane:p1"],
     });
   });
 
@@ -1113,13 +930,13 @@ exports.register = function ($, on) {
     // 多 `kind` 与 `value`、`ui.select` 多 `value`）。
     expect(text).toContain(
       [
-        "press:run@todo/Pane/p1/desktop",
+        "press:run@todo/Pane/p1/terminal",
         "callback:run",
         "input:title=周报/submit",
         "callback:title",
         "select:size=lg/-",
         "callback:size",
-        "press:run@todo/AbovePrompt/above-prompt/desktop",
+        "press:run@todo/AbovePrompt/above-prompt/terminal",
         "callback:run",
       ].join(","),
     );
@@ -1234,7 +1051,7 @@ exports.register = function ($, on) {
       closed: true,
     });
     expect(manager.paneSnapshots()).toEqual([]);
-    // 一期没有「面板被关掉」事件（spec「事件」）：mod 侧不该被调用，store 里
+    // 一期没有「面板被关掉」事件：mod 侧不该被调用，store 里
     // 也就不会多出任何东西。
     expect(probe.files.has(storeFile("todo"))).toBe(false);
   });
@@ -1565,7 +1382,7 @@ exports.register = function ($, on) {
     { timeout: 30_000 },
     async () => {
       // 定时器回调不在钩子链上，由宿主的 `setTimeout` 触发 —— 不经过沙箱那一跳
-      // 就是裸调，`while (true) {}` 一样能卡死整个 `lewis --stdio`。
+      // 就是裸调，`while (true) {}` 一样能卡死整个 `lewis --daemon`。
       const manager = await started(
         clockMod(
           `timer = $.clock.after(${MIN}, function () { while (true) {} });`,
@@ -1588,7 +1405,7 @@ describe("ModManager 的 $.process / $.prompt", () => {
   /**
    * 一个 mod：起一个真子进程读一行输出，再把读到的东西作为 prompt 投进会话。
    *
-   * 这正是「外部事件驱动对话」那条链路的最后一米（spec「把 prompt 送进对话」）。
+   * 这正是「外部事件驱动对话」那条链路的最后一米。
    */
   function remoteMod(): string {
     return `
@@ -1643,7 +1460,7 @@ exports.register = function ($, on) {
     await manager.dispose();
   });
 
-  /** 在 `session.start` 里填一次草稿的 mod（spec「把草稿填进输入框」）。 */
+  /** 在 `session.start` 里填一次草稿的 mod。 */
   const fillMod = `
 exports.register = function ($, on) {
   on("session.start", function () {
@@ -1671,7 +1488,7 @@ exports.register = function ($, on) {
   });
 
   it("宿主没接填草稿通道时 $.prompt.fill 答 false，不抛错", async () => {
-    // 终端 CLI、没挂 surface 的宿主就是这一种：填不上是正常结果（spec 场景 4）。
+    // 终端 CLI、没挂 surface 的宿主就是这一种：填不上是正常结果。
     const { manager } = createManager({ [MOD_PATH]: fillMod });
 
     await manager.loadFromPlugins([
@@ -1727,7 +1544,7 @@ exports.register = function ($, on) {
 });
 
 describe("ModManager 的 $.session.usage", () => {
-  /** 把快照摊平画成一行的 mod：只读快照，spec「会话用量」。 */
+  /** 把快照摊平画成一行的 mod：只读快照。 */
   const USAGE_MOD = `
 exports.register = function ($, on) {
   on("session.start", function () {
@@ -1768,7 +1585,7 @@ exports.register = function ($, on) {
     await manager.dispose();
   });
 
-  it("session.measure 的载荷里带一份用量快照（spec「用量的变化」）", async () => {
+  it("session.measure 的载荷里带一份用量快照", async () => {
     const measureMod = `
 exports.register = function ($, on) {
   on("session.measure", function (e) {
@@ -1898,7 +1715,7 @@ exports.register = function ($, on) {
   });
 
   it("影子事件的公共五字段由 ModManager 补齐，hook_event_name 不带前缀", async () => {
-    // spec「影子事件」：载荷是 CC 的 hook stdin 形状，`session_id` /
+    // 载荷是 CC 的 hook stdin 形状，`session_id` /
     // `transcript_path` / `cwd` / `permission_mode` / `hook_event_name` 每条都带
     // —— 调用点只写自己那几个字段（`source` / `model` / `previous_cwd`）。
     // `permission_mode` 是**每条** classic 事件都有的（CC 的 base hook input 就
@@ -1924,7 +1741,7 @@ exports.register = function ($, on) {
           sessionId: () => "s-live",
           workspaceRoot: () => ROOT,
           model: () => "",
-          surfaces: () => ["desktop"] as const,
+          surfaces: () => ["terminal"] as const,
           env: () => undefined,
           settings: async () => ({}),
           turns: () => 0,
@@ -2222,7 +2039,7 @@ exports.register = function ($, on) {
   });
 
   it("command.run 答 `{}` 是本地动作（解析成空对象，不是「没人回答」）", async () => {
-    // spec「注册命令」：`/diff` 这种只开面板的命令返回 `{}`，命令表据此不发消息。
+    // `/diff` 这种只开面板的命令返回 `{}`，命令表据此不发消息。
     const quietMod = path.join(ROOT, "mods", "quiet.tsx");
     const { manager } = createManager({
       [quietMod]: `
@@ -2358,7 +2175,7 @@ exports.register = function ($, on) {
   });
 });
 
-describe("ModManager 的 $.clock.sleep（spec「时钟：等待」）", () => {
+describe("ModManager 的 $.clock.sleep", () => {
   const MIN = MOD_LIMITS.timerMinIntervalMs;
 
   /** `$.store.set` 写过的最新值（store 每次读写都走文件）。 */
@@ -2509,7 +2326,7 @@ exports.register = function ($, on) {
   });
 });
 
-describe("ModManager 的只读事实（spec「会话事实」「环境变量与设置」）", () => {
+describe("ModManager 的只读事实", () => {
   /** 面板上摊平画一行的 mod：只读入口各取一个值。 */
   const FACTS_MOD = `
 exports.register = function ($, on) {
@@ -2536,7 +2353,7 @@ exports.register = function ($, on) {
           sessionId: () => "s-9",
           workspaceRoot: () => path.resolve("/fake/root"),
           model: () => "lewis-pro",
-          surfaces: () => ["desktop"] as const,
+          surfaces: () => ["terminal"] as const,
           env: (name) => (name === "WATCH" ? "1" : undefined),
           settings: async (query) =>
             query.key === undefined
@@ -2569,7 +2386,7 @@ exports.register = function ($, on) {
       type: "Text",
       props: {},
       children: [
-        `s-9|${path.resolve("/fake/root")}|lewis-pro|1|me|lewis-pro|desktop`,
+        `s-9|${path.resolve("/fake/root")}|lewis-pro|1|me|lewis-pro|terminal`,
       ],
     });
 
@@ -2597,7 +2414,7 @@ exports.register = function ($, on) {
   });
 });
 
-describe("ModManager 的清单、草稿、工具行与剪贴板（spec「配了哪些、能调什么、有谁在跑」「输入框里现在有什么」「工具行下面的一行」「剪贴板」）", () => {
+describe("ModManager 的清单、草稿、工具行与剪贴板", () => {
   const PANEL_MOD = `
 exports.register = function ($, on) {
   on("session.start", function () { $.ui.open({ id: "p1", title: "面板" }); });
@@ -2618,7 +2435,7 @@ exports.register = function ($, on) {
           sessionId: () => "s1",
           workspaceRoot: () => path.resolve("/fake/root"),
           model: () => "",
-          surfaces: () => ["desktop"] as const,
+          surfaces: () => ["terminal"] as const,
           env: () => undefined,
           settings: async () => ({}),
           turns: () => 0,
@@ -2760,7 +2577,7 @@ exports.register = function ($, on) {
 });
 
 /**
- * 工具行上那一行的收口（spec「工具行下面的一行」）：工具结束由宿主撤，插件不必
+ * 工具行上那一行的收口：工具结束由宿主撤，插件不必
  * 自己清理。所以宿主得记「哪个 tool_use_id 上是谁贴的」—— 同一个工具可以被几个
  * mod 各贴一行，收口时要逐条发 `text: null`；插件自己撤掉的那条不能再撤一遍。
  */
@@ -2977,7 +2794,7 @@ exports.register = function ($, on) {
   });
 });
 
-describe("ModManager.endSession（spec「轮次内外的事件」）", () => {
+describe("ModManager.endSession", () => {
   it("等所有 mod 的 session.end 跑完；失败的只记 warn，不影响别人", async () => {
     const ok = path.join(ROOT, "mods", "ok.tsx");
     const boom = path.join(ROOT, "mods", "boom.tsx");
@@ -3165,7 +2982,7 @@ exports.register = function ($, on) {
   });
 });
 
-describe("ModManager 的 ui.close（spec「事件」）", () => {
+describe("ModManager 的 ui.close", () => {
   const CLOSE_MOD = `
 exports.register = function ($, on) {
   on("session.start", function () { $.ui.open({ id: "p1", title: "面板" }); });
@@ -3473,7 +3290,7 @@ exports.register = function (on) {
   });
 
   it("classic.PreToolUse 拿到同一份信封，{ deny } 照样拦下", async () => {
-    // spec「影子事件」：社区插件（chronicle、FlowCTL）只写 CC 那个名字。信封是
+    // 社区插件（chronicle、FlowCTL）只写 CC 那个名字。信封是
     // `tool.call` 的那份（`tool` / `tool_use_id` / `input` + 顶层铺开的参数），
     // **不带** `hook_event_name` —— CC 在自己 mods 面里就是这个形状。
     const { manager, statuses } = createManager({
@@ -3551,7 +3368,7 @@ exports.register = function (on) {
   });
 
   it("classic.PreToolUse 的 allow/ask/updatedInput 不生效，但要点名", async () => {
-    // 只支持 `{ deny }`（spec「交付分层」）：静默忽略会让作者以为放行生效了。
+    // 只支持 `{ deny }`：静默忽略会让作者以为放行生效了。
     const { manager } = createManager({
       [MOD_PATH]: `
 exports.register = function (on) {
@@ -3652,7 +3469,7 @@ exports.register = function (on) {
   });
 
   it("宿主没接通道时抛错（钩子 fail-open，落到 warn 上）", async () => {
-    // spec「收掉一轮」：静默成功会让插件以为自己叫停了，所以这条必须抛。
+    // 静默成功会让插件以为自己叫停了，所以这条必须抛。
     const manager = await buildAbort();
     vi.mocked(logger.warn).mockClear();
 
@@ -3745,7 +3562,7 @@ exports.register = function ($, on) {
 `;
 
   it("按加载顺序拍平 additionalContext，公共五字段与 stop_hook_active 原样", async () => {
-    // spec「一轮收尾时的非错误反馈」：插件要说的话按加载顺序拍平，空串丢掉；
+    // 插件要说的话按加载顺序拍平，空串丢掉；
     // `e` 仍是影子事件的形状（`stop_hook_active` 由调用方给）。
     const first = path.join(ROOT, "mods", "first.tsx");
     const second = path.join(ROOT, "mods", "second.tsx");
@@ -3882,7 +3699,7 @@ exports.register = function ($, on) {
 `;
 
   it("派发 classic.SubagentStop 并收集 additionalContext（子代理那一份载荷）", async () => {
-    // spec「一轮收尾时的非错误反馈」：子代理那一轮和主会话同一条通道，只是事件
+    // 子代理那一轮和主会话同一条通道，只是事件
     // 名字与载荷换成子代理的（没有 `background_tasks` / `session_crons` 这两格）。
     const { manager, statuses } = createManager({
       [MOD_PATH]: subagentStopMod(
@@ -3933,7 +3750,7 @@ exports.register = function ($, on) {
 });
 
 describe("插件自己的工具、子代理与模型通道", () => {
-  /** 交一个自己的工具、并在 `tool.call` 里把结果答掉（spec「把我们自己的工具交给模型」）。 */
+  /** 交一个自己的工具、并在 `tool.call` 里把结果答掉。 */
   const LOOKUP_MOD = `
 exports.register = function ($, on) {
   on("tool.register", function () {
@@ -4567,8 +4384,7 @@ describe("ModManager 的方向键落点事件（ui.focus）", () => {
 
     await focus(manager, "go");
     expect(statuses.map((entry) => entry.text)).toEqual([
-      // 这个测试装置默认报 `desktop`（`currentSurface()` 的空档值）。
-      "todo|Pane|p1|desktop|go",
+      "todo|Pane|p1|terminal|go",
     ]);
 
     await manager.dispose();
@@ -4644,14 +4460,11 @@ describe("ModManager 的滚动事件（ui.scroll）", () => {
 });
 
 describe("ModManager 的关闭请求（ui.close 的 deny）", () => {
-  /**
-   * 拦住关闭只在终端有意义（那边按 `Esc` 是「问一句」的形态），所以这一组默认把
-   * surface 报成 `terminal`；桌面端那条用例自己报 `desktop`。
-   */
-  async function opened(hooks: string, surface: ModRenderSurface = "terminal") {
+  /** 收起面板只在终端有意义（那边按 `Esc` 是「问一句」的形态），这一组报终端在画。 */
+  async function opened(hooks: string) {
     const created = createManager(
       { [MOD_PATH]: controlsMod(hooks) },
-      { sessionFacts: factsWith({ surfaces: () => [surface] as const }) },
+      { sessionFacts: factsWith({ surfaces: () => ["terminal"] as const }) },
     );
     await created.manager.loadFromPlugins([
       plugin([{ id: "todo:panel", path: MOD_PATH }]),
@@ -4662,7 +4475,7 @@ describe("ModManager 的关闭请求（ui.close 的 deny）", () => {
     return created;
   }
 
-  /** 用户收起面板（终端 `Esc`、桌面关 tab）：走的是同一个 `close` 事件。 */
+  /** 用户收起面板（终端 `Esc`）：走的是同一个 `close` 事件。 */
   function close(manager: ModManager) {
     return manager.handlePanelEvent({
       sessionId: "s1",
@@ -4737,24 +4550,6 @@ describe("ModManager 的关闭请求（ui.close 的 deny）", () => {
 `);
 
     await close(manager);
-    expect(statuses.map((entry) => entry.text)).toEqual(["close:p1"]);
-
-    await manager.dispose();
-  });
-
-  it("桌面端不等回执：deny 也照样关，ui.close 只是通知", async () => {
-    const { manager, statuses } = await opened(
-      `
-  on("ui.close", function (e) {
-    $.ui.status("close:" + e.id);
-    return { deny: "back to the file list" };
-  });
-`,
-      "desktop",
-    );
-
-    expect(await close(manager)).toEqual({});
-    expect((await pull(manager)).tree).toBeNull();
     expect(statuses.map((entry) => entry.text)).toEqual(["close:p1"]);
 
     await manager.dispose();
@@ -5211,7 +5006,7 @@ exports.register = function ($, on) {
   });
 
   it("`e.props.isFocused` 与 `$.ui.panes()` 同源：只在持键盘的那块上是 true", async () => {
-    // 渲染站点给的面板事实里也有这一项（spec「`ui.render` 的 `e.props`」）。它
+    // 渲染站点给的面板事实里也有这一项。它
     // 不能是常量：社区里那条用法就是「键盘在面板里时才提示按 Esc 返回对话」。
     const renderFocusMod = `
 exports.register = function ($, on) {
@@ -5369,7 +5164,7 @@ describe("编译走排队的那条路", () => {
 });
 
 /**
- * `PromptHint` 站点（spec「`PromptHint`：输入框那行提示」）：输入框那行只有一句
+ * `PromptHint` 站点：输入框那行只有一句
  * 文本，所以引擎读的是 mod 交回来的树里的文字，而不是整棵树 —— 这一站没有
  * `revision`，也没有「上一帧」可留。
  */
@@ -5407,7 +5202,7 @@ exports.register = function ($, on) {
 
     await expect(
       manager.renderPromptHint({ isDraft: true, isWorking: false }),
-    ).resolves.toBe("PromptHint:prompt-hint:true:false:desktop");
+    ).resolves.toBe("PromptHint:prompt-hint:true:false:terminal");
 
     await manager.dispose();
   });
@@ -5476,7 +5271,7 @@ exports.register = function ($, on) {
   });
 });
 /**
- * `$.ui.blit`（spec「画一张 cell 画布」）：只换像素、不重跑 `ui.render`。
+ * `$.ui.blit`：只换像素、不重跑 `ui.render`。
  *
  * 会话这边判两件事 —— 这一端有没有字符画布、参数合不合法；「那块画布在不在、
  * 尺寸对不对」是 surface 的事（终端那边由 `ModRaster` 的台账答）。
@@ -5543,7 +5338,7 @@ exports.register = function ($, on) {
     await manager.dispose();
   });
 
-  it("桌面端没有字符画布：直接 deny，连通道都不问", async () => {
+  it("没有字符画布：直接 deny，连通道都不问", async () => {
     const mod = path.join(ROOT, "mods", "blit.tsx");
     const { manager } = createManager({
       [mod]: blitMod("JSON.parse(" + JSON.stringify(requestOf()) + ")"),

@@ -4,7 +4,6 @@
  * - 写入是读-改-写：只覆盖偏好键，其余顶层键与 `env` 其它键原样保留
  * - 文件缺失/损坏只影响回读（返回空对象），但**绝不覆盖**用户文件（写入报错）
  *
- * 见 docs/specs/core/agent-config.md「设置实时重载」场景 4/7 与「IDE 插件配置
  * 入口」场景 3/6。
  */
 
@@ -140,7 +139,6 @@ describe("userSettings", () => {
   /**
    * `readUserPreferenceView` = 设置页 `getUserSettings` 回包的形状来源：用户级文件
    * 只是**落点**，生效值可能来自更高层（Remote 组织下发 > 用户文件 > 机器环境变量）。
-   * 见 spec core/agent-config.md 场景 8 与边界说明「用户偏好的层与来源」。
    */
   describe("生效值与来源层", () => {
     it("没有任何层提供时：偏好键都缺失 + source 全为 default（设置页显示「未设置」）", () => {
@@ -211,7 +209,9 @@ describe("userSettings", () => {
         },
       });
       mockExists.mockReturnValue(false);
-      expect(readUserPreferenceView(FILE, { LEWIS_CONTEXT_WINDOW: "64000" })).toEqual({
+      expect(
+        readUserPreferenceView(FILE, { LEWIS_CONTEXT_WINDOW: "64000" }),
+      ).toEqual({
         values: { contextLength: 64 },
         sources: {
           completionModel: "default",
@@ -472,7 +472,7 @@ describe("userSettings", () => {
   });
 
   /**
-   * 补全模型 / 开关（spec ui/code-completion 故事 4/5）：落 settings.json 顶层键，
+   * 补全模型 / 开关：落 settings.json 顶层键，
    * 与其余用户偏好共用同一份真源与同一套「省略键 = 不改该键」语义。
    */
   describe("补全偏好", () => {

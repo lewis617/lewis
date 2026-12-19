@@ -103,8 +103,7 @@ When to use: creating a new file, or fully replacing one you've already ${READ_T
 
       // Staleness check, aligned with Claude Code and shared with editTool. It
       // only applies to an existing file this session read: an unread file has
-      // no state to compare against, so it is overwritten straight through (see
-      // docs/specs/core/fs-tools.md "不要求先读取"). Unlike Edit, Write has no
+      // no state to compare against, so it is overwritten straight through (see). Unlike Edit, Write has no
       // "applies cleanly" escape hatch — it replaces the whole file, so a read
       // state that no longer matches the disk content is still refused. The
       // full-read content-hash fallback avoids false positives from git

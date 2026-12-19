@@ -60,8 +60,7 @@ const POOL: ReplPoolEntry[] = [
 ];
 
 function ok(content: string): ToolResult {
-  // A built-in hands the script its `data`, not the text the model reads (spec
-  // core/repl-tool.md「在 REPL 里编排一轮内的多步调用」场景 2). This fixture is a
+  // A built-in hands the script its `data`, not the text the model reads. This fixture is a
   // tool whose structured result happens to be that same string.
   return { success: true, content, data: content };
 }
@@ -210,8 +209,7 @@ describe("the two dispatch funnels", () => {
     // What the host really carries: the names `tools[]` declared. A pooled tool is
     // by definition missing from it, and a script's call is second-hop, so the set
     // must not follow the frame in — otherwise every `tools.Echo(...)` and every
-    // `$` would be rejected as an undeclared model call (spec
-    // `core/repl-tool.md`「开关把核心文件与 shell 工具也收进 REPL」场景 5).
+    // `$` would be rejected as an undeclared model call.
     (h.context as ToolContext).declaredToolNames = new Set(["REPL"]);
 
     const result = await runRepl(h, `return await tools.Echo({ a: 1 });`);
@@ -296,8 +294,7 @@ describe("the two dispatch funnels", () => {
     );
 
     // A server that answers in JSON text hands the script the parsed value: the
-    // caller reads a field instead of `JSON.parse`-ing every answer (spec
-    // core/repl-tool.md「在 REPL 里编排一轮内的多步调用」场景 2).
+    // caller reads a field instead of `JSON.parse`-ing every answer.
     expect(result.ok).toBe(true);
     expect(JSON.parse(result.value as string)).toEqual(["object", 2, 2]);
   });
@@ -452,7 +449,7 @@ describe("the catalog, reached from the script", () => {
   });
 
   it("reports a helper lookup to the row without counting it as a call", async () => {
-    // Spec「在沙箱内搜索工具形状」场景 13: the helpers are not tool calls — no
+    // The helpers are not tool calls — no
     // permission decision, no hook, no budget — but the row still has to show them
     // instead of staying silent, which is why they reach `onToolCall` at all. The
     // kind is what lets the caller print the line without inflating the count.
@@ -893,7 +890,7 @@ describe("$ — the shell template", () => {
   it("hands a non-zero exit's stdout back instead of an error", async () => {
     // 报告过的现象：`tools.Bash` 只交回 `{ error }` 时，脚本里的 `r.stdout.trim()`
     // 炸成 `Cannot read properties of undefined (reading 'trim')`。退出码非零现在只是
-    // 命令的答案（spec core/bash-tools.md「退出码不是工具成败」），整个 `data` 照旧交
+    // 命令的答案，整个 `data` 照旧交
     // 回去，读法在 `returnCodeInterpretation` 里。
     // `Exit code N` 照 CC 由工具写进 `stdout`，脚本直接读工具的 `data` 就原样看到它
     // （`$` 那条路才剥：它自己渲染 `[exit N]`，见「shows stdout, the tool's reading…」）。
@@ -920,8 +917,7 @@ describe("$ — the shell template", () => {
   });
 
   it("hands run_in_background through to the tool and answers with its task id", async () => {
-    // The pool declares the parameter (spec core/repl-tool.md「开关把核心文件与
-    // shell 工具也收进 REPL」场景 6), so nothing in the sandbox may filter it: the
+    // The pool declares the parameter, so nothing in the sandbox may filter it: the
     // argument reaches the tool unchanged, which is what makes the declared
     // capability real instead of decorative. The tool's own half — start the task,
     // answer at once, report on the notification lane — is measured on the real
@@ -2363,9 +2359,8 @@ describe("the mark the GUI judges a block by", () => {
   /**
    * REPL 里的 `$` 用的是 Bash 工具、也真的登记了前台任务，但这次调用没有自己的
    * 块 —— 名字只落在 `nestedToolCalls` 里。界面按块名判「能不能转到后台」时，
-   * 命令跑着的时候反而没有那颗按钮（远控页还没有 Ctrl+B 这条后路），所以运行时
-   * 把这件事直接写在 REPL 块上（spec multi-agent/task-background-execution.md
-   * 场景 3 / 7，读方是 `webview` 的 `hasRunningBackgroundableTool`）。
+   * 命令跑着的时候反而没有那颗按钮（没有 Ctrl+B 这条后路），所以运行时
+   * 把这件事直接写在 REPL 块上。
    */
   function withBlock(h: Harness): Array<Record<string, unknown>> {
     const updates: Array<Record<string, unknown>> = [];
@@ -2423,8 +2418,7 @@ describe("the mark the GUI judges a block by", () => {
 
     expect(result.ok).toBe(true);
     // `Read`/`Grep`/`Echo`-style calls register nothing to move, so the GUI must
-    // not be told about them — that is the "button that does nothing" the spec
-    // forbids.
+    // not be told about them — that is the "button that does nothing" case.
     expect(updates).toEqual([]);
   });
 });

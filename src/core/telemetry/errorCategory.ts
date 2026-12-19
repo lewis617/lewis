@@ -5,8 +5,7 @@
  * can bucket failures straight into a counter or a log query. The two fields we
  * already had cannot do that job: `message` is free text (unbounded cardinality)
  * and `error_type` is the error class name, which for everything Lewis throws
- * itself is the same string — `Error`. See spec
- * `enterprise/opentelemetry.md`「事件级别与错误的可监控性」.
+ * itself is the same string — `Error`.
  *
  * The value set is **closed**: an unrecognized failure is `unknown`, never a new
  * label, so a one-off error cannot grow a series nobody reads.

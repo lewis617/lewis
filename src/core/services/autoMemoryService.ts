@@ -178,8 +178,8 @@ export class AutoMemoryService {
    * Only for a caller whose process is about to exit and therefore cannot let
    * the fork finish in the background: `--print` drains once before teardown
    * so the last turn's memories are not lost. Every other exit path — the
-   * interactive CLI, the daemon, the desktop host, `--stdio` — does not drain
-   * at all: the process keeps running, so the fork finishes on its own.
+   * interactive CLI, the daemon — does not drain at all: the process keeps
+   * running, so the fork finishes on its own.
    *
    * Never throws and never rejects: a slow extraction is not a failure of the
    * caller's exit path. The timer is unref'd so waiting is never the reason the

@@ -5,8 +5,7 @@ import type { Message } from "@core/types/messaging.js";
 import { Container } from "@core/utils/container.js";
 
 /**
- * `getMessages` 在内存列表上取数，遇到压缩边界之前的锚点才读转录
- * （spec ui/message-rendering-system.md「首屏一页，上翻按需取更早」）：
+ * `getMessages` 在内存列表上取数，遇到压缩边界之前的锚点才读转录：
  *
  * - 不带参数 = 整份（内部调用），仍是压缩后的上下文；
  * - `limit` = 首屏那一页，回包带 `hasMore`；
@@ -115,7 +114,7 @@ describe("MessageManager.getMessagePage", () => {
 
   it("answers a since-anchor with everything after it", async () => {
     // 同一 id 在列表里可能出现多次（压缩重建保留轮次），锚点按**最后一次**解析，
-    // 否则补差会跨过手机正在看的位置。
+    // 否则补差会跨过界面正在看的位置。
     const manager = createManager();
     const all = add(manager, 4);
     const msg = (id: string) => manager.getMessages().find((m) => m.id === id)!;
@@ -193,7 +192,7 @@ describe("MessageManager.getMessagePage", () => {
   });
 
   it("slices forward from a from-anchor while it is still resident", async () => {
-    // 大纲跳转（spec ui/transcript-outline.md 场景 17）：从锚点**往后**取一页，
+    // 大纲跳转：从锚点**往后**取一页，
     // 锚点自己含在这一页里；页尾之后还有内容时要报 hasLater，页面据此知道窗口
     // 停在了历史里，底部入口该换成「回到最新一页」。
     const manager = createManager();

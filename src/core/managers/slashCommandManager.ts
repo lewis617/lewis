@@ -64,8 +64,7 @@ export class SlashCommandManager {
    * mistaken for disk-sourced custom commands. */
   private pluginCommandIds = new Set<string>();
   /**
-   * 命令名 → 注册它的插件，只记 `$.command.register` 建的那些（spec「注册命
-   * 令」）。
+   * 命令名 → 注册它的插件，只记 `$.command.register` 建的那些。
    *
    * 与 `pluginCommandIds`（插件的 markdown 命令，带 `${plugin}:` 命名空间）分
    * 开：mod 命令用**裸名字**（`/standup` 而不是 `/myplugin:standup`），重名一律
@@ -119,8 +118,7 @@ export class SlashCommandManager {
    * Registered in the SDK's own command table rather than in a host's local
    * one because it needs no host UI: it starts a subagent and the result comes
    * back as a task notification in this same conversation, so one registration
-   * serves every front end (spec `multi-agent/subtask-command.md`「四个入口看到
-   * 的是同一条命令」).
+   * serves every front end.
    */
   private registerSubtaskCommand(): void {
     this.registerCommand({
@@ -323,8 +321,7 @@ export class SlashCommandManager {
             }
 
             if (skill.context === "fork") {
-              // `skill.prompt`（spec ecosystem/plugin-mods.md「给工具、技能、命令
-              // 写描述」）：fork 技能没有 `!`cmd`` 展开这一步，正文在这里定型，
+              // `skill.prompt`：fork 技能没有 `!`cmd`` 展开这一步，正文在这里定型，
               // 所以问在这里 —— 之后的三处（消息正文、工具块参数、子代理
               // prompt）用的都是这一份。
               const forkContent = await this.skillManager.applySkillPrompt(
@@ -487,9 +484,9 @@ export class SlashCommandManager {
             });
           } catch (error) {
             logger?.error(error);
-            // `"turn"` and *before* `setIsLoading(false)`: hosts learn that
-            // a turn ended from loading:false (the desktop reads its
-            // turn-error marker there), so the error notice has to land first.
+            // `"turn"` and *before* `setIsLoading(false)`: a UI learns that a
+            // turn ended from loading:false (and reads its turn-error marker
+            // there), so the error notice has to land first.
             this.messageManager.addNoticeBlock(
               `Failed to execute skill command '${skill.name}': ${
                 error instanceof Error ? error.message : String(error)
@@ -596,7 +593,7 @@ export class SlashCommandManager {
   }
 
   /**
-   * 登记 mod 注册的命令（spec「注册命令」）。
+   * 登记 mod 注册的命令。
    *
    * 与插件 markdown 命令的区别：**裸名字、重名即拒**。名字被占了就返回原因，
    * 由 `$.command.register` 抛给插件作者看 —— 静默覆盖会让两个插件抢同一个
@@ -922,8 +919,7 @@ export class SlashCommandManager {
 
   /**
    * Resolve one command invocation: parameter substitution first, then the
-   * directory placeholders (spec `commands/slash-commands`「插件命令正文可用插件根
-   * 占位符」).
+   * directory placeholders.
    *
    * The body and the frontmatter's `allowed-tools` run through the same
    * resolver the skill side uses — a rule left holding a literal

@@ -15,8 +15,7 @@
  *    substitution that appears inside one of a leaf's own argument words marks
  *    that leaf `unsafe` (`command-substitution`) — its expansion is dynamic.
  *  - Assignments are tracked in a scope so later leaves in the same sequential
- *    chain can resolve bare references (spec: `x=abc; echo $x` — the value is a
- *    statically known literal). Anything not literally known stays UNKNOWN.
+ *    chain can resolve bare references. Anything not literally known stays UNKNOWN.
  *  - A bare (unquoted) reference to an UNKNOWN variable marks the leaf unsafe
  *    (`bare-variable`): word-splitting/globbing could inject extra arguments.
  *    Quoted `"$f"` references are always safe (a single word). `$@`/`$*` are

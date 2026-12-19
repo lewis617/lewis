@@ -19,7 +19,6 @@ import type { SubagentManagerCallbacks } from "../managers/subagentManager.js";
 import type { PartialHookConfiguration } from "./configuration.js";
 import type { TelemetryConfig } from "./telemetry.js";
 import type { HostEntrypoint } from "../constants/telemetry.js";
-import type { SessionConsumerKind } from "../services/sessionConsumers.js";
 import type { ToolPlugin } from "../tools/types.js";
 
 /**
@@ -60,8 +59,7 @@ export interface AgentOptions {
   /** Per-session override for inline completion. See `completionModel`. */
   completionEnabled?: boolean;
   /**
-   * Per-session override for the next-edit suggestion
-   * (spec ui/next-edit-suggestion.md). Defaults to off; like completion this is
+   * Per-session override for the next-edit suggestion. Defaults to off; like completion this is
    * normally set through user-level `~/.lewis/settings.json`.
    */
   nextEditEnabled?: boolean;
@@ -76,7 +74,7 @@ export interface AgentOptions {
    * Takes precedence over settings.json merged config and
    * LEWIS_DISABLE_AUTO_MEMORY env; undefined defers to them. 三端设置页的开关
    * **不**经这一层下发——它落用户级 `~/.lewis/settings.json`，由实时重载在下一轮
-   * 生效（spec core/agent-config.md「设置实时重载」）。
+   * 生效。
    */
   autoMemoryEnabled?: boolean;
   /**
@@ -181,22 +179,20 @@ export interface AgentOptions {
   telemetry?: Partial<TelemetryConfig>;
   /**
    * Which host entrypoint this session belongs to → the `app.entrypoint`
-   * attribute (docs/specs/enterprise/opentelemetry.md「宿主入口标识」).
+   * attribute.
    *
    * Declared by whoever creates the session. Left unset, records simply carry
    * no entrypoint: we never guess one from the process, because a long-lived
-   * daemon hosts sessions created from several front ends at once.
+   * daemon hosts sessions created over stdio by other clients as well.
    */
   entrypoint?: HostEntrypoint;
   /**
-   * Which surfaces this session actually draws mod trees on (spec
-   * `ecosystem/plugin-mods.md`「元素表按端分」). Feeds `$.session.surfaces()`
+   * Which surfaces this session actually draws mod trees on. Feeds `$.session.surfaces()`
    * and `$.ui.open()`'s `isPlaced`.
    *
    * Declared, not derived, because the same entrypoint can both draw and not
    * draw: the interactive CLI draws (`["terminal"]`), `lewis -p` does not — both
-   * report `entrypoint: "cli"`. Left unset, the entrypoint decides
-   * (`desktop` → `["desktop"]`, everything else → `[]`).
+   * report `entrypoint: "cli"`. Left unset, it is `[]`.
    */
   renderSurfaces?: readonly import("./mods.js").ModRenderSurface[];
   [key: string]: unknown;
@@ -210,13 +206,6 @@ export interface AgentCallbacks
   onBackgroundTasksChange?: (tasks: BackgroundTask[]) => void;
   onTasksChange?: (tasks: import("./tasks.js").Task[]) => void;
   onPermissionModeChange?: (mode: PermissionMode) => void;
-  /**
-   * 会话消费者变了（spec `core/session-consumers.md`）：远控页挂上来或走掉。
-   * 基础集在创建时定下，不会经由这里通知。
-   */
-  onSessionConsumersChange?: (
-    consumers: readonly SessionConsumerKind[],
-  ) => void;
   onSubagentLatestTotalTokensChange?: (
     subagentId: string,
     tokens: number,
@@ -228,16 +217,14 @@ export interface AgentCallbacks
   onCommandRunningChange?: (running: boolean) => void;
   onWorkdirChange?: (newCwd: string) => void;
   /**
-   * A plugin mod's panel produced a new snapshot (spec
-   * `ecosystem/plugin-mods.md`). Full tree, not a delta; `revision` is
+   * A plugin mod's panel produced a new snapshot. Full tree, not a delta; `revision` is
    * monotonic and consumers drop anything older than what they already show.
    */
   onModPanelUpdate?: (
     payload: import("./mods.js").ModPanelUpdatePayload,
   ) => void;
   /**
-   * A plugin mod set / cleared its line under the composer (`$.ui.status`;
-   * spec `ecosystem/plugin-mods.md`「状态带、状态行与提示」). `text: null`
+   * A plugin mod set / cleared its line under the composer (`$.ui.status`;). `text: null`
    * clears it. Hosts without such a line leave it unwired.
    */
   onModStatus?: (payload: import("./mods.js").ModStatusPayload) => void;
@@ -245,7 +232,7 @@ export interface AgentCallbacks
   onModToast?: (payload: import("./mods.js").ModToastPayload) => void;
   /**
    * A plugin mod wants a draft placed in the surface's composer
-   * (`$.prompt.fill`; spec `ecosystem/plugin-mods.md`「把草稿填进输入框」).
+   * (`$.prompt.fill`).
    *
    * The one mod channel that asks the surface for an answer: reply with
    * `Agent.resolveModPromptFill(requestId, filled)`. A host that never wires
@@ -253,8 +240,7 @@ export interface AgentCallbacks
    */
   onModPromptFill?: (payload: import("./mods.js").ModPromptFillRequest) => void;
   /**
-   * A plugin mod wants to read the surface's composer (`$.prompt.read`; spec
-   * `ecosystem/plugin-mods.md`「输入框里现在有什么」).
+   * A plugin mod wants to read the surface's composer (`$.prompt.read`).
    *
    * Reply with `Agent.resolveModPromptRead(requestId, text, cursor)`. A host
    * that never wires this leaves `$.prompt.read` answering an empty draft.
@@ -262,7 +248,7 @@ export interface AgentCallbacks
   onModPromptRead?: (payload: import("./mods.js").ModPromptReadRequest) => void;
   /**
    * A plugin mod wants to put an inline suggestion above the composer
-   * (`$.prompt.suggest`; spec `ecosystem/plugin-mods.md`「输入框里的建议与焦点」).
+   * (`$.prompt.suggest`).
    *
    * Reply with `Agent.resolveModPromptSuggest(requestId, isShown)`. A host that
    * never wires this (the terminal) leaves `$.prompt.suggest` answering
@@ -272,8 +258,7 @@ export interface AgentCallbacks
     payload: import("./mods.js").ModPromptSuggestRequest,
   ) => void;
   /**
-   * A plugin mod asked to put text on the clipboard (`$.ui.copy`; spec
-   * 「剪贴板」).
+   * A plugin mod asked to put text on the clipboard (`$.ui.copy`).
    *
    * Reply with `Agent.resolveModCopy(requestId, isCopied, reason?)` — a refusal
    * is an answer, not an error.
@@ -281,17 +266,16 @@ export interface AgentCallbacks
   onModCopy?: (payload: import("./mods.js").ModCopyRequest) => void;
   /**
    * A plugin mod wants to repaint one `Raster` without re-running `ui.render`
-   * (`$.ui.blit`; spec `ecosystem/plugin-mods.md`「画一张 cell 画布」).
+   * (`$.ui.blit`).
    *
-   * Only surfaces that draw a cell canvas ever see this — ModManager refuses
-   * `{ deny }` for the others before the callback is reached, so desktop / IDE
-   * hosts may leave it unwired. Reply with `Agent.resolveModBlit(blitId,
+   * Only a session with a surface drawing ever gets here — ModManager answers
+   * `{ deny }` itself when nothing is drawing, before the callback is reached,
+   * so `lewis -p` leaves it unwired. Reply with `Agent.resolveModBlit(blitId,
    * result)`; `{}` means the frame landed, `{ deny }` is a normal answer.
    */
   onModBlit?: (payload: import("./mods.js").ModRasterBlitRequest) => void;
   /**
-   * A plugin mod wants one line under a tool call (`$.ui.notice`; spec
-   * 「工具行下面的一行」). `text: null` removes it. Hosts without tool blocks
+   * A plugin mod wants one line under a tool call (`$.ui.notice`). `text: null` removes it. Hosts without tool blocks
    * leave it unwired.
    */
   onModNotice?: (payload: import("./mods.js").ModNoticePayload) => void;
@@ -303,15 +287,14 @@ export interface AgentCallbacks
   onWorkspaceRootChange?: (workspaceRoot: string) => void;
   onQueuedMessagesChange?: (messages: QueuedMessage[]) => void;
   /** Streaming content from the compaction fork, as a delta of newly produced
-   * text (consumers append it; spec: ui/stdio-transport.md「流式通知纯增量负载」
-   * 场景 7). Reasoning deltas fall back to this channel when no reasoning
+   * text (consumers append it). Reasoning deltas fall back to this channel when no reasoning
    * callback is provided. */
   onCompactionContentUpdate?: (content: string) => void;
   /** Streaming reasoning from the compaction fork, as a delta. */
   onCompactionReasoningUpdate?: (content: string) => void;
   /**
    * Full content of the plan file right after a successful `Write`/`Edit` of
-   * that file (spec: 计划文件更新后刷新计划面板). Hosts use it to refresh an
+   * that file. Hosts use it to refresh an
    * already-open plan panel; it is not emitted for other files.
    */
   onPlanFileUpdated?: (content: string) => void;

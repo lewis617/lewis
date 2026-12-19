@@ -40,10 +40,10 @@ export class MarketplaceService {
    * refreshMarketplaces → updateMarketplace → installPlugin）必须跳过再次加锁，
    * 否则会自锁；但**另一条并发调用链**必须老老实实排队。布尔值无法区分这两者
    * ——第二个并发调用会以为「已在锁内」而跳过锁直接执行，于是两个操作并行改同一
-   * 个市场检出（并发两次 `git pull` 同一检出必然失败，spec 插件市场 场景 14）。
+   * 个市场检出（并发两次 `git pull` 同一检出必然失败）。
    */
   private static readonly lockChain = new AsyncLocalStorage<true>();
-  /** In-flight [refreshMarketplaces] call (single-flight, spec 插件市场 场景 13). */
+  /** In-flight [refreshMarketplaces] call (single-flight). */
   private refreshInFlight: Promise<void> | null = null;
   private pluginsDir: string;
   private knownMarketplacesPath: string;
@@ -263,10 +263,7 @@ export class MarketplaceService {
       });
     }
     const tmpPath = `${this.knownMarketplacesPath}.tmp`;
-    await fs.writeFile(
-      tmpPath,
-      JSON.stringify({ marketplaces }, null, 2),
-    );
+    await fs.writeFile(tmpPath, JSON.stringify({ marketplaces }, null, 2));
     await fs.rename(tmpPath, this.knownMarketplacesPath);
   }
 
@@ -462,7 +459,7 @@ export class MarketplaceService {
   }
 
   /**
-   * 添加市场前判重（spec ecosystem/plugin「设置页插件市场」场景 16）：来源重复或
+   * 添加市场前判重：来源重复或
    * 清单声明的名称与已有市场同名时不允许添加。只传 source 时仅判来源（用于克隆
    * 之前，避免为一个已存在的来源白克隆一次）。
    */
@@ -544,8 +541,7 @@ export class MarketplaceService {
             // Missing git is an environment problem, not a problem with the
             // source the user typed — keep the shared sentence unwrapped so the
             // CLI / GUI show "install git, restart the app" instead of a
-            // "failed to add" prefix that reads like a bad URL (spec
-            // ecosystem/plugin.md 场景 1).
+            // "failed to add" prefix that reads like a bad URL.
             if (isGitMissingError(error)) throw error;
             throw new Error(
               `Failed to add marketplace from Git: ${error instanceof Error ? error.message : String(error)}`,
@@ -729,11 +725,11 @@ export class MarketplaceService {
    * `refreshCheckout` (default true) pulls the checkout from its upstream; pass
    * false to upgrade plugins against the current checkout only — the interactive
    * "批量更新插件" path does that, because opening the plugin-marketplace surface
-   * already refreshed the checkout (spec 插件市场 A-013).
+   * already refreshed the checkout.
    *
    * Returns the number of installed plugins whose version actually changed
    * during this run (0 = everything was already up to date) — the GUI hosts
-   * use it to tell "已更新 N 个插件" apart from "已是最新" (spec 插件市场 场景 13).
+   * use it to tell "已更新 N 个插件" apart from "已是最新".
    */
   async updateMarketplace(
     name?: string,
@@ -868,8 +864,7 @@ export class MarketplaceService {
 
   /**
    * 交互界面的「批量更新插件」：按当前清单把该市场内所有已安装且有新版本的插件
-   * 升级到最新，**不拉取检出**——清单的新鲜度由打开插件市场界面时的那次刷新保证
-   * （spec 插件市场 A-013/场景 14）。检出尚未据此刷新的场景（无界面可依赖的非交互
+   * 升级到最新，**不拉取检出**——清单的新鲜度由打开插件市场界面时的那次刷新保证。检出尚未据此刷新的场景（无界面可依赖的非交互
    * 命令）走 [updateMarketplace] 的默认行为。
    */
   async updateMarketplacePlugins(name?: string): Promise<number> {
@@ -884,7 +879,7 @@ export class MarketplaceService {
    *
    * Callers are the plugin-marketplace surfaces (GUI settings view / CLI plugin
    * manager), refreshed when the user opens them — the agent-startup path no
-   * longer refreshes anything (spec 插件市场 A-013 场景 5).
+   * longer refreshes anything.
    *
    * This is a fixed behavior with no opt-in/opt-out: `autoUpdate` no longer
    * exists, so all marketplaces are refreshed alike (A-014). Refreshing only
@@ -894,7 +889,7 @@ export class MarketplaceService {
    * back.
    *
    * Single-flight: a call landing while a refresh is running reuses it instead
-   * of pulling every checkout twice (spec 场景 13).
+   * of pulling every checkout twice.
    */
   async refreshMarketplaces(): Promise<void> {
     if (this.refreshInFlight) return this.refreshInFlight;
@@ -922,7 +917,7 @@ export class MarketplaceService {
   /**
    * Installs a plugin from a marketplace
    *
-   * @param location 该次安装记账的位置（spec plugin A-015）。缺省只在内部调用
+   * @param location 该次安装记账的位置。缺省只在内部调用
    *   （宿主加载时补装）出现，此时写入一条不带作用域的历史形态记录。
    */
   async installPlugin(
@@ -973,8 +968,7 @@ export class MarketplaceService {
           );
           if (parsedSource.sha) {
             // Without this a `ref` would drift with its branch; a sha that cannot
-            // be checked out fails loudly instead of silently using the branch tip
-            // (spec plugin A-021 场景 3).
+            // be checked out fails loudly instead of silently using the branch tip.
             await this.gitService.checkout(tempCloneDir, parsedSource.sha);
           }
           pluginSrcPath = parsedSource.subdir
@@ -1076,7 +1070,7 @@ export class MarketplaceService {
         }
         // 缺 git 是环境问题，不是「这个插件装不上」：共享那句里已经有安装
         // 办法与「装完重启应用」，再包一层只会把原因压到句尾（同
-        // addMarketplace，spec ecosystem/plugin.md 场景 2）。
+        // addMarketplace）。
         if (isGitMissingError(error)) throw error;
         throw new Error(
           `Failed to install plugin ${pluginName}: ${error instanceof Error ? error.message : String(error)}`,
@@ -1090,8 +1084,7 @@ export class MarketplaceService {
    *
    * With a [location], only that scope's install record is removed — other
    * scopes (including other projects' project/local records) keep theirs, and
-   * the shared cache directory is deleted only once no record references it
-   * (spec plugin A-015). Without one, every record of the plugin is removed
+   * the shared cache directory is deleted only once no record references it. Without one, every record of the plugin is removed
    * (used by [updatePlugin] and the marketplace-level cleanup).
    */
   async uninstallPlugin(
@@ -1142,7 +1135,7 @@ export class MarketplaceService {
   /**
    * Updates a plugin (uninstall followed by install). Every install record of
    * the plugin is re-created at its original location, so the install scopes
-   * stay unchanged (spec plugin「设置页插件市场」场景 12 / A-015).
+   * stay unchanged.
    */
   async updatePlugin(pluginAtMarketplace: string): Promise<InstalledPlugin> {
     return this.withLock(async () => {

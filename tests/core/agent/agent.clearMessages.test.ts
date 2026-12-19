@@ -205,7 +205,7 @@ describe("Agent - clear/compact ignored while running", () => {
   });
 
   it("影子事件：/clear 先发 classic.SessionEnd(clear) 再发 SessionStart(clear)", async () => {
-    // spec「影子事件」：结束的那场报旧 session id（在 `clearMessages()` 换 id
+    // 结束的那场报旧 session id（在 `clearMessages()` 换 id
     // 之前发），新开的那场报 `source: "clear"`。
     const notifyMods = vi.spyOn(ModManager.prototype, "notifyMods");
     await agent.sendMessage("Test message");

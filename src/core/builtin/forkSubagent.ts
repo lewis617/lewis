@@ -27,9 +27,7 @@ const FORK_SYSTEM_PROMPT = `You are a worker fork of the conversation above. Tho
 - Be concise — as short as the answer allows. If you changed files or committed, list the paths and commit hashes in your report.`;
 
 /**
- * The "this session, continued" fork, as a configuration
- * (specs `multi-agent/subtask-command.md` for `/subtask`,
- * `multi-agent/fork-subagent-tool.md` for the `Agent`-tool entry).
+ * The "this session, continued" fork, as a configuration.
  *
  * Built in memory instead of joining the other builtin subagents on purpose:
  * the builtin definitions on disk are exactly the list `/agents` shows, and a

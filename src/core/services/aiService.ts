@@ -193,8 +193,7 @@ function describeForcedToolChoice(
  * asks for it, and every usage consumer (context-occupancy readout,
  * auto-compaction estimate, turn output budget, `onUsagesChange`, telemetry)
  * degrades silently when it is missing — so Lewis asks by default rather than
- * trusting the gateway's default behaviour (spec
- * enterprise/usage-tracking-callback.md「流式调用必须显式索要用量」).
+ * trusting the gateway's default behaviour.
  *
  * User configuration wins verbatim: whatever `models[X].options` holds is sent
  * untouched, and `null` means "do not send the field" for a gateway that
@@ -253,8 +252,7 @@ export interface CallAgentOptions {
   // NEW: Streaming callbacks
   /**
    * The fragment this frame added — never a snapshot, so a caller can append it
-   * straight into its own buffer (spec: ui/stdio-transport.md「流式通知纯增量
-   * 负载」). Concatenating every delta yields the returned `content`.
+   * straight into its own buffer. Concatenating every delta yields the returned `content`.
    */
   onContentDelta?: (delta: string) => void;
   onToolUpdate?: (toolCall: {
@@ -279,8 +277,7 @@ export interface CallAgentResult {
   /**
    * The streamed attempt failed mid-body and this result came from the
    * non-streaming re-issue. The caller must drop whatever the failed attempt
-   * already streamed into its view (spec: 流式响应正文中途断连时降级为非流式
-   * 重发).
+   * already streamed into its view.
    */
   stream_fallback?: boolean;
   usage?: Usage;
@@ -296,8 +293,7 @@ export interface CallAgentResult {
   /**
    * Ordered thinking blocks of the turn, thinking text and its signature
    * separately — the native Messages API signs each block and rejects a replay
-   * that alters or drops the signature (spec
-   * core/anthropic-messages-api.md「signature 全链路」). Absent for every
+   * that alters or drops the signature. Absent for every
    * OpenAI-compatible endpoint, which flattens thinking into
    * `reasoning_content` and carries no signature at all.
    */
@@ -453,8 +449,7 @@ export async function callAgent(
 
     // Add tool_choice if specified. A FORCED tool choice is demoted to "auto"
     // when extended thinking is active for this request: providers reject the
-    // combination, and the request must not fail because of it (spec
-    // multi-agent/workflow.md 「来自 agent 的结构化输出」场景 6). The demotion is
+    // combination, and the request must not fail because of it. The demotion is
     // logged, so a caller that meant to force a tool can see it did not happen.
     if (options.toolChoice) {
       const requestThinking = (createParams as { thinking?: unknown }).thinking;
@@ -474,9 +469,8 @@ export async function callAgent(
     // Endpoint choice is declared per model, never inferred from the name: from
     // GPT-5.4 on, Chat Completions only accepts function tools together with
     // `reasoning_effort: "none"`, and the GPT-6 generation has no `none` tier at
-    // all (spec core/responses-api.md); Claude with extended thinking needs its
-    // native Messages fields, which the OpenAI-compatible layer drops (spec
-    // core/anthropic-messages-api.md). Everything above this line still speaks
+    // all; Claude with extended thinking needs its
+    // native Messages fields, which the OpenAI-compatible layer drops. Everything above this line still speaks
     // Chat Completions; the transport translates.
     const apiType = resolveApiType(modelConfig.capabilities);
 
@@ -824,8 +818,7 @@ export async function callAgent(
       // sleep, network switch, proxy reset) therefore escapes every retry and
       // would strand the turn with a partial answer plus an error block — on a
       // long-lived remote daemon for its whole lifetime. Re-issue the same
-      // request without streaming instead (spec: 流式响应正文中途断连时降级为
-      // 非流式重发).
+      // request without streaming instead.
       if (
         abortSignal?.aborted ||
         (error as Error | undefined)?.name === "AbortError"
@@ -1133,8 +1126,7 @@ async function processStreamingResponse(
   // then closes the connection cleanly delivers neither an error nor a
   // `finish_reason`, so the loop above simply ends: without this check the
   // half-written reasoning would be stored as the whole answer and the agent
-  // loop would stop silently (spec: 流式响应正文中途断连时降级为非流式重发，
-  // 场景 7). Throwing lands in callAgent's existing mid-body fallback, which
+  // loop would stop silently. Throwing lands in callAgent's existing mid-body fallback, which
   // re-issues the request without streaming and tells the caller to discard
   // what this attempt already streamed.
   // abortSignal is checked because a user cancel is not a truncation (场景 3).
@@ -1270,7 +1262,7 @@ export async function processWebContent(
 
     // This path always serves `fastModel` when a caller passes one (both call
     // sites do), so the endpoint follows *that* model's declaration, not the
-    // agent model's (spec core/responses-api.md 边界情况 8).
+    // agent model's.
     const webContentApiType = resolveApiType(
       options.model
         ? modelConfig.fastModelCapabilities
@@ -1409,8 +1401,7 @@ export interface CompletionResult {
  * host's job (one in-flight request per editor, superseded on the next
  * keystroke).
  *
- * Never throws on an empty answer: an empty completion is a normal outcome
- * (spec: 模型返回空文本时不渲染任何幽灵文本), unlike `processWebContent` where
+ * Never throws on an empty answer: an empty completion is a normal outcome, unlike `processWebContent` where
  * an empty body is a failure.
  */
 export async function getCompletion(
@@ -1419,8 +1410,7 @@ export async function getCompletion(
   const { gatewayConfig, modelConfig, prefix, suffix, abortSignal } = options;
 
   // The switch is honoured here rather than in the host: the CLI owns the
-  // configuration, and a disabled completion must not spend a model call at all
-  // (spec: 补全开关为关闭时不发起请求).
+  // configuration, and a disabled completion must not spend a model call at all.
   if (modelConfig.completionEnabled === false) {
     return {
       text: "",
@@ -1461,8 +1451,7 @@ export async function getCompletion(
         : undefined,
   ].filter((line): line is string => line !== undefined);
 
-  // Cross-file definition bodies go *before* the file prefix (spec: 额外片段
-  // 整体前置到光标前缀之前). Each gets a path header so the model can tell
+  // Cross-file definition bodies go *before* the file prefix. Each gets a path header so the model can tell
   // which file it is reading, and the block is only emitted when non-empty —
   // an empty tag would just teach the model that the section is noise.
   const snippetLines = (options.snippets ?? []).flatMap((snippet) => [
@@ -1485,7 +1474,7 @@ export async function getCompletion(
 
   try {
     // Endpoint follows the model that actually serves completion
-    // (`completionModel`), not the agent model (spec core/responses-api.md 边界情况 8).
+    // (`completionModel`), not the agent model.
     const completionApiType = resolveApiType(
       modelConfig.completionModelCapabilities,
     );
@@ -1620,7 +1609,7 @@ function excerptSlice(
  *
  * Everything the model can get wrong lands on the `null` side: prose instead of
  * JSON, a range outside the region, a reversed range, or a "rewrite" that is
- * byte-identical to what is already there (spec: 建议与原文相同则不渲染).
+ * byte-identical to what is already there.
  */
 export function parseNextEditAnswer(
   raw: string,
@@ -1654,7 +1643,7 @@ export function parseNextEditAnswer(
   const to = endLine as number;
 
   // The suggestion may narrow the region but never leave it: everything outside
-  // is context the user did not ask to change (spec: 区域外内容一字不动).
+  // is context the user did not ask to change.
   if (from < region.startLine || to > region.endLine || from > to) return null;
 
   const replacement = text.replace(/\r\n/g, "\n");
@@ -1666,8 +1655,7 @@ export function parseNextEditAnswer(
 }
 
 /**
- * Next-edit suggestion — the sibling of `getCompletion` (spec
- * ui/next-edit-suggestion.md). Same latency-critical, tool-less, non-conversational
+ * Next-edit suggestion — the sibling of `getCompletion`. Same latency-critical, tool-less, non-conversational
  * path, but the input is the user's edit trajectory and the answer may rewrite,
  * move or delete lines instead of inserting at a caret.
  *
@@ -1733,7 +1721,7 @@ export async function getNextEdit(
 
   try {
     // Next edit shares the completion model, so it shares its endpoint
-    // declaration too (spec core/responses-api.md 边界情况 8).
+    // declaration too.
     const nextEditApiType = resolveApiType(
       modelConfig.completionModelCapabilities,
     );

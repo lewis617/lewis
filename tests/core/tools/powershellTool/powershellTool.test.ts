@@ -261,7 +261,7 @@ describe("powershellTool", () => {
 
     const result = await promise;
 
-    // 非零退出不是这次调用失败（spec core/powershell-tool.md「退出码不是工具成败」）：
+    // 非零退出不是这次调用失败：
     // 解释进 `data.returnCodeInterpretation`；CC 的 PowerShell 工具不往正文补
     // `Exit code N`（只有 Bash 补）。
     expect(result.success).toBe(true);

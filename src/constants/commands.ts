@@ -56,9 +56,8 @@ export const AVAILABLE_COMMANDS: SlashCommand[] = [
   {
     id: "context",
     name: "context",
-    // CC 写 "Visualize current context usage as a colored grid"；我们的 CLI 报告
-    // 落到消息流里（纯文本，无法逐块着色），只有桌面端面板是彩色的，所以描述
-    // 不承诺配色。
+    // CC 写 "Visualize current context usage as a colored grid"；这里的报告落到
+    // 消息流里（纯文本，无法逐块着色），所以描述不承诺配色。
     description: "Show what's occupying the context window",
     handler: () => {}, // Handler here won't be used, actual processing is in the hook
   },
@@ -99,8 +98,7 @@ export const AVAILABLE_COMMANDS: SlashCommand[] = [
     id: "plan",
     name: "plan",
     description: "Enable plan mode or view the current session plan",
-    // CC 写 `[open|<description>]`，但 `/plan open` 三端都不支持（spec
-    // plan-mode.md），提示里不列这个填不出来的词。
+    // CC 写 `[open|<description>]`，但 `/plan open` 三端都不支持，提示里不列这个填不出来的词。
     argumentHint: "[description]",
     handler: () => {}, // Handler here won't be used, actual processing is in the hook
   },
@@ -114,8 +112,7 @@ export const AVAILABLE_COMMANDS: SlashCommand[] = [
     id: "branch",
     name: "branch",
     description: "Copy this conversation into a new session and switch to it",
-    // 名字可选：不给就按 `<原标题> (Branch)` 自动命名（spec
-    // commands/branch-command.md「给派生会话命名」）。
+    // 名字可选：不给就按 `<原标题> (Branch)` 自动命名。
     argumentHint: "[name]",
     handler: () => {}, // Handler here won't be used, actual processing is in the hook
   },

@@ -37,8 +37,7 @@ export const REPORT_FINDINGS_TOOL_NAME = "ReportFindings";
 /**
  * Delivers files the model just produced (reports, screenshots, build output)
  * to the user. The tool result carries a clickable path per file; clicking
- * reuses the existing text / image / OS-opener routes
- * (spec `core/send-user-file-tool.md`).
+ * reuses the existing text / image / OS-opener routes.
  */
 export const SEND_USER_FILE_TOOL_NAME = "SendUserFile";
 

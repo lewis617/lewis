@@ -1,18 +1,17 @@
 /**
  * DaemonServer — JSON-RPC server over a local socket (a unix domain socket on
- * POSIX, a Windows named pipe) for remote background sessions (spec:
- * docs/specs/desktop/desktop-remote.md 「SSH 远程后台会话」).
+ * POSIX, a Windows named pipe) for resident background sessions.
  *
- * The desktop app launches `lewis --daemon <socket>` on the remote host via
- * nohup/setsid, then tunnels the socket back with `ssh -L`. All connections
- * share one AgentBridge, so sessions and pending tool permissions survive
- * client detach/attach. A launched daemon is resident: it keeps running (and
- * generating) while no desktop is connected and never auto-exits once the
- * work settles. It goes away when told to shut down gracefully (`lewis daemon
- * stop` / `restart`, destroying sessions so transcripts flush), when killed
- * externally (desktop CLI 升级重启 pkill, remote reboot / machine reboot), and
- * the next client that finds the socket absent starts a fresh daemon on
- * demand.
+ * `lewis daemon …` subcommands (`src/daemon/commands.ts`) start it on demand
+ * (`lewis --daemon <socket>`, detached, see there) and talk to it over the
+ * socket; any other client can attach the same way, including through a tunnel
+ * (`ssh -L`). All connections share one AgentBridge, so sessions and pending
+ * tool permissions survive client detach/attach. A launched daemon is resident:
+ * it keeps running (and generating) while no client is connected and never
+ * auto-exits once the work settles. It goes away when told to shut down
+ * gracefully (`lewis daemon stop` / `restart`, destroying sessions so
+ * transcripts flush), when killed externally (reboot, `pkill`), and the next
+ * client that finds the socket absent starts a fresh daemon on demand.
  */
 
 import net from "net";

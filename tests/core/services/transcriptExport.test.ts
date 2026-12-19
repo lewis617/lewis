@@ -159,7 +159,7 @@ describe("loadTranscriptForExport", () => {
     expect(error.message).toContain("Invalid JSON at line 2");
   });
 
-  it("顺带带回转录字节数与最后一条 custom-title（桌面端靠它们定上限和标题）", async () => {
+  it("顺带带回转录字节数与最后一条 custom-title（上限与标题靠它们）", async () => {
     vi.mocked(stat).mockResolvedValue({
       size: 1234,
     } as unknown as Awaited<ReturnType<typeof stat>>);
@@ -187,7 +187,7 @@ describe("loadTranscriptForExport", () => {
 
 describe("describeTranscriptUnavailable", () => {
   it("「没了」要说清可能是 cleanupPeriodDays（默认 30 天）清的", () => {
-    // 桌面端与 CLI 说的是同一句话：RPC 只带 message 过线，文案就得在 SDK 里定。
+    // 文案在 SDK 里定：调用方拿到的就是这一句 message。
     expect(
       describeTranscriptUnavailable(
         new TranscriptUnavailableError(

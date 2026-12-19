@@ -142,7 +142,7 @@ export const reportFindingSchema: Record<string, unknown> = {
 
 /**
  * `ReportFindings` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回
- * 类型（spec core/repl-tool.md「公告分档呈现」）。与 {@link ReportFindingsResultData}
+ * 类型。与 {@link ReportFindingsResultData}
  * 逐字段对应，改一处必须改另一处。
  */
 export const reportFindingsOutputSchema: Record<string, unknown> = {

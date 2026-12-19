@@ -375,10 +375,10 @@ describe("metrics", () => {
     });
 
     it("should put the declared entrypoint on data points when the switch is on", () => {
-      standardAttributes.mockReturnValue({ "app.entrypoint": "desktop" });
+      standardAttributes.mockReturnValue({ "app.entrypoint": "cli" });
       initWithPolicy({ includeEntrypoint: true });
 
-      metrics.recordSession({ sessionId: "s-1", entrypoint: "desktop" });
+      metrics.recordSession({ sessionId: "s-1", entrypoint: "cli" });
 
       // The context reaches the shared builder only when the switch is on —
       // events get the entrypoint from their own context either way.
@@ -386,17 +386,17 @@ describe("metrics", () => {
         sessionId: undefined,
         workdir: undefined,
         includeRepository: false,
-        entrypoint: "desktop",
+        entrypoint: "cli",
       });
       expect(fake.counter("lewis.sessions").add).toHaveBeenCalledWith(1, {
-        "app.entrypoint": "desktop",
+        "app.entrypoint": "cli",
       });
     });
 
     it("should drop the entrypoint when the switch is off", () => {
       initWithPolicy({ includeEntrypoint: false });
 
-      metrics.recordSession({ sessionId: "s-1", entrypoint: "desktop" });
+      metrics.recordSession({ sessionId: "s-1", entrypoint: "cli" });
 
       expect(standardAttributes).toHaveBeenCalledWith({
         sessionId: undefined,

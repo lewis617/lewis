@@ -4,8 +4,7 @@ import { Container } from "@core/utils/container.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-// Teardown guarantees of the lazy dial (spec ecosystem/mcp.md 场景 7 与边界情况
-// 「拨号与销毁竞态」): a dial that lands after its owner was destroyed, or that
+// Teardown guarantees of the lazy dial: a dial that lands after its owner was destroyed, or that
 // fails after the process was spawned, must not leave a process tree behind. The
 // handshake is held open by a deferred promise so both races are deterministic.
 

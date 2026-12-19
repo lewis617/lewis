@@ -6,18 +6,17 @@ import { Markdown } from "../Markdown.js";
 import { ModRaster, type ModRasterFrame } from "./ModRaster.js";
 
 /**
- * 把 mod 返回的元素树画成 Ink（spec `ecosystem/plugin-mods.md`「终端渲染」）。
+ * 把 mod 返回的元素树画成 Ink。
  *
- * 与 webview 那份 `ModPanelRenderer` 同一个输入、不同的输出：树是宿主侧校验过的
- * 纯数据，这里每个元素对应一段固定实现。终端那张表少 `Svg`、多一块逐 cell 的
- * `Raster`（校验器已经按端拒掉了画不出的名字，这里兜底画一行占位），其余九个
- * 元素直译成 Ink 自己的 flexbox。
+ * 树是宿主侧校验过的纯数据，这里每个元素对应一段固定实现。终端那张表少 `Svg`、
+ * 多一块逐 cell 的 `Raster`（校验器已经拒掉了画不出的名字，这里兜底画一行占
+ * 位），其余九个元素直译成 Ink 自己的 flexbox。
  *
  * 这里**不发事件**：终端没有指针，交互只有「焦点 + 键盘」一条路，由
  * `ModPane` 收键盘、按 `key` 回传给 mod。本组件只知道「谁现在被聚焦」。
  */
 
-/** 主题 token → 终端色（spec「颜色收两类值」）。表外的值原样交给 chalk。 */
+/** 主题 token → 终端色。表外的值原样交给 chalk。 */
 const TOKEN_COLORS: Record<string, string> = {
   text: "white",
   subtle: "gray",
@@ -83,7 +82,7 @@ function progressBar(ratio: number, cells: number): string {
 }
 
 /**
- * `Code format="diff"` 的行着色（spec「元素」的 `Code.format`）：`+` 绿、`-` 红、
+ * `Code format="diff"` 的行着色：`+` 绿、`-` 红、
  * `@@` 用 `planMode`，其余保持原色。
  *
  * **不从内容猜**：只有 mod 自己声明了 `format="diff"` 才走到这里，一段以 `+` 开头
@@ -120,7 +119,7 @@ export interface ModTreeViewProps {
    * 彼此的布（带站点里所有 mod 共用一个实例 id，光靠 `key` 分不开）。
    */
   modId?: string;
-  /** 这一端已经收到的 blit 帧（spec「画一张 cell 画布」）。 */
+  /** 这一端已经收到的 blit 帧。 */
   rasterFrames?: Record<string, ModRasterFrame>;
 }
 
@@ -234,7 +233,7 @@ export const ModTreeView: React.FC<ModTreeViewProps> = ({
       const buttonKey = String(props.key ?? "");
       const focused = focusKey !== undefined && buttonKey === focusKey;
       // `role="dismiss"`：关掉它所在站点的那颗控件。终端里画成 `✕`，`label`
-      // 退成热键提示——与桌面端「画成原生关闭控件、label 只当无障碍名」同一套。
+      // 退成热键提示。
       const dismiss = props.role === "dismiss";
       const label = dismiss
         ? "✕"
@@ -363,7 +362,7 @@ export const ModTreeView: React.FC<ModTreeViewProps> = ({
           : typeof props.label === "string"
             ? props.label
             : href;
-      // 终端里点了不跳（spec「终端渲染」）：画成带下划线的文本，地址留在原处
+      // 终端里点了不跳：画成带下划线的文本，地址留在原处
       // 便于复制。
       return <Text underline>{label}</Text>;
     }
@@ -391,7 +390,7 @@ export const ModTreeView: React.FC<ModTreeViewProps> = ({
       return <Markdown>{text}</Markdown>;
     }
     default:
-      // 校验器按端拒掉了终端画不出的名字（`Svg` 等），这里是旧树/旧宿主的兜底：
+      // 校验器拒掉了终端画不出的名字（`Svg` 等），这里是旧树的兜底：
       // 画一行占位，不让整块面板崩掉。
       return <Text dimColor>[{String(node.type)}]</Text>;
   }

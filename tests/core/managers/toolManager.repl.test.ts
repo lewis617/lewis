@@ -374,8 +374,7 @@ describe("getReplPool", () => {
 });
 
 /**
- * `enableReplCoreTools` (spec core/repl-tool.md「开关把核心文件与 shell 工具也收进
- * REPL」): the seven hot tools join the pool and leave `tools[]`. Both halves come
+ * `enableReplCoreTools`: the seven hot tools join the pool and leave `tools[]`. Both halves come
  * from the one call that builds the pool, so the declarations, the announcement and
  * the sandbox cannot disagree about whether `Read` is in there.
  */

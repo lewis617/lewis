@@ -1,7 +1,7 @@
 /**
  * OpenTelemetry Metrics
  *
- * The operational metric families (see docs/specs/enterprise/opentelemetry.md):
+ * The operational metric families:
  * token usage, session count, lines changed, the creation actions (commits,
  * pull requests), active time and the edit-tool permission decisions.
  * Instruments are created once per initialized MeterProvider by

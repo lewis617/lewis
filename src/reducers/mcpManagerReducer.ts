@@ -52,7 +52,7 @@ export interface McpServerSummary {
   authUrl?: string;
   /** The machine cannot run an OAuth flow at all — nothing to offer. */
   authUnavailable?: boolean;
-  /** Switched off in its config file (spec ecosystem/mcp.md「启用与禁用」). */
+  /** Switched off in its config file. */
   disabled?: boolean;
   /** Has credentials this panel could clear / replace. */
   authenticated?: boolean;
@@ -103,8 +103,7 @@ export const mcpServerMenu = (server: McpServerSummary): McpMenuItem[] => {
     } else {
       items.push({ id: "authenticate", label: "Authenticate" });
       // A refused token is the one not-connected case where clearing helps: the
-      // next dial then starts from no credentials instead of the same bad one
-      // (spec ecosystem/mcp.md 场景 26).
+      // next dial then starts from no credentials instead of the same bad one.
       if (server.authState === "failed") {
         items.push({ id: "clear-auth", label: "Clear authentication" });
       }

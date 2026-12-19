@@ -97,7 +97,7 @@ describe("Agent Tool Background Execution", () => {
     expect(result.backgroundTaskId).toBe("task_12345");
   });
 
-  // spec multi-agent/subagent「子代理前后台默认值」：缺省即后台。
+  // 缺省即后台。
   it("should run in the background when run_in_background is omitted", async () => {
     const mockInstance = {
       subagentId: "gp-test-id",
@@ -1019,7 +1019,7 @@ describe("Agent Tool worktree isolation", () => {
     // The list moved to a per-session `system-reminder` announcement
     // (`utils/agentListing.ts`): the description is part of the cached `tools[]`
     // prefix, so naming subagents here re-billed the prefix whenever the set
-    // changed (spec core/prompt-cache-control.md 场景 1-3).
+    // changed.
     const prompt = agentTool.prompt?.({
       availableSubagents: [{ ...isolationConfig, isolation: "worktree" }],
     });

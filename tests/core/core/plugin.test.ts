@@ -61,7 +61,7 @@ describe("PluginCore", () => {
     );
     expect(mockPluginScopeManager.enablePlugin).not.toHaveBeenCalled();
 
-    // With scope：安装记录与启用作用域同源（spec plugin A-015）
+    // With scope：安装记录与启用作用域同源
     mockPluginScopeManager.findPluginScope.mockReturnValue(null);
     mockPluginScopeManager.getInstallLocation.mockReturnValue({
       scope: "user",
@@ -208,7 +208,7 @@ describe("PluginCore", () => {
 
   it("should treat a plugin installed outside the current workdir as not installed", async () => {
     // 安装产物在本机（曾以项目作用域装在别的项目里），但当前工作目录的配置链里
-    // 没有启用记录 → 未安装，且不回传作用域/版本/缓存路径（spec plugin A-012）
+    // 没有启用记录 → 未安装，且不回传作用域/版本/缓存路径
     mockMarketplaceService.getInstalledPlugins.mockResolvedValue({
       plugins: [
         { name: "p1", marketplace: "m1", version: "1.0.0", cachePath: "/p1" },
@@ -258,7 +258,7 @@ describe("PluginCore", () => {
 
   it("should list marketplace entries that use object sources", async () => {
     // 对象形态的 source（CC 市场清单常见）不能让整个市场列表消失：每个条目都
-    // 要照常出现（spec plugin「兼容 Claude Code 生态的市场清单与插件」场景 1/4）
+    // 要照常出现
     mockMarketplaceService.getInstalledPlugins.mockResolvedValue({
       plugins: [],
     });
@@ -300,7 +300,7 @@ describe("PluginCore", () => {
 
   it("should not report a latestVersion for sources outside the marketplace checkout", async () => {
     // 对象形态总是指向仓库外的仓库，本机没有可读的副本 ⇒ latestVersion 为空，
-    // 而不是抛错或读出一个假版本（spec plugin A-010 / A-021）
+    // 而不是抛错或读出一个假版本
     mockMarketplaceService.getInstalledPlugins.mockResolvedValue({
       plugins: [],
     });

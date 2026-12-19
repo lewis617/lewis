@@ -109,9 +109,7 @@ export const REPL_FAILURE_TEXT = "The REPL script failed.";
  * 为什么运行时要把这件事记下来：核心工具收进 REPL（`enableReplCoreTools`）之后，
  * `Write` / `Edit` 只以 `await tools.Write(...)` 的形式出现在脚本里，顶层块只有
  * `REPL` 一个。原先按顶层块读 `filePath` / `linesAdded` 的那几处（产出卡、
- * 本对话文件列表、文件面板自动刷新）于是全部拿到空集 —— 见
- * `docs/specs/desktop/desktop-session-rail.md` 与 `specs/ui/message-rendering-system.md`
- * 的「加载路径」一节。数据由运行时在嵌套调用返回后收集，路径与增删量都取工具自己
+ * 本对话文件列表、文件面板自动刷新）于是全部拿到空集。数据由运行时在嵌套调用返回后收集，路径与增删量都取工具自己
  * 报的那一份，再由宿主在同一处展开，判据便只有一份。
  */
 export interface ReplFileOpData {

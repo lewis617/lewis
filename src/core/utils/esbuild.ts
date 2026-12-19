@@ -122,9 +122,9 @@ let batchQueue: Promise<void> = Promise.resolve();
  * ends.
  *
  * Batches are serialised because they share **one** esbuild service: two Agents
- * created at the same moment (one per desktop pane) each compile their own
+ * created at the same moment (in two sessions at once) each compile their own
  * plugins, and a `stop()` that landed inside the other one's `transform()` would
- * come back as "The service was stopped" in that pane. Queueing also makes the
+ * come back as "The service was stopped" in that session. Queueing also makes the
  * release ordering trivial — the next batch starts only after the previous
  * release finished, so it simply respawns (23ms).
  *

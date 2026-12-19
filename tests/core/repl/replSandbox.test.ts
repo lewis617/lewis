@@ -985,7 +985,7 @@ describe("repl sandbox: termination", () => {
     expect(result.ok).toBe(false);
     // The counter enforces the same ceiling vm does, but its message names the
     // clock it watched, and only the counter's stop carries the "Thrown at"
-    // quote (spec: a budget stop quotes the statements it stopped in). Both
+    // quote. Both
     // together are what distinguish it from vm's ERR_SCRIPT_EXECUTION_TIMEOUT.
     expect(result.error).toContain(
       "wall clock 100 ms of one uninterrupted synchronous segment",

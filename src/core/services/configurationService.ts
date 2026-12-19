@@ -7,7 +7,6 @@
 
 import { readFileSync, existsSync, promises as fs } from "fs";
 import * as path from "path";
-import * as os from "os";
 import { isValidHookEvent } from "../types/hooks.js";
 import type { HookEvent, HookEventConfig } from "../types/hooks.js";
 import type { ModSettingsSource } from "../types/mods.js";
@@ -344,7 +343,7 @@ export class ConfigurationService {
   private options: AgentOptions = {};
   private _configuredEnvKeys = new Set<string>();
   // Per-session environment snapshot: settings.json `env` is stored here (NOT
-  // written to process.env) so multiple sessions in one `lewis --stdio` process
+  // written to process.env) so multiple sessions in one `lewis --daemon` process
   // don't cross-pollute. Resolve methods read `this.liveEnvSnapshot ?? process.env`.
   private envSnapshot: Record<string, string> = {};
 
@@ -353,8 +352,7 @@ export class ConfigurationService {
   // read here through a source registered at wiring time. Live reload updates
   // `currentConfiguration` as soon as the file changes, but a turn must not see
   // the value shift under it: while a turn is running the snapshot is what the
-  // resolve methods read, so changes land at the next turn boundary
-  // (docs/specs/core/agent-config.md scenario 5).
+  // resolve methods read, so changes land at the next turn boundary.
   private turnSnapshotSource?: () => TurnConfigurationSnapshot | null;
 
   /**
@@ -387,7 +385,7 @@ export class ConfigurationService {
   }
 
   /**
-   * 读某一层 settings，供 `$.settings.read` 用（spec「环境变量与设置（只读）」）。
+   * 读某一层 settings，供 `$.settings.read` 用。
    *
    * `source` 缺省给**合并后**的当前配置；给了就只读那一个文件（`user` =
    * `~/.lewis/settings.json`、`project` = `<workdir>/.lewis/settings.json`、
@@ -705,9 +703,9 @@ export class ConfigurationService {
    * usable. The picker already painted that first entry as its default (the
    * page falls back to `models[0]` when `currentModel` is missing), so without
    * it the UI showed a model name and the first turn died with "requires
-   * model" (spec core/agent-config.md「没有指定模型时回退到清单第一项」). It
+   * model". It
    * only resolves a *name* — nothing is persisted, so the user's first real
-   * pick still wins (spec ui/model-selection.md「生效范围与持久化」).
+   * pick still wins.
    *
    * Every caller that reads per-model configuration (`models[<name>]`, e.g.
    * {@link resolveContextWindow}) has to resolve the name through here too:
@@ -748,8 +746,7 @@ export class ConfigurationService {
 
     // Resolve fast model: override > options > settings.json `fastModel` > env
     // (LEWIS_FAST_MODEL from settings.json env / machine env). The settings.json
-    // scalar is listed as a hot-reload key next to `model`
-    // (spec core/agent-config.md 设置实时重载 scenario 4), so it has to be read
+    // scalar is listed as a hot-reload key next to `model`, so it has to be read
     // here as well — reading env only made a hand-written `fastModel` key a
     // silent no-op.
     const resolvedFastModel =
@@ -762,7 +759,8 @@ export class ConfigurationService {
     const resolvedVisionModel =
       visionModel ||
       this.options.visionModel ||
-      (this.liveEnvSnapshot.LEWIS_VISION_MODEL ?? process.env.LEWIS_VISION_MODEL);
+      (this.liveEnvSnapshot.LEWIS_VISION_MODEL ??
+        process.env.LEWIS_VISION_MODEL);
 
     const baseConfig: ModelConfig = {
       model: resolvedAgentModel,
@@ -807,8 +805,7 @@ export class ConfigurationService {
     }
 
     // Capabilities follow their own model, not the agent's: completion runs on
-    // `completionModel`, so it must read that entry's declaration (spec
-    // core/responses-api.md 边界情况 8).
+    // `completionModel`, so it must read that entry's declaration.
     if (completionModelSource?.capabilities) {
       baseConfig.completionModelCapabilities =
         completionModelSource.capabilities;
@@ -820,7 +817,7 @@ export class ConfigurationService {
       true;
 
     // Next edit ships off: it rewrites code the user already wrote, so it is
-    // opt-in (spec ui/next-edit-suggestion.md story 6 scenario 2).
+    // opt-in.
     baseConfig.nextEditEnabled =
       this.options.nextEditEnabled ??
       this.liveConfiguration?.nextEditEnabled ??
@@ -917,8 +914,7 @@ export class ConfigurationService {
    * Resolves preferred language with fallbacks
    * Resolution priority: override > options > settings.json > default (`zh-CN`)
    *
-   * 末尾的默认值保证「未设置」时也有明确生效值，且与设置页下拉的默认项一致
-   * （spec agent-config 边界说明「语言默认值」）。调用方不得再假定
+   * 末尾的默认值保证「未设置」时也有明确生效值，且与设置页下拉的默认项一致。调用方不得再假定
    * 「undefined = 不注入语言指令」。
    *
    * @param constructorLanguage - Language override (optional)
@@ -1016,7 +1012,7 @@ export class ConfigurationService {
   resolveAutoMemoryFrequency(): number {
     // 1. Per-session options override (Agent.create → setOptions 的程序化会话级
     //    覆盖；三端设置页的值不走这里——它们落用户级 settings.json，由实时重载
-    //    在下一轮生效，见 spec core/agent-config.md「设置实时重载」)。
+    //    在下一轮生效)。
     //    Only positive values are honored so a malformed 0/negative never
     //    degenerates into per-turn extraction.
     if (
@@ -1140,8 +1136,7 @@ export class ConfigurationService {
 
     // Add current model from options or environment (settings snapshot > OS env).
     // Resolved through the shared chain so the list's default entry and the
-    // model actually used stay the same thing (spec core/agent-config.md
-    // 「没有指定模型时回退到清单第一项」场景 3). A fallback name is always a
+    // model actually used stay the same thing. A fallback name is always a
     // catalog key, so `addSelectable` cannot introduce a duplicate row.
     addSelectable(this.resolveAgentModelName());
 
@@ -1153,7 +1148,7 @@ export class ConfigurationService {
       models.add(model);
     });
 
-    // 顺序口径（spec ui/model-selection.md「模型清单与能力标识由宿主下发」场景 5）：
+    // 顺序口径：
     // 按模型名字典序、大小写不敏感；当前模型不单独钉顶——钉顶会让每次切换模型
     // 后第一行变化，扫视位置不稳定，「找模型」反而更难。当前项由选择器的勾选 /
     // `(current)` 标记与打开时的初始焦点表达。用 codepoint 比较而非 localeCompare，
@@ -1182,7 +1177,7 @@ export class ConfigurationService {
    *
    * There is no structured telemetry block: every `OTEL_*` knob is an ordinary
    * environment entry, so it goes through the same merge chain as the rest of
-   * the settings (docs/specs/enterprise/opentelemetry.md「遥测配置的载体」).
+   * the settings.
    */
   getTelemetrySettings(): TelemetryInitSettings {
     return {
@@ -1919,13 +1914,12 @@ export function loadMergedLewisConfig(
     }
 
     // Merge fast model (last one wins). Listed as a hot-reload key alongside
-    // `model` (spec core/agent-config.md 设置实时重载 scenario 4).
+    // `model`.
     if (config.fastModel !== undefined) {
       mergedConfig.fastModel = config.fastModel;
     }
 
     // Merge the inline completion model / switch (last one wins)
-    // (docs/specs/ide/code-completion.md story 3, story 4 scenario 2)
     if (config.completionModel !== undefined) {
       mergedConfig.completionModel = config.completionModel;
     }

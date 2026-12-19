@@ -12,7 +12,7 @@ import os from "os";
 export const DATA_DIRECTORY = path.join(os.homedir(), ".lewis");
 
 /**
- * Log directory — one file per surface (cli/desktop/vscode/jetbrains).
+ * Log directory — one file per surface (cli/daemon).
  */
 export const LOGS_DIRECTORY = path.join(DATA_DIRECTORY, "logs");
 

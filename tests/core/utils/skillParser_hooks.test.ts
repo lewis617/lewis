@@ -1,6 +1,5 @@
 /**
- * `SKILL.md` frontmatter `hooks` — the parsing layer only (spec
- * automation/skill-hooks 用户故事 1 + 场景 4): what reaches
+ * `SKILL.md` frontmatter `hooks` — the parsing layer only: what reaches
  * `SkillMetadata.hooks`, what is dropped with a warning, and the promise that a
  * structurally broken `hooks` value never costs the author their skill — while a
  * syntactically broken block costs them every field but not the skill itself
@@ -144,7 +143,7 @@ describe("skillParser hooks", () => {
       ),
     );
 
-    // The skill survives; only its hooks are gone (spec 场景 4).
+    // The skill survives; only its hooks are gone.
     expect(result.isValid).toBe(true);
     expect(result.skillMetadata.hooks).toBeUndefined();
     expect(result.warnings).toEqual([
@@ -424,7 +423,7 @@ describe("skillParser hooks", () => {
   it("keeps a skill whose frontmatter block is not valid YAML, with every field dropped", () => {
     // An unclosed flow list makes the parser throw, and a real parser is
     // all-or-nothing: the whole block comes back empty. What happens next is
-    // Claude Code's behaviour (spec ecosystem/agent-skills) — the skill keeps
+    // Claude Code's behaviour — the skill keeps
     // loading with the name taken from its directory and the description from
     // the body's first line, while `hooks`, `allowed-tools` and the model gates
     // simply stop applying. Dropping the skill instead would hide the mistyped

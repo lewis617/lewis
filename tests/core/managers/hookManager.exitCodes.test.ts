@@ -17,9 +17,10 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 
 // Mock the hook services
 vi.mock("@core/services/hook.js", async () => {
-  const actual = (await vi.importActual(
-    "@core/services/hook.js",
-  )) as Record<string, unknown>;
+  const actual = (await vi.importActual("@core/services/hook.js")) as Record<
+    string,
+    unknown
+  >;
   return {
     ...actual,
     executeCommand: vi.fn(),
@@ -245,7 +246,7 @@ describe("HookManager exit-code semantics", () => {
       );
     });
 
-    // spec `automation/hooks` / 结构化方式：JSON 输出
+    // JSON 输出
     it("injects the additionalContext value, not the raw JSON, for UserPromptSubmit", () => {
       const results = [
         {
@@ -685,7 +686,7 @@ describe("HookManager exit-code semantics", () => {
       ).resolves.toBeNull();
     });
 
-    // spec `automation/hooks` / 结构化方式：JSON 输出
+    // JSON 输出
     const structuredStdout = (
       hookEventName: string,
       additionalContext: string,

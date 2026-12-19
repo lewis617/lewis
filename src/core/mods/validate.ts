@@ -10,7 +10,7 @@ import {
 import { isAllowedUrl } from "./url.js";
 
 /**
- * mod 返回的元素树校验（spec「限额」）。
+ * mod 返回的元素树校验。
  *
  * 校验发生在**宿主侧**，也就是 mod 的返回值离开沙箱之后、进 RPC 之前：
  * 沙箱只能保证它自己没被 `eval` 逃出去，树有多大、`href` 指向哪里得由宿主
@@ -21,20 +21,17 @@ import { isAllowedUrl } from "./url.js";
 const ELEMENT_TYPES = new Set<string>(MOD_ELEMENT_TYPES);
 
 /**
- * 各端能画的元素（spec「元素表按端分」）—— 与 `$.ui.resolve(e)` 用的同一份名单。
+ * 各端能画的元素 —— 与 `$.ui.resolve(e)` 用的同一份名单。
  *
- * 模块导入拿的是并集表，所以照桌面端写的树可能在终端里含 `Svg`；这里按 `e.surface`
- * 再查一遍，错误点名是哪一端、缺的是哪个名字，而不是让渲染器画出空白。
+ * 模块导入拿的是并集表，所以树里可能含画不出的 `Svg`；这里再查一遍，错误点名
+ * 是哪一端、缺的是哪个名字，而不是让渲染器画出空白。
  */
 const SURFACE_ELEMENT_SETS: Record<string, ReadonlySet<string>> = {
-  desktop: new Set(MOD_SURFACE_ELEMENTS.desktop),
-  // IDE 那两端画的是与桌面端同一份 webview（spec「在 IDE 插件里画」）。
-  vscode: new Set(MOD_SURFACE_ELEMENTS.vscode),
   terminal: new Set(MOD_SURFACE_ELEMENTS.terminal),
 };
 
 /**
- * 每个元素认的 prop 名（spec「元素（一期）」那张表）。
+ * 每个元素认的 prop 名。
  *
  * 是白名单，不是「认得的挑出来、别的不出声」：拼错一个 prop（`label2`、或者照
  * 别的框架习惯写 `className` / `style`）静默丢弃时，作者只看到效果没出现、却
@@ -128,7 +125,7 @@ const ELEMENT_PROPS: Record<ModElementType, ReadonlySet<string>> = {
 };
 
 /**
- * `hover` 的 key 集（spec「元素」）：`Box` 一套、`Text` / `Button` 一套。
+ * `hover` 的 key 集：`Box` 一套、`Text` / `Button` 一套。
  *
  * 两套都是**封闭**的 —— 悬停态只在少数几个样式上有意义，放开成任意 prop 会让
  * 「hover 里写 `width` 想改宽度但没效果」这类问题静默过去。
@@ -393,7 +390,7 @@ function isSingleCellCodePoint(codePoint: number): boolean {
 }
 
 /**
- * `cells` 与 `columns` / `rows` 对不对得上（spec「画一张 cell 画布」）。
+ * `cells` 与 `columns` / `rows` 对不对得上。
  *
  * 返回 null 表示这一帧可以画；否则是一句能给 mod 作者看的原因。**不抛错**：帧是
  * 数据，画不上就是 `{ deny }`（Blit 的调用点与 `ui.render` 的校验都借这个函数，
@@ -498,7 +495,7 @@ const ELEMENT_CHECKS: Readonly<
   Raster: checkRasterProps,
 };
 
-/** 取值是枚举的 prop（spec「元素」）：写别的当场点名，不静默画成默认样子。 */
+/** 取值是枚举的 prop：写别的当场点名，不静默画成默认样子。 */
 const ENUM_PROPS: Readonly<
   Record<string, Readonly<Record<string, readonly string[]>>>
 > = {
@@ -581,7 +578,7 @@ function checkElementValues(
 }
 
 /**
- * 校验 `hover` 并返回规范化后的副本（spec「元素」的悬停态）。
+ * 校验 `hover` 并返回规范化后的副本。
  *
  * `hover` 是节点的独立字段，key 集按元素封闭：只有 `Box` / `Text` / `Button`
  * 有悬停态，写别的元素上是作者搞混了（`<Input hover={…}>` 不会变色）。
@@ -647,10 +644,10 @@ function checkHover(
 interface WalkState {
   nodes: number;
   textChars: number;
-  /** 这棵树里所有 `Raster` 的格子加总（spec「画一张 cell 画布」的每棵树上限）。 */
+  /** 这棵树里所有 `Raster` 的格子加总。 */
   rasterCells: number;
-  /** 画这棵树的那一端：元素名按它的名单再查一遍（spec「元素表按端分」）。 */
-  surface: Extract<ModRenderSurface, "terminal" | "desktop" | "vscode">;
+  /** 画这棵树的那一端：元素名按它的名单再查一遍。 */
+  surface: ModRenderSurface;
 }
 
 function walkNode(
@@ -733,7 +730,7 @@ function walkNode(
     element.hover === undefined ? undefined : element.hover,
   );
   // 一个带字符串 `key` 的 `Box` 自己就是一个 scope；`hover.scope` 给名字时加入
-  // 那个同名 scope（画在行外的卡片靠它跟着行内元素一起亮，spec「元素」）。
+  // 那个同名 scope（画在行外的卡片靠它跟着行内元素一起亮）。
   const nodeScope =
     (typeof hover?.scope === "string" ? hover.scope : undefined) ??
     (type === "Box" && typeof props.key === "string" ? props.key : undefined) ??
@@ -802,10 +799,7 @@ function walkNode(
 /** 校验一棵树；通过时返回**规范化**后的副本（只保留已知字段）。 */
 export function validateModTree(
   input: unknown,
-  surface: Extract<
-    ModRenderSurface,
-    "terminal" | "desktop" | "vscode"
-  > = "desktop",
+  surface: ModRenderSurface = "terminal",
 ): ModTreeValidation {
   try {
     const state: WalkState = {

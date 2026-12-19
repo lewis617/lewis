@@ -196,7 +196,7 @@ export class PluginLoader {
   /**
    * Load MCP configuration from a plugin.
    *
-   * Accepts both declaration shapes found in the wild (spec plugin A-023): the
+   * Accepts both declaration shapes found in the wild: the
    * wrapped `{"mcpServers": {…}}` and the flat `{"<serverName>": {…}}`, matching
    * Claude Code's `parsed.mcpServers || parsed`. A plugin manifest that declares
    * `mcpServers` inline is equivalent to a sibling `.mcp.json`; when both exist
@@ -285,8 +285,7 @@ export class PluginLoader {
    * Only `*.js` is accepted (what Claude Code ships); each file goes through the
    * same validation an inline script does — acorn parse, literal-only `meta` as
    * the first statement. A file that fails validation is skipped on its own: it
-   * must not fail the plugin or the sibling workflows (spec workflow「调用插件携带
-   * 的工作流」场景 1).
+   * must not fail the plugin or the sibling workflows.
    *
    * The invocation name is the file stem, not `meta.name` (场景 2).
    *
@@ -340,7 +339,7 @@ export class PluginLoader {
   /**
    * Collect the mod files of a plugin, from either layout.
    *
-   * Two layouts are accepted (spec「兼容社区 mod」): our `<pluginRoot>/mods/`
+   * Two layouts are accepted: our `<pluginRoot>/mods/`
    * directory, whose file stems are the mod names, and the community's
    * `<pluginRoot>/hooks/hooks.json` declaring `{ "modules": ["./register.tsx"] }`
    * — the entry paths are relative to the plugin root. Both end up in the same
@@ -354,7 +353,7 @@ export class PluginLoader {
    * same `<plugin>:<name>` shape commands and workflows use. Files are resolved
    * through `realpath` and dropped when the result escapes the plugin
    * directory (a symlink pointing outside must not become loadable code), and
-   * the spec's per-file / total / count limits are enforced here so an
+   * the per-file / total / count limits are enforced here so an
    * oversized mod never reaches the compiler.
    */
   static async loadMods(
@@ -573,7 +572,7 @@ export class PluginLoader {
       throw new Error("Plugin manifest missing 'description'");
     }
     // `version` is optional: the Claude Code ecosystem omits it freely and the
-    // install path already defaults it (spec plugin A-022).
+    // install path already defaults it.
     if (!/^[a-z0-9-]+$/.test(manifest.name)) {
       throw new Error(
         `Invalid plugin name: ${manifest.name}. Only lowercase letters, numbers, and hyphens are allowed.`,
@@ -659,7 +658,7 @@ async function realPathOr(file: string): Promise<string> {
 
 /**
  * Normalizes an MCP declaration to a server map, accepting both the wrapped and
- * the flat shape (spec plugin A-023). Anything that is not an object of server
+ * the flat shape. Anything that is not an object of server
  * configs yields an empty map rather than throwing, so one malformed declaration
  * cannot fail the whole plugin.
  */

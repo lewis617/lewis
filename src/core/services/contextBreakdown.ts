@@ -41,7 +41,7 @@ function sumTokens(items: Array<{ tokens: number }>): number {
 /**
  * 把各部分体积装配成 `/context` 的报告数据。
  *
- * 分母规则（见 spec `commands/context-command.md` 用户故事 3）：分类百分比
+ * 分母规则：分类百分比
  * 与顶部 `usedPercent` **一律以上下文窗口为分母**，所以「used 合计 + buffer +
  * free = 窗口」恒成立，输入框旁那个用量环也用这一份（同一个会话不会出现两个
  * 百分比）。压缩阈值只以绝对 token 数出现（`autoCompactThreshold` / buffer），

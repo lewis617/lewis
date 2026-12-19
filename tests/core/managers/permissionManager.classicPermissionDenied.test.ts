@@ -11,7 +11,7 @@ import type {
 import type { ModManager } from "@core/managers/modManager.js";
 
 /**
- * 影子事件 `classic.PermissionDenied`（spec ecosystem/plugin-mods.md「影子事件」）：
+ * 影子事件 `classic.PermissionDenied`：
  * 一次工具调用被拒之后报一次，`reason` 是四档短码 —— 插件据此区分「规则不许」
  * 与「用户刚拒了」（后者才值得弹一条提示让人重试）。
  *

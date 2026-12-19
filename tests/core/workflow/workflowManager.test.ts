@@ -54,8 +54,7 @@ function createMockContainer(sessionDir?: string) {
     getSessionDir: vi.fn().mockReturnValue(testSessionDir),
     // Runs live under the PROJECT dir + this session's id (the session root made
     // every run visible to every project on the machine, and a project-level key
-    // still leaked runs across the sessions sharing that project —
-    // spec「从日志恢复工作流」场景 3).
+    // still leaked runs across the sessions sharing that project —).
     getProjectDir: vi.fn().mockReturnValue(testSessionDir),
     getSessionId: vi.fn().mockReturnValue(testSessionId),
   };
@@ -163,10 +162,9 @@ describe("WorkflowManager", () => {
       expect(manager.getRun(run.runId)?.result).toBe(huge);
     });
 
-    it("keeps the whole snapshot far under the remote channel's frame budget", async () => {
-      // The remote relay answers an over-budget read with an error instead of a
-      // truncation, so a snapshot that carries the result is simply unreachable
-      // from the phone (spec「工作流管理对话框」场景 7).
+    it("keeps the whole snapshot far under the frame budget", async () => {
+      // An over-budget read is answered with an error instead of a truncation,
+      // so a snapshot that carries the result is simply unreachable.
       const run = await manager.createRun(script);
       run.result = "y".repeat(400_000);
 
@@ -275,7 +273,7 @@ describe("WorkflowManager", () => {
         ).listRuns();
 
         // A spinner nothing will ever advance is worse than "it died with the
-        // process" (spec「查看单个 agent 的执行详情」场景 2 的 Outcome).
+        // process".
         expect(swept.agents?.[0].status).toBe("interrupted");
         expect(swept.agents?.[0].endTime).toBeDefined();
         expect(swept.agents?.[0].error).toContain("interrupted");
@@ -440,9 +438,9 @@ describe("WorkflowManager", () => {
       try {
         const firstRun = await first.createRun(script);
 
-        // Same project, another conversation: `/clear`, a second CLI session or a
-        // second desktop pane all mint a new session id under the same project
-        // directory. Its manager must resolve a different runs directory.
+        // Same project, another conversation: `/clear` or a second CLI session
+        // mints a new session id under the same project directory. Its manager
+        // must resolve a different runs directory.
         mocks.mockMessageManager.getSessionId.mockReturnValue("sess-second");
         const second = new WorkflowManager(mocks.container);
         readdir.mockClear();
@@ -1360,8 +1358,7 @@ describe("completion notification result block", () => {
   /**
    * The script's `return` value is the whole point of a fan-out whose report is
    * assembled inside the script, and the tool is launch-and-return: the
-   * notification is the only channel it can arrive on
-   * (spec「停止运行并如实上报失败」场景 9).
+   * notification is the only channel it can arrive on.
    */
   const runScript = async (body: string) => {
     const tmpDir = await fs.promises.mkdtemp(

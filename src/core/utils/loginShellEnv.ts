@@ -1,7 +1,6 @@
 /**
  * Login-shell environment probing — the one-time "what does the user's shell
- * export?" step every host (desktop main process, VS Code extension host,
- * JetBrains plugin) performs at startup.
+ * export?" step a host performs at startup.
  *
  * Why it exists: GUI-launched hosts inherit a bare environment (Finder/Dock,
  * the extension host). PATH misses nvm/Homebrew, and every non-PATH export in

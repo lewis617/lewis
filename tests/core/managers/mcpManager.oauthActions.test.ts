@@ -1,6 +1,5 @@
 /**
- * The three OAuth actions a panel can trigger on one server (spec
- * ecosystem/mcp.md 场景 26): finish a login with a pasted value, re-authorize
+ * The three OAuth actions a panel can trigger on one server: finish a login with a pasted value, re-authorize
  * when the stored token is being refused, and clear the grant.
  *
  * The transport and the OAuth service are both mocked: what is under test here

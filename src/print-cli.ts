@@ -110,7 +110,7 @@ export async function startPrintCli(options: PrintCliOptions): Promise<void> {
   } = options;
 
   // Piped stdin is extra prompt text, the way `claude -p` treats it — that is
-  // what lets a long prompt (a whole spec, a SKILL.md) be fed without hitting
+  // what lets a long prompt (a whole) be fed without hitting
   // the kernel's per-argument limit (MAX_ARG_STRLEN = 128 KiB on Linux).
   const pipedPrompt = await readPipedStdin();
   // Only strings become prompt text: a non-string here (a caller bypassing the
@@ -226,7 +226,7 @@ export async function startPrintCli(options: PrintCliOptions): Promise<void> {
         permissionMode: agent.getPermissionMode(),
         tools: agent.getAvailableToolNames(),
         // 生效的技能名单，不是传进来的那份：写错的名字在这里会消失，脚本据此
-        // 自证而不是靠猜（spec automation/headless-eval.md 验收场景 3）。
+        // 自证而不是靠猜。
         skills: agent.getSkillMetadata().map((skill) => skill.name),
         persistSession,
       });

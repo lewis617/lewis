@@ -167,8 +167,7 @@ export function renderPowerShellResultData(data: PowerShellResultData): string {
 }
 
 /**
- * `PowerShell` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link PowerShellResultData} 逐字段
+ * `PowerShell` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link PowerShellResultData} 逐字段
  * 对应，改一处必须改另一处。
  *
  * 比 `Bash` 少三个字段：我们的 PowerShell 没有 `cd` 恢复、临时目录与临时卷这三条

@@ -5,7 +5,7 @@ import type { McpTool } from "@core/types/index.js";
 
 // Server-level usage notes: what a server says about itself in `initialize`.
 // These never reach the model through a tool description, so the rules about
-// which server gets a voice are the whole contract (docs/specs/ecosystem/mcp.md).
+// which server gets a voice are the whole contract.
 
 const tool = (name: string): McpTool => ({
   name,

@@ -11,7 +11,6 @@
  * Unlike HookManager (DI-bound, per-agent), this module operates on a merged
  * `PartialHookConfiguration` so it can be used from standalone CLI paths
  * (packages/code) that load settings via `loadMergedLewisConfig`.
- * See docs/specs/multi-agent/worktree.md.
  */
 
 import type {

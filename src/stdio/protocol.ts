@@ -1,7 +1,7 @@
 /**
- * JSON-RPC 2.0-compatible protocol types for stdio communication.
+ * JSON-RPC 2.0-compatible protocol types for the daemon socket transport.
  *
- * Each line on stdin/stdout is one JSON object.
+ * Each line on the socket (unix socket / Windows named pipe) is one JSON object.
  * - Requests have `id` (number|string) and expect a response.
  * - Responses match the request `id` with either `result` or `error`.
  * - Notifications have no `id` and expect no response.
@@ -45,14 +45,12 @@ export const INVALID_PARAMS = -32602;
 export const INTERNAL_ERROR = -32603;
 
 // ── Method / notification lists ────────────────────────────────
-// Declared once, in the SDK (`src/types/stdioProtocol.ts`), because the RPC
-// client lives there too and both sides of the wire must read the same union.
-// Re-exported here so this package has one module to import from.
+// Declared once, in the SDK (`src/core/types/stdioProtocol.ts`), and re-exported
+// here so this package has one module to import from.
 //
 // The compiler — not a source-scanning test — is what keeps them honest: the
-// bridge's `default:` branch is `never`-checked, and `emit` / `RpcClient` are
-// typed with these unions, so a method added on one side without the other does
-// not build.
+// bridge's `default:` branch is `never`-checked, and `emit` is typed with these
+// unions, so a method added on one side without the other does not build.
 export type {
   ClientNotificationMethod,
   RequestMethod,

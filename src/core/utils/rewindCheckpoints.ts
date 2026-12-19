@@ -5,8 +5,8 @@
  * `id`、一段文本、以及在完整线程里的位置——把整份消息读进来（工具结果里的
  * 图片是 base64）只是为了数出一个下标，这就是这条路径以前的做法。
  *
- * 投影放在 SDK，是因为三端（CLI 选择器、远控页、桌面端/VS Code 弹窗）列的
- * 是同一张表：判定与字段口径只写这一处，显示格式（截断、压空白）各端自己定。
+ * 投影放在 SDK，是因为各端列的是同一张表：判定与字段口径只写这一处，显示格式
+ * （截断、压空白）各端自己定。
  */
 import type { Message } from "../types/messaging.js";
 import { getMessageContent } from "./messageOperations.js";

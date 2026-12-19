@@ -3,13 +3,13 @@
  * (`~/.lewis/mcp-tools-cache.json`).
  *
  * Why it exists: servers are dialed automatically but without blocking the
- * session (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」), so a
+ * session, so a
  * conversation can be open — and a turn can already be running — while a
  * server is still connecting. "Not connected yet" must not turn into "nothing
  * is configured", so the last successful connection leaves a snapshot behind and
  * `/mcp` / the settings page can still say what a server brings.
  *
- * Boundaries (spec scenarios 12-18):
+ * Boundaries:
  * - Display only. `McpManager` never reads tools back out of here for the
  *   model — a tool declared (or callable) from a stale snapshot would be a tool
  *   the server no longer exposes. Only name/description are stored, so even an
@@ -42,7 +42,7 @@ export interface McpToolsCacheEntry {
   fingerprint: string;
   /**
    * The project the server was configured in. Used only to scope pruning: one
-   * `lewis --stdio` process hosts every session at once, so a session in project
+   * `lewis --daemon` process hosts every session at once, so a session in project
    * B must not delete project A's entries just because A's servers are not in
    * B's config. Same privacy boundary as the config file itself.
    */

@@ -176,8 +176,7 @@ describe("ModSurface（终端的插件渲染区）", () => {
 });
 
 /**
- * 「这一端摊开的是哪个、键盘在哪个」（spec `ecosystem/plugin-mods.md`
- * 「面板的显示与焦点」）：终端是**进程内** surface，这条通道就是 `$.ui.panes()`
+ * 「这一端摊开的是哪个、键盘在哪个」：终端是**进程内** surface，这条通道就是 `$.ui.panes()`
  * 的后两项，所以只画面板的那一份实例负责上报，另一份（带）一个字都不说。
  */
 describe("ModSurface 上报显示与焦点", () => {
@@ -228,7 +227,7 @@ describe("ModSurface 上报显示与焦点", () => {
   });
 
   it("键盘翻进面板之后补拉一帧，且那一帧是在上报之后才拉的", async () => {
-    // `e.props.isFocused` 只在**拉那一帧**时算（spec「`ui.render` 的 `e.props`」）。
+    // `e.props.isFocused` 只在**拉那一帧**时算。
     // 终端里面板是 `ModSurface` 的子组件、子组件的 effect 先跑：若让 `ModPane`
     // 直接跟着 `focused` 重拉，那一帧会和上报同一次提交里发出去，引擎还不知道
     // 焦点变了。所以由父组件「报完再把令牌加一」，那一帧必然在下一个提交里。

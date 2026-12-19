@@ -1,5 +1,5 @@
 /**
- * `/context` 的数据形状（spec `commands/context-command.md`）。
+ * `/context` 的数据形状。
  *
  * 对齐 Claude Code 的 `/context`（CLI 的 `analyzeContextUsage` 与桌面端
  * `get_context_usage` 控制请求）的**语义**，但不照搬它的取数路径：它按分类

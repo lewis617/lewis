@@ -7,17 +7,14 @@
  * "leaf" simple commands that the permission layer classifies independently.
  *
  * Two tables:
- *   1. The 12 acceptance scenarios of the spec story "复合命令与命令替换的
- *      结构感知判定" (docs/specs/core/tool-permission-system.md) — each
+ *   1. The 12 acceptance scenarios of "复合命令与命令替换的结构感知判定" — each
  *      command is classified allow/ask with a small oracle that mirrors
  *      PermissionManager.isAutoAllowedPart against the expanded leaves
  *      (read-only sets, Safe Zone path checks, allow rules). P1 deliberately
  *      keeps the oracle in-test: the real permission wiring lands in P2.
  *   2. A regression corpus of 41 real Bash commands extracted from
  *      session transcripts across worktrees (the first 31 from
- *      strong-loud-storm spec-crawl sessions, the last 10 mined from other
- *      lewis-agent sessions: claude-ai front-end archaeology, desktopHost /
- *      CI / node_modules greps, HTTP health probes). Only parse stability is
+ *      strong-loud-storm). Only parse stability is
  *      asserted: every command must parse to the exact expected leaf
  *      signature (command name sequence + unsafe flag) so structural
  *      regressions (ghost leaves, dropped redirects, lexer failures) surface.
@@ -41,7 +38,7 @@ import {
 import { isPathInside } from "@core/utils/pathSafety.js";
 import { SAFE_SHELL_BUILTINS } from "@core/utils/bashStructure/types.js";
 
-// CWD assumed by the spec scenarios.
+// CWD assumed by the scenarios.
 const WORKDIR = "/home/user/project";
 
 /** Resolve an argument against the Safe Zone (workdir + additional dirs). */
@@ -123,8 +120,7 @@ function leafAutoAllowed(
   if (SAFE_SHELL_BUILTINS.has(command)) return true;
 
   // Non-read-only commands: allow only via an explicit rule. Rule matching
-  // targets the expanded leaf with outer quotes removed (spec scenario 11:
-  // `node "scripts/$f" --dry-run` must match Bash(node scripts*)).
+  // targets the expanded leaf with outer quotes removed.
   const ruleText = [command, ...leaf.argv.slice(1).map(unquoteArg)].join(" ");
   return rules.some((r) => bashRuleMatches(r, ruleText));
 }
@@ -146,7 +142,7 @@ function classify(
     : "ask";
 }
 
-// ── Spec acceptance scenarios ───────────────────────────────────────────
+// ── Acceptance scenarios ────────────────────────────────────────────────
 interface Scenario {
   n: number;
   command: string;
@@ -238,14 +234,14 @@ const SPEC_SCENARIOS: Scenario[] = [
   },
 ];
 
-describe("bashStructure spec scenarios", () => {
+describe("bashStructure acceptance scenarios", () => {
   it.each(
     SPEC_SCENARIOS.map(
       (s) => [s.n, s.command, s.expect, s.rules, s.extraDirs] as const,
     ),
-  )("spec scenario %i → %s", (n, command, expected, rules, extraDirs) => {
+  )("scenario %i → %s", (n, command, expected, rules, extraDirs) => {
     const verdict = classify(command, { rules, extraDirs });
-    expect(verdict, `spec scenario ${n}: ${command}`).toBe(expected);
+    expect(verdict, `scenario ${n}: ${command}`).toBe(expected);
   });
 });
 

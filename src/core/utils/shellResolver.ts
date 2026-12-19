@@ -155,8 +155,8 @@ function inferGitBashFromGit(skipped: string[]): string | undefined {
  * `logger.warn`, once per process per message. `resolveShellPath()` re-runs on
  * every Bash call (deliberately not memoized), so a machine that cannot resolve
  * would otherwise append the same diagnostic each time. Routed to the
- * configured logger only (the CLI's log file) — never `console`, since stdout
- * is the JSON-RPC channel under `--stdio`.
+ * configured logger only (the CLI's log file) — never `console`, which would
+ * land in the middle of whatever the host is rendering on stdout.
  */
 const warned = new Set<string>();
 function warnOnce(message: string, detail?: unknown): void {

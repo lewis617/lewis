@@ -169,8 +169,7 @@ export class MessageManager {
    * 会话在盘上的真实路径，**仅当**它不在 `workdir` 对应的 project 目录里时才有值：
    * 跨目录 `lewis --restore <id>` 恢复出来的会话，历史来自别的 project 目录，而
    * `workdir` 仍是启动目录。写回、重追加标题、`/rewind` 都用它——按 `workdir`
-   * 重算得到的是启动目录下的路径，那里没有这个文件（spec
-   * `session-management.md` 验收场景 5）。
+   * 重算得到的是启动目录下的路径，那里没有这个文件。
    *
    * 普通会话恒为 undefined，路径照旧按 `workdir` + `sessionType` 现算（子代理由
    * `subagent-` 前缀区分，不能拿这里的路径顶替）。
@@ -222,8 +221,7 @@ export class MessageManager {
    * 会话文件、EOF 里的标题元信息一样都不写，统计仍来自内存。
    *
    * 放在容器里而不是选项里，是为了让子代理那份 MessageManager 沿父链拿到同一
-   * 个值 —— 子代理转录走的是同一个类（spec automation/headless-eval.md
-   * 验收场景 4）。
+   * 个值 —— 子代理转录走的是同一个类。
    */
   private persistSession: boolean;
 
@@ -275,7 +273,7 @@ export class MessageManager {
   }
 
   /**
-   * 用户发过几条 prompt（`$.session.turns()`，spec「会话事实」）。
+   * 用户发过几条 prompt（`$.session.turns()`）。
    *
    * 只数真实输入：工具结果挂在 assistant 消息的 `ToolBlock` 上、系统注入带
    * `isMeta`，两者都不算「用户轮」；`/clear` 清空 `messages` 后自然从 0 重数。
@@ -354,8 +352,7 @@ export class MessageManager {
    * Anything that belongs to the code being worked on rather than to the
    * machine goes here: the transcript (`computeTranscriptPath`) and the workflow
    * run directories. Keying those off the session ROOT instead made every run
-   * visible to every other project on the machine (spec
-   * multi-agent/workflow.md「从日志恢复工作流」场景 3).
+   * visible to every other project on the machine.
    */
   public getProjectDir(): string {
     return join(SESSION_DIR, this.encodedWorkdir);
@@ -617,7 +614,7 @@ export class MessageManager {
   }
 
   /**
-   * 一条消息真正落进转录之前，过一遍 `session.append`（spec「转录写入前改写」）。
+   * 一条消息真正落进转录之前，过一遍 `session.append`。
    *
    * 返回 `null` 表示插件丢了这一行（`{ deny: reason }`），caller 不存它 —— 它仍
    * 留在内存里，界面照旧显示。插件抛错 / 超时 / 交回不合形状的东西，一律按
@@ -661,14 +658,14 @@ export class MessageManager {
    * 把插件交回来的文本写回宿主消息，返回真正要落库/留在内存里的那一份。
    *
    * 两边都是 mods 形状，块下标一一对应，所以能逐个比：块数变了、块类型变了、
-   * `id` / `role` 变了，都按原样返回并记一条 warn（spec：不允许改身份）。
+   * `id` / `role` 变了，都按原样返回并记一条 warn。
    *
    * 能落回去的只有 `text` 块的 `text`。工具块的正文改不了：宿主一个 `tool` 块
    * 同时装着调用与结果，而 mods 面是 `tool_use` + `tool_result` 两块 —— 这一处
-   * 按 spec 的「粒度是我们的」处理，忽略并记一条 warn。
+   * 忽略并记一条 warn。
    *
    * 写回是**原地**的：这一版要活在内存里，后续请求与 `$.session.messages()`
-   * 读的才是同一个版本（spec 验收场景 1）。没被改的文本块一个字符都不动，因为
+   * 读的才是同一个版本。没被改的文本块一个字符都不动，因为
    * mods 面按 `sessionMessageChars` 截断过，照抄回去会把长消息截短。
    */
   private applySessionAppendRewrite(
@@ -755,7 +752,7 @@ export class MessageManager {
         return;
       }
 
-      // 转录写入前改写（spec「转录写入前改写」）：每一行问一次 `session.append`，
+      // 转录写入前改写：每一行问一次 `session.append`，
       // 插件可能换掉文本，也可能让这一行根本不存（`{ deny }`）。
       const rowsToPersist: Message[] = [];
       for (const message of unsavedMessages) {
@@ -796,7 +793,7 @@ export class MessageManager {
       // that never exits still listable from another process: at worst the
       // entry sits half a window from EOF, well inside the window a listing
       // reads. The re-append itself is a no-op when the tail already carries
-      // the same title (spec `session-management.md` 验收场景 5).
+      // the same title.
       this.bytesSinceMetadataReAppend += writtenBytes;
       if (
         this.bytesSinceMetadataReAppend >= METADATA_REAPPEND_THRESHOLD_BYTES
@@ -805,8 +802,7 @@ export class MessageManager {
       }
     } catch (error) {
       // A failed transcript write surfaces in exactly one place: this machine's
-      // log, at most once per session until a write succeeds again (spec
-      // `enterprise/opentelemetry.md`「可感知的失败里，只有工具执行有遥测出口」).
+      // log, at most once per session until a write succeeds again.
       // It has no telemetry event of its own.
       //
       // The workdir logged is the one this write actually used, not the
@@ -899,8 +895,7 @@ export class MessageManager {
     // `lewis --restore <id>`): adopt the file the loader actually read, so every
     // later write — messages, the title re-append, `/rewind` — lands in it
     // instead of in a path re-derived from this process's `workdir`. `workdir`
-    // itself stays put: the caller keeps working where it started (spec
-    // `session-management.md` 验收场景 5).
+    // itself stays put: the caller keeps working where it started.
     //
     // Only recorded when it disagrees with the derived path, so an ordinary
     // restore (the usual case) leaves this session on the plain workdir rule.
@@ -1030,8 +1025,7 @@ export class MessageManager {
    *
    * Used by the streaming → non-streaming fallback: the assistant message the
    * failed streaming attempt had already streamed into is void, so it is removed
-   * by id instead of being finalized with an error block (spec: 流式响应正文
-   * 中途断连时降级为非流式重发). Only messages past `savedMessageCount` can be
+   * by id instead of being finalized with an error block. Only messages past `savedMessageCount` can be
    * dropped — that prefix is already flushed to the session file, and removing an
    * entry below it would make `saveSession()`'s `slice(savedMessageCount)` skip a
    * live message.
@@ -1143,7 +1137,7 @@ export class MessageManager {
   }
 
   /**
-   * 把工具块更新推给宿主（CLI / stdio 宿主 / 远控页都从这里拿帧）。
+   * 把工具块更新推给宿主（CLI / stdio 宿主都从这里拿帧）。
    *
    * 这里是**唯一**的推送出口——主代理与子代理各有一个 MessageManager，同一个类，
    * 所以两边的帧都过这一处。宿主只读 `ToolBlock.result`，而它由双写保证：每个
@@ -1233,7 +1227,7 @@ export class MessageManager {
     // Build new message array: keep the compacted message and last messages.
     // 保留轮次带着压缩前那批响应的 usage，折进来时必须剥掉：那串数字量的是已经
     // 折掉的历史，留着会让用量环与下一次的请求前估算都读成「压缩前有多大」，于是
-    // 环降不下来、下一次输入又触发一次压缩（spec core/message-compact.md 场景 6）。
+    // 环降不下来、下一次输入又触发一次压缩。
     const newMessages: Message[] = [
       compactMessage,
       ...withoutPreCompactionUsage(lastThreeMessages),
@@ -1266,7 +1260,7 @@ export class MessageManager {
 
     // Update in-memory state: the list folds to [compact, ...last rounds].
     // What the user is looking at does not change here — the hosts append the
-    // compact block to their own copy of the list (spec: 压缩不整表替换), so
+    // compact block to their own copy of the list, so
     // the fold only takes effect on the next reload.
     this.setMessages(newMessages, { countLifetime: false });
     this.savedMessageCount = newMessages.length;
@@ -1369,8 +1363,7 @@ export class MessageManager {
    * Streaming appends every thinking delta into ONE reasoning block, but the
    * Messages endpoint signs each of its own blocks and verifies those boundaries
    * on replay — so at turn end the single merged block has to be split back into
-   * the blocks the endpoint produced, each with its own signature (spec
-   * core/anthropic-messages-api.md「signature 全链路」场景 3).
+   * the blocks the endpoint produced, each with its own signature.
    *
    * The split is exact because the merged content is the concatenation of the
    * blocks' text in order. When it is not — the text was transformed somewhere,
@@ -1747,15 +1740,13 @@ export class MessageManager {
    * Answer a `getMessages` request: the whole list, or one page of it.
    *
    * - no parameters → the whole list (internal callers; still = 压缩后的上下文)
-   * - `since` → everything appended after that id (remote page catch-up)
+   * - `since` → everything appended after that id (client catch-up)
    * - `limit` → the newest `limit` (first screen)
    * - `before` → the page just above that id (上翻取更早)
    *
    * 内存里的列表从最近一次压缩开始，压缩之前的历史只在转录里，所以「首屏补齐」
    * 和「上翻」这两件要读盘（`utils/transcriptPage.ts`）。读出来的页**不写回
-   * 内存**：它只活在页面那一侧，模型上下文一个字节都不变
-   * （spec ui/message-rendering-system.md「内存只装压缩后的上下文，更早的历史
-   * 按页从转录取」）。
+   * 内存**：它只活在页面那一侧，模型上下文一个字节都不变。
    *
    * 锚点是消息 id 而不是下标：id 跨压缩边界稳定，所以翻页能连续走过压缩点。
    */
@@ -1764,7 +1755,7 @@ export class MessageManager {
   ): Promise<MessageWindowResult> {
     const list = this.messages;
 
-    // 大纲点了一条**还没加载**的刻度（spec ui/transcript-outline.md 场景 17）：
+    // 大纲点了一条**还没加载**的刻度：
     // 从这条往后取一页（含它本身）。锚点还在内存窗口里时直接切内存，省一次读盘；
     // 切出来的页可能落在窗口中间，所以 `hasLater` 要按内存里还剩多少算。
     if (window.from) {
@@ -1860,7 +1851,7 @@ export class MessageManager {
   }
 
   /**
-   * 会话消息大纲的索引（spec ui/transcript-outline.md 场景 16）：整份转录里每一
+   * 会话消息大纲的索引：整份转录里每一
    * 条带文本用户消息的 id 与文本首段。
    *
    * 与 `readOlderPage` 一样做会话 revalidation：读盘期间会话可能已经被换掉，那份
@@ -1886,8 +1877,7 @@ export class MessageManager {
   }
 
   /**
-   * 首屏那一页：内存尾部 + 从转录往前补齐到 `limit` 条
-   * （spec ui/message-rendering-system.md「首屏按条数填满，压缩边界不截断这一页」）。
+   * 首屏那一页：内存尾部 + 从转录往前补齐到 `limit` 条。
    *
    * 「内存尾部一页」只对没压缩过的会话等于最近一页：压缩过的会话内存里只剩摘要块
    * 加保留的轮次，可能只有几条，直接发出去用户就只看到压缩块那一小段。所以不足一
@@ -2202,7 +2192,7 @@ export class MessageManager {
               timestamp: Date.now(),
               // 模型当时实际看到的那份正文（已替换 ${LEWIS_SKILL_DIR} 等占位符、
               // 首行带 `Base directory for this skill:`）——压缩后回灌直接复用它，
-              // 不能重新读文件原文（spec core/message-compact 场景 4）。
+              // 不能重新读文件原文。
               // 正是 `result`（双写；`data.content` 落盘时已剥成空串）。
               content: block.result,
               // 内置技能重渲染时要用同一份参数（见 `InvokedSkillRecord.args`）。

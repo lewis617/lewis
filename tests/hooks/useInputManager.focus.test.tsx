@@ -8,7 +8,7 @@ type InputManagerState = ReturnType<typeof useInputManager>;
 
 /**
  * `/focus [on|off]` 是**本地命令**（`AVAILABLE_COMMANDS` 登记、`useChat` 的
- * `toggleFocusView` 才是实现，spec ui/focus-view.md 场景 1）：输入状态机只负责
+ * `toggleFocusView` 才是实现）：输入状态机只负责
  * 把参数原样交出去 —— 不把这一行当成对话内容发给模型，也不自己猜 on/off。
  */
 describe("useInputManager / `/focus`", () => {

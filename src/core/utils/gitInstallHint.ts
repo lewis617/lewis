@@ -1,12 +1,9 @@
 /**
  * The one sentence used when the `git` executable itself could not be started —
- * spec `multi-agent/worktree.md`「git 未安装时给出可执行的提示」and
- * `ecosystem/plugin.md`「git 不可用时说清市场为什么用不了」.
- *
  * Why normalise the failure instead of probing git up front: "git is missing"
  * arrives as the same process-level failure (`spawn git ENOENT`) no matter who
  * started it — `-w`, `EnterWorktree`, `ExitWorktree`, a subagent worktree, a
- * marketplace clone, the branch list behind the desktop new-session page. A
+ * marketplace clone. A
  * pre-check per call site forks an extra process on every one of them and still
  * misses whichever path someone forgot; rewriting the failure once, in
  * `utils/execFileHidden.ts` (the layer every git child process already goes
@@ -15,7 +12,7 @@
  *
  * The install step is per platform because that is the part users get stuck on
  * — "install git" alone sends them to a search engine. Nothing is polled and
- * nothing is retried: install git, restart the app, try again (spec 场景 5).
+ * nothing is retried: install git, restart the app, try again.
  */
 import { existsSync } from "node:fs";
 
@@ -103,8 +100,7 @@ function isSpawnFailure(error: object): boolean {
  * - stderr is empty (a started-but-failed git always writes something);
  * - the caller's `cwd` still exists — node answers ENOENT for a missing *cwd*
  *   too, and calling that "git is not installed" would be a lie that also
- *   breaks the deleted-workdir recovery path (spec multi-agent/worktree.md
- *   「手动删除 worktree 后会话自动恢复」, which tells the two apart).
+ *   breaks the deleted-workdir recovery path.
  */
 export function normalizeGitSpawnFailure(
   command: string,

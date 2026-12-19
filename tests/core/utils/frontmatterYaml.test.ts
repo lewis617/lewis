@@ -27,8 +27,7 @@ beforeEach(() => {
 /**
  * Skills, subagents, custom slash commands, memory rules and memory files all
  * read frontmatter through this parser — the behaviour below is what each of
- * them relies on (spec ecosystem/agent-skills 场景 2/3, multi-agent/subagent
- * 场景 6, ui/slash-commands 场景 3, core/memory-management 场景 4/13).
+ * them relies on.
  */
 describe("splitFrontmatter", () => {
   it("returns the yaml block and the body", () => {

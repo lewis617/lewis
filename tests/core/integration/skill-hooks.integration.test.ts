@@ -1,7 +1,7 @@
 /**
  * Skill hooks wiring, end to end on a real file system.
  *
- * Covers docs/specs/automation/skill-hooks.md's "测试验证需求": a skill's
+ * Covers: a skill's
  * `hooks` are registered when (and only when) the skill is invoked, they stay
  * active for the rest of the session without doubling on a second invocation,
  * they die with the skill, and a skill that blows the per-source budget
@@ -68,7 +68,7 @@ appendFileSync(
 );
 `;
 
-describe("Skill hooks (spec automation/skill-hooks.md)", () => {
+describe("Skill hooks", () => {
   let root: string;
   let workdir: string;
   let skillsRoot: string;
@@ -78,7 +78,13 @@ describe("Skill hooks (spec automation/skill-hooks.md)", () => {
   let skillManager: SkillManager | undefined;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(longFormTempDir(), "lewis-skill-hooks-"));
+    // Canonicalize the temp root: on macOS `os.tmpdir()` is `/var/folders/…`,
+    // a symlink to `/private/var/folders/…`. Node resolves module URLs (and the
+    // hook script's `import.meta.url`) to the real path, so the directories the
+    // script reports would not string-match a non-canonical fixture root.
+    root = fs.realpathSync(
+      fs.mkdtempSync(path.join(longFormTempDir(), "lewis-skill-hooks-")),
+    );
     workdir = path.join(root, "work");
     skillsRoot = path.join(workdir, ".lewis", "skills");
     skillDir = path.join(skillsRoot, "demo");

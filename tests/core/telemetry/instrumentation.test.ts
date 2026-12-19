@@ -204,27 +204,6 @@ function exporterConfig(
   };
 }
 
-/** The options object a mocked metric reader was constructed with. */
-function readerConfig(
-  mock: ReturnType<typeof vi.fn>,
-  index = 0,
-): { exporter?: unknown; exportIntervalMillis?: number } {
-  return mock.mock.calls[index]![0] as {
-    exporter?: unknown;
-    exportIntervalMillis?: number;
-  };
-}
-
-/** The attributes our own `resourceFromAttributes()` call declared. */
-function ownResourceAttributes(mockResource: {
-  resourceFromAttributes: ReturnType<typeof vi.fn>;
-}): Record<string, unknown> {
-  return mockResource.resourceFromAttributes.mock.calls[0]![0] as Record<
-    string,
-    unknown
-  >;
-}
-
 /** The instrument names a mocked meter was asked to create (counters first). */
 function createdCounterNames(mock: ReturnType<typeof vi.fn>): unknown[] {
   return mock.mock.calls.map((call) => call[0]);
@@ -975,7 +954,10 @@ describe("instrumentation", () => {
 
     it("should keep service.version at the built version", async () => {
       const manifest = JSON.parse(
-        readFileSync(new URL("../../../package.json", import.meta.url), "utf-8"),
+        readFileSync(
+          new URL("../../../package.json", import.meta.url),
+          "utf-8",
+        ),
       ) as { version: string };
       // An npm script exports this; a packaged host does not — which is exactly
       // the case that used to report `unknown` and split the fleet by version.
@@ -1039,7 +1021,7 @@ describe("instrumentation", () => {
     it("should leave the entrypoint off data points by default", async () => {
       await init();
 
-      const [, attributes] = await recordAndReadPoint("desktop");
+      const [, attributes] = await recordAndReadPoint("cli");
 
       expect(attributes).not.toHaveProperty("app.entrypoint");
     });
@@ -1049,9 +1031,9 @@ describe("instrumentation", () => {
 
       await init();
 
-      const [, attributes] = await recordAndReadPoint("desktop");
+      const [, attributes] = await recordAndReadPoint("cli");
 
-      expect(attributes).toMatchObject({ "app.entrypoint": "desktop" });
+      expect(attributes).toMatchObject({ "app.entrypoint": "cli" });
     });
 
     it("should leave the attribute out when the session declared no entrypoint", async () => {
@@ -1074,9 +1056,7 @@ describe("instrumentation", () => {
 
     it("should resolve vcs.repository.* when the switch is on", async () => {
       process.env.OTEL_METRICS_INCLUDE_REPOSITORY = "1";
-      execFileSyncMock.mockReturnValue(
-        "git@github.com:acme/lewis.git\n",
-      );
+      execFileSyncMock.mockReturnValue("git@github.com:acme/lewis.git\n");
 
       await init();
 
@@ -1327,7 +1307,7 @@ describe("instrumentation", () => {
       expect(config.enabled).toBe(true);
     });
 
-    it("strips console exporters on protected stdout (--stdio / --print)", () => {
+    it("strips console exporters on protected stdout (--print)", () => {
       instrumentation.setTelemetryStdoutProtected(true);
 
       const config = instrumentation.resolveTelemetryConfig({

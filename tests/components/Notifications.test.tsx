@@ -41,7 +41,7 @@ describe("Notifications Component", () => {
     expect(lastFrame()).not.toContain("auto-compact");
   });
 
-  // 一次性提示（docs/specs/ecosystem/plugin.md「插件变更提示」）：同一格还会承载
+  // 一次性提示：同一格还会承载
   // 私有化未授权文案，两种来源共用；不设置时不出现。
   it("should show the plugin hint when one is set", () => {
     const { lastFrame } = render(

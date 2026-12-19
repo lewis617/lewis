@@ -10,7 +10,7 @@ import type { Key } from "ink";
 import { McpServerStatus, type McpOAuthClearResult } from "../core/index.js";
 // The授权文案 comes from the SDK's node-free constants entry: the settings page,
 // the session rail badge and this panel must say the same sentence for the same
-// state (spec ecosystem/mcp.md 场景 26 / 场景 28).
+// state.
 import {
   MCP_OAUTH_AUTH_FAILED_TEXT,
   MCP_OAUTH_AUTH_REQUIRED_TEXT,
@@ -744,8 +744,7 @@ export const McpManager: React.FC<McpManagerProps> = ({
               as a broken config while the same process is already connected to
               the expanded URL. The host resolved it (`config`); doing it again
               here would drift from what the dial uses. `Command` / `Args` above
-              stay declared on purpose — they can carry credentials
-              (spec ecosystem/mcp.md 场景 7). */}
+              stay declared on purpose — they can carry credentials. */}
           {selectedServer.config.url && (
             <Text wrap="hard">
               <Text color="blue">URL:</Text> {selectedServer.config.url}

@@ -50,8 +50,7 @@ export function renderTaskUpdateResultData(data: TaskUpdateResultData): string {
 /**
  * `TaskUpdate` 的 `data` 形状（JSON Schema）。
  *
- * 用途只有一个：REPL 把工具签名渲染成真实返回类型（spec core/repl-tool.md「公告
- * 分档呈现」），模型据此直接读 `r.updatedFields` / `r.statusChange?.to`。与
+ * 用途只有一个：REPL 把工具签名渲染成真实返回类型，模型据此直接读 `r.updatedFields` / `r.statusChange?.to`。与
  * {@link TaskUpdateResultData} 逐字段对应，改一处必须改另一处。
  *
  * 成功与失败**不是**判别联合：两侧字段完全重叠（失败只是少了 `statusChange`、

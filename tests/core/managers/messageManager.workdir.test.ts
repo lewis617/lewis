@@ -100,7 +100,7 @@ describe("MessageManager.setWorkdir", () => {
     // The session ROOT is machine-wide (`~/.lewis/projects`), so anything that
     // belongs to the code being worked on keys off the project directory
     // instead — keying workflow runs off the root made every run on the machine
-    // visible to every project (spec「从日志恢复工作流」场景 3).
+    // visible to every project.
     expect(manager.getProjectDir()).toBe(
       join(manager.getSessionDir(), pathEncoder.encodeSync(initialWorkdir)),
     );

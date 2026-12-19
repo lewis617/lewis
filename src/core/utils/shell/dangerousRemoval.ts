@@ -5,8 +5,7 @@
  * Why this exists: a delegated agent once ran `rm -rf ../..` from a worktree and
  * deleted the main checkout. Claude Code stops that in the Bash tool's
  * permission check with a decision no allow rule, `--allowedTools` entry,
- * `PreToolUse "allow"` or bypass mode can override; the spec is
- * `docs/specs/core/tool-permission-system.md`「删除自身工作目录的内建硬闸」.
+ * `PreToolUse "allow"` or bypass mode can override.
  * Lewis already has the layer that means "this card must show at all"
  * (`PermissionManager`'s ask band), so what was missing is only the judgment.
  *
@@ -17,8 +16,7 @@
  * a worktree the main checkout is a parent of the worktree cwd, without one the
  * repository root *is* the cwd.
  *
- * Judged from the parser's leaves, never by scanning the raw text: `a && rm -rf
- * ..`, `sudo rm -rf ..`, `cd /x && rm -rf /x` and `bash -c 'rm -rf ..'` all have
+ * Judged from the parser's leaves, never by scanning the raw text: `a && rm -rf..`, `sudo rm -rf ..`, `cd /x && rm -rf /x` and `bash -c 'rm -rf ..'` all have
  * to be seen, and quoted text like `echo "rm -rf .."` must not.
  *
  * Two Windows spellings are named rather than resolved: a backslash-only

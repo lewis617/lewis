@@ -282,7 +282,7 @@ function stripBlockquoteMarkers(line: string): string {
  * blocks, indented code blocks, HTML comments, and inline code spans.
  *
  * This is the dependency-free stand-in for Claude Code's `marked` lexer — our
- * memory files are plain markdown, so masking the span kinds the spec names is
+ * memory files are plain markdown, so masking the span kinds listed above is
  * enough. Unclosed `<!--` is deliberately left alone (a typo must not swallow
  * the rest of the file).
  */
@@ -716,8 +716,7 @@ export class MemoryService {
   private _cachedCombinedMemory: string | null = null;
   private _cachedAutoMemoryContent: string | null = null;
   /**
-   * 真的读到并注入过上下文的指令文件（spec「影子事件」的
-   * `classic.InstructionsLoaded`）。只记**读到了**的那种：不存在的那一档不进
+   * 真的读到并注入过上下文的指令文件。只记**读到了**的那种：不存在的那一档不进
    * 来，读失败也不进来。
    */
   private _loadedInstructionFiles = new Set<string>();
@@ -739,7 +738,7 @@ export class MemoryService {
    */
   private _autoMemoryDirs = new Map<string, string>();
 
-  constructor(private container: Container) {}
+  constructor(_container: Container) {}
 
   public get cachedProjectMemory(): string {
     return this._cachedProjectMemory ?? "";
@@ -1082,8 +1081,7 @@ export class MemoryService {
   }
 
   /**
-   * 开局常驻的那几份指令文件（spec「影子事件」的 `classic.InstructionsLoaded`，
-   * `load_reason: "session_start"`）。
+   * 开局常驻的那几份指令文件。
    *
    * 先按同一口径读一遍三档 —— 已缓存时是空跑，没缓存时正是系统提示词本来就要
    * 做的那次读 —— 再把记下来的路径交出去。只报读到了的（不存在、读不了的那一

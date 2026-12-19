@@ -284,8 +284,7 @@ export const useInputManager = (
               } else if (command === "model") {
                 dispatch({ type: "SET_SHOW_MODEL_SELECTOR", payload: true });
               } else if (command === "workflows") {
-                // 与 `/tasks` 同一承载：独立工作流面板已删除（spec
-                // multi-agent/workflow.md「工作流管理入口」）。
+                // 与 `/tasks` 同一承载：独立工作流面板已删除。
                 dispatch({
                   type: "SET_SHOW_BACKGROUND_TASK_MANAGER",
                   payload: true,

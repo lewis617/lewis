@@ -38,8 +38,7 @@ export function supportsVision(capabilities?: ModelCapabilities): boolean {
  *
  * A value outside the union (a typo, `true`, an empty string) is a configuration
  * error the user can only see if we say so — it resolves to `"chat"` and logs a
- * warning rather than silently guessing which protocol was meant
- * (spec core/anthropic-messages-api.md 「按声明为 Claude 模型选择原生 Messages 端点」场景 5).
+ * warning rather than silently guessing which protocol was meant.
  *
  * @param capabilities - Declarative model capabilities
  * @returns The declared protocol, defaulting to `"chat"`

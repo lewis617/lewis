@@ -198,7 +198,7 @@ describe("findDangerousRemoval — targets that end the session", () => {
   it("refuses a glob that crosses more than one directory level", () => {
     // One level is the ordinary "clear this directory"; two or more name a set
     // whose members cannot be listed before the command runs, which is Claude
-    // Code's `multi_level_glob` (spec scene 9).
+    // Code's `multi_level_glob`.
     expect(ruleOf("rm -rf logs/*/*")).toBe("multi_level_glob");
     expect(ruleOf("rm -rf */*")).toBe("multi_level_glob");
     expect(ruleOf("rm -rf logs/*/x/*")).toBe("multi_level_glob");
@@ -283,8 +283,7 @@ describe("findDangerousRemoval — shapes that hide the command", () => {
 
   it("refuses a relative glob behind a cd it cannot follow", () => {
     // The shell moved into a directory nothing here can name, so `build/*` hangs
-    // off an unknown directory — Claude Code's `relative_glob_after_cd` (spec
-    // scene 21). The alternative is reading the glob against the directory the
+    // off an unknown directory — Claude Code's `relative_glob_after_cd`. The alternative is reading the glob against the directory the
     // shell started in, which is not the directory the command runs in.
     expect(ruleOf("cd $DIR && rm -rf build/*")).toBe("relative_glob_after_cd");
     expect(ruleOf("cd $DIR && rm -rf ./build/*")).toBe(
@@ -567,8 +566,7 @@ describe("findDangerousRemoval — ordinary removals stay ordinary", () => {
     // Claude Code peels `builtin` but not `chronic`, and it compares the removal
     // command's own name without stripping a Windows executable suffix — so
     // `rm.exe -rf ..` is not a removal there, and giving it the card that cannot
-    // be dismissed would be stricter than the thing we are aligning with
-    // (spec scene 18). The command is still not allowed outright: an unknown
+    // be dismissed would be stricter than the thing we are aligning with. The command is still not allowed outright: an unknown
     // name gets the ordinary confirmation.
     expect(judge("chronic rm -rf ../..")).toBeNull();
     expect(judge("rm.exe -rf ../..")).toBeNull();
@@ -577,8 +575,7 @@ describe("findDangerousRemoval — ordinary removals stay ordinary", () => {
 
   it("still reads builtin, which Claude Code peels too", () => {
     // `builtin rm` runs the builtin `rm`, which is the same `rm`: Claude Code's
-    // AST path strips `builtin` before it asks whether the command is a removal
-    // (spec scene 17).
+    // AST path strips `builtin` before it asks whether the command is a removal.
     expect(ruleOf("builtin rm -rf ../..")).toBe("working_directory");
     // The zsh precommand modifier is in Claude Code's own peel list (its `S1`).
     expect(ruleOf("noglob rm -rf ../..")).toBe("working_directory");

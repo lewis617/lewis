@@ -2,10 +2,8 @@
  * JsonRpcClient — minimal JSON-RPC transport over a line-delimited duplex
  * stream (one JSON object per line).
  *
- * Used by `lewis daemon` subcommands to talk to the lewis daemon's unix socket.
- * Mirrors packages/desktop/src/main/stdio/jsonRpcClient.ts (packages/code
- * cannot import from packages/desktop). Subclasses own the transport and hook
- * in:
+ * Used by `lewis daemon` subcommands to talk to the lewis daemon's socket.
+ * Subclasses own the transport and hook in:
  * - `writeLine(message)` writes one JSON line to the peer.
  * - `attachReadable(readable)` wires the inbound half (socket).
  * - `handleClosed(reason)` marks the transport dead and rejects every pending

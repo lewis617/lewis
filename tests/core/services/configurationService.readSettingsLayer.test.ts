@@ -4,8 +4,7 @@ import * as configPaths from "@core/utils/configPaths.js";
 import { ConfigurationService } from "@core/services/configurationService.js";
 
 /**
- * `$.settings.read` 的取数点（spec ecosystem/plugin-mods.md「环境变量与设置
- * （只读）」）：`source` 缺省给合并后的当前配置，给了就只读那一层文件。
+ * `$.settings.read` 的取数点：`source` 缺省给合并后的当前配置，给了就只读那一层文件。
  *
  * 三层各自的文件路径由 `configPaths` 决定，所以这里把那个模块的路径钉死，
  * 断言的是「哪个 source 读哪个文件」，而不是某台机器上的真实布局。

@@ -194,8 +194,7 @@ export class InitializationService {
     // server, while the second turn of the same session took 12 ms. Where the
     // waiting does live — a 5 s deadline on the turn path, connection continuing
     // in the background past it, `alwaysLoad: true` as the only server that is
-    // actually waited for — is `AIManager.sendAIMessage` → `waitForTurnDials`
-    // (spec ecosystem/mcp.md「连接 MCP 服务器的时机与超时」). This trades part
+    // actually waited for — is `AIManager.sendAIMessage` → `waitForTurnDials`. This trades part
     // of #2758's memory saving (one live tree per active Agent, instead of none
     // until first use) for that first-turn latency; the destruction-path fixes
     // from that issue stay.

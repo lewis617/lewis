@@ -1,12 +1,12 @@
 /**
- * 子代理嵌套委派的深度上限（spec multi-agent/subagent「子代理嵌套委派」）。
+ * 子代理嵌套委派的深度上限。
  *
  * 语义与 Claude Code 的 `AI()` 一致：主代理是深度 0，上限是「允许到达的最大
  * 深度」，默认 3。到顶的代理**拿不到 `Agent` 工具**——不是调用后被权限拒绝，
  * 而是工具清单里就没有它，模型不会发出一个注定失败的调用。
  *
  * 插件 `$.agent.spawn` 那条路不读这个上限：它锁在深度 1（容器槽
- * `ModAgentDepth`），属插件边界，见 spec `ecosystem/plugin-mods`。
+ * `ModAgentDepth`），属插件边界。
  */
 import { loadMergedLewisConfig } from "../services/configurationService.js";
 

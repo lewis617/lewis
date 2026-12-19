@@ -30,10 +30,7 @@ import {
   loadLewisConfigFromFile,
   loadUserConfigEnv,
 } from "@core/services/configurationService.js";
-import {
-  onHostNotice,
-  type HostNotice,
-} from "@core/services/hostNotice.js";
+import { onHostNotice, type HostNotice } from "@core/services/hostNotice.js";
 import { atomicWriteFile } from "@core/utils/atomicWrite.js";
 import {
   DEFAULT_LEWIS_CONTEXT_WINDOW,
@@ -627,7 +624,6 @@ describe("ConfigurationService", () => {
       expect(resolved.options?.reasoning_effort).toBe("high");
     });
 
-    // spec core/agent-config.md「没有指定模型时回退到清单第一项」.
     // A deployment that only ships a `models` catalog names no model anywhere;
     // the picker still paints the list's first entry, so the agent has to use
     // that same entry instead of failing the first turn.
@@ -690,7 +686,7 @@ describe("ConfigurationService", () => {
           );
           await configService.loadMergedConfiguration(tempDir);
 
-          // Nothing to fall back to: the error path stays (spec scenario 5).
+          // Nothing to fall back to: the error path stays.
           expect(configService.resolveModelConfig().model).toBeUndefined();
         });
       });
@@ -710,7 +706,7 @@ describe("ConfigurationService", () => {
 
           // The per-model lookup resolves the name through the same chain;
           // reading it under an empty name would fall through to the default
-          // window and skew the usage percentage (spec scenario 4).
+          // window and skew the usage percentage.
           expect(configService.resolveContextWindow()).toBe(64000);
         });
       });
@@ -727,7 +723,7 @@ describe("ConfigurationService", () => {
             "deepseek-flash",
           );
           // Reading the fallback must not write a `model` key: the user never
-          // picked one (spec scenario 2).
+          // picked one.
           expect(
             configService.getCurrentConfiguration()?.model,
           ).toBeUndefined();
@@ -737,8 +733,7 @@ describe("ConfigurationService", () => {
   });
 
   describe("resolveModelConfig — fastModel scalar", () => {
-    // `fastModel` is a settings.json hot-reload key next to `model`
-    // (spec core/agent-config.md 设置实时重载 scenario 4): the value has to
+    // `fastModel` is a settings.json hot-reload key next to `model`: the value has to
     // survive the per-file projection and the merge, and then be read by
     // resolveModelConfig ahead of the env fallback.
     const withEnv = async (
@@ -1223,8 +1218,7 @@ describe("ConfigurationService", () => {
 
   describe("resolveLanguage", () => {
     it("should fall back to the default language when nothing is set (fresh install)", () => {
-      // 未设置时也必须给出明确生效值：与设置页下拉默认项同串，保证「显示 ≡ 生效」
-      // （spec agent-config 边界说明「语言默认值」）。
+      // 未设置时也必须给出明确生效值：与设置页下拉默认项同串，保证「显示 ≡ 生效」。
       expect(configService.resolveLanguage()).toBe(DEFAULT_LANGUAGE);
       expect(DEFAULT_LANGUAGE).toBe("zh-CN");
     });
@@ -1374,7 +1368,9 @@ describe("ConfigurationService", () => {
 
       expect(configService.resolveLanguage()).toBe("English");
       expect(configService.resolveAutoMemoryEnabled()).toBe(false);
-      expect(configService.getEnvSnapshot().LEWIS_CONTEXT_WINDOW).toBe("128000");
+      expect(configService.getEnvSnapshot().LEWIS_CONTEXT_WINDOW).toBe(
+        "128000",
+      );
     });
 
     it("inside a turn: resolve chain reads the snapshot, not a mid-turn reload", () => {
@@ -1579,7 +1575,6 @@ describe("ConfigurationService", () => {
     });
 
     it("sorts the model list alphabetically instead of pinning the current model first", async () => {
-      // spec ui/model-selection.md「模型清单与能力标识由宿主下发」场景 5 与 CLI
       // `/model` 场景 5：清单按模型名字典序（大小写不敏感）排列，当前模型不钉顶
       // ——钉顶会让每次切换模型后第一行变化，扫视位置不稳定。webview 底栏选择器
       // 与 CLI `/model` 读的是同一份清单，顺序口径必须一致。

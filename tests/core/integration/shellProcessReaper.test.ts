@@ -5,7 +5,6 @@
  * `Agent`) and inspects real PIDs — nothing is mocked, because "is this orphan
  * still alive?" only has an answer from the OS.
  *
- * Spec: docs/specs/core/bash-tools.md「shell 退出后留下的进程组」.
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -145,8 +144,7 @@ const LEFTOVER_POLL_ATTEMPTS = 20;
  * - A call costs a Git Bash start plus the session prelude — ~150 ms here once
  *   the worker's shell snapshot exists, ~1.3 s for the first one that has to
  *   build it. One call instead of one per poll is what keeps the wait bounded.
- * - `ToolResult.success` says "the command ran", **not** "it exited 0" (spec
- *   `core/bash-tools.md`「退出码不是工具成败」, #3087), so a `vi.waitFor` that
+ * - `ToolResult.success` says "the command ran", **not** "it exited 0", so a `vi.waitFor` that
  *   waited for `success === false` could never be satisfied — that is what
  *   turned this case red on `main`. The exit code is the fact, so the exit code
  *   is what gets asserted.
@@ -285,7 +283,7 @@ describe("ShellProcessReaper with real shells", () => {
   );
 
   // Accepted boundary: `setsid` moves the process out of the shell's group on
-  // purpose, so no group-based ledger can see it (stated in the spec).
+  // purpose, so no group-based ledger can see it (stated in the).
   //
   // The trailing wait loop is load-bearing, not decoration. `setsid … &` only
   // *queues* the escape: if the shell exits before the child runs `setsid()`,

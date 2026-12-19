@@ -5,8 +5,7 @@
  * sentence a user reads has to be the same one wherever they meet it — the
  * settings panel, the session rail 的「待授权」badge, the CLI panel and the
  * tool-call failure. Four surfaces phrasing the same situation four ways is what
- * made "where do I even start this login?" a question in the first place (spec
- * ecosystem/mcp.md 场景 26 / 场景 28).
+ * made "where do I even start this login?" a question in the first place.
  *
  * Dependency-free on purpose: this module is re-exported from
  * `@lewis617/lewis/constants`, which is the only SDK entry the webview bundle may

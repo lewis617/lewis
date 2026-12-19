@@ -6,7 +6,7 @@ import { ModFs } from "@core/mods/files.js";
 import { MOD_LIMITS } from "@core/types/mods.js";
 
 /**
- * `$.fs` 的宿主实现（spec「读写文件」）。
+ * `$.fs` 的宿主实现。
  *
  * 文件系统一律 mock：这一层要验的是**路径怎么解析、限额怎么拦、返回值什么
  * 形状**，不是 node 自己的读写。真读写由 runtime 层的集成测试与本机探针覆盖。

@@ -262,8 +262,7 @@ describe("MarketplaceService - Marketplace Cache", () => {
       "clone",
     ).mockRejectedValue(createGitMissingError("linux"));
 
-    // 「环境缺 git」不能被包成「这个来源添加失败」—— 用户会去改 URL
-    // （spec ecosystem/plugin.md 场景 1）。
+    // 「环境缺 git」不能被包成「这个来源添加失败」—— 用户会去改 URL。
     await expect(
       service.addMarketplace("https://github.com/user/repo"),
     ).rejects.toThrow(gitMissingMessage("linux"));
@@ -299,7 +298,7 @@ describe("MarketplaceService - Marketplace Cache", () => {
 
     // Add first time
     await service.addMarketplace("https://github.com/user/repo");
-    // 来源重复不允许添加（spec ecosystem/plugin 场景 16）
+    // 来源重复不允许添加
     await expect(
       service.addMarketplace("https://github.com/user/repo"),
     ).rejects.toThrow("该市场来源已添加：custom-mkt");
@@ -475,9 +474,7 @@ describe("MarketplaceService - Scoped Marketplace", () => {
     // scoped-mkt(from settings) + cached-mkt(from cache) + lewis-plugins(from cache)
     expect(marketplaces).toHaveLength(3);
     expect(marketplaces.some((m) => m.name === "cached-mkt")).toBe(true);
-    expect(marketplaces.some((m) => m.name === "lewis-plugins")).toBe(
-      true,
-    );
+    expect(marketplaces.some((m) => m.name === "lewis-plugins")).toBe(true);
   });
 
   it("should return declaring scope for a marketplace", () => {
@@ -493,7 +490,6 @@ describe("MarketplaceService - Scoped Marketplace", () => {
     const scope = service.getMarketplaceDeclaringSource("test-mkt");
     expect(scope).toBe("user");
   });
-
 
   it("should return null for unknown marketplace", () => {
     vi.spyOn(
@@ -611,7 +607,6 @@ describe("MarketplaceService - Scoped Marketplace", () => {
     expect(added.name).toBe("local-mkt");
   });
 
-
   it("should refresh every registered marketplace, ignoring legacy autoUpdate values", async () => {
     // 存量 settings.json 里可能还留着 autoUpdate 键（已不是 LewisConfiguration 的字段），
     // 它不再影响任何行为：所有市场一律刷新清单。
@@ -707,7 +702,7 @@ describe("MarketplaceService - Scoped Marketplace", () => {
 
   it("should reuse an in-flight refresh instead of pulling every checkout twice", async () => {
     // 打开插件市场界面的刷新是重复可达的（重复打开 / 界面重挂），同一进程内
-    // 进行中的那次刷新被复用（spec 插件市场场景 13）。
+    // 进行中的那次刷新被复用。
     vi.spyOn(
       service["configurationService"],
       "getMergedMarketplaces",
@@ -741,7 +736,7 @@ describe("MarketplaceService - Scoped Marketplace", () => {
 
   it("should serialize concurrent marketplace operations instead of running them in parallel", async () => {
     // 连点「批量更新插件」会并发到达同一个进程：锁内的重入短路必须只对同一条
-    // 调用链生效，另一条调用链要在文件锁上排队（spec 插件市场场景 14）——否则
+    // 调用链生效，另一条调用链要在文件锁上排队 ——否则
     // 两个 git pull 会撞同一个检出（必然失败）。
     vi.spyOn(
       service["configurationService"],
@@ -958,7 +953,7 @@ describe("MarketplaceService - 边界与错误路径", () => {
         .mocked(config().addMarketplaceToScope)
         .mock.calls.map((call) => call[2]);
       expect(migrated).toEqual(["cached-mkt", "old-mkt"]);
-    });;
+    });
 
     it("缓存里没有这个市场时，按空目录来源补一条", async () => {
       vi.spyOn(service, "getCacheRegistry").mockResolvedValue(null);
@@ -1002,7 +997,7 @@ describe("MarketplaceService - 边界与错误路径", () => {
       );
       expect(cached).toHaveLength(1);
       expect(cached[0].declaredScope).toBe("user");
-    });;
+    });
 
     it("设置里的来源优先于缓存", async () => {
       settings({
@@ -1186,7 +1181,7 @@ describe("MarketplaceService - 边界与错误路径", () => {
       expect(vi.mocked(service.installPlugin)).toHaveBeenCalled();
     });
 
-    // 交互界面的「批量更新插件」：只按当前清单升级，不拉检出（spec plugin A-013）
+    // 交互界面的「批量更新插件」：只按当前清单升级，不拉检出
     it("批量更新插件时不刷检出", async () => {
       settings({
         "plugin-mkt": { source: { source: "github", repo: "user/repo" } },
@@ -1309,7 +1304,7 @@ describe("MarketplaceService - 边界与错误路径", () => {
       git().clone.mockRejectedValue(createGitMissingError("linux"));
 
       // 缺 git 是环境问题，不是「这个插件装不上」—— 套前缀会把安装办法压到
-      // 句尾（spec ecosystem/plugin.md 场景 2）。
+      // 句尾。
       await expect(service.installPlugin("git-plugin@git-mkt")).rejects.toThrow(
         gitMissingMessage("linux"),
       );

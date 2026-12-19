@@ -36,7 +36,7 @@ vi.mock("@core/index.js", async () => {
         getHooksByScope: vi.fn().mockReturnValue(Promise.resolve({})),
         getContextWindow: vi.fn(() => 128000),
         setWorktreeSession: vi.fn(),
-        // 插件 MODS 的终端 surface（spec `ecosystem/plugin-mods.md`「终端形态」）：
+        // 插件 MODS 的终端 surface：
         // 没有插件在画时是「没有面板 / 没有带」。
         renderModPanel: vi.fn().mockResolvedValue({
           modId: "",

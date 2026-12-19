@@ -56,7 +56,7 @@ interface WorkflowApiContext {
   /**
    * The TURN's output-token ledger, shared with the main agent loop and with
    * every other workflow of the same turn — `budget.spent()` is the turn's
-   * spend, not this run's (spec 场景 5).
+   * spend, not this run's.
    */
   ledger: TurnBudgetLedger;
   progressReporter: ProgressReporter;
@@ -80,8 +80,7 @@ interface WorkflowApiContext {
   /**
    * Called whenever one agent's entry changes (started / finished / failed /
    * skipped, or replayed from the resume journal). The manager mirrors it onto
-   * the run's `agents` list, which the workflow detail view renders — spec
-   * `multi-agent/workflow.md`「查看单个 agent 的执行详情」.
+   * the run's `agents` list, which the workflow detail view renders .
    */
   onAgentState?: (state: WorkflowAgentState) => void;
 }
@@ -96,8 +95,7 @@ interface AgentOpts {
 }
 
 /**
- * Per-outcome `agent()` tallies for the run's completion notification
- * (spec:「停止运行并如实上报失败」场景 4 — completed / failed / skipped / empty).
+ * Per-outcome `agent()` tallies for the run's completion notification.
  */
 export interface WorkflowApiStats {
   /** agent() calls that returned a result. */
@@ -178,8 +176,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
    * The snapshot is re-pushed on every progress event (and reaches the remote
    * page as one frame), so a whole prompt or a research report cannot ride on
    * it: `WORKFLOW_AGENT_PREVIEW_CHARS` bounds each preview, and the full text
-   * stays in `agents/<index>.meta.json` / `journal.jsonl` (spec
-   * 「查看单个 agent 的执行详情」场景 6).
+   * stays in `agents/<index>.meta.json` / `journal.jsonl`.
    */
   const previewText = (value: unknown): string | undefined => {
     let text: string;
@@ -219,8 +216,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
    * callbacks write one line per finished tool call into `instance.logStream`.
    *
    * It lives in the RUN directory rather than `/tmp` so the detail view can
-   * still tail it after the process that owned the run is gone (spec
-   * 「查看单个 agent 的执行详情」场景 4).
+   * still tail it after the process that owned the run is gone.
    */
   const openAgentLog = (index: number, instance: SubagentInstance): void => {
     const logPath = path.join(ctx.runDir, "agents", `${index}.log`);
@@ -247,7 +243,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
    * The stream may already be gone: a skip / run-level stop aborts the agent,
    * and the subagent manager destroys the instance's stream on abort. In that
    * case the line is appended to the file directly, so every agent that ran has
-   * a terminal line (spec「查看单个 agent 的执行详情」场景 4).
+   * a terminal line.
    */
   const closeAgentLog = (
     index: number,
@@ -275,7 +271,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
 
   /**
    * Push one more turn into the subagent's OWN conversation: append the nudge
-   * as a meta user message and re-run it (spec 「来自 agent 的结构化输出」场景 2).
+   * as a meta user message and re-run it.
    *
    * Deliberately not a second `executeAgent()` call: that would re-append the
    * WHOLE prompt (`internalExecute` does `addUserMessage({content: prompt})`)
@@ -366,8 +362,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
     }
 
     // Abort (run stop or the user skipping this agent) is the ONLY path that
-    // resolves to null: the script sees "no result", never an error (spec
-    // 「停止运行并如实上报失败」场景 3).
+    // resolves to null: the script sees "no result", never an error.
     if (ctx.abortSignal.aborted) {
       stats.skipped++;
       return null;
@@ -383,7 +378,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
       );
     }
 
-    // Schema pre-flight (spec 「来自 agent 的结构化输出」场景 4): a schema that is
+    // Schema pre-flight: a schema that is
     // not valid JSON Schema — or that admits no satisfying value at all — fails
     // here, before a subagent is created and before any token is spent.
     if (opts?.schema) {
@@ -414,7 +409,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
     // so `getAgentCount()`/the cap see the real total), while the previous
     // journal's entries sit at positions 0..N-1. Looking the cached result up by
     // the absolute index therefore missed every entry on every resume, and the
-    // run silently paid for all of them again (spec「从日志恢复工作流」场景 1/2).
+    // run silently paid for all of them again.
     const cacheIndex = index - (ctx.initialAgentCount ?? 0);
 
     // Check journal for cached result (resume)
@@ -505,8 +500,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
       agentInstance = instance;
 
       // Attach the activity log and register the running agent: the detail view
-      // tails this file and lists the agent from this moment on (spec
-      // 「查看单个 agent 的执行详情」场景 1/4).
+      // tails this file and lists the agent from this moment on.
       openAgentLog(index, instance);
       reportAgentState({
         index,
@@ -523,7 +517,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
       // tool manager. The model is asked — not forced — to call it: the tool
       // description carries the convention, `tool_choice` stays untouched (a
       // forced tool choice would fail on thinking models), and a round that
-      // ignores it gets nudged below (spec 场景 1/2).
+      // ignores it gets nudged below.
       if (opts?.schema) {
         instance.toolManager.register(createStructuredOutputTool(opts.schema));
       }
@@ -676,8 +670,7 @@ export function createWorkflowApis(ctx: WorkflowApiContext): WorkflowApis {
 
       // A user skip (skipAgent aborts this agent's controller) and a run-level
       // stop are the ONLY failures that resolve to null: the script sees "no
-      // result", never an error, so a stop is not mistaken for a crash (spec
-      // 「停止运行并如实上报失败」场景 3).
+      // result", never an error, so a stop is not mistaken for a crash.
       if (skip) {
         stats.skipped++;
         logger.info(`[Workflow] agent(${index}) skipped: ${errorMsg}`);

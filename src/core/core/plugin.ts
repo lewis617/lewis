@@ -56,7 +56,7 @@ export class PluginCore {
 
   /**
    * Installs a plugin from a marketplace and, when a scope is given, enables it
-   * there — the install record is filed under that same scope (spec plugin A-015).
+   * there — the install record is filed under that same scope.
    */
   async installPlugin(
     pluginId: string,
@@ -73,7 +73,7 @@ export class PluginCore {
   }
 
   /**
-   * Uninstalls a plugin from a single scope (spec plugin A-015)：只清除该作用域的
+   * Uninstalls a plugin from a single scope：只清除该作用域的
    * 启用记录与该作用域的安装记录，其它作用域（含其它项目的项目/本地作用域）不受
    * 影响；本机产物仅在该插件再无安装记录时删除。未指定作用域时按
    * `local` > `project` > `user` 探测当前生效作用域（与 enable/disable 一致）。
@@ -151,7 +151,7 @@ export class PluginCore {
           const installedEntry = installedPlugins.plugins.find(
             (ip) => ip.name === p.name && ip.marketplace === m.name,
           );
-          // 安装状态以当前工作目录为准（spec plugin A-012）：配置链里有启用记录、
+          // 安装状态以当前工作目录为准：配置链里有启用记录、
           // 且本机已有安装产物，才视为「已安装」。安装产物单独存在只说明该插件曾被
           // 下载过（例如以项目/本地作用域装在别的项目里），若据此判为已安装，会在
           // 当前目录渲染出「已安装 + 作用域未知」。作用域标签与安装态同源，未安装时
@@ -173,8 +173,7 @@ export class PluginCore {
         }
       } catch (error) {
         // A marketplace that fails to load must be diagnosable: swallowing this
-        // silently is what made an unparsable entry look like an empty market
-        // (spec plugin「兼容 Claude Code 生态的市场清单与插件」场景 5).
+        // silently is what made an unparsable entry look like an empty market.
         logger.warn(
           `Failed to load marketplace ${m.name}: ${
             error instanceof Error ? error.message : String(error)
@@ -194,7 +193,7 @@ export class PluginCore {
    * marketplace checkout — the version a fresh install would get. Sources that
    * live outside the checkout (Git URLs and both object shapes, which always point
    * at an external repository) have no local copy until install, so they yield
-   * undefined (spec plugin A-010 / A-021).
+   * undefined.
    */
   private async readLatestVersion(
     marketplacePath: string,
@@ -255,7 +254,7 @@ export class PluginCore {
   /**
    * 批量升级某市场内已安装的插件，且不拉取检出——交互界面的「批量更新插件」
    * （GUI 三端按钮与 CLI 插件管理器的同名项）。清单的新鲜度由打开这些界面时的
-   * 后台刷新保证（spec 插件市场 A-013、场景 14）。
+   * 后台刷新保证。
    *
    * @returns 实际发生版本变化的插件数量（0 = 该市场已是最新），供宿主区分提示。
    */
@@ -266,7 +265,7 @@ export class PluginCore {
   /**
    * Refreshes the checkout of every registered marketplace, without touching
    * installed plugins. Called by hosts when the user opens a plugin
-   * marketplace surface (spec 插件市场 A-013 场景 5/13).
+   * marketplace surface.
    */
   async refreshMarketplaces(): Promise<void> {
     await this.marketplaceService.refreshMarketplaces();

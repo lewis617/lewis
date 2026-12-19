@@ -28,23 +28,15 @@ export const OUTBOUND_IMAGE_MAX_DIMENSION_PX = 2000;
 /**
  * Image extensions recognised **by file name**, lower-case and without the dot.
  *
- * Two callers need the same list and they sit on opposite sides of a process
- * boundary, which is why it lives here rather than next to either of them:
+ * The Read tool (`tools/readTool.ts`) decides with this list whether a path is
+ * an image it can attach.
  *
- * - the Read tool (`tools/readTool.ts`) decides whether a path is an image it
- *   can attach;
- * - the remote-control page (`utils/filePathLinks.ts`) decides whether a path in
- *   a message is worth turning into a click target, and the host that serves it
- *   (`packages/code/src/remote/imagePreview.ts`) uses it as the first gate.
+ * **An extension is never proof.** It is treated as a *routing* hint only —
+ * anything that serves image bytes re-checks the decoded container, so a `.png`
+ * that is really something else is refused.
  *
- * **An extension is never proof.** Both consumers treat it as a *routing* hint
- * only; the host re-checks the decoded container before serving any bytes, so a
- * `.png` that is really something else is refused. Keep the two gates separate —
- * collapsing them would turn a file name into an authorisation.
- *
- * `svg` / `bmp` / `ico` are deliberately absent: the desktop file panel renders
- * them, but they have no place on the remote page (an SVG is XML, not a raster
- * image with the same "shrink to fit a frame" semantics).
+ * `svg` / `bmp` / `ico` are deliberately absent: they are not raster images the
+ * tool can attach (an SVG is XML).
  */
 export const IMAGE_FILE_EXTENSIONS = [
   "png",

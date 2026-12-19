@@ -46,7 +46,7 @@ export class TaskManager extends EventEmitter {
 
     const rootSessionId = messageManager.getRootSessionId();
     // Read the per-session snapshot (not process.env) so multiple sessions in
-    // one `lewis --stdio` process don't cross-pollute this flag.
+    // one `lewis --daemon` process don't cross-pollute this flag.
     const envSnap =
       this.container
         .get<ConfigurationService>("ConfigurationService")

@@ -92,7 +92,7 @@ export class PluginScopeManager {
   }
 
   /**
-   * The install location a record for `scope` is keyed by (spec plugin A-015):
+   * The install location a record for `scope` is keyed by:
    * 用户作用域是本机全局的（不带 projectPath），项目/本地作用域归属当前仓库。
    */
   getInstallLocation(scope: Scope): PluginInstallLocation {
@@ -102,7 +102,7 @@ export class PluginScopeManager {
   /**
    * Remove a plugin's enabled record from a single scope, leaving every other
    * scope (including other projects' project/local records) untouched — the
-   * uninstall semantics of spec plugin A-015.
+   * uninstall semantics.
    */
   async removePluginFromScope(scope: Scope, pluginId: string): Promise<void> {
     await this.configurationService.removeEnabledPlugin(

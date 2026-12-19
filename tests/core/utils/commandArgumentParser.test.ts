@@ -274,7 +274,7 @@ All details: 123 "user-auth" high-priority`,
     });
   });
 
-  // spec commands/slash-commands.md「命令可以给位置参数起名字」：frontmatter
+  // frontmatter
   // `arguments` 声明名字，正体 `$名字` 按声明顺序取第 1、2… 个参数。
   describe("normalizeCommandArgumentNames", () => {
     it("should take a YAML list in declaration order", () => {
@@ -354,7 +354,7 @@ All details: 123 "user-auth" high-priority`,
       ).toBe("$system[0] $systems billing");
     });
 
-    it("should keep an escaped \\\$name literal", () => {
+    it("should keep an escaped \\$name literal", () => {
       expect(
         substituteCommandParameters("\\$system vs $system", "billing", [
           "system",

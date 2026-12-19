@@ -1,5 +1,5 @@
 /***
- * One record per tool call — spec "enterprise/opentelemetry.md"
+ * One record per tool call
  * 「工具调用的逐次结果记录」.
  *
  * failureEvents.ts reports the calls that went wrong; this reports every call,

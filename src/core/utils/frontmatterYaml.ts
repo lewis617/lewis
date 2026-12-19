@@ -7,8 +7,7 @@ import { logger } from "./globalLogger.js";
  *
  * The block is parsed with the `yaml` package, because frontmatter nests now: a
  * skill's `hooks` table is a mapping of events to lists of hook configurations,
- * which the flat `key: value` reader this module used to be could not express
- * (spec `automation/skill-hooks`).
+ * which the flat `key: value` reader this module used to be could not express.
  *
  * Leaves are still strings all the way down — lists and tables nest, scalar
  * values do not coerce: `true` reads as "true", `30` as "30", a key with no
@@ -63,9 +62,7 @@ export interface FrontmatterParseResult {
 /**
  * Read a frontmatter block (without the `---` delimiters) and keep the parser's
  * complaint, for the owners that react to it rather than just reading fields
- * (a skill falls back to its directory name and its body's first line, spec
- * `ecosystem/agent-skills`; the rest only need the fields and call
- * {@link parseFrontmatterYaml}).
+ * (a skill falls back to its directory name and its body's first line).
  *
  * Never throws: a block that is not valid YAML, or that parses to something
  * other than a table (a bare scalar, a list, nothing at all), yields an empty

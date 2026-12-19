@@ -1,12 +1,12 @@
 /**
- * 打印模式的结构化输出（spec: docs/specs/ui/print-mode.md「结构化输出」）。
+ * 打印模式的结构化输出。
  *
  * 一个采集器喂三种格式，所以 stdout 上的内容与最后的 result 不可能对不上：
  * - `text`：只在结束时写一格**最终答案**（或失败时的 `Execution error`），运行过程不打印；
  * - `json`：只在结束时写一条 envelope；
  * - `stream-json`：按行写事件流，末行是同构的 result 事件。
  *
- * **payload 语义照 stdio 通知那套**（`remote/remoteNotifications.ts` 的 `remoteWire`）：
+ * **payload 语义照 stdio 通知那套**（`stdio/wireShapes.ts` 的 `wireShapes`）：
  * 内容事件是增量不是累积快照、工具事件不带图片字节、`tool/end` 不带完整工具输出。
  * **信封不复用 JSON-RPC**：`-p` 是单会话一次运行，`method` + 每行重复 sessionId 对管道
  * 是噪音，且 stdio 没有「运行结束」与 usage 事件——那两块换哪个信封都得新造。

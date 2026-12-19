@@ -227,7 +227,7 @@ describe("AIManager MCP usage notes announcement", () => {
       "Use lookup before mutate.",
     );
     // And the prompt itself never carries it: a connection must not rewrite the
-    // cached prefix (docs/specs/core/prompt-cache-control.md 边界情况 10).
+    // cached prefix.
     expect(JSON.stringify(lastCallOptions().systemPrompt)).not.toContain(
       "Use lookup before mutate.",
     );

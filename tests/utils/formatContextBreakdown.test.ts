@@ -3,7 +3,7 @@ import type { ContextBreakdown } from "@core/index.js";
 import { formatContextBreakdown } from "../../src/utils/formatContextBreakdown.js";
 
 /**
- * `/context` 的 CLI 报告（spec commands/context-command.md 用户故事 1）。
+ * `/context` 的 CLI 报告。
  *
  * 报告是落进对话流的一条纯文本消息（不是覆盖层），所以断言的是「读得出来」
  * ——分类行的形状、网格行数、明细分组、失败可见，而不是配色。

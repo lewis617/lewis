@@ -58,7 +58,7 @@ vi.mock("fs", async () => {
  * （含原子写用的 .tmp 文件）回灌到它，使多步流程（卸载 → 安装 → 重建记录）
  * 互相看得到效果。
  */
-describe("MarketplaceService - 安装记录按作用域记账（spec plugin A-015）", () => {
+describe("MarketplaceService - 安装记录按作用域记账", () => {
   let service: MarketplaceService;
   let registry: InstalledPluginsRegistry;
   const mockPluginsDir = "/mock/plugins";

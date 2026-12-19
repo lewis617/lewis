@@ -100,7 +100,7 @@ describe("/lewis-daemon allowed tools", () => {
   it("pre-authorizes the Windows spelling in a bash-kind shell", async () => {
     // 反斜杠那两条 pattern 只在「Windows 上由 bash 类 shell 驱动」时有机会命中。
     // PowerShell 会话里工具名是 `PowerShell`，`Bash(…)` 规则一条都不匹配——那是
-    // 权限层的现状（见 spec daemon-command 场景 6），这里只钉「反斜杠 pattern ↔
+    // 权限层的现状，这里只钉「反斜杠 pattern ↔
     // 反斜杠命令串」这一对。
     const command =
       '"C:\\lewis\\node.exe" "C:\\Users\\me\\.lewis\\cli\\desktop\\bin\\lewis.js" daemon list';

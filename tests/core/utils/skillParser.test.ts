@@ -96,7 +96,7 @@ agent: general-purpose
     });
 
     it("should carry argument-hint into the skill metadata", () => {
-      // spec ui/slash-commands.md「命令的作者能给出参数提示」：技能与自定义命令
+      // 技能与自定义命令
       // 用同一个 frontmatter 键，解析出来供命令弹窗画灰字提示。
       mockReadFileSync.mockReturnValue(`---
 name: test-skill
@@ -112,7 +112,7 @@ argument-hint: "[<target>]"
     });
 
     it("should carry arguments into the skill metadata", () => {
-      // spec commands/slash-commands.md「命令可以给位置参数起名字」：技能与
+      // 技能与
       // 自定义命令同一个键，写成 YAML 列表或空格/逗号分隔的字符串都认。
       mockReadFileSync.mockReturnValue(`---
 name: test-skill
@@ -158,8 +158,7 @@ allowed-tools:
 
     it("should fold a `>-` description and keep later keys separate", () => {
       // 折叠标量（块标量）是常见写法：以前会被解析成字面量 ">-"，整段「何时该用
-      // 我」丢光，续行里的 URL 还会被当成一个新的 frontmatter 键
-      // （spec ecosystem/agent-skills 场景 2）。
+      // 我」丢光，续行里的 URL 还会被当成一个新的 frontmatter 键。
       const mockContent = `---
 name: test-skill
 description: >-

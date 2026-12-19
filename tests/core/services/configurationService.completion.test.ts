@@ -21,7 +21,7 @@ const mockReadFileSync = vi.mocked(readFileSync);
 
 /**
  * Inline completion resolves its model through the same chain as the chat
- * models (docs/specs/ide/code-completion.md story 3): the configured completion
+ * models: the configured completion
  * model wins, `LEWIS_COMPLETION_MODEL` is the escape hatch, and the fast model is
  * the fallback. The agent model is deliberately never used — a slow model would
  * make the ghost text unusable.
@@ -78,7 +78,10 @@ describe("ConfigurationService - completion model resolution", () => {
   it("falls back to the fast model when no completion model is configured", async () => {
     // The fast model is configured through env (settings.json `env.LEWIS_FAST_MODEL`);
     // a top-level `fastModel` key is not read by resolveModelConfig today.
-    await load({ model: "main-model", env: { LEWIS_FAST_MODEL: "fast-model" } });
+    await load({
+      model: "main-model",
+      env: { LEWIS_FAST_MODEL: "fast-model" },
+    });
 
     expect(configService.resolveModelConfig().completionModel).toBe(
       "fast-model",

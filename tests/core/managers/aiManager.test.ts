@@ -6,11 +6,7 @@ import { ConfigurationService } from "@core/services/configurationService.js";
 import type { MessageManager } from "@core/managers/messageManager.js";
 import type { ToolManager } from "@core/managers/toolManager.js";
 import type { PermissionManager } from "@core/managers/permissionManager.js";
-import type {
-  GatewayConfig,
-  Message,
-  ModelConfig,
-} from "@core/types/index.js";
+import type { GatewayConfig, Message, ModelConfig } from "@core/types/index.js";
 import * as aiService from "@core/services/aiService.js";
 import { DEFAULT_LANGUAGE } from "@core/utils/constants.js";
 import { logger } from "@core/utils/globalLogger.js";
@@ -675,8 +671,7 @@ describe("AIManager", () => {
     });
 
     /**
-     * Spec `enterprise/opentelemetry.md`「事件级别与上游 API 失败的可监控性」: an
-     * `api_error` is what a monitoring backend turns into an alert, so it must
+     * An `api_error` is what a monitoring backend turns into an alert, so it must
      * mean "the upstream request failed" — a user cancelling is intent, not
      * breakage. The event carries the status code the upstream gave, never a
      * category invented on this side.
@@ -745,7 +740,7 @@ describe("AIManager", () => {
       it("should not log an api_error when the request never left the client", async () => {
         // A missing model or credential fails before the request reaches the
         // provider — Claude Code has no `api_error` for it either, so the
-        // monitoring side must not see one (spec 同上「配置类失败不上报」).
+        // monitoring side must not see one.
         vi.spyOn(aiService, "callAgent").mockRejectedValue(
           new Error("No available model: configure one before sending"),
         );

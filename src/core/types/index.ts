@@ -18,7 +18,6 @@ export * from "./core.js";
 export * from "./messaging.js";
 export * from "./messageWindow.js";
 export * from "./transcriptOutline.js";
-export * from "./transcriptExport.js";
 export * from "./mcp.js";
 export * from "./processes.js";
 export * from "./commands.js";
@@ -47,8 +46,7 @@ export * from "./btw.js";
 export * from "./mods.js";
 export * from "./contextBreakdown.js";
 
-// Types UI consumers (vsce, desktop webview) import via the `@lewis617/lewis/types`
-// entry; they live outside this barrel's domain files, so re-export them here
+// Types that live outside this barrel's domain files; re-export them here
 // (type-only, erased at compile time).
 export type { SessionMetadata, SessionData } from "../services/session.js";
 export type { ToolBlockUpdateCallbackParams } from "../utils/messageOperations.js";

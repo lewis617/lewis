@@ -155,7 +155,6 @@ describe("MCP connection failure telemetry", () => {
   /**
    * Four ways a dial never attempts a connection and one way it succeeds,
    * collected so the boundary stays visible: only a real failure reports.
-   * Spec `ecosystem/mcp.md` 边界情况「没有真正尝试的连接不算失败」/「拨号与销毁竞态」.
    */
   describe("dials that are not connection failures", () => {
     /** Register one stdio server and hand back a manager ready to dial it. */
@@ -235,8 +234,7 @@ describe("MCP connection failure telemetry", () => {
         ),
       });
 
-      // The dial is in flight when the session is torn down — the race spec
-      // `ecosystem/mcp.md` 边界情况「拨号与销毁竞态」 describes.
+      // The dial is in flight when the session is torn down — a dial/teardown race.
       const dials = manager.connectPendingServers();
       await vi.waitFor(() => expect(releaseConnect).toBeTypeOf("function"));
       await manager.cleanup();

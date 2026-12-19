@@ -34,7 +34,7 @@ import type {
 
 export type { UserPreferenceSettings };
 
-/** 上下文长度在 settings.json 中的落点（全局默认，spec 边界说明「上下文长度的落点」）。 */
+/** 上下文长度在 settings.json 中的落点（全局默认）。 */
 export const CONTEXT_WINDOW_ENV_KEY = "LEWIS_CONTEXT_WINDOW";
 
 /**
@@ -166,7 +166,7 @@ function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
   if (typeof data.autoMemoryFrequency === "number") {
     settings.autoMemoryFrequency = data.autoMemoryFrequency;
   }
-  // 补全模型 / 开关落顶层键（与 `model` 同一层，spec ui/code-completion 故事 4/5）。
+  // 补全模型 / 开关落顶层键（与 `model` 同一层）。
   const completionModel = nonEmptyString(data.completionModel);
   if (completionModel !== undefined) settings.completionModel = completionModel;
   if (typeof data.completionEnabled === "boolean") {
@@ -176,16 +176,15 @@ function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
   if (typeof data.nextEditEnabled === "boolean") {
     settings.nextEditEnabled = data.nextEditEnabled;
   }
-  // 核心工具收进 REPL（顶层键，缺省为开；spec core/repl-tool.md 边界说明
-  // 「设置页只露二级开关」——总开关 `enableRepl` 不是用户偏好，这里只读二级开关）。
+  // 核心工具收进 REPL（顶层键，缺省为开）。
   if (typeof data.enableReplCoreTools === "boolean") {
     settings.enableReplCoreTools = data.enableReplCoreTools;
   }
-  // 默认视图（顶层键，缺省 focus；spec ui/focus-view.md 场景 1）：只有 focus /
+  // 默认视图（顶层键，缺省 focus）：只有 focus /
   // verbose 两档，别的值当未设置（未设置就是聚焦视图）。
   const viewMode = asViewMode(data.viewMode);
   if (viewMode !== undefined) settings.viewMode = viewMode;
-  // 减少动效（顶层键，缺省为关；spec ui/focus-view.md 场景 11）：只有显式的
+  // 减少动效（顶层键，缺省为关）：只有显式的
   // 布尔值才算「设置过」——CLI 读它决定状态行动不动，webview 不读。
   if (typeof data.prefersReducedMotion === "boolean") {
     settings.prefersReducedMotion = data.prefersReducedMotion;
@@ -416,10 +415,9 @@ export async function updateUserPreferenceSettings(
   if (hasCompletionEnabled) data.completionEnabled = patch.completionEnabled;
   if (hasNextEditEnabled) data.nextEditEnabled = patch.nextEditEnabled;
   // 核心工具收进 REPL（Code Mode）的开关同样落顶层键（与 `enableRepl` 同层，
-  // 设置页那一行；spec core/repl-tool.md「设置页里的核心工具收进 REPL（Code Mode）」）。
+  // 设置页那一行）。
   if (hasReplCoreTools) data.enableReplCoreTools = patch.enableReplCoreTools;
-  // 默认视图同样落顶层键（spec ui/focus-view.md 场景 1：设置页这一行写的是
-  // 持久默认，/focus 命令写的是不落盘的会话覆盖）。
+  // 默认视图同样落顶层键。
   if (hasViewMode) data.viewMode = patch.viewMode;
 
   // 首次保存时 `~/.lewis` 可能尚不存在（会话启动时文件不存在，场景 7），

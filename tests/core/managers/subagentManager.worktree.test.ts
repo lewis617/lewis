@@ -195,7 +195,7 @@ describe("SubagentManager worktree isolation", () => {
     });
 
     // 创建侧的四个入口共用同一层文案：套上「子代理起不来」的前缀会让人以为
-    // 是隔离配置的问题（spec multi-agent/worktree.md 场景 3）。
+    // 是隔离配置的问题。
     await expect(
       manager.createInstance(
         config,

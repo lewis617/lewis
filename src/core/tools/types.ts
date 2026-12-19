@@ -13,7 +13,7 @@ import type { SkillMetadata } from "../types/skills.js";
 
 /**
  * Read state recorded for a file by the Read/Write/Edit tools. Used for
- * staleness detection (see docs/specs/core/fs-tools.md), Read dedup, and the
+ * staleness detection, Read dedup, and the
  * external-change notification (diffing `content` against the disk).
  */
 export interface ReadFileStateEntry {
@@ -51,7 +51,7 @@ export interface ToolPromptArgs {
    *
    * A description that hard-codes a tool name goes stale as soon as that tool is
    * flat only sometimes: `Grep` and `Glob` are flat only while they are the
-   * dedicated search tools (spec `core/fs-tools.md`), so the Bash tool's
+   * dedicated search tools, so the Bash tool's
    * description has to follow the declared set rather than the registry.
    */
   availableTools?: string[];
@@ -116,8 +116,7 @@ export interface ToolPlugin {
    * JSON Schema for this tool's `ToolResult.data`, written the same way as the
    * argument `parameters`.
    *
-   * The sandbox renders it as the return type of the pooled signature (spec
-   * `core/repl-tool.md`「公告分档呈现」): a script that can read the fields off the
+   * The sandbox renders it as the return type of the pooled signature: a script that can read the fields off the
    * type writes the next step without a probe call first. Absent means the
    * signature says `unknown` — never `string`, because a text return type would
    * invite the model to call `.split()` on what is actually a plain object.
@@ -188,8 +187,7 @@ export interface ToolContext {
   foregroundTaskManager?: import("../types/processes.js").IForegroundTaskManager;
   /**
    * Per-agent ledger of the process groups a shell left behind, so they can be
-   * reaped when the session is destroyed (spec core/bash-tools.md「shell 退出后
-   * 留下的进程组」). Absent for bare tool invocations with no agent container;
+   * reaped when the session is destroyed. Absent for bare tool invocations with no agent container;
    * Bash then simply does not record.
    */
   shellProcessReaper?: import("../managers/shellProcessReaper.js").ShellProcessReaper;
@@ -224,8 +222,7 @@ export interface ToolContext {
    * The tool names this request actually declared to the model (`tools[]`), for
    * the one check that has to happen before a call runs: a `tool_use` naming
    * something not in here is turned away instead of executed
-   * (`ToolManager.undeclaredToolResult`, spec `core/repl-tool.md`「开关把核心文件
-   * 与 shell 工具也收进 REPL」场景 5).
+   * (`ToolManager.undeclaredToolResult`).
    *
    * Absent means "this call did not come from a model's `tool_use`" — a host
    * invocation, or a REPL script's second hop (`replRuntime` drops the set when it
@@ -264,13 +261,11 @@ export interface ToolContext {
   modManager?: import("../managers/modManager.js").ModManager;
   /**
    * How many plugins deep this agent was spawned from a mod (`$.agent.spawn`).
-   * Depth 1 means "a mod's own subagent": it must not delegate again (spec
-   *「派子代理」的深度 1)。0 / unset for the session's own agents.
+   * Depth 1 means "a mod's own subagent": it must not delegate again。0 / unset for the session's own agents.
    */
   modAgentDepth?: number;
   /**
-   * 本代理的委派深度：主代理 0，主代理直接派出的子代理 1（spec
-   * multi-agent/subagent「子代理嵌套委派」）。到顶时 `Agent` 工具根本不进清单，
+   * 本代理的委派深度：主代理 0，主代理直接派出的子代理 1。到顶时 `Agent` 工具根本不进清单，
    * 这里读到的是兜底用的值。
    */
   agentSpawnDepth?: number;
@@ -280,8 +275,7 @@ export interface ToolContext {
    */
   agentId?: string;
   /**
-   * 本代理是不是一个 fork（继承父会话完整上下文的子代理，spec
-   * multi-agent/fork-subagent-tool）。`Agent` 工具据此拒绝「fork 再派
+   * 本代理是不是一个 fork（继承父会话完整上下文的子代理）。`Agent` 工具据此拒绝「fork 再派
    * fork」：工具仍在它的工具池里（与父的工具清单一致），所以拒绝发生在调用
    * 时，不在清单里。
    */

@@ -20,13 +20,12 @@ import type { ModRasterFrame } from "./ModRaster.js";
 import { ScrolledContent } from "../ScrolledContent.js";
 
 /**
- * 终端里的一个 mod 面板（spec `ecosystem/plugin-mods.md`「终端形态」）。
+ * 终端里的一个 mod 面板。
  *
- * 与桌面端的 `ModPanel` 同一个数据契约：宿主只推**元信息**（`revision` /
- * `stale` / `error`），树由这里拉（spec「架构约束」: 树永远是 surface 拉的）。
+ * 数据契约：宿主只推**元信息**（`revision` / `stale` / `error`），树由这里拉。
  * 区别只在交互：终端没有指针，所以「点击」变成「焦点 + 键盘」。这套键位与
  * Claude Code 的 **inline（`/tui classic`）分支**同义（它 fullscreen 右侧栏那套
- * 不跟，见 spec「终端形态」）：
+ * 不跟）：
  *
  * - `↑`/`↓` **先问一遍 mod**（`ui.focus`，候选落点是相邻的可聚焦节点）：mod 给出
  *   落点就换焦点（列表型面板靠这条选文件），什么都不给就滚正文一行；
@@ -68,10 +67,12 @@ export interface ModPaneProps {
     key: string,
     value?: string,
     scroll?: ModPanelScrollRequest,
-  ) => Promise<Partial<import("../../core/types/index.js").ModPanelEventResult>>;
+  ) => Promise<
+    Partial<import("../../core/types/index.js").ModPanelEventResult>
+  >;
   /** 用户要收起这块面板（`Esc`）。 */
   onDismiss: () => void;
-  /** 已经收到的 blit 帧（spec「画一张 cell 画布」），透给树里的 `Raster`。 */
+  /** 已经收到的 blit 帧，透给树里的 `Raster`。 */
   rasterFrames?: Record<string, ModRasterFrame>;
 }
 
@@ -113,7 +114,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
   // 那一行）：等下一帧的树到了再落，别把这次方向键丢掉。
   const pendingFocusKey = useRef<string | undefined>(undefined);
   const { columns, rows } = useTerminalSize();
-  // 报给 mod 的版面事实（`e.props`，spec「`ui.render` 的 `e.props`」）：终端永远
+  // 报给 mod 的版面事实（`e.props`）：终端永远
   // 把面板放在输入框上方，`bodyRows` 是这一帧正文真能用的行数（面板封顶 12 行、
   // 空间不够再压 —— `maxRows` 就是 `ModSurface` 算出来的那个）。宽度扣掉外面那个
   // 盒子的左右内边距（`ModSurface` 的 `paddingX={1}`）。
@@ -136,9 +137,8 @@ export const ModPane: React.FC<ModPaneProps> = ({
       if (cancelled || seq !== pullSeq.current) return;
       setTree(result.tree);
       setPulled({ panel, error: result.error });
-      // 面板长出来的第一棵树：焦点落到标了 `autoFocus` 的那个控件上（spec
-      // 「元素表」：一个站点里多个只认第一个）。只播种一次 —— 之后换焦点归用户，
-      // mod 重画一帧不该把焦点拽回去。桌面端同一语义（Node 的 `autoFocus`）。
+      // 面板长出来的第一棵树：焦点落到标了 `autoFocus` 的那个控件上。只播种一次 —— 之后换焦点归用户，
+      // mod 重画一帧不该把焦点拽回去。
       //
       // 必须和 `setTree` 在同一批里：放进 `useEffect` 会先提交一帧「树已经画出来、
       // 焦点还在第一个」，下一帧才跳过去 —— 终端上是一闪，测试里是一帧内容对、
@@ -158,7 +158,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
     };
     // 依赖是**推送本身**（`panel` 的引用），不是 `panel.revision`：`revision` 是
     // 上一次回包时算出来的，第二次 `$.ui.invalidate` 推送带的还是同一个值，
-    // 照它判重就会漏掉那一帧（桌面端是「收到 `stale` 就拉」，同一条纪律）。
+    // 照它判重就会漏掉那一帧（纪律是「收到 `stale` 就拉」）。
     // `pullToken`：焦点翻了一帧也要重算（`e.props.isFocused` 只在拉取时出生）。
     // 版面（`layout`）变了也要重拉：`e.props.scroll.bodyRows` 是 mod 分页的依据，
     // 变了它得按新窗口重画（`layout` 自己是 memo，值一样时引用也不变）。
@@ -232,7 +232,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
   );
 
   /**
-   * `↑`/`↓`：先问一遍 mod 落点（spec「`ui.focus`：方向键先问 mod」）。
+   * `↑`/`↓`：先问一遍 mod 落点。
    *
    * 候选落点是相邻的可聚焦节点；mod 接住就把焦点放到它给的控件上（列表型面板
    * 靠这条选文件），这一下方向键不再滚正文；mod 不管就落回默认行为 —— 滚一行。
@@ -268,7 +268,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
   };
 
   /**
-   * 滚动：**先问一遍 mod**（`ui.scroll`，spec「`ui.scroll`：mod 自己滚」）。
+   * 滚动：**先问一遍 mod**（`ui.scroll`）。
    *
    * 自己分页的 mod（差异面板的详情）收下这一下就把自己的窗口挪一行、重画一帧 ——
    * 它的树因此永远装得下，宿主的滚动层对它来说是空的；不收才落回这一端的偏移。
@@ -291,8 +291,8 @@ export const ModPane: React.FC<ModPaneProps> = ({
   /**
    * `Esc` 收起面板：**先问一遍 mod**（`ui.close`）。它拦下就什么都不做 —— 此刻
    * 它一般已经把面板画回了上一级（差异面板详情里的「回列表」），这一端照新一帧
-   * 重画即可；不拦才真的收起来、把键盘还给输入框（与桌面端关 tab 同一条纪律：
-   * 收起只是这一端不再画它，下一次 `$.ui.open` / `invalidate` 它自己长回来）。
+   * 重画即可；不拦才真的收起来、把键盘还给输入框（收起只是这一端不再画它，
+   * 下一次 `$.ui.open` / `invalidate` 它自己长回来）。
    */
   const dismiss = async () => {
     const result = await onEvent("close", "");
@@ -388,8 +388,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
         return;
       }
 
-      // 焦点在 `Input` 上时，可打印字符归输入缓冲（与桌面端「焦点在输入框里时
-      // 所有可打印键归输入框」同一条纪律）。
+      // 焦点在 `Input` 上时，可打印字符归输入缓冲。
       if (activeNode?.type === "Input") {
         if (key.return) {
           void onEvent("input", String(activeNode.props.key), draft);
@@ -425,7 +424,7 @@ export const ModPane: React.FC<ModPaneProps> = ({
         }
       }
 
-      // 热键：面板聚焦时按那个字母等于点它（与桌面端同一语义）。
+      // 热键：面板聚焦时按那个字母等于点它。
       if (input.length === 1 && tree !== null) {
         const hotkey = findHotkey(tree, input);
         if (hotkey !== undefined) press(hotkey);

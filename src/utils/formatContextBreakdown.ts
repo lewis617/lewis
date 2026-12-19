@@ -2,13 +2,11 @@ import type { ContextBreakdown, ContextCategory } from "../core/index.js";
 import { formatTokens } from "./formatTokens.js";
 
 /**
- * 把 `/context` 的数据渲染成一条落进对话流的纯文本报告（spec
- * `commands/context-command.md`）。
+ * 把 `/context` 的数据渲染成一条落进对话流的纯文本报告。
  *
  * 为什么是纯文本而不是 Ink 组件：它要像普通消息一样可滚动回看、不抢输入框
  * （覆盖层会抢），而消息流里的文本块走 Markdown 渲染、不支持逐字符着色。所以
- * 网格只用字符密度表达用量（`⛁` 已占 / `⛶` 可用 / `⛝` 压缩保留区），颜色留给
- * 桌面端面板。
+ * 网格只用字符密度表达用量（`⛁` 已占 / `⛶` 可用 / `⛝` 压缩保留区）。
  */
 
 /** 网格符号：已占 / 压缩保留区 / 可用。CLI 无法逐块着色，靠字符区分。 */
@@ -80,8 +78,7 @@ function renderGrid(data: ContextBreakdown): string[] {
 
 export interface FormatContextBreakdownOptions {
   /**
-   * 明细最多列多少行（默认全列）。CLI 是滚动区里的一条消息，不设上限；
-   * 桌面端面板自己有高度上限。
+   * 明细最多列多少行（默认全列）。终端里它是滚动区的一条消息，默认不设上限。
    */
   maxDetailRows?: number;
 }

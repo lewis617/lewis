@@ -14,8 +14,7 @@ import { toOneLine } from "./oneLine.js";
  * these the call names itself, and the tool name would say nothing new.
  *
  * The set, the reasoning and the judgement are the webview's
- * (`packages/webview/src/utils/toolCallLabel.ts`'s `DESCRIPTION_AS_HEAD_TOOLS`,
- * spec ui/focus-view.md 场景 3): third-party tools pack ticket titles, review
+ * (`packages/webview/src/utils/toolCallLabel.ts`'s `DESCRIPTION_AS_HEAD_TOOLS`,): third-party tools pack ticket titles, review
  * comments or whole file bodies into that field, and the tool name is their only
  * stable identity (`mcp__server__tool` is not a description), so it stays an
  * allow-list of our own tools rather than "the parameters happen to have a
@@ -23,7 +22,7 @@ import { toOneLine } from "./oneLine.js";
  *
  * This is a second copy on purpose: a pure function used by one terminal row
  * does not belong on the SDK's public surface, so `packages/code` keeps its own
- * and the two stay in step by hand (`docs/specs/ui/focus-view.md` names both).
+ * and the two stay in step by hand (`).
  */
 const DESCRIPTION_AS_HEAD_TOOLS: ReadonlySet<string> = new Set([
   BASH_TOOL_NAME,
@@ -51,7 +50,7 @@ const descriptionCache = new WeakMap<DescriptionSource, string | undefined>();
  * Only once the call has entered execution (`running` / `end`): `start` and
  * `streaming` are the seconds where the parameters are still arriving, and
  * naming the tool there would change the row's wording (and width) twice for
- * one call (spec ui/focus-view.md 场景 3, 2026-12-15).
+ * one call.
  *
  * Whitespace is collapsed to one line the same way `compactParams` is
  * (`toOneLine`): a `TaskCreate` description is often several paragraphs, and
@@ -83,7 +82,7 @@ export function executedToolHead(
 
 /**
  * What the focus view's live row says about one call: the same string the
- * webview's folded card header shows (spec ui/focus-view.md 场景 3) — the
+ * webview's folded card header shows — the
  * description alone when the tool is in the allow-list and gave one, otherwise
  * "tool name + `compactParams`", and the bare name when there is neither
  * (`Bash` in bash mode, whose parameters are a bare command string rather than

@@ -35,8 +35,7 @@ You can refer back to it if needed during implementation.`;
 /**
  * `ExitPlanMode` 的 `data` 形状（JSON Schema）。
  *
- * 用途只有一个：供 REPL 把工具签名渲染成真实返回类型（spec
- * core/repl-tool.md「公告分档呈现」），模型据此直接写 `const r = await
+ * 用途只有一个：供 REPL 把工具签名渲染成真实返回类型，模型据此直接写 `const r = await
  * ExitPlanMode(...); r.filePath`，不用先探一次。与
  * {@link ExitPlanModeResultData} 逐字段对应，改一处必须改另一处。
  */

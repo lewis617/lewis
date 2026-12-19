@@ -56,10 +56,7 @@ export class ProgressReporter {
   private listeners: Array<(event: WorkflowProgressEvent) => void> = [];
   private runId: string;
 
-  constructor(
-    private meta: WorkflowMeta,
-    runId?: string,
-  ) {
+  constructor(meta: WorkflowMeta, runId?: string) {
     this.runId = runId || "";
     // Pre-initialize phases from meta so they appear even if the script
     // doesn't call phase() explicitly

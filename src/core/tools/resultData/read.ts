@@ -122,8 +122,7 @@ export function renderReadResultData(data: ReadResultData): string | undefined {
 }
 
 /**
- * `Read` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。
+ * `Read` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。
  *
  * 四档用 `anyOf` 表达，判别字段是 `type`——与 {@link ReadResultData} 的联合类型
  * 一一对应，改一处必须改另一处。`image` 档的 `base64` 在进入沙箱前会被换成一段

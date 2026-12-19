@@ -154,7 +154,7 @@ function createHarness() {
     drainNotifications: vi.fn().mockReturnValue([]),
   });
 
-  // 影子事件的观察点（spec「影子事件」）：`classic.InstructionsLoaded` 与
+  // 影子事件的观察点：`classic.InstructionsLoaded` 与
   // `classic.PostToolBatch` 都在这一轮的工具往返里发。
   const notifyMods = vi.fn();
   container.register("ModManager", {
@@ -167,7 +167,7 @@ function createHarness() {
     collectSessionContextBlocks: vi.fn(async () => []),
     rewritePromptAttachment: vi.fn(async (attachment) => attachment.text),
     currentPermissionMode: () => "default",
-    // 工具跑完撤掉贴在它下面的 notice（spec「工具行下面的一行」）：这个用例集
+    // 工具跑完撤掉贴在它下面的 notice：这个用例集
     // 关心的是往返里发出的影子事件，缺了方法会让调用点抛错、把后续全打断。
     clearToolNotices: vi.fn(),
   } as unknown as ModManager);
@@ -326,7 +326,7 @@ describe("AIManager nested memory injection", () => {
   });
 
   it("每注入一份子树记忆就发一条 classic.InstructionsLoaded(nested_read)", async () => {
-    // spec「影子事件」：只有「读到子树后注入」这一档走这里，开局常驻的那几份由
+    // 只有「读到子树后注入」这一档走这里，开局常驻的那几份由
     // Agent 在启动时统一报（`load_reason: "session_start"`）。
     const { aiManager, nestedMemoryQueue, notifyMods } = createHarness();
     readToolCall(nestedMemoryQueue, {
@@ -350,7 +350,7 @@ describe("AIManager nested memory injection", () => {
   });
 
   it("整批工具跑完后发一次 classic.PostToolBatch，带上每次的入参与结果", async () => {
-    // spec「影子事件」：一批 = 一次模型响应里的全部工具调用（不是为并发切出来
+    // 一批 = 一次模型响应里的全部工具调用（不是为并发切出来
     // 的那些小块）；成功的调用带 `tool_response`，失败的没有。
     // `tool_response` 是工具自己的 `data`（CC 的 PostToolBatch 同形），不是文本；
     // 这里的假工具没有 `data`，所以走 `{ content }` 兜底。

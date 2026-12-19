@@ -5,10 +5,7 @@ import { MessageQueue } from "@core/managers/messageQueue.js";
 import type { ToolManager } from "@core/managers/toolManager.js";
 import type { TaskManager } from "@core/services/taskManager.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
-import type {
-  Message,
-  TaskNotificationBlock,
-} from "@core/types/messaging.js";
+import type { Message, TaskNotificationBlock } from "@core/types/messaging.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
   logger: {
@@ -314,8 +311,7 @@ describe("AIManager mid-turn notification injection (background-task-notificatio
     // 两个请求（这一轮 + 通知驱动的续跑）在同一次 sendAIMessage 里跑完，`isLoading`
     // 只在这条路径**末尾**落回一次 false —— 中间那次 setIsLoading(true) 是复挂同
     // 一个值，界面没有任何边沿可看。所以「这一段另起」只能是运行时给的事实：
-    // 轮末 drain 的那批通知打在 `startsTurn` 上，界面从消息流里读段起点
-    // （spec ui/focus-view.md 场景 3）。
+    // 轮末 drain 的那批通知打在 `startsTurn` 上，界面从消息流里读段起点。
     expect(callAgentMock).toHaveBeenCalledTimes(2);
     expect(messageManager.addNotificationMessage).toHaveBeenCalledTimes(1);
     expect(messageManager.addNotificationMessage).toHaveBeenCalledWith(

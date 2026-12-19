@@ -10,8 +10,7 @@
  * generation dropped the `none` tier entirely ("Tool calling requires the
  * Responses API"): those models are structurally unusable in Lewis until their
  * requests go here. Which model uses this transport is *declared* —
- * `models[<name>].capabilities.apiType` — never guessed from the name
- * (spec core/responses-api.md).
+ * `models[<name>].capabilities.apiType` — never guessed from the name.
  *
  * `options` is treated as expert-authored configuration: only the keys whose
  * *name* differs between the two APIs are mapped. Everything else is passed
@@ -308,7 +307,7 @@ export function mapResponsesUsage(
     total_tokens: usage.total_tokens,
   };
   // Cache fields are reported but deliberately kept out of `total_tokens`, which
-  // is what the context-usage display reads (spec core/prompt-cache-control.md).
+  // is what the context-usage display reads.
   const details = usage.input_tokens_details;
   if (details?.cached_tokens != null) {
     mapped.cache_read_input_tokens = details.cached_tokens;
@@ -324,7 +323,7 @@ export function mapResponsesUsage(
  *
  * `finish_reason` is the load-bearing part: mapping "incomplete because we ran
  * out of output tokens" onto `length` is what keeps the truncation auto-continue
- * path (spec core/ai-error-handling.md) working on this endpoint.
+ * path working on this endpoint.
  */
 export function parseResponsesResult(
   response: Responses.Response,
@@ -501,8 +500,7 @@ export interface ResponsesTextRequest {
  * Web content processing, inline completion and next-edit all need exactly this
  * and nothing else (no tools, no streaming, one string back). They share it so a
  * model that only speaks Responses does not work in the main loop but fail the
- * moment the same model summarises a web page (spec core/responses-api.md 边界情况
- * 8).
+ * moment the same model summarises a web page.
  */
 export async function requestResponsesText(
   request: ResponsesTextRequest,

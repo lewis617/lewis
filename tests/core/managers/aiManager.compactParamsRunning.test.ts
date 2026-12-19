@@ -121,7 +121,7 @@ describe("aiManager: running-stage tool block updates carry compactParams", () =
     const container = createContainer();
 
     // Real MessageManager; capture every onToolBlockUpdated callback param,
-    // which is exactly what CLI/desktop/vsce consumers subscribe to.
+    // which is what the TUI subscribes to.
     const capturedUpdates: ToolBlockUpdateCallbackParams[] = [];
     const messageManager = new MessageManager(container, {
       workdir: "/test/workdir",

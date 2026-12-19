@@ -7,12 +7,12 @@ import type { ModManager } from "@core/managers/modManager.js";
 import type { SlashCommand } from "@core/types/index.js";
 
 /**
- * `command.describe`（spec ecosystem/plugin-mods.md「给工具、技能、命令写描述」）：
+ * `command.describe`：
  * 命令列表要画时每个命令问一次、**等答案回来再画**，返回的
  * `{ description, argumentHint, isHidden }` 三个字段都可选、只覆盖给了的。
  *
  * `isHidden` 只影响**列表**：列表里不显示，但 `hasCommand` / `executeCommand` 照旧
- * 找得到它 —— 用户直接敲那个命令时它得能跑（spec 验收场景 8）。
+ * 找得到它 —— 用户直接敲那个命令时它得能跑。
  */
 
 vi.mock("@core/utils/globalLogger.js", () => ({

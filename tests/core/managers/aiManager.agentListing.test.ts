@@ -10,8 +10,7 @@ import type { Message } from "@core/types/messaging.js";
 import * as aiService from "@core/services/aiService.js";
 
 /**
- * 子代理清单按会话下发（spec core/prompt-cache-control.md「子代理清单按会话
- * 下发，不占工具声明」）。
+ * 子代理清单按会话下发。
  *
  * 这条通道的判据与技能清单完全一致（`aiManager.skillListing.test.ts` 是同构的
  * 先例），所以这里只钉子代理自己的行为：清单进历史、不进 `tools[]`、只在集合
@@ -245,8 +244,7 @@ describe("AIManager subagent listing", () => {
 
     const [listing] = listings(messages);
     // The fork is synthetic — it never comes out of the definition scan — so
-    // the listing is the only place the model can learn it exists
-    // (spec multi-agent/fork-subagent-tool).
+    // the listing is the only place the model can learn it exists.
     expect(textOf(listing)).toContain("- fork: ");
     expect(textOf(listing)).toContain("inherits the conversation above");
     // The entry has to arrive whole: the listing is the only place the model
@@ -305,8 +303,7 @@ describe("AIManager subagent listing", () => {
 
     const all = listings(messages);
     expect(all).toHaveLength(2);
-    // The built-in fork is always listed, so the set never actually goes empty
-    // (spec multi-agent/fork-subagent-tool); what the second announcement has
+    // The built-in fork is always listed, so the set never actually goes empty; what the second announcement has
     // to show is that the deleted definition is gone.
     expect(textOf(all[1])).not.toContain("- reviewer");
     expect(textOf(all[1])).toContain("- fork: ");

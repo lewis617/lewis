@@ -89,7 +89,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     if (!renaming || renaming.saving) return;
     const { sessionId, value } = renaming;
     const title = value.trim();
-    // Blank title: nothing to save, just leave the editor (spec: 空标题为 no-op).
+    // Blank title: nothing to save, just leave the editor.
     if (!title) {
       setRenaming(null);
       return;
@@ -171,7 +171,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   };
 
   // One subscription for both modes: while the inline title editor is open it
-  // owns every key (spec: 编辑期间按键不得冒泡触发列表操作), so a single handler
+  // owns every key, so a single handler
   // keeps the editor from racing a second `useInput` subscription.
   useInput((input, key) => {
     if (renaming) {
@@ -276,7 +276,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   );
 
   // Display precedence: custom title > first message > placeholder (shared with
-  // every other host — spec: session-management.md 用户故事「会话自定义标题」).
+  // every other host).
   const sessionTitle = (session: SessionItem): string =>
     renamedTitles[session.id] ??
     session.customTitle ??

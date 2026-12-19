@@ -468,8 +468,7 @@ describe("Agent - Abort Handling", () => {
     // the interrupt's queue handling.
     vi.spyOn(aiManager, "sendAIMessage").mockResolvedValue(undefined);
 
-    // Interrupting one turn must not throw away what the user already typed
-    // (spec core/agent-lifecycle.md: 中断只中止当前轮).
+    // Interrupting one turn must not throw away what the user already typed.
     const clearSpy = vi.spyOn(
       (testAgent as unknown as { messageQueue: { clear: () => void } })
         .messageQueue,
@@ -1154,7 +1153,7 @@ describe("Agent - Abort Handling", () => {
 
       // The extraction fork is a model request with no bound worth putting on a
       // teardown: every exit path whose process keeps running (interactive CLI,
-      // daemon, desktop, --stdio) lets it finish on its own. If destroy() went
+      // daemon) lets it finish on its own. If destroy() went
       // back to awaiting it, this never-settling drain would hang the teardown
       // and the CLI's 5s outer bound would fire "Agent teardown timed out".
       const drain = vi.fn(() => new Promise<void>(() => {}));

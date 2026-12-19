@@ -1,12 +1,10 @@
 /**
- * Classification shared by three consumers that must never disagree: the
- * `SendUserFile` tool (what `kind` a delivered file gets), the hosts' open
- * gates (desktop `handleOpenPath`, VS Code `openFile`), and the webview's click
- * routing (spec core/send-user-file-tool.md).
+ * Classification shared by the consumers that must never disagree: the
+ * `SendUserFile` tool (what `kind` a delivered file gets) and whatever opens
+ * the delivered path.
  *
- * Everything here is pure string work on purpose: the webview imports this
- * module through the node-free `@lewis617/lewis/constants` entry, so no `path`
- * import may creep in.
+ * Everything here is pure string work on purpose: this module is dependency-free
+ * (no `path` import may creep in).
  */
 
 import { isImageFileExtension } from "./images.js";
@@ -156,8 +154,7 @@ export const TEXT_FILE_NAMES = [
 
 /**
  * Extensions whose OS handler *runs* something (or installs it). A delivered
- * path carrying one of these is shown but never opened — see spec
- * core/send-user-file-tool.md 用户故事「可执行文件不让打开」.
+ * path carrying one of these is shown but never opened —
  *
  * `sh` / `bat` / `ps1` / `js` are deliberately absent: they are in the text
  * whitelist above, so they open in the editor (which does not execute them) and

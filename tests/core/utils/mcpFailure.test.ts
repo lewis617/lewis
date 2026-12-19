@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import {
-  McpConfigError,
-  classifyMcpFailure,
-} from "@core/utils/mcpFailure.js";
+import { McpConfigError, classifyMcpFailure } from "@core/utils/mcpFailure.js";
 
 /** Shaped like the errors the MCP SDK and `cross-spawn` actually throw. */
 function errorWithCode(message: string, code: unknown): Error {
@@ -93,7 +90,7 @@ describe("classifyMcpFailure", () => {
     // Answering the stage first (as this did) hid every structured reason behind
     // it: a 401 while listing tools was reported as "list_tools", so the panel
     // could not tell an account that needs a login from a server that broke while
-    // listing its tools (spec ecosystem/mcp.md 场景 18).
+    // listing its tools.
     expect(
       classifyMcpFailure(errorWithCode("unauthorized", 401), "list_tools"),
     ).toBe("auth");

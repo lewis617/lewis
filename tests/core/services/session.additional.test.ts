@@ -132,9 +132,9 @@ describe("session service additional coverage", () => {
         await onLine(transcriptLine);
         return { endsWithNewline: true };
       });
-      // stdout is the `lewis --stdio` JSON-RPC channel: one stray line there
-      // makes the host skip that line and log a parse failure for the whole
-      // payload (the restore diagnostic used to be a plain console.log).
+      // stdout is never a log channel: one stray line there lands in the
+      // middle of whatever the host is rendering (the restore diagnostic used to
+      // be a plain console.log).
       const stdout = vi
         .spyOn(process.stdout, "write")
         .mockImplementation(() => true);

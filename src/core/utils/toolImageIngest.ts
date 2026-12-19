@@ -5,9 +5,9 @@
  * `imageRewrite.ts` budgets images on the way **out** — the rewritten bytes went
  * into one request body and were then thrown away, so the message block kept the
  * original base64 forever. That leftover copy is what everything downstream
- * duplicates (agent memory, the host's message cache, the IPC hop, the renderer);
- * it is the resident set that took the desktop renderer down at
- * `workingSet=2981 MB` after a session had read a few dozen screenshots.
+ * duplicates (agent memory, the message window, every render of the block); a
+ * session that had read a few dozen screenshots was measured at
+ * `workingSet=2981 MB` because of it.
  *
  * This module applies the same ladder **once**, at the moment the tool result is
  * attached, and writes the shrunk bytes back into the block — so the request, the

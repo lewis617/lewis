@@ -1,6 +1,6 @@
 /**
  * Creation actions a tool call performed, for the `lewis.commits` /
- * `lewis.pull_requests` counters (see docs/specs/enterprise/opentelemetry.md).
+ * `lewis.pull_requests` counters.
  *
  * Both counters follow Claude Code's `commit.count` / `pull_request.count`
  * semantics: they count an action the agent took **through a tool, and that

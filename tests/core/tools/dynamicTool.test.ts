@@ -60,7 +60,7 @@ describe("Dynamic Tool Definitions", () => {
       const tool = agentTool;
 
       // Initially no subagents: the description says where the list lives, and
-      // never enumerates it (spec core/prompt-cache-control.md 场景 1).
+      // never enumerates it.
       const promptNoSubagents = tool.prompt?.({ availableSubagents: [] });
       expect(promptNoSubagents).toContain(
         "Available agent types are listed in system-reminder messages in the conversation.",

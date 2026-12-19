@@ -244,8 +244,7 @@ describe("PowerShell 的 data → 文本 golden", () => {
     const result = await promise;
 
     // 非零退出是命令的答案，不是这次调用失败；但 CC 的 PowerShell 工具**不补**
-    // `Exit code N`（只有 Bash 补），所以正文就是命令自己的输出
-    // （spec core/powershell-tool.md「退出码不是工具成败」）。
+    // `Exit code N`（只有 Bash 补），所以正文就是命令自己的输出。
     expect(result.success).toBe(true);
     expect(result.content).toBe("\nCannot find path");
     expect(result.data).toEqual({

@@ -186,7 +186,7 @@ describe("PluginManager", () => {
     });
 
     it("should default a manifest without version to 1.0.0", async () => {
-      // CC 生态的 plugin.json 常常没有 version 字段（spec plugin A-022）
+      // CC 生态的 plugin.json 常常没有 version 字段
       const configs: PluginConfig[] = [
         { type: "local", path: "plugins/test-plugin" },
       ];
@@ -210,7 +210,7 @@ describe("PluginManager", () => {
     });
 
     it("should keep loading a plugin when one of its MCP servers is unusable", async () => {
-      // 一个坏 server 声明不能拖垮整个插件（spec plugin A-023）
+      // 一个坏 server 声明不能拖垮整个插件
       const configs: PluginConfig[] = [
         { type: "local", path: "plugins/test-plugin" },
       ];
@@ -450,7 +450,7 @@ describe("PluginManager", () => {
     });
 
     it("should not refresh marketplace checkouts while loading plugins", async () => {
-      // 清单刷新只由「打开插件市场界面」触发（spec 插件市场 A-013 场景 5）：
+      // 清单刷新只由「打开插件市场界面」触发：
       // 插件加载路径（宿主启动 / 新建会话 / 配置重建）不得发起任何市场拉取。
       await pluginManager.loadPlugins([]);
 
@@ -461,7 +461,7 @@ describe("PluginManager", () => {
     });
 
     it("should load a plugin once when several install records share the cache", async () => {
-      // spec plugin A-015：同一插件在 user 作用域与某项目各有一条安装记录，
+      // 同一插件在 user 作用域与某项目各有一条安装记录，
       // 记录指向同一份缓存 → 只按插件加载一次（否则会重复读 manifest 并误报
       // 「already loaded」）。
       const pluginId = "test-plugin@marketplace";

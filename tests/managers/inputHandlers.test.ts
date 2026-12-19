@@ -543,8 +543,7 @@ describe("inputHandlers", () => {
       });
     });
 
-    // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-    // 场景 13）：CLI 从命令选择器选中 /reload-plugins 时走重载，不进对话。
+    // 插件变更的就地重载：CLI 从命令选择器选中 /reload-plugins 时走重载，不进对话。
     it("should reload plugins instead of sending a message for reload-plugins", async () => {
       const onReloadPlugins = vi.fn().mockResolvedValue(undefined);
       callbacks.onReloadPlugins = onReloadPlugins;

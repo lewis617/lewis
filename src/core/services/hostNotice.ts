@@ -26,8 +26,8 @@ let _hostNoticeCallbacks: Array<(notice: HostNotice) => void> = [];
 
 /**
  * Subscribe to host notices. Subscribers are per-process surfaces that turn a
- * notice into their own one-off UI (CLI hint line, desktop toast, IDE error
- * bubble). Returns an unsubscribe function.
+ * notice into their own one-off UI (the TUI's hint line). Returns an unsubscribe
+ * function.
  */
 export function onHostNotice(
   callback: (notice: HostNotice) => void,

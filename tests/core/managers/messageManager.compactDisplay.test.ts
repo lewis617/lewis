@@ -90,7 +90,7 @@ describe("MessageManager compaction list", () => {
     await manager.compactMessagesAndUpdateSession("compacted content");
 
     // Hosts append this message to their webview list instead of pulling the
-    // full list (spec: 压缩走增量通道).
+    // full list.
     expect(onCompactBlockAdded).toHaveBeenCalledTimes(1);
     const [content, message] = onCompactBlockAdded.mock.calls[0] as [
       string,
@@ -143,7 +143,7 @@ describe("MessageManager compaction list", () => {
 
     // List and context are the same array, and it starts at the last compact
     // boundary — a resumed session does not get its pre-compaction messages
-    // back (spec ui/message-rendering-system.md「列表就是压缩后的上下文」).
+    // back.
     expect(messageManager.getMessages().map((m) => m.id)).toEqual([
       "c1",
       "u2",
@@ -215,7 +215,7 @@ describe("MessageManager compaction list", () => {
 
   // 压缩前的 usage 描述的是已经折掉的历史：留在折表后的列表上，请求前估算与
   // 用量环都会读成「压缩前有多大」（真机：压缩完环仍 100%，下一次输入又触发
-  // 一次自动压缩，spec core/message-compact.md 场景 6）。
+  // 一次自动压缩）。
   it("压缩折表后保留轮次不再带压缩前的 usage，用量环归零", async () => {
     const preCompactUsage: Usage = {
       prompt_tokens: 166_000,

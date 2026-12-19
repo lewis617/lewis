@@ -6,7 +6,7 @@ import type { ModSessionVersion } from "../types/mods.js";
 let cached: ModSessionVersion | undefined;
 
 /**
- * 引擎版本（`$.session.version()` 的数据源，spec「会话事实」）。
+ * 引擎版本（`$.session.version()` 的数据源）。
  *
  * 从本模块所在位置往上找最近的 `package.json`：源码跑（`tsx`）与 `dist/` 布局
  * 都能找到 SDK 自己那一份，被 CLI 内联打包时找到的是宿主包的那一份 —— 两种

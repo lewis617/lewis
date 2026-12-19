@@ -2,7 +2,7 @@ import { describe, test, expect } from "vitest";
 import { buildContextBreakdown } from "@core/services/contextBreakdown.js";
 
 /**
- * `/context` 的装配口径（spec commands/context-command.md 用户故事 3）。
+ * `/context` 的装配口径。
  *
  * 这里钉的是**恒等式与归属**，不是某个数字：分项是本地估算，估算公式改了就该
  * 跟着变；但「分项 + buffer + free = 窗口」「kind 决定谁不占对话可用量」这两条
@@ -150,7 +150,7 @@ describe("buildContextBreakdown", () => {
     });
 
     // 89.5k / 200k ≈ 44.75% → 45。按压缩阈值（179k）算会得到 50%，环和报告
-    // 各显示一个数正是这次要消掉的（spec ui/context-usage-indicator.md 场景 4）。
+    // 各显示一个数正是这次要消掉的。
     expect(breakdown.usedPercent).toBe(45);
     expect(breakdown).not.toHaveProperty("ringPercent");
   });

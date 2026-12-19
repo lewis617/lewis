@@ -20,7 +20,7 @@ vi.mock("@core/services/memory.js", () => ({
  *
  * Regression guard for a skill whose body contains `${LEWIS_SKILL_DIR}`: the
  * re-injection used to re-read the raw SKILL.md, so the model got the literal
- * placeholder back (spec core/message-compact 场景 4).
+ * placeholder back.
  */
 describe("AIManager - invoked skills re-injection", () => {
   let aiManager: AIManager;

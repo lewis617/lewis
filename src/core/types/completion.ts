@@ -22,7 +22,7 @@ export interface CompletionSnippet {
  * trajectory arrives as raw pairs rather than as a formatted diff block: the
  * CLI decides how much of it survives into the prompt, and in which order.
  * Only edits the user typed are here — a branch switch or an external
- * formatter must not read as intent (spec ui/next-edit-suggestion.md, 轨迹采集).
+ * formatter must not read as intent.
  */
 export interface NextEditHistoryEntry {
   /** Replaced text, before the edit. Empty when the edit was a pure insert. */

@@ -8,8 +8,7 @@ import type {
 } from "../types/mods.js";
 
 /**
- * 合并后的配置 → `/config` 菜单的若干行（`$.config.list()`，spec「配了哪些、
- * 能调什么、有谁在跑」）。
+ * 合并后的配置 → `/config` 菜单的若干行（`$.config.list()`）。
  *
  * 只列**能变成一行的键**：标量（布尔 / 数字 / 字符串）与字符串数组。对象段
  * （`env`、`permissions`、`mcpServers`）不是一行，跳过 —— 社区的读法是
@@ -62,7 +61,7 @@ function configKindOf(value: ModConfigValue): ModConfigKind {
 }
 
 /**
- * 会话所在的 git 仓库（`$.session.repo()`，spec「会话事实」）。
+ * 会话所在的 git 仓库（`$.session.repo()`）。
  *
  * 探测基准是**会话工作根**：`cd` 进子目录不该让插件以为换了仓库，而进工作树
  * 是真的换了地方，该跟。不在仓库里给 `null`，不抛错 —— 社区写法是 `?.root`。

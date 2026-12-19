@@ -1,6 +1,6 @@
 /**
  * 「换文件夹继续」的转录搬迁：`relocateSessionTranscript`，外加两条「目录缺失时
- * 尽力而为」的探针（桌面端「点击缺失会话仍能进入」的前提）。
+ * 尽力而为」的探针（缺失目录的会话仍能进入）。
  *
  * 隔离：`setup.ts` 把 `os.homedir()` 固定成 `/tmp`，这里在**本文件**重新 mock 成
  * 一次性的临时 HOME，于是 `SESSION_DIR` 落在假 HOME 下的 `.lewis/projects` 里，
@@ -408,7 +408,7 @@ describe("relocateSessionTranscript", () => {
   });
 });
 
-describe("目录缺失时的尽力而为（桌面端「点击缺失会话仍能进入」的前提）", () => {
+describe("目录缺失时的尽力而为（缺失目录的会话仍能进入）", () => {
   it("用一个已被删除的工作目录恢复会话不抛错，历史照常读到", async () => {
     const sessionId = randomUUID();
     const workdir = await makeWorkdir("deleted");

@@ -127,7 +127,6 @@ user-invocable: false
     });
   });
 
-  // spec ecosystem/agent-skills「技能里的工具黑名单」
   describe("disallowed-tools", () => {
     it("parses a YAML list", () => {
       const mockContent = `---
@@ -266,7 +265,6 @@ allowed-tools:
     });
   });
 
-  // spec ecosystem/agent-skills「给技能起几个短名字」
   describe("aliases", () => {
     it("parses a YAML list", () => {
       const mockContent = `---

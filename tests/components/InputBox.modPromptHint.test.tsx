@@ -5,8 +5,7 @@ import { InputBox } from "../../src/components/InputBox.js";
 import { stripAnsiColors, MOD_PROMPT_HINT_DEBOUNCE_MS } from "@core/index.js";
 
 /**
- * 插件贴在输入框下方那一行的 `PromptHint`（spec ecosystem/plugin-mods.md
- * 「`PromptHint`：输入框那行提示」与「终端里这三样的落点」）：终端里它**紧跟
+ * 插件贴在输入框下方那一行的 `PromptHint`：终端里它**紧跟
  * 权限模式提示、左对齐**，通知类（`$.ui.status`、登录提示、上下文百分比）留在
  * 右端。这个分工照 Claude Code —— 它那一行提示挂在模式指示之后，通知走的是另一套
  * `addNotification` 通道。

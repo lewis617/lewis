@@ -66,8 +66,7 @@ export function renderLspResultData(data: LspResultData): string {
 }
 
 /**
- * `LSP` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link LspResultData} 逐字段对应，
+ * `LSP` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link LspResultData} 逐字段对应，
  * 改一处必须改另一处。
  *
  * `operation` 用九值 `enum` 渲染成字面量联合，清单直接复用 {@link LSP_OPERATIONS}，

@@ -186,8 +186,7 @@ describe("BackgroundTaskManager - Message Queue", () => {
     expect(manager.stopTask("agent-1")).toBe(true);
 
     // Both the completion and the failure branch skip themselves on a killed
-    // task, so this is the only thing that reaches the parent
-    // (spec core/background-task-notification 场景 5).
+    // task, so this is the only thing that reaches the parent.
     const notifications = messageQueue.drainNotifications();
     expect(notifications).toHaveLength(1);
     expect(notifications[0]).toContain("<status>killed</status>");

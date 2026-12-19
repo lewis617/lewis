@@ -106,7 +106,7 @@ export interface ReplSandbox {
 /** Name the script is compiled under; stack traces point at the user's lines. */
 const SCRIPT_FILENAME = "repl-script.js";
 
-/** `timeout` default and ceiling, per spec. */
+/** `timeout` default and ceiling */
 const REPL_DEFAULT_TIMEOUT_MS = 30_000;
 const REPL_MAX_TIMEOUT_MS = 600_000;
 
@@ -152,7 +152,7 @@ const MANAGED_GLOBAL_NAMES = [
  * Intrinsic surface reduction, evaluated in the realm before anything else.
  *
  * Freezing the constructor objects is what stops a script from monkey-patching
- * its way out of the realm (spec「沙箱是密封的」场景 4); the deletions drop
+ * its way out of the realm; the deletions drop
  * globals with no legitimate use in a bounded script — alternate code
  * generation (`WebAssembly`), callbacks scheduled outside the run (`queueMicrotask`)
  * and shared-memory plumbing.
@@ -1522,7 +1522,7 @@ class ReplSandboxImpl implements ReplSandbox {
   }
 
   /**
-   * Timers belong to the run that created them: the spec's "the timer is cleared
+   * Timers belong to the run that created them: "the timer is cleared
    * when that script ends" is why the registry lives in the run state rather
    * than on the sandbox. Handles are numbers inside the sandbox, so no host
    * object ever crosses back.

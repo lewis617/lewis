@@ -10,7 +10,6 @@
  * guess, because `git worktree list` reports the *git dir* as the main worktree
  * for both of them.
  *
- * Spec: docs/specs/multi-agent/worktree.md「bypassPermissions 模式下 Worktree
  * 安全拦截仍生效」.
  */
 

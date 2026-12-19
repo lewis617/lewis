@@ -28,7 +28,8 @@ vi.mock("@core/utils/openaiClient.js", () => ({
 }));
 
 vi.mock("@core/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@core/utils/constants.js")>();
+  const actual =
+    await importOriginal<typeof import("@core/utils/constants.js")>();
   return { ...actual, AGENT_MODEL_ID: "gpt-4o" };
 });
 
@@ -110,7 +111,7 @@ describe("AI Service - streaming body failure falls back to non-streaming", () =
       onContentDelta: (chunk) => contentUpdates.push(chunk),
     });
 
-    // First attempt streamed, second one did not (spec: 降级为非流式重发).
+    // First attempt streamed, second one did not.
     expect(mockCreate).toHaveBeenCalledTimes(2);
     expect(mockCreate.mock.calls[0][0].stream).toBe(true);
     expect(mockCreate.mock.calls[1][0].stream).toBe(false);
@@ -198,8 +199,7 @@ describe("AI Service - streaming body failure falls back to non-streaming", () =
   it("treats a stream that closes without a finish_reason as truncated", async () => {
     // The gateway stopped sending mid-thought and closed the connection
     // cleanly: no error, but also no completion marker. Content already
-    // streamed must not be accepted as this turn's answer
-    // (spec: 流式响应正文中途断连时降级为非流式重发，场景 7).
+    // streamed must not be accepted as this turn's answer.
     mockCreate
       .mockReturnValueOnce(
         streamingResponse([

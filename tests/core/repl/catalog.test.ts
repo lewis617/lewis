@@ -726,8 +726,7 @@ describe("searchTools", () => {
     // `total` belongs to the separate `ToolSearch` tool's result shape, not to the
     // sandbox global: a capped list is not a count of matches. The four fields are
     // name / about / input / output — the return type is what decides whether the
-    // model can write the next step without another round-trip (spec
-    // core/repl-tool.md「在沙箱内搜索工具形状」场景 2).
+    // model can write the next step without another round-trip.
     const [hit] = searchTools(manyNames(3), "alpha");
     expect(Object.keys(hit).sort()).toEqual([
       "about",

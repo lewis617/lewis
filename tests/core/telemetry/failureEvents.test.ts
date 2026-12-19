@@ -10,8 +10,7 @@ const { mockLogOTelEvent, mockLoggerError, mockLoggerWarn } = vi.hoisted(
 );
 
 // Nothing here may reach an exporter: these two surfaces have no telemetry
-// event of their own (spec `enterprise/opentelemetry.md`「可感知的失败里，只有工具
-// 执行有遥测出口」). The mock is what makes that a testable claim.
+// event of their own. The mock is what makes that a testable claim.
 vi.mock("@core/telemetry/events.js", () => ({
   logOTelEvent: mockLogOTelEvent,
 }));

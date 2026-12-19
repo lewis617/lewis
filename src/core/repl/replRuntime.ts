@@ -106,7 +106,7 @@ export interface RunReplOptions {
    * exists because `searchTools` / `describeTool` reach this same callback — the
    * row has to show that the script is looking a tool up instead of sitting
    * silent — while they are *not* tool calls: nothing is dispatched, no
-   * permission decision is taken, no budget is spent, and the spec says they do
+   * permission decision is taken, no budget is spent, and they do
    * not count toward `N tool calls`. The count is rendered by the caller from the
    * lines it collected, so the caller has to be told the difference; reading it
    * off the name would duplicate the runtime's own list of helpers in the tool
@@ -340,7 +340,7 @@ function failureMessage(
  * the one that fired with its configured limit: the step budget (loop iterations
  * and calls), or one uninterrupted synchronous segment's wall clock. Naming one
  * is what lets the model pick the right fix — fewer steps, or a shorter segment —
- * and it is what the spec asks the failure text to say.
+ * and that is what the failure text should say.
  *
  * The wall-clock text also carries the boundary between them: a single long
  * built-in call (a slow regex, a huge spread) counts as one step, so raising the
@@ -938,8 +938,8 @@ function holdsForegroundTask(name: string): boolean {
  *
  * A nested call has no block of its own: the names ride on `REPL`'s
  * `nestedToolCalls`, so a GUI that judges by block name hides the「把本轮转到
- * 后台」button exactly while a `$` command is running (Ctrl+B still answers; the
- * remote page has no such key). A count rather than a flag, because two `$`
+ * 后台」button exactly while a `$` command is running (Ctrl+B still answers on a
+ * host that has a keyboard). A count rather than a flag, because two `$`
  * calls can be in flight at once; only transitions are written, because a
  * background script keeps calling after its row is closed and a late update would
  * re-open a finished one.
@@ -1007,8 +1007,7 @@ async function callBuiltInTool(
     // The script gets the tool's structured `data`, not the text the model reads:
     // `Glob` hands back `{ numFiles, filenames, truncated }`, so the next step
     // reads `r.filenames` instead of parsing a listing out of prose. That is the
-    // same shape the pooled signature declares as its return type (spec
-    // `core/repl-tool.md`「公告分档呈现」), and `content` staying host-side is what
+    // same shape the pooled signature declares as its return type, and `content` staying host-side is what
     // keeps the two from disagreeing.
     //
     // `null` when a tool declared no data at all — the same answer an MCP call
@@ -1210,7 +1209,7 @@ async function answerToolCall(
 
   const args = plainArgs(rawArgs);
   // The call happened, whatever its outcome: the summary lists it, and a denial
-  // counts the same as a success (spec「结果摘要列出实际的内层调用」场景 7).
+  // counts the same as a success.
   frame.toolsUsed.push(name);
 
   const nativeTimeoutMs = nativeTimeoutOf(name, args);
@@ -1954,7 +1953,7 @@ function completeFromError(frame: ReplFrame, error: unknown): void {
 /**
  * The refusal a script gets when the context already has too many in flight.
  *
- * It keeps the *receipt* shape on purpose (spec「并发上限时拒绝而不是排队」): the
+ * It keeps the *receipt* shape on purpose: the
  * model has to recognise this as "that lane answered, nothing started". CC's
  * refusal carries `asyncDispatched: true` with no `evalId` and no
  * `(dispatched #N)` line, so this one does the same: nothing was started, so
@@ -2212,8 +2211,7 @@ export function listRunningReplScripts(selfId?: number): RunningReplScript[] {
  * reaches is the pool — so the flat declaration set must not follow it in. It is
  * what `ToolManager` rejects an undeclared *model* call by, and a pooled tool is
  * precisely one that is missing from it: keeping the set here would fail every
- * `tools.Bash(...)` and every `$` (spec `core/repl-tool.md`「开关把核心文件与
- * shell 工具也收进 REPL」场景 5).
+ * `tools.Bash(...)` and every `$`.
  */
 function scriptToolContext(context: ToolContext): ToolContext {
   if (context.declaredToolNames === undefined) return context;

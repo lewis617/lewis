@@ -1,8 +1,7 @@
 import type { Key } from "ink";
 
 /**
- * Where the user is inside one run's agent list (spec
- * `multi-agent/workflow.md`「查看单个 agent 的执行详情」).
+ * Where the user is inside one run's agent list.
  *
  * The two CLI panels that inspect a run — `/workflows` and `/tasks` — both
  * drill from "run detail" into "agent list" into "agent card", and that is the

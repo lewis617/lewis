@@ -12,8 +12,7 @@ import {
 } from "@core/utils/agentListing.js";
 
 /**
- * 子代理清单的标记/哈希协议（spec core/prompt-cache-control.md「子代理清单按会话
- * 下发」）。
+ * 子代理清单的标记/哈希协议。
  *
  * 钉的是三件事：清单正文是集合的纯函数（排序稳定、哈希可比）、不发无用清单
  * （同哈希沉默、压缩后可重发）、以及工具池随行不丢（否则两个 reach 不同的

@@ -44,8 +44,7 @@ export function renderTaskListResultData(data: TaskListResultData): string {
 /**
  * `TaskList` 的 `data` 形状（JSON Schema）。
  *
- * 用途只有一个：REPL 把工具签名渲染成真实返回类型（spec core/repl-tool.md「公告
- * 分档呈现」），模型据此直接写 `r.tasks.map((t) => t.id)`。与
+ * 用途只有一个：REPL 把工具签名渲染成真实返回类型，模型据此直接写 `r.tasks.map((t) => t.id)`。与
  * {@link TaskListResultData} 逐字段对应，改一处必须改另一处。
  *
  * `owner` 不写进 `required`：没认领的任务 `t.owner` 是 `undefined`。`blockedBy`

@@ -1,5 +1,5 @@
 /**
- * Marketplace plugin entry `source` parsing (spec plugin A-021).
+ * Marketplace plugin entry `source` parsing.
  *
  * Two shapes are accepted:
  * - **string** — a Git URL (`http://` / `https://` / `git@` / `ssh://`, optionally
@@ -8,7 +8,7 @@
  *   `{"source":"git-subdir","url":…,"path":…}` (subdirectory of that repo), both
  *   optionally carrying `ref` (branch/tag) and `sha` (pinned commit, wins over `ref`).
  *
- * Tolerance is per-entry (spec plugin「兼容 Claude Code 生态的市场清单与插件」场景 4):
+ * Tolerance is per-entry:
  * an unrecognized shape yields `undefined` so only that entry fails, never the
  * whole marketplace listing.
  */
@@ -91,7 +91,7 @@ function parseObjectSource(
 
 /**
  * Renders an unrecognized `source` for error messages so install failures name
- * the offending shape instead of hiding it (spec plugin A-021).
+ * the offending shape instead of hiding it.
  */
 export function describePluginSource(source: unknown): string {
   if (typeof source === "string") return JSON.stringify(source);

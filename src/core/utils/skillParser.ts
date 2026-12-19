@@ -68,7 +68,7 @@ export function parseSkillFile(
       // applying"), and it is the one that keeps a mistyped file visible to the
       // author who has to fix it. The failure itself was logged with the file's
       // path by `readFrontmatterYaml`; the warning surfaces it where skill
-      // warnings are already shown (spec ecosystem/agent-skills).
+      // warnings are already shown.
       const fallbackName = basename(basePath || dirname(filePath));
       const firstBodyLine =
         body
@@ -131,8 +131,7 @@ export function parseSkillFile(
       { skillPath, pluginRoot, warnings: result.warnings },
     );
 
-    // `hooks`: the skill's own hooks, registered when the skill is invoked
-    // (spec automation/skill-hooks). Same shape as `settings.json`'s `hooks`;
+    // `hooks`: the skill's own hooks, registered when the skill is invoked. Same shape as `settings.json`'s `hooks`;
     // the shared frontmatter reader hands the nested table over as it was
     // written, so this only validates, resolves and drops.
     const hooks = parseSkillHooks(result.frontmatter.hooks, {
@@ -211,7 +210,7 @@ export function parseSkillFile(
  *
  * Resolution belongs here rather than at each consumer: a rule left holding a
  * literal placeholder never matches anything, so it is dropped and reported
- * instead of being registered as a no-op (spec ecosystem/agent-skills 场景 4/5).
+ * instead of being registered as a no-op.
  */
 function parseToolRules(
   raw: string | string[] | undefined,
@@ -276,8 +275,7 @@ const HOOK_COMMAND_FIELDS = [
  * This only refuses to hand the registration layer entries it could never run.
  * Whether they may run (budget, `once`, how long they live) is decided there,
  * not here. Every rejection is a drop-with-warning rather than a skill error: a
- * broken hook must not cost the author the skill's body, which is what the spec
- * asks for when the field does not parse (automation/skill-hooks 场景 4).
+ * broken hook must not cost the author the skill's body.
  */
 function parseSkillHooks(
   raw: unknown,
@@ -347,8 +345,7 @@ function describeValueKind(value: unknown): string {
  * run.
  *
  * Each refusal is a warning naming the entry, and only that entry is lost: one
- * bad hook must never cost its sibling hooks, let alone the skill itself (spec
- * automation/skill-hooks 场景 4).
+ * bad hook must never cost its sibling hooks, let alone the skill itself.
  */
 function readHookEventConfig(
   raw: unknown,
@@ -517,8 +514,7 @@ function isPlainTable(value: unknown): value is Record<string, unknown> {
  * Each entry is held to the same name rule as the skill's own name
  * (`isValidSkillName`) because an alias becomes a `/…` command verbatim — a
  * lowercase word with hyphens and nothing else. Invalid, blank and duplicate
- * entries are dropped one by one with a warning; keeping the rest is the point
- * (spec ecosystem/agent-skills 场景「写错一个别名不该让整个技能失效」).
+ * entries are dropped one by one with a warning; keeping the rest is the point.
  */
 function parseAliases(
   raw: string | string[] | undefined,
@@ -553,7 +549,7 @@ function parseAliases(
  *
  * The value parsing lives in `frontmatterYaml.ts` so skills, subagents, custom
  * slash commands, memory rules and memory files all read frontmatter the same
- * way (block scalars included — see spec `ecosystem/agent-skills` 场景 2).
+ * way (block scalars included).
  * Here we only narrow the result to the fields a skill declares.
  */
 function parseYamlFrontmatter(

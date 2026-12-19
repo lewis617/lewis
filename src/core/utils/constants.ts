@@ -38,8 +38,7 @@ export const DEFAULT_LEWIS_MAX_OUTPUT_TOKENS = 32000; // Default output token li
  *
  * 取值必须与设置页「AI 回复语言」下拉的默认项是同一个串（webview
  * `SettingsPage.tsx` 的 `zh-CN` / `en-US`），否则未设置时会出现「设置页显示中文、
- * 实际生效却不是中文」的分叉（spec core/agent-config.md 边界说明「语言默认值」：
- * 未设置时 **显示 ≡ 生效**）。该值原样注入系统提示的
+ * 实际生效却不是中文」的分叉。该值原样注入系统提示的
  * `# Language\nAlways respond in <值>` 指令。
  */
 export const DEFAULT_LANGUAGE = "zh-CN";

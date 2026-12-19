@@ -142,7 +142,7 @@ export class LewisOAuthProvider implements OAuthClientProvider {
    *
    * `token_endpoint_auth_method: "none"` is the honest answer for a CLI: there is
    * no place to keep a client secret that a local user cannot read, and a
-   * loopback redirect with PKCE is the spec's native-app shape. `application_type`
+   * loopback redirect with PKCE is the native-app shape. `application_type`
    * would say the same thing, but the SDK's metadata schema strips unknown keys
    * before the registration POST, so it is not passed on — the loopback redirect
    * URI is what servers actually key off.
@@ -412,7 +412,7 @@ export class LewisOAuthProvider implements OAuthClientProvider {
    *
    * Implementing this hook is what makes that unconditional: left to the SDK, the
    * `resource` parameter is only attached when the server publishes RFC 9728
-   * metadata, and the spec says it must be there regardless of what the
+   * metadata, and it must be there regardless of what the
    * authorization server supports. A server that publishes metadata is still
    * believed about *which* resource it is — but only after checking that what it
    * declares actually matches the endpoint we are talking to.

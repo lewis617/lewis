@@ -1,7 +1,6 @@
 /**
- * SocketClient — JSON-RPC transport over a unix socket connection to the lewis
- * daemon. Mirrors packages/desktop/src/main/stdio/socketClient.ts (packages/code
- * cannot import from packages/desktop).
+ * SocketClient — JSON-RPC transport over a unix socket (or Windows named pipe)
+ * connection to the lewis daemon.
  */
 
 import type { Socket } from "net";

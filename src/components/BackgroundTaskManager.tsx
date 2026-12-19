@@ -41,8 +41,7 @@ export interface BackgroundTaskManagerProps {
   onCancel: () => void;
 }
 
-/** Inline save dialog state, opened from a workflow task's detail view (spec
- * workflow「把脚本存进库并按名字复用」场景 2). Moved here with the merged
+/** Inline save dialog state, opened from a workflow task's detail view. Moved here with the merged
  * panel: the standalone workflow panel was the only place with this action. */
 interface SaveDialogState {
   name: string;
@@ -113,8 +112,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
       : null;
 
   // Workflow runs keyed by task id for the list rows: the run carries the
-  // 「运行过大」 flag the deleted workflow panel used to show (spec workflow
-  // 「工作流管理入口」场景 6 把它迁到了这里)。
+  // 「运行过大」 flag the deleted workflow panel used to show。
   const runByTaskId = new Map(workflowRuns.map((r) => [r.runId, r]));
 
   // Convert backgroundTasks to local Task format. 顺序在这里就排好：列表按任务
@@ -174,7 +172,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
               ...current,
               error: message,
               // A name conflict is the one failure the user can resolve right
-              // here: the next Enter overwrites (spec 场景 4).
+              // here: the next Enter overwrites.
               overwrite: message.includes("already exists")
                 ? true
                 : current.overwrite,
@@ -231,8 +229,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
     }
 
     // `s` only exists where a workflow run backs the selected task: the script
-    // library entry point lives in CLI only (spec workflow 边界情况「保存入口
-    // 只在 CLI」)。
+    // library entry point lives in CLI only。
     if (openWorkflowRun && input === "s") {
       setSaveNotice(null);
       setSaveDialog({
@@ -264,8 +261,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
     // back to the plain task detail below.
     const selectedRun = openWorkflowRun;
 
-    // The agent card replaces the run detail (spec「查看单个 agent 的执行详情」
-    // 场景 2).
+    // The agent card replaces the run detail.
     const openAgent =
       selectedRun && agentView.openIndex !== null
         ? ((selectedRun.agents ?? [])[agentView.openIndex] ?? null)
@@ -482,7 +478,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
           const isSelected = actualIndex === selectedIndex;
           // The run is only present for workflow tasks (id == runId); its
           // size flag is the 「运行过大」 marker the deleted workflow panel
-          // showed on its rows (spec workflow「工作流管理入口」场景 6).
+          // showed on its rows.
           const run =
             task.type === "workflow" ? runByTaskId.get(task.id) : null;
           // 组标题只打在这一组的第一个任务上：窗口滑动后首项可能落在某组中间，

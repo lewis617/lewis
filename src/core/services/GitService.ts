@@ -40,7 +40,7 @@ export class GitService {
     }
     if (!(await this.isGitAvailable())) {
       // Same sentence every other git surface uses, including the install step
-      // and "restart the app" (spec ecosystem/plugin.md 场景 1/2).
+      // and "restart the app".
       throw createGitMissingError();
     }
 
@@ -69,7 +69,7 @@ export class GitService {
   /**
    * Checks out a specific commit in an existing clone.
    *
-   * Needed by marketplace plugin sources that pin a `sha` (spec plugin A-021):
+   * Needed by marketplace plugin sources that pin a `sha`:
    * `clone -b <ref>` only guarantees the branch, not the exact commit.
    */
   async checkout(targetPath: string, sha: string): Promise<void> {
@@ -80,7 +80,7 @@ export class GitService {
     }
     if (!(await this.isGitAvailable())) {
       // Same sentence every other git surface uses, including the install step
-      // and "restart the app" (spec ecosystem/plugin.md 场景 1/2).
+      // and "restart the app".
       throw createGitMissingError();
     }
     try {
@@ -108,7 +108,7 @@ export class GitService {
     }
     if (!(await this.isGitAvailable())) {
       // Same sentence every other git surface uses, including the install step
-      // and "restart the app" (spec ecosystem/plugin.md 场景 1/2).
+      // and "restart the app".
       throw createGitMissingError();
     }
     try {

@@ -3,8 +3,7 @@ import { validateModTree } from "@core/mods/validate.js";
 import { MOD_LIMITS, type ModTreeNode } from "@core/types/mods.js";
 
 /**
- * 校验器是「mod 返回值离开沙箱之后、进 RPC 之前」的唯一闸门（spec
- * `ecosystem/plugin-mods.md`「限额」）：形状不合或超限就整棵树不画，并给出
+ * 校验器是「mod 返回值离开沙箱之后、进 RPC 之前」的唯一闸门：形状不合或超限就整棵树不画，并给出
  * 一条能指到具体原因的错误摘要。
  */
 
@@ -128,7 +127,7 @@ describe("validateModTree", () => {
     });
   });
 
-  describe("视觉与布局的 prop（spec「元素」）", () => {
+  describe("视觉与布局的 prop", () => {
     it("整批新 prop 都能过", () => {
       const result = validateModTree({
         type: "Box",
@@ -435,11 +434,9 @@ describe("validateModTree", () => {
     ).toBe(true);
   });
 
-  describe("Select / Svg / Progress（二期元素，prop 有白名单）", () => {
+  describe("Select / Progress（二期元素，prop 有白名单）", () => {
     const select = (props: Record<string, unknown>, children: unknown[] = []) =>
       validateModTree({ type: "Select", props, children });
-    const svg = (props: Record<string, unknown>, children: unknown[] = []) =>
-      validateModTree({ type: "Svg", props, children });
     const progress = (
       props: Record<string, unknown>,
       children: unknown[] = [],
@@ -485,42 +482,6 @@ describe("validateModTree", () => {
       ).toBe(false);
     });
 
-    it("Svg 接受 source + alt + 尺寸", () => {
-      const result = svg({
-        source: "<svg viewBox='0 0 1 1' />",
-        alt: "折线",
-        width: 120,
-        height: 40,
-        isInteractive: false,
-      });
-
-      expect(result.ok).toBe(true);
-    });
-
-    it.each([
-      [{ alt: "x" }, "需要 source"],
-      [{ source: "", alt: "x" }, "需要 source"],
-      [{ source: "<svg />" }, "需要 alt"],
-      [{ source: "<svg />", alt: "x", width: 0 }, "width / height"],
-      [{ source: "<svg />", alt: "x", height: 10_000 }, "width / height"],
-      [{ source: "<svg />", alt: "x", fill: "#000" }, "上没有 prop"],
-    ])("Svg 拒绝 %j", (props, message) => {
-      const result = svg(props);
-
-      expect(result.ok).toBe(false);
-      if (result.ok) return;
-      expect(result.error).toContain(message);
-    });
-
-    it("Svg.source 超过 131072 字符就拒绝", () => {
-      const source = "a".repeat(MOD_LIMITS.svgSourceChars + 1);
-      const result = svg({ source, alt: "x" });
-
-      expect(result.ok).toBe(false);
-      if (result.ok) return;
-      expect(result.error).toContain("上限");
-    });
-
     it("Progress 接受 label / value / max / valueText / color", () => {
       const result = progress({
         label: "构建",
@@ -547,10 +508,9 @@ describe("validateModTree", () => {
       expect(result.error).toContain(message);
     });
 
-    it("三个元素都是叶子，带 children 就拒绝", () => {
+    it("两个元素都是叶子，带 children 就拒绝", () => {
       const cases = [
         ["Select", { key: "s1", options: [{ value: "a" }] }],
-        ["Svg", { source: "<svg />", alt: "x" }],
         ["Progress", { label: "构建" }],
       ] as const;
       for (const [type, props] of cases) {
@@ -583,21 +543,17 @@ describe("validateModTree", () => {
       return bytes.toString("base64");
     }
 
-    // 属性这一层一律按终端校验：`Raster` 只有终端那张表里有，桌面端会在元素名
-    // 那一关就拒掉，走不到 prop 检查。
+    // 属性这一层按终端（也是唯一的）那张表校验。
     const raster = (props: Record<string, unknown>, children: unknown[] = []) =>
-      validateModTree({ type: "Raster", props, children }, "terminal");
+      validateModTree({ type: "Raster", props, children });
 
     it("接受 key / columns / rows / cells，并保留原样", () => {
       const cells = cellsOf(4, 2);
-      const result = validateModTree(
-        {
-          type: "Raster",
-          props: { key: "estate", columns: 4, rows: 2, cells },
-          children: [],
-        },
-        "terminal",
-      );
+      const result = validateModTree({
+        type: "Raster",
+        props: { key: "estate", columns: 4, rows: 2, cells },
+        children: [],
+      });
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
@@ -607,22 +563,6 @@ describe("validateModTree", () => {
         rows: 2,
         cells,
       });
-    });
-
-    it("只有终端那张表里有它：桌面端与 IDE 端按端拒绝", () => {
-      const tree: ModTreeNode = {
-        type: "Raster",
-        props: { key: "estate", columns: 2, rows: 1, cells: cellsOf(2, 1) },
-        children: [],
-      };
-
-      for (const surface of ["desktop", "vscode"] as const) {
-        const result = validateModTree(tree, surface);
-        expect(result.ok).toBe(false);
-        if (result.ok) continue;
-        expect(result.error).toContain(surface);
-        expect(result.error).toContain("Raster");
-      }
     });
 
     it.each([
@@ -754,15 +694,12 @@ describe("validateModTree", () => {
       const fit = Math.floor(MOD_LIMITS.rasterCellsPerTree / 400);
 
       expect(
-        validateModTree(
-          box(...Array.from({ length: fit }, (_, i) => tile(i))),
-          "terminal",
-        ).ok,
+        validateModTree(box(...Array.from({ length: fit }, (_, i) => tile(i))))
+          .ok,
       ).toBe(true);
 
       const result = validateModTree(
         box(...Array.from({ length: fit + 1 }, (_, i) => tile(i))),
-        "terminal",
       );
       expect(result.ok).toBe(false);
       if (result.ok) return;
@@ -770,14 +707,11 @@ describe("validateModTree", () => {
     });
 
     it("是叶子元素，带 children 就拒绝", () => {
-      const result = validateModTree(
-        {
-          type: "Raster",
-          props: { key: "k", columns: 2, rows: 1, cells: cellsOf(2, 1) },
-          children: [text("x")],
-        },
-        "terminal",
-      );
+      const result = validateModTree({
+        type: "Raster",
+        props: { key: "k", columns: 2, rows: 1, cells: cellsOf(2, 1) },
+        children: [text("x")],
+      });
 
       expect(result.ok).toBe(false);
       if (result.ok) return;
@@ -824,7 +758,7 @@ describe("validateModTree", () => {
     expect(result.error).toContain("文本超过");
   });
 
-  it("按端查元素名：终端没有 Svg，Progress 两端都有", () => {
+  it("元素名按终端那张表查：没有 Svg，Progress 有", () => {
     const svg: ModTreeNode = {
       type: "Svg",
       props: { source: "<svg/>", alt: "图" },
@@ -836,17 +770,14 @@ describe("validateModTree", () => {
       children: [],
     };
 
-    // 默认按桌面端校验：模块导入拿的是并集表，照桌面端写的树照常过。
-    expect(validateModTree(box(svg)).ok).toBe(true);
-    expect(validateModTree(box(svg), "desktop").ok).toBe(true);
-
-    const result = validateModTree(box(svg), "terminal");
+    // 模块导入拿的是并集表，校验按终端那张表裁剪：照别端写的树会在这里被拒。
+    const result = validateModTree(box(svg));
     expect(result.ok).toBe(false);
     if (result.ok) return;
     // 报错点名是哪一端、缺的是哪个名字。
     expect(result.error).toContain("terminal");
     expect(result.error).toContain("Svg");
 
-    expect(validateModTree(box(progress), "terminal").ok).toBe(true);
+    expect(validateModTree(box(progress)).ok).toBe(true);
   });
 });

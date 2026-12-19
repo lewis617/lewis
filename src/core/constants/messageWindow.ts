@@ -34,7 +34,7 @@ export const TRANSCRIPT_BYTES_MAX = 50 * 1024 * 1024;
 export const MESSAGE_PAGE_SIZE_MAX = 1000;
 
 /**
- * 大纲索引里每条问句的文本上限（spec ui/transcript-outline.md 场景 16）。
+ * 大纲索引里每条问句的文本上限。
  *
  * 与 webview 的 `OUTLINE_QUESTION_LIMIT` 同值：索引决定「最多带过去多少」，页面
  * 决定「预览卡最多展示多少」。两边不同值只会在悬停时露半句话——所以页面那边

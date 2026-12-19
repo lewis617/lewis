@@ -3,7 +3,6 @@ import { Agent } from "@core/agent.js";
 import { MarketplaceService } from "@core/services/MarketplaceService.js";
 import { PluginLoader } from "@core/services/pluginLoader.js";
 import * as configPaths from "@core/utils/configPaths.js";
-import type { LewisConfiguration } from "@core/types/configuration.js";
 import * as fs from "fs";
 
 vi.mock("@core/services/MarketplaceService.js");
@@ -106,5 +105,4 @@ describe("Agent Plugin Loading Integration", () => {
 
     expect(loadedPlugins).toHaveLength(2);
   });
-
 });

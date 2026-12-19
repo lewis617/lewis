@@ -39,7 +39,7 @@ export const MCP_OAUTH_FLOW_TIMEOUT_MS = 10 * 60 * 1000;
  * bug in Lewis: the environment forbids what OAuth needs. So the text names the
  * machine, says the server is fine, and offers three things a user can actually
  * do. Never contribute "internal error" wording here — a limitation users can
- * work around must not read like a crash (spec ecosystem/mcp.md 场景 18).
+ * work around must not read like a crash.
  */
 export const MCP_OAUTH_CALLBACK_UNAVAILABLE_TEXT =
   "本机无法启动 OAuth 回调端口（端口被占用，或被安全策略禁止监听），这台机器完成不了登录——不是服务器的问题。可以在 MCP 配置里用 oauth.callbackPort 指定一个可监听的端口，或改用静态 Authorization 头 / 预签发令牌。";
@@ -49,8 +49,7 @@ export const MCP_OAUTH_CALLBACK_UNAVAILABLE_TEXT =
  *
  * Re-exported from `constants/mcpAuth.ts` because the webview and the CLI panel
  * render the same sentence and neither may import this module (it owns a loopback
- * listener and the SDK's auth client). One string, one place (spec
- * ecosystem/mcp.md 场景 26 / 场景 28).
+ * listener and the SDK's auth client). One string, one place.
  */
 export { MCP_OAUTH_AUTH_REQUIRED_TEXT } from "../../constants/mcpAuth.js";
 
@@ -374,7 +373,7 @@ export class McpOAuthService {
       };
     }
 
-    // Login is idempotent (spec ecosystem/mcp.md 场景 19) and `auth()` can only
+    // Login is idempotent and `auth()` can only
     // refresh or re-authorize: a server that hands out an access token **without**
     // a refresh token would send the user to a browser even though the token on
     // disk is perfectly good. An unexpired access token means there is nothing to
@@ -403,7 +402,7 @@ export class McpOAuthService {
       // still work. So say what is true (a token is stored, whether it still works
       // is unknown), keep the browser shut, and name the one step that forces a
       // fresh login. A server that really is refusing the token is caught by the
-      // dial, which authorizes again on the 401 (spec ecosystem/mcp.md 场景 19).
+      // dial, which authorizes again on the 401.
       if (summary.expiresAt === undefined) {
         const stored = await provider.tokens();
         if (!stored?.refresh_token) {

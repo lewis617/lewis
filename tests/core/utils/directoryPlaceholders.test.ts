@@ -56,8 +56,7 @@ describe("directoryPlaceholders", () => {
     expect(findUnresolvedDirectoryPlaceholders("/real/path/x.mjs")).toEqual([]);
   });
 
-  // A plugin command has a plugin root but no skill directory of its own
-  // (spec `commands/slash-commands`「插件命令正文可用插件根占位符」).
+  // A plugin command has a plugin root but no skill directory of its own.
   it("resolves the plugin root for content that has no skill directory", () => {
     expect(
       substituteDirectoryPlaceholders("node ${CLAUDE_PLUGIN_ROOT}/x.mjs", {

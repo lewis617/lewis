@@ -1,6 +1,6 @@
 /**
  * Local-log outlets for the two failures a user can feel that carry **no**
- * telemetry event — spec `enterprise/opentelemetry.md`
+ * telemetry event
  * 「可感知的失败里，只有工具执行有遥测出口」.
  *
  * A failed transcript write and an unreachable MCP server are both real, and

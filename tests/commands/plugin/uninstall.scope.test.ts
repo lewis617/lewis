@@ -42,7 +42,7 @@ describe("Plugin Uninstall Scope", () => {
   });
 
   it("should uninstall only the given scope", async () => {
-    // spec plugin A-015：--scope 指定哪个作用域就只卸载哪个
+    // --scope 指定哪个作用域就只卸载哪个
     mockPluginCore.uninstallPlugin.mockResolvedValue("project");
 
     await uninstallPluginCommand({

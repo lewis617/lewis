@@ -4,7 +4,7 @@ import { Container } from "../utils/container.js";
 export class ForegroundTaskManager implements IForegroundTaskManager {
   private activeForegroundTasks: ForegroundTask[] = [];
 
-  constructor(private container: Container) {}
+  constructor(_container: Container) {}
 
   public registerForegroundTask(task: ForegroundTask): void {
     this.activeForegroundTasks.push(task);

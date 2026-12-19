@@ -2,7 +2,7 @@ import type { SubagentConfiguration } from "../core/index.js";
 import type { FileSelectorItem } from "../managers/inputReducer.js";
 
 /**
- * `@` 候选里的子代理条目（spec `multi-agent/subagent.md`「用户故事：显式子代理调用」）。
+ * `@` 候选里的子代理条目。
  *
  * 判据与 webview 同一份：条目带 `agentName`，点击后插入 `@agent:<名称>`；
  * 名字/描述的过滤也在调用方做一次，和文件搜索互不影响。子代理列表来自

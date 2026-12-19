@@ -1,21 +1,11 @@
 /**
- * `getMessages` parameter validation, shared by every host that answers it.
+ * `getMessages` parameter validation, shared by the bridge that answers it.
  *
- * Two callers need this and must agree byte for byte: the daemon / stdio
- * bridge (multi-session registry) and the interactive CLI front end (one
- * session in React state). The phone's reconciliation rules — `since` is an
- * anchor, a vanished anchor means "re-pull the whole list", ids can repeat so
- * the anchor resolves to its **last** occurrence — are a property of the wire
- * contract, not of either host, so the arithmetic lives here once.
- *
- * The list itself lives in the SDK: it starts at the last compaction, and the
- * remote page takes a `limit`-sized tail of it because of the relay's frame
- * budget (a compacted session's tail is filled up to `limit` from the
- * transcript, so the cap is a message count, not a byte range). What is left
- * here is the one rule a misreading caller cannot notice on its own — a
- * malformed parameter must fail instead of silently widening into a full read.
- *
- * Described in docs/specs/remote/remote-channel.md (§5 白名单与增量拉取).
+ * A malformed parameter must fail instead of silently widening into a full
+ * read — that is the one rule a misreading caller cannot notice on its own.
+ * The reconciliation rules (a vanished `since` anchor means "re-pull the whole
+ * list", repeated ids resolve to their **last** occurrence) are a property of
+ * the wire contract, so the arithmetic lives here once.
  */
 
 import type { MessageWindow } from "../core/index.js";

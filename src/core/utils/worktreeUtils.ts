@@ -22,8 +22,8 @@ import {
   removeWorktreeContents,
 } from "./worktreeRemoval.js";
 
-// Post-creation setup runs inside the shared `lewis --stdio` process too
-// (desktop sessions), so use the async execFile: a synchronous git call
+// Post-creation setup runs inside the shared `lewis --daemon` process too
+// (client sessions), so use the async execFile: a synchronous git call
 // (e.g. `git ls-files` over a large working tree) would freeze every session.
 
 export interface WorktreeInfo {
@@ -712,8 +712,8 @@ export async function performPostCreationSetup(
  * worktree, and only a directory whose `.git` points back into this repo.
  *
  * The steps live in `worktreeRemoval.ts` — `packages/code` removes worktrees too
- * (TUI exit, `-p`, `daemon destroy --remove-worktree`, the remote-control
- * `destroy`) and shares exactly that core. What is left below is this package's
+ * (TUI exit, `-p`, `daemon destroy --remove-worktree`) and shares exactly that
+ * core. What is left below is this package's
  * calling convention: synchronous git, best-effort, no return value, a single
  * attempt at the content delete (no retry — see `worktreeRemoveRetry` in
  * `packages/code` for why the other entry point has one).

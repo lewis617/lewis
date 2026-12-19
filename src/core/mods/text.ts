@@ -2,7 +2,7 @@ import { MOD_LIMITS } from "../types/mods.js";
 import { toolResponsePayload } from "../utils/toolResponse.js";
 
 /**
- * 派给 mod 的文本按同一份限额截断（spec「影子事件」）。
+ * 派给 mod 的文本按同一份限额截断。
  *
  * 两个调用点：`classic.PostToolUse` 的 `tool_response`、
  * `classic.MessageDisplay` 的 `delta`。一个 Bash 的完整输出不该整份塞进每个插件

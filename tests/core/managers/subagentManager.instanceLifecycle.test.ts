@@ -101,8 +101,7 @@ describe("SubagentManager instance lifecycle and tool tracking", () => {
       mockMcpManager as unknown as Record<string, unknown>,
     );
 
-    // 影子事件 `classic.SubagentStart` / `SubagentStop` 的观察点（spec「影子
-    // 事件」）：子代理的结束路径最后都会走 `releaseInstance`。
+    // 影子事件 `classic.SubagentStart` / `SubagentStop` 的观察点：子代理的结束路径最后都会走 `releaseInstance`。
     notifyMods = vi.fn();
     // 真跑一轮子代理时 AIManager 会调这一套（提示词分段、上下文块、收尾通道…）：
     // 少了任何一个，请求就会在构造提示词时抛错、走不到收尾。

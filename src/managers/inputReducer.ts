@@ -29,8 +29,7 @@ export interface BtwState {
 
 /**
  * `@` 候选条目。文件/目录来自 SDK 的 `searchFiles`，子代理来自
- * `agent.getSubagentConfigurations()`（spec `multi-agent/subagent.md`
- * 「用户故事：显式子代理调用」）。
+ * `agent.getSubagentConfigurations()`。
  *
  * 子代理条目的 `path` 是 `agent:<名称>` 占位值、`agentName` 是判据；选中后插入
  * `@agent:<名称>`，SDK 会在每轮首回合把它解析成点名提醒。
@@ -139,19 +138,18 @@ export interface InputManagerCallbacks {
   onReloadPlugins?: () => Promise<void>;
   onRenameSession?: (args?: string) => Promise<void>;
   /**
-   * `/branch`：把当前对话复制成一条新会话并切过去，原会话原封不动（spec
-   * `commands/branch-command.md`）。
+   * `/branch`：把当前对话复制成一条新会话并切过去，原会话原封不动。
    */
   onBranchSession?: (args?: string) => Promise<void>;
   onPlanCommand?: (args?: string) => Promise<void> | void;
   /**
    * `/focus [on|off]`：只切当前会话的聚焦视图覆盖，不写 settings.json
-   * （持久默认值是 `viewMode`）。spec `ui/focus-view.md`。
+   * （持久默认值是 `viewMode`）。
    */
   onToggleFocusView?: (args?: string) => void;
   /**
    * `/export`：把会话转录渲染成纯文本，交剪贴板或写成 `.txt`（带 `args` 时直接
-   * 落盘、跳过选择浮层）。spec `commands/export-command.md`。
+   * 落盘、跳过选择浮层）。
    */
   onExportTranscript?: (args?: string) => Promise<void>;
   /**
@@ -166,7 +164,7 @@ export interface InputManagerCallbacks {
   onRecallQueuedMessage?: () => void;
   /**
    * 已加载的子代理（`Agent.getSubagentConfigurations()`），`@` 候选会把它们并到
-   * 文件结果之前（spec `multi-agent/subagent.md`「用户故事：显式子代理调用」）。
+   * 文件结果之前。
    */
   subagentConfigurations?: SubagentConfiguration[];
 }

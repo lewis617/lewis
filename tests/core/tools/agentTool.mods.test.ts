@@ -21,7 +21,7 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 }));
 
 /**
- * Agent 工具与插件钩子的交界（spec ecosystem/plugin-mods.md「派子代理」）：
+ * Agent 工具与插件钩子的交界：
  * 清单里一次 `agent.offer`、真正派发时再一次，然后 `agent.spawn` 决定这一次放
  * 不放、子代理拿到什么。
  */

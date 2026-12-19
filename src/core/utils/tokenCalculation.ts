@@ -30,7 +30,7 @@ export function lastCompactBoundaryIndex(
  *
  * 压缩边界及其之前一律不算：压缩是**追加**在它折掉的历史之后的，那串 usage 量的
  * 就是压缩前的上下文。压缩完还报它，正是用量环卡在 100% 不下来（会话列表也一直
- * 显示压缩前的总量）的来源 —— spec `core/message-compact.md` 场景 6 要求
+ * 显示压缩前的总量）的来源
  * 「压缩完成后…不能沿用压缩前百分比」。
  *
  * @param messages - Array of messages to search
@@ -69,7 +69,7 @@ export function extractLatestTotalTokens(
  * 锚点只在**最后压缩边界之后**找：压缩折表会把「压缩前那批响应」的轮次留在列表
  * 里（`[摘要, ...保留轮次]`），它们的 usage 量的是折掉的历史，拿来当锚点会让
  * 压缩后估算原样等于压缩前（真机实测 before 与 after 完全相等），于是下一次
- * 请求前检查又超阈值、再压一遍 —— spec `core/message-compact.md` 场景 6 与
+ * 请求前检查又超阈值、再压一遍
  * 「压缩后估算基准」都要求以边界之后的上下文为准。
  */
 export function estimateContextTokens(messages: Message[]): number {

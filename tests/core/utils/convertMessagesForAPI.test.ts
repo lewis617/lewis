@@ -16,9 +16,7 @@ import type {
 // tests can verify the `[Image source: <path>]` metadata without real files.
 vi.mock("@core/utils/messageOperations.js", async (importOriginal) => {
   const actual =
-    await importOriginal<
-      typeof import("@core/utils/messageOperations.js")
-    >();
+    await importOriginal<typeof import("@core/utils/messageOperations.js")>();
   return {
     ...actual,
     convertImageToBase64: vi.fn(
@@ -1861,7 +1859,7 @@ describe("convertMessagesForAPI oversized images", () => {
   });
 
   it("keeps one request under the image count cap instead of failing it", async () => {
-    // Request-wide media budget (docs/specs/core/outbound-media-budget.md 场景 2):
+    // Request-wide media budget:
     // a history whose images cross the per-request cap must still produce a
     // request, trimmed down to the cap minus hysteresis.
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});

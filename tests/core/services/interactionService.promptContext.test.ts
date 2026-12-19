@@ -3,8 +3,7 @@ import { InteractionService } from "@core/services/interactionService.js";
 import type { InteractionContext } from "@core/services/interactionService.js";
 
 /**
- * `prompt.submit` 的上下文注入（spec ecosystem/plugin-mods.md「轮次内外的事
- * 件」）：mod 塞的 `context` 要在本轮请求发出前就位，而且**不改用户原文**、不
+ * `prompt.submit` 的上下文注入：mod 塞的 `context` 要在本轮请求发出前就位，而且**不改用户原文**、不
  * 在界面上多出一条用户消息（走 `isMeta` 隐藏消息）。
  *
  * 这里只钉三件事：注在用户消息之后、请求之前；空 context 什么都不加；被 hook
@@ -126,7 +125,7 @@ describe("InteractionService 的 prompt.submit 上下文注入", () => {
   });
 
   it("影子事件 classic.UserPromptSubmit 与 prompt.submit 同一时刻、之后发", async () => {
-    // spec「影子事件」：载荷是 CC 的 stdin 形状，公共字段（含 `permission_mode`）
+    // 载荷是 CC 的 stdin 形状，公共字段（含 `permission_mode`）
     // 由 ModManager 补；只读 —— 不改用户原文、不丢弃这条 prompt。
     const { context, collectPromptContext, notifyMods } = buildContext();
 

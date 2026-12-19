@@ -1,16 +1,12 @@
 /**
  * 用户偏好键的显示名（宿主侧反馈文案用）。
  *
- * 设置页的即时写盘一次只写一个键（spec core/agent-config.md「设置页控件的保存
- * 时机」），失败时宿主必须说清**是哪一项**没写进去——用户刚点的是哪一个，事后
+ * 设置页的即时写盘一次只写一个键，失败时宿主必须说清**是哪一项**没写进去——用户刚点的是哪一个，事后
  * 未必记得。文案模板：「设置未写入「<键名>」：<原因>」。
  *
- * 放在 SDK 常量里而不是各宿主各写一份：桌面端主进程与 VS Code 扩展后端都从
- * `@lewis617/lewis/host` 取值（该入口 re-export 本目录），三端文案不会漂；
- * JetBrains（Kotlin）那份是等价的本地副本，改动时两边一起改。
+ * 放在 SDK 常量里而不是各调用方各写一份：文案只有这一份，不会漂。
  *
- * 本模块必须保持零依赖（只允许 type import）：`@lewis617/lewis/constants` 是
- * webview 与宿主都能拉取的窄入口，见 scripts/check-sdk-surface.mjs 的闭包预算。
+ * 本模块必须保持零依赖（只允许 type import）。
  */
 import type { UserPreferenceKey } from "../types/configuration.js";
 

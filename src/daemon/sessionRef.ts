@@ -6,12 +6,11 @@
  * memory, so the daemon's own sessions could not be talked about. The fix is
  * deliberately not a new naming table — a session's name IS its existing title
  * (`customTitle`, appended to the transcript as a `custom-title` entry), so the
- * desktop app, the IDE plugins, the session picker and this CLI all show the
- * same label and a rename needs no extra file.
+ * session list, the session picker and this CLI all show the same label and a
+ * rename needs no extra file.
  *
  * Resolution order is fixed and lives here in one place, because two commands
- * disagreeing about which session a name means is worse than having no names
- * (spec: docs/specs/multi-agent/daemon-command.md「按名字寻址会话」):
+ * disagreeing about which session a name means is worse than having no names:
  *
  * 1. complete sessionId — exact match
  * 2. sessionId prefix — unique match; several matches are an ambiguity error

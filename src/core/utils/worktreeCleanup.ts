@@ -12,8 +12,8 @@
  * worktree) rather than guessing:
  *
  * 1. **Name** — only `sa-`-prefixed names, i.e. worktrees lewis made for
- *    itself. A user's worktree (CLI `-w`, `EnterWorktree`, a desktop session,
- *    a daemon session) is never a candidate, no matter how old or how clean.
+ *    itself. A user's worktree (CLI `-w`, `EnterWorktree`, a daemon session) is
+ *    never a candidate, no matter how old or how clean.
  * 2. **Age** — directory mtime older than the retention cutoff. mtime, not
  *    creation time, so touching a worktree keeps it alive.
  * 3. **Clean tree** — `git status --porcelain` must be empty. Unlike Claude
@@ -58,7 +58,7 @@ export interface StaleWorktreeSweepResult {
  * @param periodDays Retention period; the caller resolves it from
  *   `cleanupPeriodDays`. `<= 0` sweeps nothing.
  * @param activeWorktreeName Name of the worktree this session was opened in,
- *   if any (`-w` / desktop worktree sessions); never swept.
+ *   if any (`-w` / daemon worktree sessions); never swept.
  */
 export async function cleanupStaleEphemeralWorktrees(
   workdir: string,

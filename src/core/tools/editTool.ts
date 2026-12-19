@@ -145,8 +145,7 @@ Usage:
       }
 
       // Staleness check, only for a file this session actually read (an unread
-      // file has no state to compare against, so it edits straight through —
-      // see docs/specs/core/fs-tools.md "不要求先读取"). Aligned with Claude
+      // file has no state to compare against, so it edits straight through —). Aligned with Claude
       // Code: a stale read is no longer an automatic failure. The edit applies
       // against the content on disk either way, so when it still matches
       // cleanly we apply it and tell the model the file holds changes it has

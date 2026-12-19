@@ -5,7 +5,7 @@
  *
  * Why it exists: `bashProvider` must not run `<shell> -c -l` per command (a
  * shell startup and the rc's own output per command — see
- * `docs/specs/core/bash-tools.md`「登录 shell 环境注入」), yet a plain `-c` shell
+ * `), yet a plain `-c` shell
  * knows nothing about the user's functions, options or aliases. One login shell
  * therefore writes those three things to a file and every command sources it.
  * Claude Code ships the same mechanism (`shell-snapshots/`) and the generated

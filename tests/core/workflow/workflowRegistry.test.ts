@@ -34,7 +34,6 @@ import {
   parseWorkflowName,
   sanitizeWorkflowName,
 } from "@core/workflow/workflowRegistry.js";
-import { DEEP_RESEARCH_WORKFLOW_SCRIPT } from "@core/builtin/workflows/deep-research.js";
 
 const SCRIPT = `export const meta = { name: "saved", description: "A saved workflow" };\nreturn 1;`;
 /**
@@ -230,7 +229,6 @@ describe("WorkflowRegistry", () => {
     expect(registry.unavailableReason("nope")).toBeUndefined();
   });
 
-
   it("keeps a project library script with the built-in name working when web search is off", () => {
     const projectFile = addLibraryScript("project", "deep-research");
     const registry = new WorkflowRegistry(WORKDIR);
@@ -260,8 +258,6 @@ describe("WorkflowRegistry", () => {
     expect(listed[0].source).toBe("user");
     expect(registry.unavailableReason("deep-research")).toBeUndefined();
   });
-
-
 
   it("keeps plugin workflows namespaced away from the built-in name", () => {
     const registry = new WorkflowRegistry(WORKDIR);

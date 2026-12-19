@@ -195,8 +195,7 @@ describe("PluginLoader", () => {
 
       const result = PluginLoader.loadCommands(mockPluginPath);
       // The plugin root is stamped here: it is the only source a command's
-      // `${LEWIS_PLUGIN_ROOT}` can resolve against (spec
-      // `commands/slash-commands`「插件命令正文可用插件根占位符」).
+      // `${LEWIS_PLUGIN_ROOT}` can resolve against.
       expect(result).toEqual(
         mockCommands.map((command) => ({
           ...command,

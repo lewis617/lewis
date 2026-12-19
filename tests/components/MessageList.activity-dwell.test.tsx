@@ -70,7 +70,7 @@ const FocusList = ({
 );
 
 /**
- * 进行态文案的最小时长（spec ui/focus-view.md 场景 5）：几十毫秒就执行完的
+ * 进行态文案的最小时长：几十毫秒就执行完的
  * 这一段封口时，那行不该在工具名与 `Thinking` 之间闪一下。
  *
  * 只 fake 计时器与 Date —— `queueMicrotask` 要留给 ink 的渲染 flush
@@ -153,7 +153,7 @@ describe("MessageList · 进行态文案的最小时长", () => {
     );
     await view.settle();
 
-    // 40ms 后 Read 就结束了：这一行仍然写着它，不回落（spec 场景 2）。
+    // 40ms 后 Read 就结束了：这一行仍然写着它，不回落。
     vi.advanceTimersByTime(40);
     view.rerender(<FocusList messages={running([tool("Read")])} isStreaming />);
     vi.advanceTimersByTime(0);

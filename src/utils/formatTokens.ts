@@ -3,11 +3,9 @@
  *
  * 与 CC 同一口径：CLI 走 `utils/format.ts` 的 `formatNumber`/`formatTokens`
  * （`Intl.NumberFormat` 的 `compact` 再 `toLowerCase()`，≥1000 留一位小数），
- * 桌面端折叠卡走 claude.ai 前端 `shared-8` 的 `EF`/`DF` —— 两家都是「一位小数、
- * 去掉 `.0`、满一千升一档」，所以 999,950 写 `1M` 而不是 `1000k`，单位是小写 `k`。
- *
- * webview 侧有一份同样的实现（`utils/contextCategories.ts` 的
- * `formatCompactTokens`）：两个包各留一份，不为一个纯函数扩 SDK 公共面。
+ * CC 的桌面端折叠卡走 claude.ai 前端 `shared-8` 的 `EF`/`DF` —— 两家都是「一位
+ * 小数、去掉 `.0`、满一千升一档」，所以 999,950 写 `1M` 而不是 `1000k`，单位是
+ * 小写 `k`。
  */
 export function formatTokens(tokens: number): string {
   if (!Number.isFinite(tokens)) return "0";

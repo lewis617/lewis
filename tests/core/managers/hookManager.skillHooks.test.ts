@@ -21,9 +21,10 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 
 // Mock the hook services
 vi.mock("@core/services/hook.js", async () => {
-  const actual = (await vi.importActual(
-    "@core/services/hook.js",
-  )) as Record<string, unknown>;
+  const actual = (await vi.importActual("@core/services/hook.js")) as Record<
+    string,
+    unknown
+  >;
   return {
     ...actual,
     executeCommand: vi.fn(),
@@ -130,7 +131,7 @@ describe("HookManager skill hooks", () => {
 
   describe("duplicate hooks inside one source", () => {
     it("keeps one copy when a skill lists the same hook twice", async () => {
-      // Spec 故事③场景 2: one source listing a hook twice means it once. Claude
+      // One source listing a hook twice means it once. Claude
       // Code collapses it the same way (its session registry replaces an equal
       // entry in the same matcher bucket instead of appending).
       manager.registerSkillHooks(SKILL_ROOT, "demo", {
@@ -485,7 +486,7 @@ describe("HookManager skill hooks", () => {
       // back as a brand-new object. Retirement only removed it from the previous
       // registration, and a real session proved that is not enough: a hook that
       // writes a file into its own skill directory triggers a rescan, and the
-      // hook fired a second time (spec 边界情况 says once per session).
+      // hook fired a second time.
       const frontmatter = () => ({
         UserPromptSubmit: [hookConfig("echo once", { once: true })],
       });

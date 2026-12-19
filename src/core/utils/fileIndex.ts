@@ -83,8 +83,7 @@ const EXCLUDED_FILES = [".git", ".DS_Store"];
 /**
  * How long a built index is served before the next query re-enumerates the
  * workspace. A query that arrives after this window waits for that refresh, so
- * a file created or deleted is visible within TTL + one enumeration (spec
- * desktop-file-panel「文件面板按名字查找」: ≤ 5 s), which is why the window sits
+ * a file created or deleted is visible within TTL + one enumeration, which is why the window sits
  * at 3 s rather than 5 s.
  */
 export const REFRESH_TTL_MS = 3_000;

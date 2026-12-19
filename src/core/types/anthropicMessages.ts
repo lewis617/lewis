@@ -13,8 +13,7 @@
  * separately (`ContentBlockParam` is writable and may carry `cache_control`,
  * `ContentBlock` is what comes back), and using the wrong one silently allows
  * fields the server rejects. Anthropic-only features outside our subset (Batch,
- * Files, citations, computer use, context editing) stay out of scope — spec
- * core/anthropic-messages-api.md 边界情况 3.
+ * Files, citations, computer use, context editing) stay out of scope .
  */
 
 import type {
@@ -64,8 +63,7 @@ export type AnthropicMessageStreamEvent =
  * Deliberately our own shape rather than `ThinkingBlockParam`: the internal list
  * also covers blocks that arrived without a signature (interrupted streams,
  * OpenAI-compatible history), which the wire type forbids — the emitter decides
- * whether a block may go out as `thinking`, and a signature-less one never does
- * (spec 边界情况 5).
+ * whether a block may go out as `thinking`, and a signature-less one never does.
  */
 export interface ThinkingBlockData {
   thinking: string;

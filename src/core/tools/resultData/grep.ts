@@ -143,8 +143,7 @@ export function renderGrepResultData(data: GrepResultData): string {
 }
 
 /**
- * `Grep` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型
- * （spec core/repl-tool.md「公告分档呈现」）。与 {@link GrepResultData} 逐字段对应，
+ * `Grep` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link GrepResultData} 逐字段对应，
  * 改一处必须改另一处；只有 `numFiles` 与 `filenames` 是无条件字段，其余按模式与
  * 截断情况出现。
  */

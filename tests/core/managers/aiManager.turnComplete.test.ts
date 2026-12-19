@@ -10,7 +10,7 @@ import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { ModManager } from "@core/managers/modManager.js";
 
 /**
- * `turn.complete`（spec ecosystem/plugin-mods.md「完成与审批的观察」）：mod 只
+ * `turn.complete`：mod 只
  * 收到一个只读的「这一轮结束了」通知，用来往自己的服务端上报。
  *
  * 这里钉三件容易做错的事：派发在**释放 loading 之后**（mod 的上报不能把人卡在
@@ -175,8 +175,7 @@ function buildHarness(
   const notifyMods = vi.fn((event: string) => {
     events.push(`mods:${event}`);
   });
-  // `classic.Stop` 走的是要等返回值的 `collectStopContext`（spec「一轮收尾时的
-  // 非错误反馈」）：默认「没人说话」，这一轮照常收尾。
+  // `classic.Stop` 走的是要等返回值的 `collectStopContext`：默认「没人说话」，这一轮照常收尾。
   const collectStopContext = vi.fn(async () => {
     events.push("mods:classic.Stop");
     return [] as string[];
@@ -295,7 +294,7 @@ describe("AIManager 的 turn.complete", () => {
       "mods:turn.step",
       "mods:session.measure",
       // `classic.Stop` 要拿返回值才知道这一轮算不算收尾，所以它在释放 loading
-      // 之前、`turn.complete` 之前发（spec「一轮收尾时的非错误反馈」）。
+      // 之前、`turn.complete` 之前发。
       "mods:classic.Stop",
       "loading:false",
       "mods:turn.complete",
@@ -303,8 +302,7 @@ describe("AIManager 的 turn.complete", () => {
   });
 
   it("同一轮里 turn.start / turn.step / turn.complete 用同一个 turnId，两轮各不相同", async () => {
-    // `$.turn.abort({ turnId })` 就是拿这个 id 认「要收的是哪一轮」（spec
-    // 「`$.turn`」），所以一轮之内必须稳定、跨轮必须不同。
+    // `$.turn.abort({ turnId })` 就是拿这个 id 认「要收的是哪一轮」，所以一轮之内必须稳定、跨轮必须不同。
     const { aiManager, notifyMods, dispatchTurnStep } = buildHarness();
     vi.mocked(callAgent).mockResolvedValue(REPLY);
 
@@ -357,7 +355,7 @@ describe("AIManager 的 turn.complete", () => {
   });
 
   it("影子事件 classic.Stop：答完/中断都发，在 turn.complete 之前", async () => {
-    // spec「影子事件」：`classic.Stop` 是「这一轮可能要收尾了」的镜像，因为插件
+    // `classic.Stop` 是「这一轮可能要收尾了」的镜像，因为插件
     // 可以返回 `additionalContext` 要求续跑，宿主必须先拿到返回值才知道这一轮算
     // 不算真的结束 —— 所以它在 `turn.complete` **之前**发；`background_tasks` 是
     // 还在跑的后台任务（没有时 `[]`）。
@@ -578,8 +576,7 @@ describe("AIManager 的 classic.Stop 续跑", () => {
     expect(messageManager.addUserMessage).toHaveBeenCalledWith({
       content: expect.stringContaining("改动里还有一处没跑测试"),
       isMeta: true,
-      // 续跑开启的是新的一段：界面据此把进行态读数从它之后重新起算
-      // （spec ui/focus-view.md 场景 3）。
+      // 续跑开启的是新的一段：界面据此把进行态读数从它之后重新起算。
       startsTurn: true,
     });
     // 续跑那一轮里 `stop_hook_active` 是 true（插件据此收手）。
@@ -629,7 +626,7 @@ describe("AIManager 的 classic.SubagentStop 续跑", () => {
   });
 
   it("子代理收尾派发 classic.SubagentStop，不派发 classic.Stop", async () => {
-    // spec「一轮收尾时的非错误反馈」：子代理那一轮也能被插件拦下来续跑，所以它
+    // 子代理那一轮也能被插件拦下来续跑，所以它
     // 的收尾走自己的名字，而不是主会话的 `classic.Stop`。
     const {
       aiManager,
@@ -727,7 +724,7 @@ describe("AIManager 的 classic.MessageDisplay", () => {
   }
 
   it("一条 assistant 消息报一次全文：index 恒 0、final 恒真", async () => {
-    // spec「影子事件」：我们不分 flush，所以 `index` / `final` 这两档没有意义，
+    // 我们不分 flush，所以 `index` / `final` 这两档没有意义，
     // 只给一次完整正文（按 `$.ui.log` 的限额截断）。
     const { aiManager, messageManager, notifyMods } = buildHarness();
     vi.mocked(callAgent).mockResolvedValue(REPLY);

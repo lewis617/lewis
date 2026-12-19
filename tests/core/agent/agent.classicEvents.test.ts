@@ -13,8 +13,7 @@ import { Agent } from "@core/agent.js";
 import { ModManager } from "@core/managers/modManager.js";
 
 /**
- * 影子事件里由 **Agent 自己**发的那几条（spec ecosystem/plugin-mods.md「影子事
- * 件」）：会话开局/收尾、换模型、会动的目录变了、开局常驻的指令文件。
+ * 影子事件里由 **Agent 自己**发的那几条：会话开局/收尾、换模型、会动的目录变了、开局常驻的指令文件。
  *
  * 公共四字段由 `ModManager.notifyMods` 补，那张约定在 modManager.test.ts 里钉；
  * 这里只看「哪个时刻发了哪条、载荷里那几个专属字段对不对」。
@@ -78,7 +77,7 @@ describe("Agent 派发的影子事件", () => {
         load_reason: "session_start",
       },
     ]);
-    // 自有事件先发、镜像后发（spec「影子事件」的顺序纪律）。
+    // 自有事件先发、镜像后发。
     const order = notifyMods.mock.calls.map((call) => String(call[0]));
     expect(order.indexOf("classic.SessionStart")).toBeGreaterThan(-1);
   });

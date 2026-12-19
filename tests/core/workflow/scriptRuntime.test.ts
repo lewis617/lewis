@@ -627,7 +627,7 @@ describe("sandbox realm boundary", () => {
   });
 
   it("lets the script read the run's own size tallies", async () => {
-    // spec「预算与规模硬上限」场景 6: the script can ration its own fan-out, so
+    // the script can ration its own fan-out, so
     // both counters have to be reachable from inside the sandbox…
     const getAgentCount = vi.fn(() => 7);
     const getStats = vi.fn(() => ({

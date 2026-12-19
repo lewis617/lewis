@@ -182,7 +182,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
     const description = args.description as string;
     const prompt = args.prompt as string;
     const subagent_type = args.subagent_type as string;
-    // 默认后台（spec multi-agent/subagent「子代理前后台默认值」）：只有显式传
+    // 默认后台：只有显式传
     // false 才在前台同步跑。子代理（context.agentId 有值）派下层时一律同步——
     // 后台完成通知要回到它的父会话，而父会话可能在通知到达前就结束了。
     const run_in_background: boolean = context.agentId
@@ -226,7 +226,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       };
     }
 
-    // 一个 fork 就是「本会话的延续」（spec multi-agent/fork-subagent-tool）。
+    // 一个 fork 就是「本会话的延续」。
     // 它继承的是父会话的上下文，所以必须真的有一轮对话可继承：只有 notice、
     // 或刚开的新会话都算没有。与 /subtask 同一条判据（subtask-command.md 场景 6）。
     const isFork = subagent_type === FORK_SUBAGENT_TYPE;
@@ -264,7 +264,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       };
     }
 
-    // 「mod 派的子代理不再派（深度 1），防递归」（spec「派子代理」）：插件自己
+    // 「mod 派的子代理不再派（深度 1），防递归」：插件自己
     // 起了个子代理，那个子代理就不能再往下起，否则一个 mod 能指数级地开进程。
     if ((context.modAgentDepth ?? 0) > 0) {
       return {
@@ -280,7 +280,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       // Subagent selection logic with explicit name matching only. `fork` is the
       // one reserved name: it is not a definition anything can resolve — the
       // tool synthesizes it here, ahead of every lookup, so a same-named file on
-      // disk can never take its meaning (spec multi-agent/fork-subagent-tool).
+      // disk can never take its meaning.
       const configuration: SubagentConfiguration | null = isFork
         ? createForkSubagentConfiguration()
         : await subagentManager.findSubagent(subagent_type);
@@ -312,7 +312,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       const worktreeIsolation =
         configuration.isolation === "worktree" || isolationArg === "worktree";
 
-      // `agent.offer` (spec「派子代理」): the model sees this type in the
+      // `agent.offer`: the model sees this type in the
       // subagent listing once, and names it at dispatch again — the engine asks
       // at both moments. A plugin's `{ isOffered: false }` refuses here without
       // waiting for `agent.spawn`, which then decides this one call.
@@ -393,8 +393,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
                 worktreeIsolation,
                 ...(finalModel ? { model: finalModel } : {}),
                 // The fork's whole difference: the child starts from a copy of
-                // this conversation instead of from nothing (spec
-                // multi-agent/fork-subagent-tool), and the inherited messages
+                // this conversation instead of from nothing, and the inherited messages
                 // do not count against the turns it may run.
                 ...(isFork
                   ? {
@@ -409,8 +408,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
                       maxTurns: FORK_SUBTASK_MAX_TURNS,
                     }
                   : {}),
-                // 谁派的：子代理派孙子时要把父记成它自己（spec
-                // multi-agent/subagent「子代理嵌套委派」的父归属）。深度同理——
+                // 谁派的：子代理派孙子时要把父记成它自己。深度同理——
                 // SubagentManager 是主容器单例，从它自己的 container 读不到父深度。
                 ...(context.agentId ? { parentAgentId: context.agentId } : {}),
                 parentSpawnDepth: context.agentSpawnDepth ?? 0,
@@ -480,8 +478,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
             );
 
             // A fork that was put in a worktree runs somewhere else than the
-            // conversation it inherited (spec multi-agent/fork-subagent-tool
-            // 「fork 跑在 worktree 里」): the notice lands before the directive,
+            // conversation it inherited: the notice lands before the directive,
             // once the worktree path exists.
             const forkWorktreePath = isFork
               ? instance.worktree?.session.worktreePath
@@ -553,8 +550,7 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
                   content: renderAgentResultData(data),
                   shortResult: `Agent started in background: ${result}${outputPath ? ` → ${outputPath}` : ""}`,
                   // 后台子 agent 与后台 shell / Workflow 一样，工具行要能把人接回
-                  // 任务面（spec task-background-execution.md「从工具行进入后台
-                  // 任务详情」）；漏了这颗 id，行尾就没有入口。
+                  // 任务面；漏了这颗 id，行尾就没有入口。
                   backgroundTaskId: result,
                 });
                 return;

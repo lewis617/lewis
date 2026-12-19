@@ -555,8 +555,7 @@ describe("McpManager", () => {
     });
 
     // 展示层画的是 `config`（宿主展开过的副本），而 `${VAR}` 展不开时会原样留在
-    // 里面——`missingEnvVars` 就是那行地址仍读作 `${VAR}` 的解释
-    // （spec ecosystem/mcp.md「`${VAR}` 的展开时机」②③）。
+    // 里面——`missingEnvVars` 就是那行地址仍读作 `${VAR}` 的解释。
     it("resolves the copy panels show and names what it could not fill", () => {
       delete process.env.LEWIS_TEST_UNSET;
       delete process.env.LEWIS_TEST_SET;
@@ -612,8 +611,7 @@ describe("McpManager", () => {
       expect(server).toBeUndefined();
     });
 
-    // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-    // 场景 3 / 12）：插件来源的服务器按 pluginRoot 整批摘掉，其它来源不受影响。
+    // 插件变更的就地重载：插件来源的服务器按 pluginRoot 整批摘掉，其它来源不受影响。
     it("should remove only the servers of the given plugin root", () => {
       mcpManager.addServer("plugin-a-server", {
         command: "a",
@@ -1353,7 +1351,9 @@ describe("McpManager", () => {
       };
 
       expect((await manager.connectServer("LEWIS_USER_TOKEN")).ok).toBe(true);
-      expect((await manager.connectServer("LEWIS_PROJECT_TOKEN")).ok).toBe(true);
+      expect((await manager.connectServer("LEWIS_PROJECT_TOKEN")).ok).toBe(
+        true,
+      );
 
       expect(StreamableHTTPClientTransport).toHaveBeenCalledWith(
         new URL("https://files.example.com/mcp"),

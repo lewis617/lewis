@@ -1,7 +1,7 @@
 import type { ModDollar } from "./runtime.js";
 
 /**
- * `atom` / `read` / `update`（spec「兼容社区 mod」）。
+ * `atom` / `read` / `update`。
  *
  * 社区 mod 的写法是「声明一个有初值的值，然后读写它」：
  *
@@ -9,7 +9,6 @@ import type { ModDollar } from "./runtime.js";
  * const turns = atom({ plugin: 'burn-rate', key: 'turns' }, [])
  * await update($, turns, list => [...list, stat])
  * const list = await read($, turns)
- * ```
  *
  * 我们把它落在 `$.store` 上：`$.store` 已经是**按插件隔离**的持久化键值表
  * （`~/.lewis/plugin-mods/<plugin>.json`），跨会话还在，读写的都是 JSON。
@@ -81,8 +80,7 @@ export async function read<T>(
  * 写一个 atom，返回写进去的新值。
  *
  * 值或「上一份 → 新值」的函数都收（社区两种写法都有）。函数形态先读、再算、
- * 再写 —— 与 `$.store` 的「整份覆盖」口径一致，并发由插件作者自己小心
- * （spec「面板的归属」）。
+ * 再写 —— 与 `$.store` 的「整份覆盖」口径一致，并发由插件作者自己小心。
  */
 export async function update<T>(
   $: Pick<ModDollar, "store">,

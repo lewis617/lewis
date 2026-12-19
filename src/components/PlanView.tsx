@@ -8,7 +8,7 @@ import { ScrolledContent } from "./ScrolledContent.js";
 const SCROLL_INDICATOR_BUDGET = 2;
 // Row budget for the fixed scroll-key hint shown when content is scrollable.
 const SCROLL_HINT_BUDGET = 1;
-// Overlay height as a fraction of the terminal height (spec: 50-60%).
+// Overlay height as a fraction of the terminal height.
 const PLAN_OVERLAY_HEIGHT_RATIO = 0.55;
 
 export interface PlanViewProps {

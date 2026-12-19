@@ -10,18 +10,13 @@ import { TONE_AND_STYLE_PROMPT } from "@core/prompts/index.js";
 import type { MessageManager } from "@core/managers/messageManager.js";
 import type { ToolManager } from "@core/managers/toolManager.js";
 import type { TaskManager } from "@core/services/taskManager.js";
-import type {
-  GatewayConfig,
-  ModelConfig,
-  Skill,
-} from "@core/types/index.js";
+import type { GatewayConfig, ModelConfig, Skill } from "@core/types/index.js";
 import type { ModManager } from "@core/managers/modManager.js";
 import type { ModPromptSection } from "@core/types/mods.js";
 
 /**
  * `prompt.compose` / `prompt.section` / `prompt.context` / `prompt.attachment` /
- * `skill.prompt`（spec ecosystem/plugin-mods.md「系统提示词与附件」与「给工具、
- * 技能、命令写描述」）。
+ * `skill.prompt`。
  *
  * 这里钉的是宿主这一侧的行为：段表怎么切、`null` 怎么理解、一条会话只问一次、
  * 每个注入点用的是哪个 `type`，以及「一段都没改时必须逐字相同」这条缓存前提。
@@ -100,7 +95,7 @@ type PromptMods = {
   collectSkillText: ReturnType<typeof vi.fn>;
   notifyMods: ReturnType<typeof vi.fn>;
   collectStopContext: ReturnType<typeof vi.fn>;
-  // 工具跑完撤掉贴在它下面的 notice（spec「工具行下面的一行」）。这个用例集
+  // 工具跑完撤掉贴在它下面的 notice。这个用例集
   // 不关心这件事，但缺了方法会让调用点抛错，整轮工具的后续被静默中断。
   clearToolNotices: ReturnType<typeof vi.fn>;
 };
@@ -352,7 +347,7 @@ describe("AIManager 的 prompt.* 钩子", () => {
   });
 
   it("一轮里发了两次模型请求：prompt.compose 与每个命名段都只问一次，两步的提示词逐字相同", async () => {
-    // 第一次带工具调用、第二次收尾 —— 一轮两次请求（spec「一轮一次」）。
+    // 第一次带工具调用、第二次收尾 —— 一轮两次请求。
     vi.mocked(callAgent)
       .mockResolvedValueOnce({
         content: undefined,

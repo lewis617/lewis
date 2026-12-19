@@ -81,8 +81,7 @@ describe("ChatInterface Loading State", () => {
     vi.mocked(useChat).mockReturnValue({
       ...mockChatContext,
       isLoading: true,
-      // 行尾那枚 tokens 数的是「这一轮已经流出多少」（spec ui/focus-view.md
-      // 场景 3），从消息里派生，不再读 latestTotalTokens。
+      // 行尾那枚 tokens 数的是「这一轮已经流出多少」，从消息里派生，不再读 latestTotalTokens。
       messages: [
         {
           id: "a1",
@@ -168,8 +167,7 @@ describe("ChatInterface Loading State", () => {
   });
 
   it("restarts the count after a background notification woke a new turn", () => {
-    // 主 agent 收尾时子代理完成的通知把它唤醒：这是**新的一轮**（spec
-    // core/background-task-notification.md 场景 9），数字从 0 重新涨。通知行
+    // 主 agent 收尾时子代理完成的通知把它唤醒：这是**新的一轮**，数字从 0 重新涨。通知行
     // 本身也是 isMeta，与轮中注入的记忆 / 技能列表同形 —— 唯一的区别是 SDK 给
     // 它打了 `startsTurn`（轮末 drain 会在同一次循环里再跑一轮，isLoading 全程
     // 都是 true，没有边沿可看）。所以整段 loading 一直为 true，切段只认这个标。
@@ -341,8 +339,7 @@ describe("ChatInterface Loading State", () => {
     expect(running.split("Working").length - 1).toBe(1);
 
     // The call is done and the model is reasoning again: the list's row keeps
-    // naming that call instead of falling back (spec ui/focus-view.md 场景 2,
-    // 2026-12-15) — and the tokens/abort row below does not move at all.
+    // naming that call instead of falling back — and the tokens/abort row below does not move at all.
     vi.mocked(useChat).mockReturnValue({
       ...mockChatContext,
       messages: [
@@ -358,8 +355,7 @@ describe("ChatInterface Loading State", () => {
       isLoading: true,
     } as unknown as ChatContextType);
     view.rerender(<ChatInterface />);
-    // 只有正文落屏封了这一段，这行才会回落到兜底那句；工具跑完不算
-    // （spec ui/focus-view.md 场景 2，2026-12-15）。
+    // 只有正文落屏封了这一段，这行才会回落到兜底那句；工具跑完不算。
     await vi.waitFor(
       () => {
         expect(view.lastFrame() ?? "").not.toContain("Thinking");

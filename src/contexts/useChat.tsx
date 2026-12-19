@@ -159,7 +159,7 @@ export interface ChatContextType {
   // Message display state
   isExpanded: boolean;
   /**
-   * 聚焦视图（spec ui/focus-view.md 场景 1）：回答的每一段都留在屏幕上，夹在
+   * 聚焦视图：回答的每一段都留在屏幕上，夹在
    * 段与段之间的过程各折成一行。
    *
    * 初值来自 settings.json 顶层 `viewMode`（持久默认，与设置页那颗开关同一键）；
@@ -169,8 +169,7 @@ export interface ChatContextType {
   /** `/focus [on|off]`：本会话的聚焦视图开关（裸命令取反），不写 settings。 */
   toggleFocusView: (args?: string) => void;
   /**
-   * 减少动效（settings.json 顶层 `prefersReducedMotion`，spec ui/focus-view.md
-   * 场景 11）：为真时状态行的动效退化成静止/慢速明暗 —— 雪花不轮转、进行态那行
+   * 减少动效（settings.json 顶层 `prefersReducedMotion`）：为真时状态行的动效退化成静止/慢速明暗 —— 雪花不轮转、进行态那行
    * 文案不扫光。启动时读一次，与 `viewMode` 同一层语义；终端读不到系统的「减少
    * 动效」，只能由这个键决定（webview 那一端跟系统设置走 CSS）。
    */
@@ -202,13 +201,12 @@ export interface ChatContextType {
   showContextBreakdown: () => Promise<void>;
   /**
    * Set the current session's custom title (`/rename <title>`). A blank title
-   * only prints the usage hint — no AI-generated titles (spec: session-management.md).
+   * only prints the usage hint — no AI-generated titles.
    */
   renameSession: (args?: string) => Promise<void>;
   /**
    * Copy this conversation into a new session and switch to it (`/branch`).
-   * The original is left untouched; an empty conversation is a no-op
-   * (spec: commands/branch-command.md).
+   * The original is left untouched; an empty conversation is a no-op.
    */
   branchSession: (args?: string) => Promise<void>;
   /**
@@ -285,7 +283,7 @@ export interface ChatContextType {
   setPlanView: (view: PlanViewData | null) => void;
   handlePlanCommand: (args?: string) => Promise<void>;
   /**
-   * `/export`（spec commands/export-command.md）：把当前会话的转录渲染成纯文本。
+   * `/export`：把当前会话的转录渲染成纯文本。
    * 带 `args` 时直接写文件、跳过选择浮层（对齐 Claude Code 的 `/export <filename>`）。
    * 转录读不到时只在会话里追一条消息，不打开浮层。
    */
@@ -336,11 +334,11 @@ export interface ChatContextType {
   workingDirectory: string;
   version?: string;
   workdir?: string;
-  // Plugin in-place reload (docs/specs/ecosystem/plugin.md「插件变更的就地重载」)
+  // Plugin in-place reload
   reloadPlugins: () => Promise<void>;
   notifyPluginChange: () => void;
   hint: string | null;
-  // Plugin MODS（spec `ecosystem/plugin-mods.md`「终端形态」）：面板活在会话里，
+  // Plugin MODS：面板活在会话里，
   // 树由 surface 每帧自己拉（宿主不推树），交互经 `sendModPanelEvent` 回到 mod。
   /** 当前登记的面板（只有元信息，没有树）。 */
   modPanes: import("../core/index.js").ModPanelUpdatePayload[];
@@ -352,7 +350,7 @@ export interface ChatContextType {
   /** 短暂提示（`$.ui.toast`），到点自己消失。 */
   modToasts: import("../core/index.js").ModToastPayload[];
   /**
-   * 已经收到的 `$.ui.blit` 帧（spec「画一张 cell 画布」），键是
+   * 已经收到的 `$.ui.blit` 帧，键是
    * `rasterCanvasKey(站点实例, 元素 key)` —— 树里的 `Raster` 自己来取最新那份。
    */
   modRasterFrames: Record<string, ModRasterFrame>;
@@ -366,7 +364,9 @@ export interface ChatContextType {
     paneId: string,
     layout?: import("../core/index.js").ModPaneLayout,
   ) => Promise<import("../core/index.js").ModPanelRenderResult>;
-  renderModBand: () => Promise<import("../core/index.js").ModBandRenderResult[]>;
+  renderModBand: () => Promise<
+    import("../core/index.js").ModBandRenderResult[]
+  >;
   /**
    * 输入框那行提示（`PromptHint` 站点）：把「有没有草稿、是不是正在跑」报给
    * mod，拿它给的一行文本；空串是「这行不显示」。
@@ -377,8 +377,8 @@ export interface ChatContextType {
   }) => Promise<string>;
   /**
    * 把面板里的一次交互交回给 mod。返回值只有 `focus` 与 `close` 用得上：插件接
-   * 没接这一下方向键、接到哪个控件（spec「`ui.focus`：方向键先问 mod」），以及
-   * 它拦不拦这次关闭（spec「`ui.close`：mod 能拦下关闭」）。
+   * 没接这一下方向键、接到哪个控件，以及
+   * 它拦不拦这次关闭。
    */
   sendModPanelEvent: (
     modId: string,
@@ -434,7 +434,7 @@ interface StreamingUpdateParams {
  * slicing the new value). A consumer that pushed the SDK message object by
  * live reference would read the already-updated block and append the delta
  * again — the first delta is double-counted ("LetLet me think..."), affecting
- * reasoning and text content alike. See docs/specs/core/stream-content-updates.md.
+ * reasoning and text content alike.
  * The clone must be at least one layer deep (message + blocks) so the in-place
  * block mutation never leaks into consumer state.
  *
@@ -626,7 +626,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   // Message Display State
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // 聚焦视图（spec ui/focus-view.md 场景 1）。两层，别把它们混成一颗状态：
+  // 聚焦视图。两层，别把它们混成一颗状态：
   //  - **持久默认**来自 settings.json 顶层 `viewMode`（设置页那颗开关写它，四端
   //    读同一份用户级文件），启动时读一次；
   //  - `/focus on|off` 只覆盖**这个进程里的当前会话**，不写盘 —— 对齐 CC（命令写
@@ -654,8 +654,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   // throttling (removed 2026-10-15 after observing fully-immediate rendering in
   // a real terminal with no flicker: Ink's log-update only rewrites the dynamic
   // zone tail and its built-in maxFps:30 coalesces short-result line-count
-  // oscillation). Arrival order = application order. See
-  // docs/specs/core/stream-content-updates.md (2026-10-15 会议).
+  // oscillation). Arrival order = application order.
 
   useEffect(() => {
     isExpandedRef.current = isExpanded;
@@ -803,13 +802,12 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     if (!isExpandedRef.current && agent) {
       // `agent.messages` 是「最近一次压缩 + 其后消息」：CLI 屏幕只渲染最近几十
       // 条、清屏重放也只放这些条数，压缩前的历史在这里没有任何读者，留着只是把
-      // 图片 base64 挂在堆上（spec ui/message-rendering-system.md「CLI 消息列表
-      // 只加载压缩之后」）。从未压缩过的会话这里就是整条线程。
+      // 图片 base64 挂在堆上。从未压缩过的会话这里就是整条线程。
       const msgs = agent.messages.map(snapshotMessage);
       // The snapshot makes the SDK state authoritative: with no throttle
       // window there is nothing pending to cancel — every pre-pull update is
       // already applied and contained in `msgs`, and post-pull deltas append
-      // on top of the snapshot. See docs/specs/core/stream-content-updates.md.
+      // on top of the snapshot.
       setMessages(msgs);
       setLatestTotalTokens(extractLatestTotalTokens(msgs));
     }
@@ -829,20 +827,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     ): Promise<PermissionDecision> => {
       const requestId = `cli_perm_${++permissionCounterRef.current}`;
       return new Promise<PermissionDecision>((resolve, reject) => {
-        const context: ToolPermissionContext = {
-          toolName,
-          ...(toolInput ? { toolInput } : {}),
-          ...(suggestedPrefix ? { suggestedPrefix } : {}),
-          ...(hidePersistentOption !== undefined
-            ? { hidePersistentOption }
-            : {}),
-          ...(outsideSafeZoneDirectory ? { outsideSafeZoneDirectory } : {}),
-          ...(planContent ? { planContent } : {}),
-          // Required on the context, and the phone renders it: which mode this
-          // request is being judged under.
-          permissionMode: permissionMode ?? "default",
-          ...(warning ? { warning } : {}),
-        };
         const settle = (decision: PermissionDecision) => {
           resolve(decision);
         };
@@ -877,9 +861,8 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         restoreSessionIdOverride ?? restoreSessionId;
 
       const callbacks: AgentCallbacks = {
-        // ── 插件 MODS：面板元信息、状态行、短暂提示（spec「终端形态」）──
-        // 三者都只是**推送**：树永远由 `ModPane` 收到 `stale` 之后自己拉
-        // （spec「架构约束」），所以这里连树字段都不需要读。
+        // ── 插件 MODS：面板元信息、状态行、短暂提示 ──
+        // 三者都只是**推送**：树永远由 `ModPane` 收到 `stale` 之后自己拉，所以这里连树字段都不需要读。
         onModPanelUpdate: (payload: ModPanelUpdatePayload) => {
           if (payload.closed) {
             setModPanes((prev) =>
@@ -916,14 +899,13 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         },
         onModToast: (payload: ModToastPayload) => {
           setModToasts((prev) => [...prev, payload]);
-          // 到点自己消失：与桌面端同一个 `timeoutMs`（宿主已夹进限额），mod 不
-          // 需要再调一次来清。
+          // 到点自己消失：`timeoutMs` 已由宿主夹进限额，mod 不需要再调一次来清。
           const timer = setTimeout(() => {
             setModToasts((prev) => prev.filter((toast) => toast !== payload));
           }, payload.timeoutMs);
           timer.unref?.();
         },
-        // `$.ui.blit`：只换像素、不重画树（spec「画一张 cell 画布」）。画布是这
+        // `$.ui.blit`：只换像素、不重画树。画布是这
         // 一端画的，所以「有没有这块画布」「归谁」「尺寸对不对」也只有这里答得
         // 出 —— 判据与解析都在 `resolveModRasterBlit` 里（那边才拿得到台账）。
         onModBlit: (payload: ModRasterBlitRequest) => {
@@ -941,7 +923,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         },
         // ── Incremental message updates (no full-list pushes) ──────
         // Every update applies immediately via setMessages — no data-layer
-        // throttling (removed 2026-10-15, see docs/specs/core/stream-content-updates.md).
+        // throttling (removed 2026-10-15).
         // Arrival order = application order; terminal write frequency is
         // bounded by Ink's built-in maxFps:30.
         onUserMessageAdded: () => {
@@ -973,8 +955,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         },
         onAssistantMessageDiscarded: (messageId: string) => {
           // The streamed attempt died mid-body and was re-issued without
-          // streaming; its half message is void (spec: 流式响应正文中途断连时
-          // 降级为非流式重发).
+          // streaming; its half message is void.
           if (isExpandedRef.current) return;
           setMessages((prev) => prev.filter((m) => m.id !== messageId));
         },
@@ -1017,8 +998,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         },
         onSessionIdChange: (sessionId) => {
           setSessionId(sessionId);
-          // `/focus` 的覆盖只属于当时那条会话（spec ui/focus-view 场景 1、边界
-          // 「恢复与跨端」）：会话身份一变就回到 `viewMode` 那一档。复位挂在这个
+          // `/focus` 的覆盖只属于当时那条会话：会话身份一变就回到 `viewMode` 那一档。复位挂在这个
           // 唯一信号上——`/clear` 换新 id、`/resume` 载入另一条都经由此，
           // 不再依赖每个切会话的动作自己记得清。
           setFocusView(
@@ -1031,8 +1011,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
             setCompactionStream("");
             // 压缩结束 = 上下文已经折叠成「摘要 + 保留轮次」：列表要跟着收缩，
             // 否则这一轮之后仍挂着压缩前的全量（自动压缩不走 `/compact` 那条
-            // refresh 路径）。见 spec ui/message-rendering-system.md「CLI 消息
-            // 列表只加载压缩之后」。
+            // refresh 路径）。
             refreshMessages();
           }
         },
@@ -1129,8 +1108,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           mcpServers,
           // This session was created from the interactive CLI → `app.entrypoint`.
           entrypoint: "cli",
-          // The TUI draws mod panels and bands above the composer (spec
-          // `ecosystem/plugin-mods.md`「终端形态」). Declared rather than derived:
+          // The TUI draws mod panels and bands above the composer. Declared rather than derived:
           // `lewis -p` reports the same entrypoint and draws nothing.
           renderSurfaces: ["terminal"],
         });
@@ -1148,7 +1126,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
         // Inject worktree session into this agent's own DI container so system
         // prompts and permission checks reflect the CLI -w worktree. This state is
-        // per-session, not process-global (see docs/specs/multi-agent/worktree.md FR-042).
+        // per-session, not process-global.
         if (worktreeSession) {
           const session: WorktreeSession = {
             originalCwd: originalCwd ?? worktreeSession.repoRoot,
@@ -1165,8 +1143,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         // mid-init cannot be overwritten by a stale read. The list is
         // `agent.messages` (the API context): after compaction that is the
         // summary plus the rounds the compaction kept, which is exactly what
-        // the CLI shows (spec ui/message-rendering-system.md「CLI 消息列表只加载
-        // 压缩之后」); a never-compacted session is the whole thread.
+        // the CLI shows; a never-compacted session is the whole thread.
         setSessionId(agent.sessionId);
         setMessages(agent.messages.map(snapshotMessage));
         setLatestTotalTokens(extractLatestTotalTokens(agent.messages));
@@ -1239,14 +1216,14 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 插件 MODS 的终端 surface 状态（spec `ecosystem/plugin-mods.md`「终端形态」）：
+  // 插件 MODS 的终端 surface 状态：
   // 面板只存元信息，树由 `ModPane` 每帧自己拉；状态行与提示是两条独立的推送。
   const [modPanes, setModPanes] = useState<ModPanelUpdatePayload[]>([]);
   const [modFocusPaneId, setModFocusPaneId] = useState<string | null>(null);
   const [modStatuses, setModStatuses] = useState<ModStatusPayload[]>([]);
   const [modToasts, setModToasts] = useState<ModToastPayload[]>([]);
   // `$.ui.blit` 换上去的像素：按「站点实例 + 元素 key」存最新一帧，`Raster` 从
-  // 这里取，不重跑 `ui.render`（spec「画一张 cell 画布」）。
+  // 这里取，不重跑 `ui.render`。
   const [modRasterFrames, setModRasterFrames] = useState<
     Record<string, ModRasterFrame>
   >({});
@@ -1261,7 +1238,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   }, []);
 
   /**
-   * `/focus [on|off]`（spec ui/focus-view.md 场景 1）：切换**当前会话**的聚焦
+   * `/focus [on|off]`：切换**当前会话**的聚焦
    * 视图，不落盘。裸 `/focus` 取反；`/focus on` / `/focus off` 显式设定；别的参数
    * 不猜，回一句用法。
    *
@@ -1288,7 +1265,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     [focusView, forceRemount, showHint],
   );
 
-  // ── 插件 MODS 的 surface 接口（spec「终端形态」）──
+  // ── 插件 MODS 的 surface 接口 ──
   // 三个都直接打在 agent 实例上：终端是**进程内** surface，没有 stdio 那一层。
   const renderModPanel = useCallback(
     async (
@@ -1306,7 +1283,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           error: "会话还没就绪",
         };
       }
-      // 摆法与版面事实由 `ModPane` 报上来（spec「`ui.render` 的 `e.props`」）：
+      // 摆法与版面事实由 `ModPane` 报上来：
       // 终端永远落在输入框上方（`placement: "inline"`），行数是这一帧面板正文
       // 真能用的行数 —— 自己分页的 mod 靠它决定窗口大小，缺省值会让它剪错。
       return agent.renderModPanel(modId, paneId, layout ?? {});
@@ -1322,7 +1299,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     return agent.renderModBand();
   }, []);
 
-  // 输入框那行提示（spec「`PromptHint`：输入框那行提示」）：三个入参里只有
+  // 输入框那行提示：三个入参里只有
   // 「有没有草稿」「是不是正在跑」需要从这一端报上去，节流（300ms）由 InputBox
   // 做 —— 它才是敲键那一路的拥有者。
   const renderModPromptHint = useCallback(
@@ -1363,7 +1340,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     [],
   );
 
-  // 这一端摊开的是哪个面板、键盘在哪个（spec「面板的显示与焦点」）：全量快照、
+  // 这一端摊开的是哪个面板、键盘在哪个：全量快照、
   // 只存一组，`$.ui.panes()` 的 `isShown` / `isFocused` 就从这儿来。终端是
   // **进程内** surface，直接打在 agent 上，没有 stdio 那一层。
   const reportModPaneView = useCallback(
@@ -1397,7 +1374,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       setAgentDefinitions(agent.getSubagentConfigurations?.() || []);
       setSkills(agent.getSkillMetadata?.() || []);
       if (result.failures.length > 0) {
-        // 失败不回滚：如实提示，会话继续可用（spec 场景 11）。
+        // 失败不回滚：如实提示，会话继续可用。
         showHint(
           `${PLUGIN_RELOADED_MESSAGE}部分插件加载失败：${result.failures
             .map((failure) => `${failure.path}: ${failure.error}`)
@@ -1518,8 +1495,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   // /rename: set the current conversation's custom title. The title is stored
   // as a reserved `custom-title` entry appended to the session's own JSONL
   // file, so `lewis -r` and every GUI host read the same value. A blank title
-  // only prints the usage hint — no AI-generated titles (spec:
-  // session-management.md "不做 AI 自动标题").
+  // only prints the usage hint — no AI-generated titles.
   const renameSession = useCallback(async (args?: string) => {
     const agent = agentRef.current;
     if (!agent) return;
@@ -1554,8 +1530,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     }
   }, []);
 
-  // /branch: copy this conversation into a new session and switch to it (spec
-  // commands/branch-command.md). The copy is an ordinary session file, so the
+  // /branch: copy this conversation into a new session and switch to it. The copy is an ordinary session file, so the
   // switch below is the same one /resume does — only the notice differs.
   const branchSession = useCallback(
     async (args?: string) => {
@@ -1609,35 +1584,8 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     [forceRemount, refreshMessages],
   );
 
-  // 「从这条消息 Fork」的引擎一侧（spec `ui/message-actions.md` 故事 3）：远控页
-  // 把切点发过来，复制与切换都走 `agent.branchSession` —— 与 `/branch` 同一段
-  // 逻辑，区别只在切点（这里由页面给），以及不往屏幕上补那句终端 notice：页面
-  // 的列表会随 sessionId 变化整份重拉（`messagesChange` 信号 + getMessages）。
-  const forkSession = useCallback(
-    async (
-      upToMessageId?: string,
-    ): Promise<{ sessionId: string; title: string } | null> => {
-      const agent = agentRef.current;
-      if (!agent) return null;
-      // 前台 CLI 的远控页只有一条会话槽位（页面看的就是终端里这一条），所以正在
-      // 跑一轮时先中断再切（spec ui/message-actions.md 故事 3 场景 8）。
-      const branched = await agent.branchSession(undefined, {
-        upToMessageId,
-        mode: "interrupt",
-      });
-      if (!branched) return null;
-      setSessionId(agent.sessionId);
-      setWorkingDirectory(agent.currentWorkdir);
-      setIsLoading(agent.isLoading);
-      refreshMessages();
-      forceRemount();
-      return branched;
-    },
-    [forceRemount, refreshMessages],
-  );
-
   // /context: append a read-only report of what is occupying the context
-  // window (spec: commands/context-command.md). It is a UI-only assistant text
+  // window. It is a UI-only assistant text
   // message — same display path as /context's notice — so it never enters the
   // model's context and never blocks the next turn.
   const showContextBreakdown = useCallback(async () => {
@@ -1674,8 +1622,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   }, []);
 
   // /export: render the conversation's transcript to plain text and hand it to
-  // the clipboard or a `.txt` file (spec: commands/export-command.md; the shape
-  // mirrors Claude Code's `/export`). The text is read from the session's own
+  // the clipboard or a `.txt` file. The text is read from the session's own
   // transcript, not from `agent.messages` — the latter starts after the last
   // compaction (`refreshMessages`), and an export that silently drops everything
   // before the compression point would be a lie. Every outcome lands in the
@@ -1749,8 +1696,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         if (error instanceof TranscriptUnavailableError) {
           // Two reasons, two different answers: a cleaned-up transcript is a
           // normal end state (`cleanupPeriodDays`, default 30 days), a read
-          // failure is a bug the user cannot fix by waiting. The wording lives
-          // in the SDK because the desktop's `/export` says the same thing.
+          // failure is a bug the user cannot fix by waiting.
           showExportResult(describeTranscriptUnavailable(error));
           return;
         }
@@ -1830,7 +1776,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       setWorkingDirectory(agent.currentWorkdir);
       setIsLoading(agent.isLoading);
       // `/focus` 的覆盖随 sessionId 在 `onSessionIdChange` 里一起回到持久默认，
-      // 这里不再单独复位（spec ui/focus-view 边界「恢复与跨端」）。
+      // 这里不再单独复位。
       refreshMessages();
       forceRemount();
     },
@@ -1869,7 +1815,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   //   (generated asynchronously by PlanManager), then either send the given
   //   description as a message (starting a plan query) or show a confirmation.
   // - Inside plan mode: display the current plan file contents; `/plan open`
-  //   is not supported on any end (spec: plan-mode.md "三端均不支持").
+  //   is not supported on any end.
   const handlePlanCommand = useCallback(
     async (args?: string) => {
       const agent = agentRef.current;
@@ -1880,8 +1826,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       if (permissionMode !== "plan") {
         setPermissionMode("plan");
         // Wait for the plan file path to be generated before triggering a
-        // query so the model always receives the plan file location (spec:
-        // plan-mode.md "路径生成必须先于查询触发").
+        // query so the model always receives the plan file location.
         const planPath = await agent?.awaitPlanFilePath();
 
         if (description && !wantsOpen) {
@@ -1935,8 +1880,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     [],
   );
 
-  // Authorization actions the MCP panel drives in place (spec ecosystem/mcp.md
-  // 场景 28). All three are plain Agent calls: the panel owns the interaction,
+  // Authorization actions the MCP panel drives in place. All three are plain Agent calls: the panel owns the interaction,
   // the SDK owns the flow and the credential file, so there is no second
   // implementation of OAuth in the CLI.
   const reauthorizeMcpServer = useCallback(async (serverName: string) => {
@@ -1976,8 +1920,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     return agentRef.current.stopBackgroundTask(taskId);
   }, []);
 
-  // 单个 agent 的活动日志尾部（spec multi-agent/workflow.md「查看单个 agent 的
-  // 执行详情」）：CLI 内嵌 Agent，所以直接读，不经过命令通道。读不到就是空串。
+  // 单个 agent 的活动日志尾部：CLI 内嵌 Agent，所以直接读，不经过命令通道。读不到就是空串。
   const getWorkflowAgentActivity = useCallback(
     (runId: string, agentIndex: number) => {
       if (!agentRef.current) return "";

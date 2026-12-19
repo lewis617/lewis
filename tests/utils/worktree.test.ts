@@ -241,8 +241,7 @@ vi.mock("@core/index.js", async (importOriginal) => {
     // to be the shipped diagnosis, not a copy of it.
     describeWorktreeRemovalOutcome: actual.describeWorktreeRemovalOutcome,
     // Real value: worktree.ts branches on this marker to let the shared
-    // "git is not installed" sentence through unwrapped (spec
-    // multi-agent/worktree.md 场景 1).
+    // "git is not installed" sentence through unwrapped.
     isGitMissingError: actual.isGitMissingError,
   };
 });
@@ -945,7 +944,12 @@ describe("worktree utils", () => {
 
   describe("removeWorktree", () => {
     const REPO_ROOT = path.resolve("/repo/root");
-    const WORKTREE_PATH = path.join(REPO_ROOT, ".lewis", "worktrees", "my-feat");
+    const WORKTREE_PATH = path.join(
+      REPO_ROOT,
+      ".lewis",
+      "worktrees",
+      "my-feat",
+    );
     const GIT_DIR = path.join(REPO_ROOT, ".git", "worktrees", "my-feat");
     /** git's back-pointer: the file that makes this entry *this* worktree's */
     const GITDIR_FILE = path.join(GIT_DIR, "gitdir");
@@ -990,7 +994,7 @@ describe("worktree utils", () => {
         };
       }) as unknown as typeof fs.lstatSync);
       // The delete walks the tree through `fs.promises` — it runs inside the
-      // long-lived `lewis --stdio` process, so it must never block the event loop
+      // long-lived `lewis --daemon` process, so it must never block the event loop
       // (`readdirSync` survives only for `describeWorktreeResidue`, which reads
       // one level to say what a failed removal left behind).
       vi.mocked(fs.readdirSync).mockImplementation(((p: unknown) => {

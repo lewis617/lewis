@@ -12,8 +12,7 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 
 /**
  * `loadMods` 是 mod 的**加载期门禁**：只收六个扩展名、只收插件目录内的真文件、
- * 三个限额在这里先拦一道 —— 超限的文件根本不会进编译器（spec「限额」「加载
- * 纪律」）。
+ * 三个限额在这里先拦一道 —— 超限的文件根本不会进编译器。
  */
 const PLUGIN = path.resolve("/fake/plugin");
 const MODS_DIR = path.join(PLUGIN, "mods");
@@ -182,7 +181,7 @@ describe("PluginLoader.loadMods", () => {
 
 /**
  * 社区的布局：`hooks/hooks.json` 声明 `{ "modules": ["./register.tsx"] }`，入口
- * 路径相对 `hooks/` 目录（spec「兼容社区 mod」）。两种布局共用同一套校验与限额。
+ * 路径相对 `hooks/` 目录。两种布局共用同一套校验与限额。
  */
 describe("PluginLoader.loadMods 认社区的 hooks/hooks.json 布局", () => {
   /** 只放 hooks/ 布局：`mods/` 目录不存在。 */

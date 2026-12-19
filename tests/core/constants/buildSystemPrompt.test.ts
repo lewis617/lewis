@@ -56,8 +56,7 @@ describe("buildSystemPrompt", () => {
   it("never carries MCP usage notes in any block", () => {
     // A server's usage notes are announced as a message when the server becomes
     // usable, not put into the prompt: they appear only when a connection
-    // happens, and that must not rewrite the cached prefix
-    // (docs/specs/ecosystem/mcp.md, docs/specs/core/prompt-cache-control.md).
+    // happens, and that must not rewrite the cached prefix.
     const blocks = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, []);
     const prompt = flattenBlocks(blocks);
 

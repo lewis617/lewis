@@ -77,11 +77,6 @@ import { LiveConfigManager } from "./managers/liveConfigManager.js";
 import { configValidator } from "./utils/configValidator.js";
 import { SkillManager } from "./managers/skillManager.js";
 import { TaskManager } from "./services/taskManager.js";
-import {
-  SessionConsumers,
-  isSessionConsumerKind,
-} from "./services/sessionConsumers.js";
-import type { SessionConsumerKind } from "./services/sessionConsumers.js";
 import type { WorktreeSession } from "./utils/worktreeSession.js";
 import type { RewindCheckpoint } from "./utils/rewindCheckpoints.js";
 import path from "node:path";
@@ -210,7 +205,7 @@ export class Agent {
   private lastNextEdit: { model?: string; language?: string } | null = null;
   /**
    * `$.prompt.fill` requests waiting for the surface's answer, keyed by the id
-   * the host carries back (spec「把草稿填进输入框」).
+   * the host carries back.
    */
   private readonly modPromptFills = new Map<
     string,
@@ -219,7 +214,7 @@ export class Agent {
   private modPromptFillSeq = 0;
   /**
    * `$.prompt.read` requests waiting for the surface's answer, keyed by the id
-   * the host carries back (spec「输入框里现在有什么」).
+   * the host carries back.
    */
   private readonly modPromptReads = new Map<
     string,
@@ -228,7 +223,7 @@ export class Agent {
   private modPromptReadSeq = 0;
   /**
    * `$.prompt.suggest` requests waiting for the surface's answer, keyed by the id
-   * the host carries back (spec「输入框里的建议与焦点」).
+   * the host carries back.
    */
   private readonly modPromptSuggests = new Map<
     string,
@@ -236,7 +231,7 @@ export class Agent {
   >();
   private modPromptSuggestSeq = 0;
   /**
-   * `$.ui.copy` requests waiting for the surface's answer (spec「剪贴板」).
+   * `$.ui.copy` requests waiting for the surface's answer.
    */
   private readonly modCopies = new Map<
     string,
@@ -244,7 +239,7 @@ export class Agent {
   >();
   private modCopySeq = 0;
   /**
-   * `$.ui.blit` 请求等着画布那端的回执（spec「画一张 cell 画布」）。
+   * `$.ui.blit` 请求等着画布那端的回执。
    *
    * 与 `modCopies` 同一个形状：键是这一帧的 `blitId`，晚到的那条按「已经答过」
    * 丢掉 —— 一帧没画上不影响下一帧。
@@ -297,8 +292,7 @@ export class Agent {
    * THE save path calls this explicitly after writing the user-level
    * settings.json: that file is commonly *created* by that very write, so the
    * file watcher — armed at session start on a path that did not exist yet —
-   * must not be the only trigger (docs/specs/core/agent-config.md
-   * 「设置实时重载」). Idempotent with the watcher (a concurrent reload is
+   * must not be the only trigger. Idempotent with the watcher (a concurrent reload is
    * de-duplicated).
    */
   public async reloadConfiguration(): Promise<void> {
@@ -315,7 +309,6 @@ export class Agent {
    *
    * Busts the prompt cache for the tool-schema prefix (the skill and agent
    * lists are inlined) — deliberately accepted, see
-   * docs/specs/ecosystem/plugin.md「插件变更的就地重载」.
    */
   public async reloadPlugins(): Promise<PluginReloadResult> {
     const result = await this.pluginManager.reloadAllPlugins();
@@ -327,7 +320,7 @@ export class Agent {
     // Mods are part of the plugin surface: a reloaded plugin brings its mods
     // into the sandbox, a removed one drops them. `reload` closes the old
     // panels and cancels their timers before rebuilding (the mods themselves
-    // are not notified — spec ecosystem/plugin-mods.md「事件」).
+    // are not notified).
     try {
       await this.modManager.reload(this.pluginManager.getPlugins());
     } catch (error) {
@@ -342,8 +335,7 @@ export class Agent {
    * Public because the stdio bridge is a different layer: it receives the
    * `modPanelEvent` RPC and hands the payload straight here.
    *
-   * 返回值只有 `ui.focus` 用得上：插件接没接这一下方向键、接到哪个控件
-   * （spec「方向键先问 mod」）。
+   * 返回值只有 `ui.focus` 用得上：插件接没接这一下方向键、接到哪个控件。
    */
   public async handleModPanelEvent(
     payload: ModPanelEventPayload,
@@ -357,8 +349,7 @@ export class Agent {
   }
 
   /**
-   * What the surface currently shows and where its keyboard is (spec
-   * `ecosystem/plugin-mods.md`「面板的显示与焦点」).
+   * What the surface currently shows and where its keyboard is.
    *
    * Feeds `$.ui.panes()` 的 `isShown` / `isFocused`. A full snapshot, not an
    * increment: `null` means "this surface shows no pane / the keyboard is back
@@ -370,8 +361,7 @@ export class Agent {
   }
 
   /**
-   * The status lines mods currently show (spec `ecosystem/plugin-mods.md`
-   * 「状态带、状态行与提示」).
+   * The status lines mods currently show.
    *
    * For replay only: a `session.start` push lands before the client has
    * registered the session and is dropped by the router, so the surface asks for
@@ -382,12 +372,10 @@ export class Agent {
   }
 
   /**
-   * Produce the tree a surface is asking for (spec `ecosystem/plugin-mods.md`
-   * 「架构约束」: trees are pulled, never pushed).
+   * Produce the tree a surface is asking for.
    *
    * Public because the stdio bridge receives the `modPanelRender` RPC and hands
-   * the pane identity straight here. `layout` 是「这一端把它摆在哪」（spec
-   * 「在 IDE 插件里画」）：宽面板 dock 在对话右侧、窄面板落到输入框上方，
+   * the pane identity straight here. `layout` 是「这一端把它摆在哪」：宽面板 dock 在对话右侧、窄面板落到输入框上方，
    * 引擎把它放进 `ui.render` 的 `e.props.placement` 与 `e.viewport`。
    */
   public async renderModPanel(
@@ -399,9 +387,7 @@ export class Agent {
   }
 
   /**
-   * Produce the trees for the band above the composer (spec
-   * `ecosystem/plugin-mods.md` 「状态带、状态行与提示」: same pull discipline as
-   * panes — one `ui.render` call per mod that registers it).
+   * Produce the trees for the band above the composer.
    *
    * `metrics` is what the surface measured (the band's own width in character
    * cells, plus the surface's viewport in cells): it becomes `e.props.bodyColumns`
@@ -414,9 +400,7 @@ export class Agent {
   }
 
   /**
-   * Produce the line of text for the `PromptHint` site (spec
-   * `ecosystem/plugin-mods.md`「`PromptHint`：输入框那行提示」: single instance, one
-   * line, pulled with the composer state the surface alone knows).
+   * Produce the line of text for the `PromptHint` site.
    *
    * `props` is `{ isDraft, isWorking }` — whether the composer holds a draft and
    * whether a turn is running — and `metrics` is what that surface measured. An
@@ -430,7 +414,7 @@ export class Agent {
   }
 
   /**
-   * Settle a `$.prompt.fill` (spec `ecosystem/plugin-mods.md`「把草稿填进输入框」).
+   * Settle a `$.prompt.fill`.
    *
    * The surface is the only thing that can say whether the text landed, so the
    * request travels down as a notification and comes back as this RPC. A
@@ -442,7 +426,7 @@ export class Agent {
   }
 
   /**
-   * Settle a `$.prompt.read` (spec `ecosystem/plugin-mods.md`「输入框里现在有什么」).
+   * Settle a `$.prompt.read`.
    *
    * Anything the surface cannot say reads as an empty draft: "nobody is drawing
    * a composer" and "the person has not typed yet" are one answer to a mod.
@@ -461,7 +445,7 @@ export class Agent {
   }
 
   /**
-   * Settle a `$.prompt.suggest` (spec「输入框里的建议与焦点」).
+   * Settle a `$.prompt.suggest`.
    *
    * The surface is the only one that knows whether the ghost text went up (the
    * composer may be busy or absent), so — exactly like `fill` — the request goes
@@ -474,7 +458,7 @@ export class Agent {
   }
 
   /**
-   * 用户在输入框里做完一次编辑（spec「输入框里的建议与焦点」）。
+   * 用户在输入框里做完一次编辑。
    *
    * 链尾就是「把这次编辑应用上去」：`text` 是编辑**之前**的草稿，`start`/`end`
    * 圈出被替换的那一段，`inputText` 是放进去的字。所以 `next({ ...e, text })`
@@ -507,13 +491,13 @@ export class Agent {
       const from = Math.min(start, end);
       const to = Math.max(start, end);
       const text = `${base.slice(0, from)}${inputText}${base.slice(to)}`;
-      // 光标落在填进去的字后面（spec 同段）：钩子没给就是「接着打字」。
+      // 光标落在填进去的字后面：钩子没给就是「接着打字」。
       return { text, cursor: from + inputText.length };
     });
   }
 
   /**
-   * 一个建议要摆进输入框（spec「输入框里的建议与焦点」）。
+   * 一个建议要摆进输入框。
    *
    * `plugin` 缺省表示这是引擎自己的推荐（`origin: { kind: "suggestion" }`）；
    * `$.prompt.suggest` 走 `plugin` 那一支，于是别的 mod 能看见、能换、能否。
@@ -540,7 +524,7 @@ export class Agent {
   }
 
   /**
-   * Settle a `$.ui.copy` (spec `ecosystem/plugin-mods.md`「剪贴板」).
+   * Settle a `$.ui.copy`.
    *
    * A refusal is an answer, not an error: `isCopied: false` with a `reason` is
    * exactly what the mod compares against.
@@ -556,7 +540,7 @@ export class Agent {
   }
 
   /**
-   * Settle a `$.ui.blit` (spec「画一张 cell 画布」).
+   * Settle a `$.ui.blit`.
    *
    * `result` is `{}` when the frame landed, `{ deny: reason }` when it did not —
    * a wrong `key`, `columns` / `rows` that no longer match what was drawn, or a
@@ -571,7 +555,7 @@ export class Agent {
   }
 
   /**
-   * `$.ui.ask` — 一个 mod 问用户一个问题（spec「问用户一个问题」）。
+   * `$.ui.ask` — 一个 mod 问用户一个问题。
    *
    * 走的就是模型那个 `AskUserQuestion` 工具的审批链路：同一个
    * `PermissionManager.checkPermission`、同一张卡片、同一套「关掉 = 拒绝」。所以
@@ -616,7 +600,7 @@ export class Agent {
     permissionContext.hidePersistentOption = true;
     // 这里**不**发 `classic.Notification`：CC 对提问卡片不发通知，它的取值表里也
     // 没有这一类。编个表外的名字（曾经是 `notification_type: "question"`）只会让
-    // 按真名字过滤的插件永远不触发（spec「影子事件」）。
+    // 按真名字过滤的插件永远不触发。
     const decision = await permissionManager.checkPermission(permissionContext);
     if (decision.behavior === "deny") {
       throw new Error(
@@ -640,8 +624,7 @@ export class Agent {
    * Ask the surface to put a draft in its composer.
    *
    * Resolves `false` — never rejects — when there is no surface to ask, or when
-   * nobody answers in time (spec「把草稿填进输入框」: `isFilled: false` is a
-   * normal result, not an error). The timer is not a nicety: without it a mod
+   * nobody answers in time. The timer is not a nicety: without it a mod
    * awaiting a wedged webview would hang until the session dies.
    */
   private fillModPrompt(request: {
@@ -684,7 +667,7 @@ export class Agent {
   }
 
   /**
-   * Read the draft the person is typing right now (spec「输入框里现在有什么」).
+   * Read the draft the person is typing right now.
    *
    * `$.prompt.fill`'s mirror image, on the same channel discipline: no surface
    * wired, no answer in time, or a host that throws all read as an empty draft —
@@ -712,8 +695,7 @@ export class Agent {
   }
 
   /**
-   * Ask the surface to show a suggestion above the composer
-   * (spec「输入框里的建议与焦点」).
+   * Ask the surface to show a suggestion above the composer.
    *
    * Same discipline as `fill` / `read`: no surface wired, or nobody answering in
    * time, both read as `isShown: false` — a suggestion that did not land is a
@@ -751,7 +733,7 @@ export class Agent {
   }
 
   /**
-   * Ask the surface to put text on the clipboard (spec「剪贴板」).
+   * Ask the surface to put text on the clipboard.
    *
    * Refuses politely where there is no clipboard: no surface wired, or an answer
    * that never arrives, both read as `no-surface` rather than an error.
@@ -801,7 +783,7 @@ export class Agent {
   }
 
   /**
-   * Repaint one already-drawn `Raster` (spec「画一张 cell 画布」).
+   * Repaint one already-drawn `Raster`.
    *
    * Same channel as `copyModText`: the surface owns the canvas, so the request
    * goes out with a `blitId` and the answer comes back through
@@ -844,7 +826,7 @@ export class Agent {
     const contextTokens = this.getSessionUsage().context.tokens;
     await this.configurationService.setModel(model);
     this.options.callbacks?.onModelChange?.(model);
-    // 影子事件 `classic.PostModelSwitch`（spec「影子事件」）：只在显式换模型时
+    // 影子事件 `classic.PostModelSwitch`：只在显式换模型时
     // 发，配置文件热更新换模型不走这条路。字段名照 CC（`from_model` /
     // `to_model` / `context_tokens`）；`cache_ttl` 恒 `null` —— 我们不做提示词
     // 缓存的 TTL 记账，给个假数字比给 `null` 更坏。
@@ -899,8 +881,7 @@ export class Agent {
   }
 
   /**
-   * Predict the user's next edit in the current file (spec
-   * ui/next-edit-suggestion.md).
+   * Predict the user's next edit in the current file.
    *
    * Sibling of `getCompletion` and deliberately built the same way: outside the
    * conversation turn loop, no tools, no hooks, no share of the 1 QPS slot. The
@@ -939,7 +920,7 @@ export class Agent {
    * The host is the only side that knows either fact (the CLI merely returned
    * some text), so this arrives over RPC rather than being inferred here. With
    * no suggestion yet — or on a host that has no acceptance signal at all —
-   * the call is a no-op, which is exactly the spec's "no half data" rule.
+   * the call is a no-op, which is exactly the "no half data" rule.
    */
   public reportCompletionOutcome(outcome: "displayed" | "accepted"): void {
     const last = this.lastCompletion;
@@ -954,8 +935,7 @@ export class Agent {
   /**
    * The next-edit sibling of `reportCompletionOutcome`, into its own series
    * (`lewis.next_edit.outcome`): the two capabilities have different
-   * denominators, so their rates must never be mixed (spec
-   * ui/next-edit-suggestion.md 故事 7).
+   * denominators, so their rates must never be mixed.
    */
   public reportNextEditOutcome(outcome: "displayed" | "accepted"): void {
     const last = this.lastNextEdit;
@@ -1046,45 +1026,39 @@ export class Agent {
     this.messageQueue = this.container.get("MessageQueue")!;
     this.asyncWorkRegistry = this.container.get("AsyncWorkRegistry")!;
 
-    // Plugin mods can post a prompt into this session (`$.prompt.submit`, spec
-    // ecosystem/plugin-mods.md). It has to go through `sendMessage` so a mod's
+    // Plugin mods can post a prompt into this session (`$.prompt.submit`). It has to go through `sendMessage` so a mod's
     // prompt obeys the same rules as a typed one: queued while busy, immediate
     // for `/clear`-style commands. The ModManager cannot resolve this itself —
     // it sits below `Agent` in the dependency graph.
     this.modManager.setPromptSubmitter((text) => this.sendMessage(text));
 
-    // Plugin mods can end the turn that is running (`$.turn.abort`, spec「收掉
-    // 一轮」). Same reason as the prompt channel: only AIManager knows which turn
+    // Plugin mods can end the turn that is running (`$.turn.abort`). Same reason as the prompt channel: only AIManager knows which turn
     // is in flight, so ModManager forwards and lets a bad `turnId` reject — a mod
     // must not be told it stopped something it did not.
     this.modManager.setTurnAborter((turnId) =>
       this.aiManager.abortTurn(turnId),
     );
 
-    // Plugin mods can read the session's token usage (`$.session.usage`, spec
-    // ecosystem/plugin-mods.md「会话用量」). Same shape as the prompt channel:
+    // Plugin mods can read the session's token usage (`$.session.usage`). Same shape as the prompt channel:
     // the numbers live on `Agent` and the managers below it, so they are pushed
     // down here rather than resolved inside ModManager.
     this.modManager.setSessionUsageProvider(() => this.getSessionUsage());
 
-    // Plugin mods can put a draft in the composer (`$.prompt.fill`, spec
-    // ecosystem/plugin-mods.md「把草稿填进输入框」). Unlike `submit`, this one
+    // Plugin mods can put a draft in the composer (`$.prompt.fill`). Unlike `submit`, this one
     // travels out to the surface and back: only the UI knows whether the text
     // landed, so the answer arrives later through `resolveModPromptFill`.
     this.modManager.setPromptFiller((request) => this.fillModPrompt(request));
 
-    // `$.prompt.read` — the draft the person is typing right now
-    // (spec「输入框里现在有什么」). Same channel as `fill`, answered the same way.
+    // `$.prompt.read` — the draft the person is typing right now. Same channel as `fill`, answered the same way.
     this.modManager.setPromptDraftReader(() => this.readModPrompt());
 
-    // `$.prompt.suggest` — ghost text above the composer, Tab to accept
-    // (spec「输入框里的建议与焦点」). The chain in ModManager calls this only
+    // `$.prompt.suggest` — ghost text above the composer, Tab to accept. The chain in ModManager calls this only
     // when no mod vetoed it, so this sink is the "show it" tail.
     this.modManager.setPromptSuggestionSink(async (request) => ({
       isShown: await this.showModPromptSuggestion(request.text, request.plugin),
     }));
 
-    // `$.ui.notice` — one line under a tool call (spec「工具行下面的一行」).
+    // `$.ui.notice` — one line under a tool call.
     // Push-only: a host without tool blocks leaves it unwired and the mod's call
     // still succeeds.
     this.modManager.setNoticeSink((plugin, toolUseId, text) => {
@@ -1096,18 +1070,16 @@ export class Agent {
       });
     });
 
-    // `$.ui.copy` — put text on the surface's clipboard (spec「剪贴板」).
+    // `$.ui.copy` — put text on the surface's clipboard.
     // A refusal travels back as `isCopied: false`, never as a rejection.
     this.modManager.setCopySink((request) => this.copyModText(request));
 
-    // `$.ui.blit` — repaint one `Raster` without re-running `ui.render`
-    // (spec「画一张 cell 画布」). Only the terminal draws a cell canvas and it
+    // `$.ui.blit` — repaint one `Raster` without re-running `ui.render`. Only the terminal draws a cell canvas and it
     // lives in this process, so this channel is answered through
     // `resolveModBlit`; other surfaces are refused upstream by ModManager.
     this.modManager.setRasterBlitSink((request) => this.blitModRaster(request));
 
-    // Plugin mods can ask the user a question (`$.ui.ask`, spec
-    // ecosystem/plugin-mods.md「问用户一个问题」). It rides the very same
+    // Plugin mods can ask the user a question (`$.ui.ask`). It rides the very same
     // `AskUserQuestion` permission path the model's tool uses, so every surface
     // already knows how to draw it and nobody has to learn a second dialog. What
     // it cannot do is invent an answer when nobody is watching: that rejects,
@@ -1179,7 +1151,7 @@ export class Agent {
   }
 
   /**
-   * 宿主读路径：整份会话消息（四端 UI 与远控页都从这里取）。
+   * 宿主读路径：整份会话消息（各 UI 宿主都从这里取）。
    *
    * 宿主只读 `ToolBlock.result`，而它由双写保证：每个 `end` 块都带着模型当时
    * 读到的那份全文（`data` 是另一份剥过大块载荷的骨架，供卡片与脚本用）。
@@ -1197,7 +1169,7 @@ export class Agent {
   }
 
   /**
-   * 会话消息大纲的索引（spec ui/transcript-outline.md 场景 16）：整份转录里每条
+   * 会话消息大纲的索引：整份转录里每条
    * 带文本用户消息的 id 与文本首段。只读快照——不触发模型请求、不动上下文，页面
    * 拿它画左边缘那列刻度、点击时再用 `from` 取那一页。
    */
@@ -1210,7 +1182,7 @@ export class Agent {
   }
 
   /**
-   * `$.session.usage()` 的快照（spec `ecosystem/plugin-mods.md`「会话用量」）。
+   * `$.session.usage()` 的快照。
    *
    * 只读、O(usages)：`context.tokens` 取最近一次带 usage 的响应报出的总数
    * （与输入框旁那个用量环同一个数），`context.percent` 的分母是自动压缩阈值；
@@ -1247,7 +1219,7 @@ export class Agent {
   }
 
   /**
-   * `/context` 的报告数据（spec `commands/context-command.md`）：按来源拆开的
+   * `/context` 的报告数据：按来源拆开的
    * 上下文构成、窗口、压缩阈值与实测总量。只读、不发模型请求。
    */
   public async getContextBreakdown(): Promise<ContextBreakdown> {
@@ -1256,10 +1228,9 @@ export class Agent {
 
   /**
    * User-set conversation title, or undefined when the session has none
-   * (`custom-title` in the transcript, spec session-management.md「会话自定义
-   * 标题（重命名）」). Exposed so a host can label a *live* session without
-   * reading the transcript off disk — the remote-control page builds its session
-   * list from in-memory sessions only.
+   * (`custom-title` in the transcript). Exposed so a host can label a *live* session without
+   * reading the transcript off disk — some hosts build their session list from
+   * in-memory sessions only.
    */
   public get customTitle(): string | undefined {
     return this.messageManager.getCustomTitle();
@@ -1317,7 +1288,7 @@ export class Agent {
   }
 
   /**
-   * 影子事件 `classic.CwdChanged`（spec「影子事件」）：只报**会动的**那个目录变
+   * 影子事件 `classic.CwdChanged`：只报**会动的**那个目录变
    * 了（Bash `cd`、进/出 worktree）。工作区根（`WorkspaceRoot`）与会话起点
    * （`SessionWorkdir`）不动，所以它们变了也不算 —— 见那两个 token 的分工。
    */
@@ -1404,8 +1375,7 @@ export class Agent {
 
   /**
    * 本会话的回合循环是否撞上 `maxTurns`（`-p --max-turns`）停下。到限是正常
-   * 收尾不是崩溃，所以循环不抛错、只留这条事实给信封层区分
-   * （spec automation/headless-eval.md 验收场景 1-2）。
+   * 收尾不是崩溃，所以循环不抛错、只留这条事实给信封层区分。
    */
   public get turnLimitReached(): boolean {
     return this.aiManager.getTurnLimitReached();
@@ -1619,9 +1589,8 @@ export class Agent {
    * `onBackgroundTasksChange` reports, read instead of pushed.
    *
    * The callback only fires on a *change*, so a reader that attached after the
-   * tasks started (the remote page, whose host may have been running for hours)
-   * would otherwise see an empty list on `/tasks` until the next task appeared or
-   * finished. Reading is the only way to learn what already exists; the hosts do
+   * tasks started (a host may have been running for hours) would otherwise see
+   * an empty list on `/tasks` until the next task appeared or finished. Reading is the only way to learn what already exists; the hosts do
    * it on their snapshot paths, exactly as they do for the todo list.
    */
   public getBackgroundTasks(): BackgroundTask[] {
@@ -1638,8 +1607,7 @@ export class Agent {
    *
    * `result` is cut down to a snippet once it outgrows the completion
    * notification's budget: no interface renders it, while it is 99.7% of the
-   * payload and the hosts re-push this list on every progress event (spec
-   * `multi-agent/workflow.md`「工作流管理对话框」场景 7). A value that fits is
+   * payload and the hosts re-push this list on every progress event. A value that fits is
    * handed over untouched; the full value always stays in `run-state.json` and
    * in the completion notification.
    */
@@ -1668,7 +1636,7 @@ export class Agent {
 
   /**
    * Tail of one agent's activity log — what the workflow detail view tails
-   * while that agent runs (spec `multi-agent/workflow.md`「查看单个 agent 的执行详情」).
+   * while that agent runs.
    *
    * An unknown run, an index that never started or a replayed (cached) agent all
    * answer with an empty tail rather than an error: the panel degrades to "no
@@ -1700,7 +1668,7 @@ export class Agent {
    * Save one of this session's run scripts into the script library, so later
    * sessions (same project, or any project for the `user` scope) can call it
    * with `Workflow({name})`. Saving is a human action only — the model has no
-   * save entry point (spec workflow「把脚本存进库并按名字复用」场景 2).
+   * save entry point.
    */
   public async saveWorkflowScript(
     runId: string,
@@ -1849,11 +1817,11 @@ export class Agent {
     try {
       await this.modManager.loadFromPlugins(this.pluginManager.getPlugins());
       await this.modManager.startSession();
-      // `tool.register`（spec「把我们自己的工具交给模型」）：每个 mod 一次，赶在
+      // `tool.register`：每个 mod 一次，赶在
       // 第一个请求之前。放在 `session.start` 之后，让在 `session.start` 里直接
       // 调 `$.tool.register` 的 mod 与走这条钩子的两条路都落到同一刻。
       await this.modManager.dispatchToolRegister();
-      // 影子事件 `classic.SessionStart`（spec「影子事件」）：自有事件
+      // 影子事件 `classic.SessionStart`：自有事件
       // `session.start` 先发、镜像后发。只读，宿主不等。
       this.modManager.notifyMods("classic.SessionStart", { source: "startup" });
       // 开局常驻的指令文件：一份一条 `classic.InstructionsLoaded`（同一节）。
@@ -1907,9 +1875,9 @@ export class Agent {
    * Set this session's user-visible title.
    *
    * The title is appended to the session's own JSONL file as a `custom-title`
-   * entry (see `setSessionCustomTitle`), so every host that reads session files
-   * — this process, a later run, the IDE plugins, the desktop app — shows the
-   * same label. A blank title is a no-op.
+   * entry (see `setSessionCustomTitle`), so every reader of session files —
+   * this process, a later run, the session list — shows the same label. A blank
+   * title is a no-op.
    */
   public async renameSession(title: string): Promise<void> {
     const applied = await setSessionCustomTitle(
@@ -1928,8 +1896,7 @@ export class Agent {
   }
 
   /**
-   * 派生当前对话：复制成一条新会话并切过去（`/branch`，spec
-   * `commands/branch-command.md`）。
+   * 派生当前对话：复制成一条新会话并切过去（`/branch`）。
    *
    * 复制从**转录文件**取，不从内存里的上下文取：内存里只剩最后一个压缩边界之后
    * 的消息，而派生会话要能 `/rewind` 回压缩之前。原会话文件逐字节不变，派生出来
@@ -1937,21 +1904,18 @@ export class Agent {
    *
    * @param name - 新会话的标题。不给时是 `<原标题> (Branch)`，被占用就递增成
    *        `(Branch 2)`、`(Branch 3)`…
-   * @param options.upToMessageId - 「从这条消息 Fork」的切点（spec
-   *        `ui/message-actions.md`）：只复制到这条消息**所在那一轮结束**为止。
+   * @param options.upToMessageId - 「从这条消息 Fork」的切点：只复制到这条消息**所在那一轮结束**为止。
    *        不给就从末尾派生，即 CLI 的 `/branch`。
    * @param options.workdir - 派生会话落在哪个目录。缺省是本会话的会话起点；宿主
-   *        为它另建了一棵 worktree 时由宿主指定（spec `commands/branch-command.md`
-   *        「派生不继承源会话的 worktree 归属」）——派生会话的转录头与随后的
+   *        为它另建了一棵 worktree 时由宿主指定 ——派生会话的转录头与随后的
    *        restore 都按它走，于是归属记在新树上，源会话那棵一字不动。
-   * @param options.mode - 派生之后当前这条会话怎么办（spec `ui/message-actions.md`
-   *        故事 3 场景 8）。`"switch"`（默认）：复制完切过去，本会话正在跑一轮时
+   * @param options.mode - 派生之后当前这条会话怎么办。`"switch"`（默认）：复制完切过去，本会话正在跑一轮时
    *        放弃并返回 null（`/clear`、`/rewind` 同一口径，也是 `/branch` 的既有
    *        行为）。`"interrupt"`：同样是切过去，但正在跑一轮时先把这一轮中断——
-   *        只有一条会话槽位的宿主（VS Code、JetBrains、前台 CLI 的远控页）只能
+   *        只有一条会话槽位的宿主（VS Code、JetBrains、前台 CLI）只能
    *        这么办。`"detach"`：只复制转录、把新 id 交回去，当前会话一个字都不动
-   *        （桌面端、daemon 这类能同时持有两条会话的宿主自己另开一路承载，原对话
-   *        那一轮照常跑完）。
+   *        （daemon 这类能同时持有两条会话的宿主自己另开一路承载，原对话那一轮
+   *        照常跑完）。
    * @returns 新会话的 id 与标题；空对话、或 `"switch"` 档正在跑一轮时返回 null。
    */
   public async branchSession(
@@ -2010,8 +1974,8 @@ export class Agent {
       options?.upToMessageId,
     );
 
-    // `"detach"`：只交出新 id，当前 agent 不换绑——承载新会话是宿主的事（桌面端
-    // 再 spawn 一个、daemon 在注册表里另开一条），原对话照旧跑它的那一轮。
+    // `"detach"`：只交出新 id，当前 agent 不换绑——承载新会话是宿主的事（daemon
+    // 在注册表里另开一条），原对话照旧跑它的那一轮。
     if (mode === "detach") {
       return { sessionId: newSessionId, title };
     }
@@ -2027,8 +1991,7 @@ export class Agent {
    *
    * 与 SessionStart 的 `additionalContext` 走同一条通道（`addMetaMessageIfAbsent`
    * + `wrapInSystemReminder`）：同一段文本只出现一次，所以宿主重复下发也安全。
-   * 用作派生会话的现场说明（spec `commands/branch-command.md`「派生会话知道自己在
-   * 哪棵工作树上」）——这些话属于事实注入，不是给人看的提示。
+   * 用作派生会话的现场说明 ——这些话属于事实注入，不是给人看的提示。
    *
    * @returns 是否真的追加了一条（同一段文本已在上下文里时为 false）。
    */
@@ -2132,7 +2095,7 @@ export class Agent {
         `SessionEnd hooks on clear failed: ${(error as Error).message}`,
       );
     }
-    // 影子事件 `classic.SessionEnd`（spec「影子事件」）：`/clear` 结束掉当前这
+    // 影子事件 `classic.SessionEnd`：`/clear` 结束掉当前这
     // 场对话。必须在这里发 —— 下面的 `clearMessages()` 会换掉 session id，镜像
     // 报的应该是被结束的那一场。
     this.modManager.notifyMods("classic.SessionEnd", { reason: "clear" });
@@ -2154,8 +2117,7 @@ export class Agent {
 
       // Inject additionalContext as a meta user message
       if (sessionStartResult.additionalContext) {
-        // `prompt.attachment` 的 `session-start` 档（spec ecosystem/plugin-mods.md
-        // 「系统提示词与附件」）：`/clear` 之后插件还活着，所以这条要过一遍钩子。
+        // `prompt.attachment` 的 `session-start` 档：`/clear` 之后插件还活着，所以这条要过一遍钩子。
         const sessionStartText = await this.modManager.rewritePromptAttachment({
           type: "session-start",
           text: `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
@@ -2183,7 +2145,7 @@ export class Agent {
       );
     }
 
-    // 影子事件 `classic.SessionStart`（spec「影子事件」）：清空之后这场对话算
+    // 影子事件 `classic.SessionStart`：清空之后这场对话算
     // 重新开局，`source` 就是 `clear`。放在这里而不是 `startSession` 里 —— 那
     // 条路只在会话创建时走一次。
     this.modManager.notifyMods("classic.SessionStart", { source: "clear" });
@@ -2215,17 +2177,14 @@ export class Agent {
    * Unified interrupt method: aborts the running turn (AI, bash, slash command)
    * and nothing else.
    *
-   * Queued user input survives an interrupt (spec
-   * `core/agent-lifecycle.md`「中断只中止当前轮」, matching Claude Code: Esc while
-   * streaming keeps the queue and drains it right after). The tail of this
+   * Queued user input survives an interrupt. The tail of this
    * method resumes that queue — `isAborting` swallowed the dispatch that
    * `abortAIMessage` → `setIsLoading(false)` would otherwise have triggered.
    *
    * @param options.clearQueue - Also drop the queued user input. Only for a
-   * caller that is replacing the conversation itself (VS Code `clearChat` /
-   * `restoreSession` / `updateConfig`, desktop config rebuild) — a plain Stop
-   * never sets it, because those items were typed into a conversation that
-   * still exists.
+   * caller that is replacing the conversation itself (a restore that loads a
+   * different transcript) — a plain Stop never sets it, because those items were
+   * typed into a conversation that still exists.
    * @param options.resumeQueue - Whether to keep going with the queue right
    * after the interrupt (default `true`). "Send now" passes `false`: it sends
    * the picked message itself, and a resume here would let the *next* queued
@@ -2315,8 +2274,8 @@ export class Agent {
    * the fork to settle up to `timeoutMs` (default 60s); past that it gives up
    * and the caller carries on, because a model request must never hold an exit
    * hostage. Every exit path whose process keeps living — the interactive CLI,
-   * the daemon, the desktop host, `--stdio` — skips this: the fork finishes on
-   * its own and `destroy()` does not wait.
+   * the daemon — skips this: the fork finishes on its own and `destroy()`
+   * does not wait.
    */
   public async drainAutoMemory(
     timeoutMs: number = AUTO_MEMORY_DRAIN_TIMEOUT_MS,
@@ -2382,11 +2341,10 @@ export class Agent {
     }
 
     // Flush the transcript, but never let a failed flush abort the teardown:
-    // the callers (desktop host, AgentBridge, IM bridge) drop their own
-    // reference to this Agent before/as they call destroy(), so anything beyond
+    // the callers (AgentBridge, the TUI) drop their own reference to this Agent
+    // before/as they call destroy(), so anything beyond
     // this point that throws leaves a live Agent — and its MCP process tree —
-    // unreachable, to be reaped only by process exit (issue #2758). Spec
-    // ecosystem/mcp.md 边界情况「销毁必须先于引用丢弃、且回收不得被前置失败阻断」.
+    // unreachable, to be reaped only by process exit (issue #2758).
     try {
       await this.messageManager.saveSession();
       // Flush point: the transcript is about to be left behind for other
@@ -2402,11 +2360,11 @@ export class Agent {
     }
     this.abortAIMessage(); // This will abort tools including Agent tool (subagents)
     // 插件 mod 的面板与定时器：会话已经结束，先把定时器停掉并关面板 —— 留到
-    // 后面会有回调打到半销毁的 agent 上（spec ecosystem/plugin-mods.md「定时器」）。
+    // 后面会有回调打到半销毁的 agent 上。
     // `session.end` 是唯一一个 mod **会被等**的事件（「轮次内外的事件」），要在
     // 实例被丢掉之前派发；它自带 5 秒钩子上限，卡住也不会挡住销毁。
     await this.modManager.endSession();
-    // 影子事件 `classic.SessionEnd`（spec「影子事件」）：`session.end` 之后、实
+    // 影子事件 `classic.SessionEnd`：`session.end` 之后、实
     // 例被丢掉之前。`dispose` 之后一律静默，所以必须在这里。
     this.modManager.notifyMods("classic.SessionEnd", {
       reason: "prompt_input_exit",
@@ -2422,7 +2380,6 @@ export class Agent {
     this.backgroundTaskManager.cleanup();
     // 会话销毁即回收：shell 退出时只入账、不动手（`nohup npm run dev &` 是正当
     // 用法），真正终止发生在这里 —— SIGTERM 一组一组发，宽限期后补 SIGKILL，
-    // 见 spec core/bash-tools.md「shell 退出后留下的进程组」。
     // 将来若要对某类命令「退出时即放手」（CC 的 `atExit: "leave"`），出口在这个
     // 调用点：入账时带标记、这里跳过，而不是在 exit 钩子里分流。
     this.shellProcessReaper.reap();
@@ -2435,7 +2392,7 @@ export class Agent {
     // Cleanup subagent manager
     this.subagentManager.cleanup();
     // No drain of the auto-memory extraction fork here: destroy() is called by
-    // hosts that keep running (interactive CLI, daemon, desktop, --stdio) as
+    // hosts that keep running (interactive CLI, daemon) as
     // well as by ones about to exit, and a model request has no bound worth
     // putting on a teardown. A caller that is exiting and would lose the last
     // turn's memories calls `drainAutoMemory()` *before* destroy — that is what
@@ -2496,7 +2453,7 @@ export class Agent {
    *   prompt cache still matches.
    * @param segmentId - Names one side-chat segment: the parent-conversation
    *   prefix is captured on that segment's first question and reused for the
-   *   rest of it (spec commands/btw-command.md「侧聊分段与上下文冻结」). Omit it
+   *   rest of it. Omit it
    *   for the CLI's single-turn overlay.
    * @returns Promise that resolves to the AI's answer
    */
@@ -2522,8 +2479,7 @@ export class Agent {
 
   /**
    * Discard one side-chat segment: release its frozen parent-conversation prefix and abort
-   * the question that is still in flight (spec commands/btw-command.md「侧聊
-   * 分段与上下文冻结」场景 6: 关闭即丢弃). A later ask with the same id would
+   * the question that is still in flight. A later ask with the same id would
    * fork a fresh prefix — the UI starts a new segment instead.
    */
   public closeBtw(segmentId: string): void {
@@ -2641,8 +2597,7 @@ export class Agent {
   }
 
   /**
-   * Switch an MCP server on or off for good (spec ecosystem/mcp.md
-   * 「MCP 服务器的启用与禁用」).
+   * Switch an MCP server on or off for good.
    *
    * Writes `disabled` into the config file the server came from, so the answer
    * outlives this session: a disabled server is not dialed by anything, which
@@ -2730,7 +2685,7 @@ export class Agent {
    * Get all available slash commands.
    *
    * Async because `command.describe` runs on every draw and its answer has to be
-   * in hand before the list is handed out (spec「给工具、技能、命令写描述」).
+   * in hand before the list is handed out.
    */
   public async getSlashCommands(): Promise<SlashCommand[]> {
     return this.slashCommandManager.getCommands();
@@ -2781,34 +2736,6 @@ export class Agent {
   public getAvailableToolNames(): string[] {
     return this.toolManager.getToolsConfig().map((t) => t.function.name);
   }
-
-  /**
-   * 这一刻有谁在看这条会话（spec `core/session-consumers.md`）。
-   *
-   * 基础集在创建时由入口推导，附加集由持有 relay 的那一层上报；两者是并集。
-   */
-  public sessionConsumers(): readonly SessionConsumerKind[] {
-    return this.sessionConsumersState.current();
-  }
-
-  /**
-   * 覆盖"附加消费者"——运行期挂上来、也会走掉的那些（本期只有 `remote-page`）。
-   *
-   * 上报方报"这一刻谁挂在上面"，不报差分；没变化时不触发回调。
-   */
-  public setAttachedConsumers(kinds: readonly string[]): void {
-    const valid = kinds.filter(isSessionConsumerKind);
-    if (this.sessionConsumersState.setAttached(valid)) {
-      this.options.callbacks?.onSessionConsumersChange?.(
-        this.sessionConsumers(),
-      );
-    }
-  }
-
-  private get sessionConsumersState(): SessionConsumers {
-    return this.container.get<SessionConsumers>("SessionConsumers")!;
-  }
-
   /**
    * Set the permission mode
    * @param mode - The new permission mode
@@ -2845,8 +2772,7 @@ export class Agent {
   }
 
   /**
-   * 导出当前会话的完整转录（`/export` 的 SDK 半边，spec
-   * commands/export-command.md）：整条线程 + 供命令反馈用的统计。
+   * 导出当前会话的完整转录（`/export` 的 SDK 半边）：整条线程 + 供命令反馈用的统计。
    *
    * 与 `getFullMessageThread()` 的差别是读不到时的态度——那个把「文件没了」
    * 返回成空数组，导出要能对用户说清是「转录已被清理」还是「读失败」。

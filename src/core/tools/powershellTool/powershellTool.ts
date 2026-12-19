@@ -597,7 +597,7 @@ export const powershellTool: ToolPlugin = {
             ? lines.join("\n")
             : `... +${lines.length - 3} lines\n` + lines.slice(-3).join("\n");
 
-        // Same rule as `Bash` (spec `core/bash-tools.md`「退出码不是工具成败」): the
+        // Same rule as `Bash`: the
         // command ran, so the exit code is its answer — not a failed call. The
         // reading rides `data.returnCodeInterpretation`.
         resolve({

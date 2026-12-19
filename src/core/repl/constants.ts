@@ -14,7 +14,7 @@
  * a call that never answers.
  *
  * Values are cross-checked against Claude Code 2.1.326's REPL module (see
- * `docs/specs/core/repl-tool.md`); each one notes which of its behaviours it
+ * `); each one notes which of its behaviours it
  * encodes.
  */
 

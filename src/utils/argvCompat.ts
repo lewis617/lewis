@@ -2,8 +2,8 @@
  * Keep yargs' `hideBin()` slicing argv the way a plain `node script.js` run
  * does, even when the CLI is executed by the Electron runtime.
  *
- * Electron RUN_AS_NODE (the desktop / vscode bundled runtime, `process.execPath`
- * + `ELECTRON_RUN_AS_NODE=1`) leaves `process.versions.electron` set, so
+ * Electron RUN_AS_NODE (a bundled runtime: `process.execPath` +
+ * `ELECTRON_RUN_AS_NODE=1`) leaves `process.versions.electron` set, so
  * `hideBin()` mistakes the process for a *packaged* Electron app, slices argv
  * from index 0 instead of 1, and keeps the script path as a positional
  * argument — yargs then prints its help and exits 1 with

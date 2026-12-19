@@ -93,8 +93,7 @@ export function resolveDaemonSocket(
 }
 
 /**
- * The fixed default socket every `lewis daemon` subcommand talks to (spec:
- * 默认 socket 固定，形态随平台). No `--socket` override exists, so this is the
+ * The fixed default socket every `lewis daemon` subcommand talks to. No `--socket` override exists, so this is the
  * only address the client side ever uses.
  */
 export const DEFAULT_DAEMON_SOCKET = resolveDaemonSocket(

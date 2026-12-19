@@ -10,8 +10,7 @@ import {
 import { OUTLINE_TEXT_LIMIT } from "@core/constants/messageWindow.js";
 
 /**
- * 大纲索引是「整条会话有哪些问句」的唯一来源（spec ui/transcript-outline.md
- * 场景 16）。三条判据在这里钉住：
+ * 大纲索引是「整条会话有哪些问句」的唯一来源。三条判据在这里钉住：
  *
  * - **只有带文本的用户消息进索引**。助手消息、`isMeta` 注入消息、纯任务通知都
  *   不是刻度——判据与吸顶条的 `stickyAnchorText` 同源。

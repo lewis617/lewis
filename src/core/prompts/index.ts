@@ -130,7 +130,7 @@ export const TONE_AND_STYLE_PROMPT = `# Tone and style
  * base prompt and the safety note stay as they are, and this replaces the
  * other five sections. Claude Code's lean variant omits the URL guard, so the
  * two tiers deliberately differ there. Kept byte-for-byte stable per session so
- * the cached prefix survives (docs/specs/core/prompt-cache-control.md).
+ * the cached prefix survives.
  */
 export const LEAN_SYSTEM_PROMPT = `# Harness
  - Text you output outside of tool use is displayed to the user as Github-flavored markdown in a terminal.
@@ -406,7 +406,7 @@ export const WEB_CONTENT_SYSTEM_PROMPT = `You are a helpful assistant that extra
 export const CODE_COMPLETION_SYSTEM_PROMPT = `You are a code completion engine. You are given the code before and after the cursor position. Reply with ONLY the code that belongs at the cursor position, exactly as it should be inserted. Do not explain, do not wrap the answer in markdown fences, and do not repeat code that already appears before or after the cursor. If no useful continuation exists, reply with an empty string.`;
 
 /**
- * System prompt for the next-edit suggestion (spec ui/next-edit-suggestion.md).
+ * System prompt for the next-edit suggestion.
  *
  * Unlike completion this predicts a *change to existing code*: the model reads
  * the user's recent edits and rewrites lines the user already wrote, which is
@@ -498,16 +498,14 @@ export interface SystemPromptOptions {
 }
 
 /**
- * The system prompt as named sections, in the order they are sent (spec
- * ecosystem/plugin-mods.md「系统提示词与附件」). `scope` is CC's two-tier
+ * The system prompt as named sections, in the order they are sent. `scope` is CC's two-tier
  * vocabulary: `shared` sections are stable across turns and form the cacheable
  * prefix, `session` sections are only true for this session and land in the
  * block below it.
  *
  * The join is unchanged from the two-block era — `shared` sections join on
  * `\n\n`, `session` sections each carry their own leading `\n\n` — so a prompt
- * nobody rewrote is byte-identical to before
- * (docs/specs/core/prompt-cache-control.md).
+ * nobody rewrote is byte-identical to before.
  */
 export function buildSystemPromptSections(
   basePrompt: string | undefined,

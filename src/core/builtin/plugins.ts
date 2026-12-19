@@ -1,10 +1,10 @@
 /**
- * 内置 diff 插件（spec `commands/diff-command.md`）。
+ * 内置 diff 插件。
  *
- * 只在终端里注册 `/diff`（`session.start` 里看 `$.session.surfaces()` 有没有
- * `terminal`）：桌面端与 IDE 已经有原生差异面板，再挂一个 mod 面板就是同一份
- * 东西画两遍。默认开（见 `pluginPolicies.ts`）—— 它在别的端与别的轮次里一个
- * 钩子都不会跑，代价只是多一条命令。
+ * 只在有终端界面的会话里注册 `/diff`（`session.start` 里看
+ * `$.session.surfaces()` 有没有 `terminal`）：没有界面就没有可画面板的地方
+ * （`lewis -p` 的 surfaces 是空数组）。默认开（见 `pluginPolicies.ts`）—— 它在
+ * 别的轮次里一个钩子都不会跑，代价只是多一条命令。
  */
 export const diffPlugin: Record<string, string> = {
   "plugins/diff/.lewis-plugin/plugin.json": `{
@@ -25,7 +25,7 @@ const MAX_CELLS = 40000;
 const MAX_UNTRACKED = 20;
 const MAX_SOURCES = 63;
 const DETAIL_MAX_ROWS = 20;
-// 键位提示（插件自己画的普通 \`Text\`，spec「键位提示」）。位置按视图分：列表一屏
+// 键位提示（插件自己画的普通 \`Text\`）。位置按视图分：列表一屏
 // 画得下、永不滚动，放面板底部（与 Claude Code 一致）；详情里整棵树归 surface 滚，
 // 放底部要滚到最后一屏才看得见，所以放在表头下一行 —— 进详情的第一屏就有。
 const HINT_LIST = "↑/↓ to select · Enter to view · Esc to close";
@@ -36,7 +36,7 @@ let view = "list";
 let selectedPath = "";
 let listTop = 0;
 // 详情视图自己的滚动偏移。它不交给 surface 滚：详情整棵树必须**装得下**，
-// 底部的键位提示才钉得住（spec「ui.scroll：mod 自己滚」）。
+// 底部的键位提示才钉得住。
 let detailTop = 0;
 let cache = { current: { files: [], note: "" }, turns: [] };
 let declaredRows = 0;
@@ -650,7 +650,7 @@ function selectSource($, value) {
   return rerender($);
 }
 
-// 方向键的落点（spec「ui.focus：方向键先问 mod」）：列表视图里 \`↑\`/\`↓\` 归文件
+// 方向键的落点：列表视图里 \`↑\`/\`↓\` 归文件
 // 列表 —— 候选落在一个文件行上就接住、把焦点挪过去。候选落在翻页行上说明用户
 // 走出了当前窗口，这时按方向键带着窗口一起挪（落点是刚进来的那一行），与 Claude
 // Code 的 inline 分支一致；详情视图与其它情况一概不接，落回 surface 自己滚正文。
@@ -679,9 +679,9 @@ function focusLanding($, e) {
 }
 
 export function register($, on) {
-  // 只在终端里注册 \`/diff\`：桌面端与 IDE 有原生的差异面板，再挂一个 mod 面板
-  // 就是同一份东西画两遍。\`$.session.surfaces()\` 是「这一刻有没有界面、是哪一端」
-  // 的唯一数据源（\`lewis -p\` 也是正常会话，但它是空数组）。
+  // 只在有终端界面的会话里注册 \`/diff\`：没有界面就没有可画面板的地方。
+  // \`$.session.surfaces()\` 是「这一刻有没有界面、是哪一端」的唯一数据源
+  // （\`lewis -p\` 也是正常会话，但它是空数组）。
   on("session.start", async function () {
     const surfaces = await $.session.surfaces();
     if (surfaces.indexOf("terminal") < 0) return;
@@ -717,21 +717,21 @@ export function register($, on) {
 
   on("ui.render", { component: "Pane", requestId: PANE_ID }, function (e) {
     if (!e) return undefined;
-    // 正文能画多少行由 surface 量（spec「ui.render 的 e.props」）：详情按它剪窗口，
+    // 正文能画多少行由 surface 量：详情按它剪窗口，
     // 剪完的树正好装得下，底部的键位提示才钉得住。
     const rows = e.props && e.props.scroll ? e.props.scroll.bodyRows : 0;
     if (typeof rows === "number" && rows > 0) bodyRows = rows;
     return view === "detail" ? renderDetail($, e) : renderList($, e);
   });
 
-  // 方向键先问一遍插件（spec「ui.focus」）：接住就换选中项，不接就归 surface
+  // 方向键先问一遍插件：接住就换选中项，不接就归 surface
   // 滚正文 —— 这就是列表里 \`↑\`/\`↓\` 换文件、详情里滚正文的那条分岔。
   on("ui.focus", { component: "Pane", requestId: PANE_ID }, function (e) {
     if (!e) return undefined;
     return focusLanding($, e);
   });
 
-  // 滚动先问一遍插件（spec「ui.scroll」）：详情里收下它 —— 面板自己挪窗口、
+  // 滚动先问一遍插件：详情里收下它 —— 面板自己挪窗口、
   // 重画一帧，于是整棵树永远装得下，键位提示钉在面板底边；列表视图不接，落回
   // surface 的默认滚动（列表本来就只有一屏，没有可滚的）。
   on("ui.scroll", { component: "Pane", requestId: PANE_ID }, function (e) {
@@ -751,7 +751,7 @@ export function register($, on) {
     return {};
   });
 
-  // \`Esc\` 先问能不能关（spec「ui.close」）：详情里它不是收盘，是**回列表** ——
+  // \`Esc\` 先问能不能关：详情里它不是收盘，是**回列表** ——
   // 拦下这次关闭、把面板画回列表（与 Claude Code 的 \`deny\` 同一种用法）。列表里
   // 不拦，让它照常关掉。
   on("ui.close", function (e) {

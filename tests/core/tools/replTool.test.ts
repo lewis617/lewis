@@ -16,10 +16,7 @@ import {
   REPL_SHELL_DEFAULT_WAIT_MS,
   REPL_SYNC_WAIT_MS,
 } from "@core/repl/constants.js";
-import type {
-  RunReplOptions,
-  ReplRunResult,
-} from "@core/repl/replRuntime.js";
+import type { RunReplOptions, ReplRunResult } from "@core/repl/replRuntime.js";
 import type { ToolContext } from "@core/tools/types.js";
 
 /**
@@ -200,8 +197,7 @@ describe("replTool description", () => {
 
   it("never names a tool the default configuration keeps out of the pool", () => {
     // enableReplCoreTools defaults to off, so Read is flat-only: an example like
-    // `await tools.Read({...})` teaches a call that throws in a script (spec: the
-    // description names only what the announcement / tools.list() lists, or `$`).
+    // `await tools.Read({...})` teaches a call that throws in a script.
     expect(description()).not.toMatch(/tools\.Read\(|await Read\(/);
   });
 
@@ -737,7 +733,7 @@ describe("replTool execution", () => {
   });
 
   it("shows a helper lookup on the row without counting it as a call", async () => {
-    // Spec「在沙箱内搜索工具形状」场景 13: `searchTools` / `describeTool` are not
+    // `searchTools` / `describeTool` are not
     // tool calls, so they must not move `N tool calls` — but the row is the only
     // place a person sees the script looking something up, so the line is there,
     // in its own `name: question` form rather than the `Tool param` one.

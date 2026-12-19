@@ -7,8 +7,7 @@ import {
 } from "../reducers/selectorReducer.js";
 
 const ACTIONS = [
-  // 先刷新该市场检出，再把该市场内所有可更新插件一次升掉（范围恒为当前市场，
-  // spec 插件市场场景 13）
+  // 先刷新该市场检出，再把该市场内所有可更新插件一次升掉（范围恒为当前市场，）
   { id: "update", label: "Update plugins (batch)" },
   { id: "remove", label: "Remove marketplace" },
 ] as const;

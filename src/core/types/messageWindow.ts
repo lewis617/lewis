@@ -1,8 +1,8 @@
 import type { Message } from "./messaging.js";
 
 /**
- * `getMessages` 的取数参数（宿主 → `lewis --stdio`）。不传 = 整份列表（= 压缩后
- * 的上下文），三个本机宿主走的就是这条。
+ * `getMessages` 的取数参数（客户端 → `lewis --daemon`）。不传 = 整份列表（= 压缩后
+ * 的上下文）。
  */
 export interface MessageWindow {
   /** 排他下锚点：取这条消息**之后**新增的部分（重连补差）。 */
@@ -16,7 +16,7 @@ export interface MessageWindow {
   /**
    * 起点锚点（**含这条**）：从它开始往后取一页。与 `before` 方向相反——那个是
    * 「这条之前的一页」，这个是「这条及其之后的一页」，给会话消息大纲点一条**还没
-   * 加载**的刻度用（spec ui/transcript-outline.md 场景 17）。
+   * 加载**的刻度用。
    *
    * 语义对齐 CC 桌面端的 `ET(rows, beforeUuid, limit)`：都是「以某个锚点为准收满
    * 一页」，区别只在锚点算不算进这一页——它是排他、我们是含。含的原因是 UI 要
@@ -28,7 +28,7 @@ export interface MessageWindow {
   from?: string;
 
   /**
-   * 这一页最多多少条（首屏 / 上翻 / 远控页尾段都用它）。超过
+   * 这一页最多多少条（首屏 / 上翻都用它）。超过
    * `MESSAGE_PAGE_SIZE_MAX` 的按上限收，不报错。
    */
   limit?: number;
@@ -63,7 +63,7 @@ export interface MessageWindowResult {
   /**
    * 这一页**之后**还有更新的消息。只有 `from` 取页会给出它：页尾不是会话末尾时
    * 为真，界面据此知道「现在这个窗口在历史里」，底部入口要按「回到最新一页」而
-   * 不是「滚到底」来处理（spec 场景 18）。
+   * 不是「滚到底」来处理。
    */
   hasLater?: boolean;
   /**

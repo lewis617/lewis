@@ -1,14 +1,12 @@
 /**
  * Machine-level 「recently opened working directories」.
  *
- * The list belongs to **this machine**, not to any one front end: the desktop
- * app used to keep its own copy in `userData/lewis-desktop.json` (grouped by
- * host) and the remote-control Web page could only derive directories from the
- * live session registry — so deleting every session made the list vanish. Both
- * read this file instead (spec core/recent-workdirs.md).
+ * The list belongs to **this machine**, not to any one front end: a per-front-end
+ * copy made the list vanish when every session was deleted. Every reader goes
+ * through this file.
  *
  * `~/.lewis/recent-workdirs.json`, MRU, capped, written atomically: several
- * processes (daemon, a desktop `--stdio` child, the CLI) may write it around
+ * processes (the daemon, the CLI) may write it around
  * the same time, and a torn file would cost the whole list.
  */
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -17,7 +15,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "./atomicWrite.js";
 
-/** Same cap as the desktop's own MRU (`MAX_RECENT_WORKDIRS`). */
+/** How many entries the MRU keeps. */
 export const MAX_RECENT_WORKDIRS = 10;
 
 /** The stored file for this machine. */
@@ -90,8 +88,7 @@ function layoutRepoRoot(dir: string): string | undefined {
 }
 
 /**
- * The form a directory is stored as. A worktree records its repository root
- * (spec core/recent-workdirs.md 场景 3): the list is a list of projects, and
+ * The form a directory is stored as. A worktree records its repository root: the list is a list of projects, and
  * `.lewis/worktrees/<name>` is a derived location that disappears with the
  * session that made it.
  */
@@ -164,7 +161,7 @@ function writeRecentWorkdirs(dirs: string[]): void {
       JSON.stringify({ dirs }, null, 2) + "\n",
     );
   } catch {
-    // Silent by design (see the spec's 场景 5).
+    // Silent by design (see the).
   }
 }
 

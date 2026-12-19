@@ -9,7 +9,6 @@
  * CLI's `-w` and `EnterWorktree` paths — the two that seed the state
  * themselves — were protected.
  *
- * Spec: docs/specs/multi-agent/worktree.md「bypassPermissions 模式下 Worktree
  * 安全拦截仍生效」.
  */
 

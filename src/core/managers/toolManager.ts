@@ -46,7 +46,6 @@ import {
   WRITE_TOOL_NAME,
   isShellToolName,
 } from "../constants/tools.js";
-import type { SessionConsumers } from "../services/sessionConsumers.js";
 // New tools
 import { globTool } from "../tools/globTool.js";
 import { grepTool } from "../tools/grepTool.js";
@@ -104,7 +103,7 @@ import { entrypointOf } from "../telemetry/attributes.js";
 import { detectShellActivity } from "../telemetry/toolActivity.js";
 import { trackCliOperation } from "../telemetry/activity.js";
 
-/** `tool.describe` 给这一场会话的那一份答案（spec「给工具、技能、命令写描述」）。 */
+/** `tool.describe` 给这一场会话的那一份答案。 */
 interface DescribedTool {
   description: string;
   /**
@@ -155,8 +154,7 @@ function recordContextOf(
 }
 
 /**
- * 把 mod 给的 `{ result }` 变成模型读到的工具结果文本（spec「把我们自己的工具
- * 交给模型」：任意 JSON，序列化后交给模型）。
+ * 把 mod 给的 `{ result }` 变成模型读到的工具结果文本。
  *
  * 字符串原样给出 —— 插件写 `{ result: "42" }` 想要的大概就是那一行 `42`，再套
  * 一层引号会让模型把它当字段读。序列化失败（含环、BigInt）退化成 `String()`：
@@ -225,8 +223,7 @@ function numberOrUndefined(value: unknown): number | undefined {
  * Count the commit / PR-MR a shell call created (see `detectShellActivity`).
  * Recognition is of the command the tool was asked to run, so a call that exited
  * non-zero created nothing and records nothing. The gate reads `data.exitCode`,
- * not `success`: since a non-zero exit stopped making the call a failure (spec
- * `core/bash-tools.md`「退出码不是工具成败」), `success` no longer tells created
+ * not `success`: since a non-zero exit stopped making the call a failure, `success` no longer tells created
  * from not-created.
  *
  * "A shell call", not "a Bash call": `git commit` typed into a PowerShell
@@ -246,8 +243,7 @@ function recordShellActivity(
   if (!isShellToolName(name)) return;
   // 两道闸门缺一不可：命令没跑起来（找不到 shell、spawn 失败、被权限拒）只有
   // `success: false` 与 `error`、没有 `data`；而命令跑起来了但退出码非零，是
-  // `success: true` 加 `data.exitCode`（spec `core/bash-tools.md`「退出码不是工具成
-  // 败」）——它同样什么都没创建。没有 `exitCode` 的档（后台化、被停下前就返回）
+  // `success: true` 加 `data.exitCode` ——它同样什么都没创建。没有 `exitCode` 的档（后台化、被停下前就返回）
   // 照旧计入。
   if (!result.success) return;
   const exitCode = (result.data as { exitCode?: unknown } | undefined)
@@ -399,7 +395,7 @@ class ToolManager {
   private customTools?: ToolPlugin[];
   private container: Container;
   /**
-   * `tool.describe` 的快照（spec「给工具、技能、命令写描述」）。
+   * `tool.describe` 的快照。
    *
    * 描述与放置（平铺 / 进 REPL 池）都靠这件事问定，而工具 schema 是同步拼的
    * （`getToolsConfig` 被宿主的请求组装同步调用）：组装**之前** `await`
@@ -445,21 +441,12 @@ class ToolManager {
   }
 
   /**
-   * 会话消费者状态；没有这个 token 的容器（裸 ToolManager 的测试）不打这个闸。
-   */
-  private sessionConsumers(): SessionConsumers | undefined {
-    return this.container.has("SessionConsumers")
-      ? this.container.get<SessionConsumers>("SessionConsumers")
-      : undefined;
-  }
-
-  /**
    * Register a new tool
    *
    * `options.builtIn` marks a tool whose `config.function.parameters` is lewis's
    * own contract, and whose calls are therefore checked against it (see
    * `validateToolInput`). Custom tools registered by SDK users are not checked:
-   * their schema is theirs to enforce (spec `core/tool-input-validation.md`).
+   * their schema is theirs to enforce.
    */
   public register(tool: ToolPlugin, options?: { builtIn?: boolean }): void {
     this.toolsRegistry.set(tool.name, tool);
@@ -559,8 +546,7 @@ class ToolManager {
     // replay all read the registry — and which entrance they take is decided per
     // request: flat only while they are the session's dedicated search tools
     // (`hasDedicatedSearchTools`: named in `--tools`, or no usable bash to
-    // shadow `grep` / `find` with), otherwise in the REPL pool alone (spec
-    // core/repl-tool.md「搜索折叠态下的 Grep / Glob 只在脚本里可达」). `--tools` is a
+    // shadow `grep` / `find` with), otherwise in the REPL pool alone. `--tools` is a
     // definition-level allow-list and still withholds an unnamed tool like any
     // other; `--allowedTools` is a permission allow-list and does not enter here.
     builtInTools.push(globTool, grepTool);
@@ -728,8 +714,7 @@ class ToolManager {
       recordContextOf(context, this.container),
       () => this.executeTool(name, args, context, startedAt),
     );
-    // 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`（spec「影子
-    // 事件」）：一次调用返回之后。放在这个壳里而不是内置工具那条路上 —— MCP 工
+    // 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`：一次调用返回之后。放在这个壳里而不是内置工具那条路上 —— MCP 工
     // 具走的是另一个漏斗，社区插件不该因为工具来源不同而收不到。
     this.notifyModToolOutcome(name, args, result, {
       // `tool_use_id` 就是模型消息里那次调用的 id（工具上下文里现成带着）：
@@ -741,13 +726,11 @@ class ToolManager {
     const isMcp = this.mcpManager.isMcpTool(name);
     // Every failure the model can see is filed **once**, as the record below with
     // `success = "false"` — a crash or a missing tool included. There is no
-    // second, error-tier event for a failed tool (spec:
-    // `enterprise/opentelemetry.md`「可感知的失败里，只有工具执行有遥测出口」).
-    // A shell command that exited non-zero is not a failure at all: since spec
-    // `core/bash-tools.md`「退出码不是工具成败」 it reports `success: true`, so
-    // the code in `data.exitCode` is all there is.
+    // second, error-tier event for a failed tool.
+    // A shell command that exited non-zero is not a failure at all: it reports
+    // `success: true`, so the code in `data.exitCode` is all there is.
     //
-    // 逐次调用流水（spec「工具调用的逐次结果记录」）：一次调用一条，成功也发。
+    // 逐次调用流水：一次调用一条，成功也发。
     // 只有失败流的话，日志能证明「有失败」，却算不出成功率 —— 分母在这条上。
     // 上游 CC 的客户腿也是这一个出口，失败与成功同表。
     //
@@ -803,8 +786,7 @@ class ToolManager {
   }
 
   /**
-   * 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`（spec「影子
-   * 事件」）：一次工具调用**返回之后**报一次，成功算前者、失败或被拒算后者。
+   * 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`：一次工具调用**返回之后**报一次，成功算前者、失败或被拒算后者。
    *
    * 只读、不阻塞：返回值忽略，`tool_response` 按 `$.ui.log` 的同一份字符限额
    * 截断（一个 Bash 的完整输出不该整份塞进每个插件的钩子里）。
@@ -893,8 +875,7 @@ class ToolManager {
    * Why this exists: `tools[]` is not the registry. A pooled tool leaves the flat
    * declaration and stays callable from the sandbox, and a model that calls it flat
    * would otherwise really run it — the announcement says "inside the REPL" and the
-   * call quietly succeeds, which is the difference between a suggestion and a rule
-   * (spec `core/repl-tool.md`「开关把核心文件与 shell 工具也收进 REPL」场景 5).
+   * call quietly succeeds, which is the difference between a suggestion and a rule.
    *
    * The registry is consulted for the wording only. A name that is not declared
    * cannot run whether or not it is registered, so "is this a real tool" decides
@@ -950,8 +931,7 @@ class ToolManager {
   ): Promise<ToolResult> {
     // First gate, ahead of permission and of the hooks: the name has to be one
     // this request declared. Claude Code makes the same judgment on every
-    // `tool_use` (spec `core/repl-tool.md`「开关把核心文件与 shell 工具也收进 REPL」
-    // 场景 5).
+    // `tool_use`.
     const undeclared = this.undeclaredToolResult(name, context);
     if (undeclared) return undeclared;
 
@@ -1054,8 +1034,7 @@ class ToolManager {
       modAgentDepth: this.container.get<number>("ModAgentDepth") ?? 0,
       agentSpawnDepth: this.container.get<number>("AgentSpawnDepth") ?? 0,
       agentId: this.container.get<string>("AgentId"),
-      // Set only on a fork's own container (spec
-      // multi-agent/fork-subagent-tool): the Agent tool reads it to refuse a
+      // Set only on a fork's own container: the Agent tool reads it to refuse a
       // fork inside a fork.
       forkChild: this.container.get<boolean>("ForkChild") === true,
       sandboxManager: this.container.has("SandboxManager")
@@ -1084,8 +1063,7 @@ class ToolManager {
 
     // 插件 MODS 的形状照 Claude Code 的 `ToolCallEnvelope`：工具名、调用 id、
     // 参数对象，外加把参数在顶层铺一份（社区插件读 `e.command`，不读
-    // `e.input.command`）。两个事件共用同一份（spec「拦下一次工具调用」
-    // 「在工具真正跑之前插一脚」）。
+    // `e.input.command`）。两个事件共用同一份。
     const modManager = this.container.has("ModManager")
       ? this.container.get<ModManager>("ModManager")
       : undefined;
@@ -1101,8 +1079,7 @@ class ToolManager {
     // flat or nested — so they are not run a second time here.
     if (this.mcpManager.isMcpTool(name)) {
       // `tool.call` 对真 MCP 工具同样要过一遍：mod 工具（名字也带 `mcp__`）
-      // 能被拦、真 MCP 不能，是同名工具两套语义（spec「拦下一次工具调用」说的
-      // 是「一次工具调用执行之前」，没有挑工具从哪来）。
+      // 能被拦、真 MCP 不能，是同名工具两套语义。
       //
       // `next(e)` 走到链尾就是**真的执行**这次 MCP 调用（CC 的形状）：
       // `executeMcpToolByRegistry` 只跑 MCP 自己的 `execute`，不会把这条链再
@@ -1169,7 +1146,7 @@ class ToolManager {
       // hooks and before the tool runs: a call whose parameters are wrong is
       // neither a permission question nor something a hook should see. The
       // failure is returned as an ordinary error result, so the model can read
-      // the reason and retry (spec `core/tool-input-validation.md`).
+      // the reason and retry.
       if (this.builtInTools.has(plugin)) {
         const invalid = validateToolInput(
           name,
@@ -1246,8 +1223,7 @@ class ToolManager {
         return runTool();
       };
 
-      // `tool.call`：执行**之前**问一遍插件，被拦下就不跑（spec「拦下一次工具
-      // 调用」）。拦下不是审批失败，模型收到这段文本作为工具错误结果。
+      // `tool.call`：执行**之前**问一遍插件，被拦下就不跑。拦下不是审批失败，模型收到这段文本作为工具错误结果。
       //
       // `next(e)` 走到链尾 = 真的执行（CC 的形状），所以执行体传下去；插件自己
       // 注册的工具没有宿主侧执行体，那条路上不传。
@@ -1272,8 +1248,7 @@ class ToolManager {
         result = toToolResult(modDecision.result);
       }
       if (modManager && modOwnsTool) {
-        // 插件带来的工具与 MCP 工具走同一条审批路（spec「把我们自己的工具交给
-        // 模型」）：名字带 `mcp__` 前缀，`isRestrictedTool()` 认它，所以这里要
+        // 插件带来的工具与 MCP 工具走同一条审批路：名字带 `mcp__` 前缀，`isRestrictedTool()` 认它，所以这里要
         // 真的问一次 —— 否则「用户看得见、能拒」只是句空话。内置工具各自在自己
         // 的 `execute` 里问，这条路没有 `execute`，只能在这里问。
         if (permissionManager) {
@@ -1298,8 +1273,7 @@ class ToolManager {
         }
         // 插件自己注册的工具没有宿主侧执行体，结果只能由它给 —— 但 `settings.json`
         // 的 PreToolUse / PostToolUse 照样要跑：用户按 `mcp__.*` 写的拒绝与审计
-        // 对 mod 工具与真 MCP 工具是同一份承诺（spec「把我们自己的工具交给模型」
-        // 的「与 MCP 工具同一条审批路」）。
+        // 对 mod 工具与真 MCP 工具是同一份承诺。
         const modHookManager = enhancedContext.hookManager;
         const blockedByHook = await modHookManager?.executePreToolUseHooks(
           name,
@@ -1499,8 +1473,7 @@ class ToolManager {
    *
    * `enableReplCoreTools` is read here, at the one call that builds the pool, so
    * the flat declarations, the announcement and the sandbox all get the same
-   * answer for "is `Read` pooled" (spec core/repl-tool.md「开关把核心文件与 shell
-   * 工具也收进 REPL」).
+   * answer for "is `Read` pooled".
    */
   public getReplPool(): ReplPoolEntry[] {
     const workdir = this.container.get<string>("CurrentWorkdir");
@@ -1508,7 +1481,7 @@ class ToolManager {
       this.deferralCandidates(),
       getNonDeferrableBuiltins(workdir),
       isReplCoreToolsEnabled(workdir),
-      // 插件在 `tool.describe` 里给过裁决就用它（spec「给工具、技能、命令写描述」）。
+      // 插件在 `tool.describe` 里给过裁决就用它。
       (name) => this.placementOverride(name),
       this.foldedSearchTools(),
     );
@@ -1519,8 +1492,7 @@ class ToolManager {
    * `Grep` / `Glob` while they are not the dedicated pair (see
    * `hasDedicatedSearchTools`). They are in the pool whatever `enableReplCoreTools`
    * says — the fold refuses the flat call, not the script entrance — and the
-   * announcement lists them by name (spec core/repl-tool.md「搜索折叠态下的
-   * Grep / Glob 只在脚本里可达」). One function, two consumers (`getReplPool`,
+   * announcement lists them by name. One function, two consumers (`getReplPool`,
    * `getToolsConfig`), so the two cannot disagree about which side they are on.
    */
   private foldedSearchTools(): ReadonlySet<string> {
@@ -1582,7 +1554,7 @@ class ToolManager {
     // Search tools folded into Bash's shadows are pool-only: with the REPL
     // declared they are in `pooled` already; without it they have no entrance at
     // all — the same as a session that never had them, since the shadows in
-    // Bash are what the model searches with (spec core/fs-tools.md 场景 13).
+    // Bash are what the model searches with.
     const folded = this.foldedSearchTools();
     const replDeclared = this.isReplDeclared();
 
@@ -1594,14 +1566,10 @@ class ToolManager {
       if (permissionManager?.isToolDenied(tool.name)) {
         return false;
       }
-      // 交付文件只在"有人能把卡片渲染出来"时声明（spec
-      // `core/session-consumers.md`）：终端只能打字，`lewis -p` 连界面都没有。
+      // 交付文件卡片本仓库没有能渲染的表面（终端只能打字），所以不声明；
       // 注册表里始终留着它——历史转录里的调用还要能重放，撤注册会让那些调用
       // 变成 `Tool not found`。
-      if (
-        tool.name === SEND_USER_FILE_TOOL_NAME &&
-        !this.sessionConsumers()?.hasRenderable()
-      ) {
+      if (tool.name === SEND_USER_FILE_TOOL_NAME) {
         return false;
       }
       return true;
@@ -1636,8 +1604,7 @@ class ToolManager {
       } else if (tool.prompt) {
         config.function.description = tool.prompt(promptArgs);
       }
-      // 第二判定源没有份的那半：插件可以换掉模型读到的这段说明文字（spec
-      // 「给工具、技能、命令写描述」）。换的只是文本，schema 与工具集不动。
+      // 第二判定源没有份的那半：插件可以换掉模型读到的这段说明文字。换的只是文本，schema 与工具集不动。
       config.function.description = this.describeTool(
         tool.name,
         config.function.description,
@@ -1682,7 +1649,7 @@ class ToolManager {
 
   /**
    * 让会话级的描述缓存过期：下一次拼工具表时每个工具都重问一遍
-   * （`$.ui.invalidate("tool.describe")`，spec「给工具、技能、命令写描述」）。
+   * （`$.ui.invalidate("tool.describe")`）。
    *
    * 只清 `describeAsked`，**不**清 `describeStaged` / `describePinned`：后两者的
    * 区别是「手上最新的答案」与「本轮已经发出去的那一份」，而
@@ -1699,7 +1666,7 @@ class ToolManager {
    * 一个工具要发给模型的描述：这一轮 pin 的快照里有就用它，没有的用宿主自己的。
    *
    * 问答案不在这里：`prepareToolDescriptions` 在组装请求之前 `await` 一遍（同轮
-   * 生效，见 spec「给工具、技能、命令写描述」），这里只读结果，保持同步 ——
+   * 生效），这里只读结果，保持同步 ——
    * `getToolsConfig` 是同步 API，工具名列表还有别的调用方。
    */
   private describeTool(

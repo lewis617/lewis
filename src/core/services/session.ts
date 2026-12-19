@@ -76,7 +76,7 @@ export interface SessionData {
    * 这份转录在盘上的真实路径（载入时解析出来的）。跨目录 `lewis --restore <id>`
    * 时它落在**会话自己的** project 目录下，而 `workdir` 仍是启动目录：写回、
    * 重追加标题、`/rewind` 都必须用它——按 `workdir` 重算出来的是启动目录下的
-   * 路径，那里根本没有这个文件（spec `session-management.md` 验收场景 5）。
+   * 路径，那里根本没有这个文件。
    *
    * 缺席时（手工构造的会话数据）按 `workdir` + `sessionType` 现算。
    */
@@ -111,8 +111,7 @@ export interface SessionMetadata {
   /**
    * 宿主探测结果：该会话所属目录已不存在。磁盘层永远不填——只有真的探测过
    * 且探到「不存在」的宿主才置 true；探测失败（主机不可达）必须留空，不能
-   * 据此判定目录缺失（desktop-sessions.md「会话目录缺失后的恢复（换文件夹
-   * 继续）」场景 1）。
+   * 据此判定目录缺失。
    */
   folderMissing?: boolean;
 }
@@ -398,8 +397,7 @@ const BRANCH_TITLE_SUFFIX = / \(Branch(?: \d+)?\)$/;
  * 派生会话的标题：`<原标题> (Branch)`，同名已存在时依次递增 `(Branch 2)`…
  *
  * 原标题自己就是派生出来的（已带 ` (Branch)` / ` (Branch N)`）时先剥掉旧后缀
- * 再拼，否则第二次派生会叠成 `x (Branch) (Branch)`（spec
- * `commands/branch-command.md`「给派生会话命名」）。
+ * 再拼，否则第二次派生会叠成 `x (Branch) (Branch)`。
  *
  * @param baseTitle - 原标题（用户的 custom-title，没有时是首条消息摘要）
  * @param takenTitles - 同一工作目录下已有的会话标题
@@ -421,8 +419,7 @@ export function deriveBranchTitle(
 }
 
 /**
- * 把一条会话的转录复制成另一条新会话（`/branch`，spec
- * `commands/branch-command.md`）。
+ * 把一条会话的转录复制成另一条新会话（`/branch`）。
  *
  * 复制单位是转录里的**消息行原文**，不是内存里那份上下文：内存里只有最后一个
  * 压缩边界之后的消息，而派生出来的会话要能 `/rewind` 回压缩之前。逐行照抄带来
@@ -439,7 +436,7 @@ export function deriveBranchTitle(
  * @param title - 新会话的标题
  * @param sourceTranscriptPath - 原会话在盘上的真实路径（跨目录恢复时来自
  *        `SessionData`）。给了就读它，不按 workdir 重算。
- * @param upToMessageId - 「从这条消息 Fork」的切点（spec `ui/message-actions.md`）：
+ * @param upToMessageId - 「从这条消息 Fork」的切点：
  *        只复制到这条消息**所在那一轮结束**为止，原会话一个字都不动。不给就是
  *        `/branch` 的老行为——整条转录全抄。
  * @returns 复制过去的消息条数
@@ -539,8 +536,7 @@ export async function branchSessionTranscript(
  *
  * 一轮是两次真人输入之间的全部消息 —— 模型一次回复里可能因为工具调用再跑几个
  * 来回，那些后续的 assistant 消息属于同一轮，必须一起带走；截在中间会在新会话
- * 里留下一个只有 `tool_use` 没有结果的悬空调用（spec `ui/message-actions.md`
- * 边界「切点落在轮内」）。用户消息就是轮边界，遇到即停。
+ * 里留下一个只有 `tool_use` 没有结果的悬空调用。用户消息就是轮边界，遇到即停。
  *
  * 「用户消息」只算**真人输入**：轮内注入的 `isMeta` 用户行（工具结果摘要、后台
  * 任务通知、记忆注入这类）也在转录里排成 `role: "user"`，把它们当边界会在
@@ -580,8 +576,7 @@ function turnEndIndex(
  * A listing reads only the tail window (`TAIL_WINDOW_BYTES`, 64 KB) of each
  * session file, so a `custom-title` entry that later messages pushed past that
  * window becomes invisible — the session would flip back to showing its first
- * message. Two things keep the entry inside the window (spec
- * `session-management.md` 验收场景 5):
+ * message. Two things keep the entry inside the window:
  *
  * - the caller re-appends once the transcript has grown by
  *   `METADATA_REAPPEND_THRESHOLD_BYTES` since the last re-append (the main
@@ -1690,9 +1685,8 @@ export const META_ONLY_SWEEP_MARKER = join(
  * sessions: a session that legitimately has no messages any more — `/rewind`
  * back to the first user message leaves the file holding just the metadata
  * header plus the SessionStart reminder — is indistinguishable from an old
- * ghost. Sweeping on every agent init deleted exactly that file while the
- * desktop sidebar kept listing it (spec ui/session-management.md「会话延迟物化」
- * 验收场景 6).
+ * ghost. Sweeping on every agent init deleted exactly that file while the session
+ * list kept showing it.
  *
  * @returns Promise that resolves to the number of files deleted
  */
@@ -1993,10 +1987,10 @@ export async function handleSessionRestoration(
     }
 
     if (sessionToRestore) {
-      // Debug only — never stdout: `lewis --stdio`'s stdout carries the JSON-RPC
-      // channel, and a stray line there makes the host log a parse failure for
-      // every restore (the logger writes to the log file). Kept at debug so a
-      // restore of a long-lived session does not add a line to every startup.
+      // Debug only — never stdout: a host may be rendering there, so a stray
+      // line lands in the middle of its output (the logger writes to the log
+      // file). Kept at debug so a restore of a long-lived session does not add a
+      // line to every startup.
       logger.debug(`Restoring session: ${sessionToRestore.id}`);
 
       // // Initialize from session data

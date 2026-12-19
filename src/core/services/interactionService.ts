@@ -21,7 +21,7 @@ export interface InteractionContext {
   subagentManager: SubagentManager;
   taskManager: TaskManager;
   /**
-   * 插件 MODS 的编排器（`prompt.submit` 的上下文注入用，spec「轮次内外的事件」）。
+   * 插件 MODS 的编排器（`prompt.submit` 的上下文注入用）。
    * 可选：手工组装 context 的调用方（测试、纯服务调用）没有 mod 层。
    */
   modManager?: ModManager;
@@ -137,7 +137,7 @@ export class InteractionService {
       }
 
       // Mods get one look at the user's prompt before this turn's request goes
-      // out (`prompt.submit`, spec ecosystem/plugin-mods.md「轮次内外的事件」).
+      // out (`prompt.submit`).
       // Their `context` rides the turn as one hidden meta message — the user's
       // own text stays exactly as typed, and the injected block never shows up
       // in the transcript UI.
@@ -150,7 +150,7 @@ export class InteractionService {
         });
       }
 
-      // 影子事件 `classic.UserPromptSubmit`（spec「影子事件」）：与 `prompt.submit`
+      // 影子事件 `classic.UserPromptSubmit`：与 `prompt.submit`
       // 同一时刻、之后发。只读 —— 不改用户原文、不丢弃这条 prompt，与
       // `prompt.submit` 同一条理由（钩子跑在界面看不到的地方，改/丢用户输入没法
       // 让用户察觉）。
@@ -272,8 +272,7 @@ export class InteractionService {
           messageManager,
         );
         if (sessionStartResult.additionalContext) {
-          // `prompt.attachment` 的 `session-start` 档（spec
-          // ecosystem/plugin-mods.md「系统提示词与附件」）：`null` 是「这条不要」，
+          // `prompt.attachment` 的 `session-start` 档：`null` 是「这条不要」，
           // 所以没有 ModManager 时的原文不能写成同一个 `??` 兜底。
           const sessionStartText = context.modManager
             ? await context.modManager.rewritePromptAttachment({
@@ -303,7 +302,7 @@ export class InteractionService {
       }
     }
 
-    // 影子事件 `classic.SessionStart`（spec「影子事件」）：恢复一场旧会话也是
+    // 影子事件 `classic.SessionStart`：恢复一场旧会话也是
     // 「开局」的一种，`source` 就是 `resume`。放在钩子块外面 —— 镜像不依赖
     // settings 钩子有没有跑成。
     context.modManager?.notifyMods("classic.SessionStart", {

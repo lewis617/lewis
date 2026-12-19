@@ -550,8 +550,7 @@ describe("HookManager", () => {
       expect(config?.PostToolUse?.[1].hooks[0].command).toBe("lewis-edit-hook");
     });
 
-    // 插件变更的就地重载（docs/specs/ecosystem/plugin.md「插件变更的就地重载」
-    // 场景 3 / 6）：反注册按插件根路径隔离，且同根重复注册不叠加。
+    // 插件变更的就地重载：反注册按插件根路径隔离，且同根重复注册不叠加。
     it("unregisterPluginHooks drops only that plugin root's hooks", () => {
       manager.registerPluginHooks("/plugin/a", {
         SessionStart: [

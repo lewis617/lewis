@@ -5,7 +5,7 @@ import {
   parseMaxSubagentSpawnDepth,
 } from "@core/utils/subagentDepth.js";
 
-describe("子代理委派深度上限（spec multi-agent/subagent「子代理嵌套委派」）", () => {
+describe("子代理委派深度上限", () => {
   it("只接受正整数", () => {
     expect(parseMaxSubagentSpawnDepth("3")).toBe(3);
     expect(parseMaxSubagentSpawnDepth(" 5 ")).toBe(5);
