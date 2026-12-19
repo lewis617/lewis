@@ -1,0 +1,21 @@
+{
+  "name": "@lewis617/feishu-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Feishu bridge for lewis daemon sessions",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "type-check": "tsrs --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.78.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsrs": "7.1.0-rc.1",
+    "tsx": "^4.20.4",
+    "vitest": "^5.1.0"
+  }
+}

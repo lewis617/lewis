@@ -1,10 +1,9 @@
 name: CI
 
-# PR gate for the whole repository. Lewis is a single package (`@lewis617/lewis`),
-# so unlike wave-agent there are no per-package legs: `check` runs the test suite
-# in two halves (vitest `--shard`, one runner each) and `check-extras` runs the
-# two static gates (type-check, lint), which are platform-agnostic and need no
-# shard.
+# PR gate for the repository. The CLI package lives in `packages/lewis`
+# (`@lewis617/lewis`); `check` runs its test suite in two halves (vitest
+# `--shard`, one runner each) and `check-extras` runs the two static gates
+# (type-check, lint), which are platform-agnostic and need no shard.
 #
 # Windows gets its own workflow (ci-windows.yml): the suite spawns real `git`,
 # shells and daemon sockets, and that is the part that can differ per platform.
@@ -101,9 +100,9 @@ jobs:
         if: steps.filter.outputs.code == 'true'
         run: pnpm install --frozen-lockfile
 
-      # The bundle is what ships in the npm tarball (`bin/lewis.js` loads
-      # `dist/bundle/lewis.mjs`), so a PR that type-checks but cannot bundle is
-      # still broken. It takes well under a second.
+      # The bundle is what ships in the npm tarball (`packages/lewis/bin/lewis.js`
+      # loads `packages/lewis/dist/bundle/lewis.mjs`), so a PR that type-checks
+      # but cannot bundle is still broken. It takes well under a second.
       - name: Build
         if: steps.filter.outputs.code == 'true'
         run: pnpm build

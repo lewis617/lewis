@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "$schema": "./packages/lewis/node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript"],
   "categories": {
     "correctness": "error"
@@ -152,6 +152,13 @@
       "files": ["**/*.d.ts"],
       "rules": {
         "typescript/triple-slash-reference": "off"
+      }
+    },
+    {
+      "files": ["**/packages/feishu/**/*.ts", "**/packages/feishu/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": "off",
+        "no-restricted-properties": "off"
       }
     },
     {

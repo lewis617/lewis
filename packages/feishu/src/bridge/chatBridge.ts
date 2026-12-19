@@ -1,0 +1,774 @@
+import { TurnRenderer } from "./turnRenderer.js";
+import { collapseWhitespace } from "./render.js";
+import type { SessionStore } from "./sessions.js";
+import type {
+  AssistantContentUpdate,
+  AssistantMessageAddedParams,
+  AssistantMessageDiscardedParams,
+  FileAttachment,
+  ImageAttachment,
+  IncomingUserMessage,
+  ListPendingPermissionsResult,
+  Message,
+  NoticeUpdate,
+  PendingPermissionRequest,
+  ToolBlockUpdate,
+} from "./types.js";
+
+export type Logger = (...args: unknown[]) => void;
+
+/**
+ * Transport surface the bridge needs. Implemented by `DaemonRpcClient` and by
+ * in-memory fakes in tests; carries no Feishu SDK knowledge.
+ */
+export interface BridgeDaemon {
+  ensureConnected(): Promise<void>;
+  request(method: string, params?: unknown, sessionId?: string): Promise<unknown>;
+  notify(method: string, params?: unknown, sessionId?: string): void;
+  onNotification(
+    method: string,
+    handler: (params: unknown, sessionId?: string) => void,
+  ): void;
+  onClosed(handler: () => void): void;
+}
+
+export interface ChatBridgeOptions {
+  daemon: BridgeDaemon;
+  sessions: SessionStore;
+  /** Channel adapter: send a text reply to one chat. */
+  send: (chatId: string, text: string) => Promise<void>;
+  workdir: string;
+  permissionMode?: string;
+  entrypoint?: string;
+  /** Abort a turn that produces nothing for this long (0 disables). */
+  turnTimeoutMs?: number;
+  logger?: Logger;
+}
+
+interface Turn {
+  id: number;
+  chatId: string;
+  sessionId: string;
+  userMessageId?: string;
+  /** Assistant message ids announced for this turn; filters stale frames. */
+  assistantMessageIds: Set<string>;
+  startedAt: number;
+  aborted: boolean;
+  finishing: boolean;
+  finished: boolean;
+  renderer: TurnRenderer;
+  sendChain: Promise<void>;
+  sentAnything: boolean;
+  timeoutTimer?: ReturnType<typeof setTimeout>;
+  permissionTimers: Array<ReturnType<typeof setTimeout>>;
+  deniedPermissions: Set<string>;
+}
+
+interface ChatState {
+  chatId: string;
+  sessionId?: string;
+  attached: boolean;
+  loading: boolean;
+  activeTurn?: Turn;
+  pendingMessage: IncomingUserMessage | null;
+  draining: boolean;
+  needForce: boolean;
+}
+
+/**
+ * A tool's `running` notification is emitted just before the tool starts
+ * executing, while some tools (e.g. Bash, after sandbox setup) reach their
+ * permission gate a little later. Check immediately and then a few bounded
+ * retries — this is not a turn-output poll, and it stops once the turn ends.
+ */
+const PERMISSION_CHECK_DELAYS_MS = [0, 250, 1000, 3000] as const;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function preview(text: string): string {
+  const flat = collapseWhitespace(text);
+  return flat.length > 80 ? flat.slice(0, 80) + "…" : flat;
+}
+
+function nonEmpty(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function normalizeIncomingMessage(
+  message: IncomingUserMessage,
+): IncomingUserMessage | undefined {
+  const text = typeof message?.text === "string" ? message.text.trim() : "";
+  const images: ImageAttachment[] = [];
+  for (const image of Array.isArray(message?.images) ? message.images : []) {
+    if (!image || !nonEmpty(image.path)) continue;
+    images.push({
+      path: image.path,
+      mimeType: nonEmpty(image.mimeType) ? image.mimeType.trim() : "image/png",
+    });
+  }
+  const files: FileAttachment[] = [];
+  for (const file of Array.isArray(message?.files) ? message.files : []) {
+    if (!file || !nonEmpty(file.path)) continue;
+    files.push({
+      path: file.path,
+      ...(nonEmpty(file.name) ? { name: file.name } : {}),
+      ...(nonEmpty(file.mimeType) ? { mimeType: file.mimeType } : {}),
+    });
+  }
+  if (!text && images.length === 0 && files.length === 0) return undefined;
+  return {
+    text,
+    ...(images.length > 0 ? { images } : {}),
+    ...(files.length > 0 ? { files } : {}),
+  };
+}
+
+function composeTurnText(message: IncomingUserMessage): string {
+  const parts: string[] = [];
+  const text = message.text.trim();
+  if (text) parts.push(text);
+  const fileLines = (message.files ?? []).map((file) => `附件: ${file.path}`);
+  if (fileLines.length > 0) parts.push(fileLines.join("\n"));
+  return parts.join("\n\n");
+}
+
+function buildSendParams(
+  message: IncomingUserMessage,
+  force: boolean,
+): Record<string, unknown> {
+  const params: Record<string, unknown> = { text: composeTurnText(message) };
+  const images = (message.images ?? []).map((image) => ({
+    path: image.path,
+    mimeType: image.mimeType,
+  }));
+  if (images.length > 0) params.images = images;
+  if (force) params.force = true;
+  return params;
+}
+
+function previewIncoming(message: IncomingUserMessage): string {
+  const text = preview(message.text);
+  const extras: string[] = [];
+  if (message.images?.length) extras.push(`images=${message.images.length}`);
+  if (message.files?.length) extras.push(`files=${message.files.length}`);
+  return [text, ...extras].filter(Boolean).join(" ");
+}
+
+/**
+ * Platform-agnostic chat bridge: maps chats to daemon sessions, runs one turn
+ * at a time per chat, streams rendered output back to the channel from daemon
+ * notifications, and implements latest-wins interruption by aborting the
+ * running turn and sending the newer message with `force: true`.
+ */
+export class ChatBridge {
+  private readonly options: ChatBridgeOptions;
+  private readonly log: Logger;
+  private readonly turnTimeoutMs: number;
+  private readonly permissionMode: string;
+  private readonly entrypoint: string;
+  private readonly chats = new Map<string, ChatState>();
+  private readonly sessionToChat = new Map<string, string>();
+  private turnCounter = 0;
+  private stopped = false;
+
+  constructor(options: ChatBridgeOptions) {
+    this.options = options;
+    this.log = options.logger ?? (() => {});
+    this.turnTimeoutMs = options.turnTimeoutMs ?? 600_000;
+    this.permissionMode = options.permissionMode ?? "bypassPermissions";
+    this.entrypoint = options.entrypoint ?? "cli";
+
+    const daemon = options.daemon;
+    daemon.onNotification("userMessageAdded", (params, sessionId) =>
+      this.onUserMessageAdded(params, sessionId),
+    );
+    daemon.onNotification("assistantMessageAdded", (params, sessionId) =>
+      this.onAssistantMessageAdded(params, sessionId),
+    );
+    daemon.onNotification("assistantMessageDiscarded", (params, sessionId) =>
+      this.onAssistantMessageDiscarded(params, sessionId),
+    );
+    daemon.onNotification("assistantContentUpdated", (params, sessionId) =>
+      this.onAssistantContentUpdated(params, sessionId),
+    );
+    daemon.onNotification("toolBlockUpdated", (params, sessionId) =>
+      this.onToolBlockUpdated(params, sessionId),
+    );
+    daemon.onNotification("noticeAdded", (params, sessionId) =>
+      this.onNoticeAdded(params, sessionId),
+    );
+    daemon.onNotification("loadingChange", (params, sessionId) =>
+      this.onLoadingChange(params, sessionId),
+    );
+    daemon.onNotification("sessionIdChange", (params, sessionId) =>
+      this.onSessionIdChange(params, sessionId),
+    );
+    daemon.onClosed(() => this.onDaemonClosed());
+  }
+
+  /** A chat is busy while a turn is active or queued text is being dispatched. */
+  isBusy(chatId: string): boolean {
+    const state = this.chats.get(chatId);
+    if (!state) return false;
+    return Boolean(state.draining || (state.activeTurn && !state.activeTurn.finished));
+  }
+
+  /** Backwards-compatible text-only intake; delegates to handleIncomingMessage. */
+  handleIncomingText(chatId: string, text: string): void {
+    this.handleIncomingMessage(chatId, { text });
+  }
+
+  /**
+   * Latest-wins intake: the newest message (text and attachments) overwrites
+   * any not-yet-started message. Attachments travel with the text so a
+   * replacement turn never inherits the previous pending turn's files/images.
+   */
+  handleIncomingMessage(
+    chatId: string,
+    message: IncomingUserMessage,
+  ): void {
+    if (this.stopped) return;
+    const normalized = normalizeIncomingMessage(message);
+    if (!normalized) return;
+    const state = this.getChat(chatId);
+    state.pendingMessage = normalized;
+    this.log("incoming", chatId, previewIncoming(normalized));
+    if (!state.draining) void this.drainPending(state);
+  }
+
+  /** Stop timers and drop in-flight turns without sending anything further. */
+  stop(): void {
+    this.stopped = true;
+    for (const state of this.chats.values()) {
+      state.pendingMessage = null;
+      const turn = state.activeTurn;
+      if (turn) this.abortTurn(turn);
+      state.activeTurn = undefined;
+    }
+  }
+
+  private getChat(chatId: string): ChatState {
+    let state = this.chats.get(chatId);
+    if (!state) {
+      state = {
+        chatId,
+        attached: false,
+        loading: false,
+        pendingMessage: null,
+        draining: false,
+        needForce: false,
+      };
+      this.chats.set(chatId, state);
+    }
+    return state;
+  }
+
+  private async drainPending(state: ChatState): Promise<void> {
+    if (state.draining) return;
+    state.draining = true;
+    try {
+      while (state.pendingMessage !== null) {
+        const message = state.pendingMessage;
+        state.pendingMessage = null;
+        if (!message) continue;
+        const active = state.activeTurn;
+        if (active && !active.finished) {
+          this.abortTurn(active);
+          state.activeTurn = undefined;
+          state.needForce = true;
+        }
+        let sessionId: string;
+        try {
+          sessionId = await this.ensureSession(state);
+        } catch (error) {
+          this.log("session attach failed", state.chatId, errorMessage(error));
+          state.needForce = false;
+          await this.sendSafe(state.chatId, `❌ 无法连接 lewis：${errorMessage(error)}`);
+          continue;
+        }
+        if (state.pendingMessage !== null) {
+          // A newer message arrived while attaching; restart the loop so the
+          // latest message (with its attachments) wins and no stale turn starts.
+          continue;
+        }
+        const force = state.needForce || state.loading;
+        state.needForce = false;
+        this.startTurn(state, message, sessionId, force);
+      }
+    } finally {
+      state.draining = false;
+      if (state.pendingMessage !== null && !this.stopped) {
+        void this.drainPending(state);
+      }
+    }
+  }
+
+  private async ensureSession(state: ChatState): Promise<string> {
+    if (state.attached && state.sessionId) return state.sessionId;
+    await this.options.daemon.ensureConnected();
+    const stored = this.options.sessions.get(state.chatId)?.sessionId;
+    let sessionId: string | undefined;
+    if (stored) {
+      sessionId = await this.tryRestoreSession(state, stored);
+    }
+    if (!sessionId) {
+      const init = (await this.options.daemon.request("initialize", {
+        workdir: this.options.workdir,
+        permissionMode: this.permissionMode,
+        entrypoint: this.entrypoint,
+      })) as { sessionId?: unknown } | undefined;
+      const freshId = typeof init?.sessionId === "string" ? init.sessionId : "";
+      if (!freshId) throw new Error("initialize did not return a sessionId");
+      sessionId = freshId;
+      this.bindSession(state, sessionId);
+      this.log("new session", state.chatId, sessionId);
+    }
+    this.persistSession(state);
+    return sessionId;
+  }
+
+  private async tryRestoreSession(
+    state: ChatState,
+    storedSessionId: string,
+  ): Promise<string | undefined> {
+    const daemon = this.options.daemon;
+    let init: { sessionId?: unknown } | undefined;
+    try {
+      init = (await daemon.request("initialize", {
+        workdir: this.options.workdir,
+        restoreSessionId: storedSessionId,
+        permissionMode: this.permissionMode,
+        entrypoint: this.entrypoint,
+      })) as { sessionId?: unknown } | undefined;
+    } catch (error) {
+      this.log(
+        "session restore failed, starting a fresh session",
+        state.chatId,
+        storedSessionId,
+        errorMessage(error),
+      );
+      return undefined;
+    }
+    const sessionId = typeof init?.sessionId === "string" ? init.sessionId : "";
+    if (!sessionId) return undefined;
+    if (sessionId !== storedSessionId) {
+      // initialize did not attach the requested transcript; discard whatever it
+      // created and fall through to the explicit fresh-session path.
+      await daemon.request("destroy", undefined, sessionId).catch((error) => {
+        this.log("discard session failed", errorMessage(error));
+      });
+      return undefined;
+    }
+    this.bindSession(state, sessionId);
+    try {
+      // Replays loadingChange for a live session that is still mid-turn.
+      await daemon.request("restoreSession", { sessionId: storedSessionId }, sessionId);
+    } catch (error) {
+      this.log("restoreSession replay failed", errorMessage(error));
+    }
+    this.log("restored session", state.chatId, sessionId);
+    return sessionId;
+  }
+
+  private bindSession(state: ChatState, sessionId: string): void {
+    if (state.sessionId && state.sessionId !== sessionId) {
+      this.sessionToChat.delete(state.sessionId);
+    }
+    this.sessionToChat.set(sessionId, state.chatId);
+    state.sessionId = sessionId;
+    state.attached = true;
+  }
+
+  private persistSession(state: ChatState): void {
+    if (!state.sessionId) return;
+    try {
+      this.options.sessions.set(state.chatId, state.sessionId);
+    } catch (error) {
+      this.log("persist session failed", state.chatId, errorMessage(error));
+    }
+  }
+
+  private startTurn(
+    state: ChatState,
+    message: IncomingUserMessage,
+    sessionId: string,
+    force: boolean,
+  ): void {
+    this.turnCounter += 1;
+    const turn: Turn = {
+      id: this.turnCounter,
+      chatId: state.chatId,
+      sessionId,
+      assistantMessageIds: new Set(),
+      startedAt: Date.now(),
+      aborted: false,
+      finishing: false,
+      finished: false,
+      renderer: new TurnRenderer(),
+      sendChain: Promise.resolve(),
+      sentAnything: false,
+      permissionTimers: [],
+      deniedPermissions: new Set(),
+    };
+    state.activeTurn = turn;
+    this.log("turn start", state.chatId, `session=${sessionId}`, `force=${force}`);
+    if (this.turnTimeoutMs > 0) {
+      turn.timeoutTimer = setTimeout(() => {
+        void this.onTurnTimeout(turn);
+      }, this.turnTimeoutMs);
+    }
+    this.sendTurnRequest(state, turn, message, force, 0);
+  }
+
+  private sendTurnRequest(
+    state: ChatState,
+    turn: Turn,
+    message: IncomingUserMessage,
+    force: boolean,
+    retries: number,
+  ): void {
+    const params = buildSendParams(message, force);
+    this.options.daemon.request("sendMessage", params, turn.sessionId).then(
+      () => {
+        if (turn.finished || turn.aborted || this.stopped) return;
+        // Notifications normally end the turn via loadingChange(false); this is
+        // only a safety net if the RPC resolved after the turn went idle.
+        if (!state.loading) void this.endTurn(turn);
+      },
+      (error: unknown) => {
+        if (turn.finished || turn.aborted || this.stopped) return;
+        const failureMessage = errorMessage(error);
+        if (retries === 0 && /Session not found/i.test(failureMessage)) {
+          state.attached = false;
+          void (async () => {
+            try {
+              const newSessionId = await this.ensureSession(state);
+              turn.sessionId = newSessionId;
+              this.sendTurnRequest(state, turn, message, true, retries + 1);
+            } catch (retryError) {
+              await this.endTurn(turn, {
+                errorText: `❌ lewis 发送失败：${errorMessage(retryError)}`,
+              });
+            }
+          })();
+          return;
+        }
+        void this.endTurn(turn, {
+          errorText: `❌ lewis 发送失败：${failureMessage}`,
+        });
+      },
+    );
+  }
+
+  private abortTurn(turn: Turn): void {
+    if (turn.finished) return;
+    turn.aborted = true;
+    turn.finished = true;
+    this.clearTurnTimers(turn);
+    this.log("turn aborted", turn.chatId, `turn=${turn.id}`);
+  }
+
+  private clearTurnTimers(turn: Turn): void {
+    if (turn.timeoutTimer) {
+      clearTimeout(turn.timeoutTimer);
+      turn.timeoutTimer = undefined;
+    }
+    for (const timer of turn.permissionTimers) clearTimeout(timer);
+    turn.permissionTimers = [];
+  }
+
+  private async onTurnTimeout(turn: Turn): Promise<void> {
+    if (turn.finished || turn.aborted) return;
+    this.log("turn timeout", turn.chatId, `session=${turn.sessionId}`);
+    const seconds = Math.round(this.turnTimeoutMs / 1000);
+    // Start ending the turn first so the abort's loadingChange(false) cannot
+    // race in and finalize the turn with the default no-result message.
+    const ending = this.endTurn(turn, {
+      errorText: `❌ lewis 超时（${seconds} 秒），已中断`,
+      dropPartial: true,
+    });
+    void this.options.daemon
+      .request("abortMessage", { resumeQueue: false }, turn.sessionId)
+      .catch((error: unknown) => {
+        this.log("abortMessage after timeout failed", errorMessage(error));
+      });
+    await ending;
+  }
+
+  private chatForSession(sessionId?: string): ChatState | undefined {
+    if (!sessionId) return undefined;
+    const chatId = this.sessionToChat.get(sessionId);
+    return chatId ? this.chats.get(chatId) : undefined;
+  }
+
+  private activeTurnForSession(sessionId?: string): Turn | undefined {
+    const state = this.chatForSession(sessionId);
+    const turn = state?.activeTurn;
+    if (!state || !turn || turn.finished || turn.aborted) return undefined;
+    return turn;
+  }
+
+  private onUserMessageAdded(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const state = this.chatForSession(sessionId);
+    const turn = state?.activeTurn;
+    if (!state || !turn || turn.finished || turn.aborted) return;
+    const message = (params as { message?: Message } | undefined)?.message;
+    if (!message || message.role !== "user" || message.isMeta) return;
+    if (turn.userMessageId) return;
+    turn.userMessageId = message.id;
+  }
+
+  private onAssistantMessageAdded(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const turn = this.activeTurnForSession(sessionId);
+    if (!turn) return;
+    const message = (params as AssistantMessageAddedParams | undefined)?.message;
+    if (
+      !message ||
+      message.role !== "assistant" ||
+      typeof message.id !== "string" ||
+      !message.id
+    ) {
+      return;
+    }
+    turn.assistantMessageIds.add(message.id);
+    const outgoing = turn.renderer.onAssistantMessageAdded(message);
+    if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+  }
+
+  private onAssistantMessageDiscarded(
+    params: unknown,
+    sessionId?: string,
+  ): void {
+    if (this.stopped) return;
+    const turn = this.activeTurnForSession(sessionId);
+    if (!turn) return;
+    const messageId = (params as AssistantMessageDiscardedParams | undefined)
+      ?.messageId;
+    if (typeof messageId !== "string" || !messageId) return;
+    if (!turn.assistantMessageIds.has(messageId)) return;
+    turn.assistantMessageIds.delete(messageId);
+    const outgoing = turn.renderer.onAssistantMessageDiscarded(messageId);
+    if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+  }
+
+  private onAssistantContentUpdated(
+    params: unknown,
+    sessionId?: string,
+  ): void {
+    if (this.stopped) return;
+    const turn = this.activeTurnForSession(sessionId);
+    if (!turn) return;
+    const update = params as Partial<AssistantContentUpdate> | undefined;
+    if (
+      !update ||
+      typeof update.messageId !== "string" ||
+      typeof update.chunk !== "string"
+    ) {
+      return;
+    }
+    if (!turn.assistantMessageIds.has(update.messageId)) return;
+    const outgoing = turn.renderer.onAssistantContentUpdated({
+      messageId: update.messageId,
+      chunk: update.chunk,
+      stage: update.stage === "end" ? "end" : "streaming",
+    });
+    if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+  }
+
+  private onToolBlockUpdated(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const turn = this.activeTurnForSession(sessionId);
+    if (!turn) return;
+    const update = params as Partial<ToolBlockUpdate> | undefined;
+    if (!update || typeof update.id !== "string") return;
+    if (typeof update.messageId !== "string") return;
+    if (!turn.assistantMessageIds.has(update.messageId)) return;
+    const outgoing = turn.renderer.onToolBlockUpdated(
+      update as ToolBlockUpdate,
+    );
+    if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+    if (update.stage === "running") this.schedulePermissionChecks(turn);
+  }
+
+  private onNoticeAdded(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const turn = this.activeTurnForSession(sessionId);
+    if (!turn) return;
+    const notice = params as NoticeUpdate | undefined;
+    if (!notice || typeof notice !== "object") return;
+    turn.renderer.onNoticeAdded(notice);
+  }
+
+  private onLoadingChange(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const state = this.chatForSession(sessionId);
+    if (!state) return;
+    const loading = Boolean((params as { loading?: unknown } | undefined)?.loading);
+    state.loading = loading;
+    const turn = state.activeTurn;
+    if (!turn || turn.finished || turn.aborted) return;
+    if (loading) return;
+    if (turn.userMessageId) {
+      // Without userMessageId this is the stale loadingChange(false) emitted by
+      // an aborted turn before our replacement message was registered.
+      void this.endTurn(turn);
+    }
+  }
+
+  private onSessionIdChange(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const next = (params as { sessionId?: unknown } | undefined)?.sessionId;
+    if (typeof next !== "string" || !next || !sessionId || next === sessionId) return;
+    const state = this.chatForSession(sessionId);
+    if (!state) return;
+    this.sessionToChat.delete(sessionId);
+    this.sessionToChat.set(next, state.chatId);
+    state.sessionId = next;
+    if (state.activeTurn && state.activeTurn.sessionId === sessionId) {
+      state.activeTurn.sessionId = next;
+    }
+    this.persistSession(state);
+    this.log("session id changed", state.chatId, sessionId, "->", next);
+  }
+
+  private onDaemonClosed(): void {
+    if (this.stopped) return;
+    this.log("daemon connection closed");
+    for (const state of this.chats.values()) {
+      state.attached = false;
+      state.loading = false;
+      const turn = state.activeTurn;
+      if (turn && !turn.finished && !turn.aborted) {
+        void this.endTurn(turn, {
+          errorText: "❌ 与 lewis daemon 的连接已断开，本回合已终止",
+        });
+      }
+    }
+  }
+
+  private schedulePermissionChecks(turn: Turn): void {
+    if (turn.finished || turn.aborted || this.stopped) return;
+    // Restart the short ladder around the newest tool call: a turn running many
+    // tools stays covered, while an idle/ended turn carries no timers.
+    for (const timer of turn.permissionTimers) clearTimeout(timer);
+    turn.permissionTimers = [];
+    for (const delay of PERMISSION_CHECK_DELAYS_MS) {
+      if (delay === 0) {
+        void this.checkPendingPermissions(turn);
+        continue;
+      }
+      const timer = setTimeout(() => {
+        turn.permissionTimers = turn.permissionTimers.filter(
+          (item) => item !== timer,
+        );
+        if (turn.finished || turn.aborted || this.stopped) return;
+        void this.checkPendingPermissions(turn);
+      }, delay);
+      timer.unref?.();
+      turn.permissionTimers.push(timer);
+    }
+  }
+
+  private async checkPendingPermissions(turn: Turn): Promise<void> {
+    if (turn.finished || turn.aborted || this.stopped) return;
+    // Under bypassPermissions no request should ever be parked; still check so
+    // an unexpected one is denied and surfaced instead of hanging the turn.
+    let result: ListPendingPermissionsResult | undefined;
+    try {
+      result = (await this.options.daemon.request("listPendingPermissions")) as
+        | ListPendingPermissionsResult
+        | undefined;
+    } catch {
+      return;
+    }
+    if (turn.finished || turn.aborted || this.stopped) return;
+    const requests: PendingPermissionRequest[] = result?.requests ?? [];
+    for (const request of requests) {
+      if (!request?.requestId) continue;
+      if (!request.sessionId || request.sessionId !== turn.sessionId) continue;
+      if (turn.deniedPermissions.has(request.requestId)) continue;
+      turn.deniedPermissions.add(request.requestId);
+      const toolName =
+        typeof request.context?.toolName === "string" && request.context.toolName
+          ? request.context.toolName
+          : "工具";
+      try {
+        this.options.daemon.notify(
+          "permissionResponse",
+          {
+            requestId: request.requestId,
+            decision: {
+              behavior: "deny",
+              message: `飞书桥不提供人工审批，已自动拒绝 ${toolName}。如需自动执行请使用 bypassPermissions 模式。`,
+            },
+          },
+          turn.sessionId,
+        );
+      } catch (error) {
+        this.log("permissionResponse failed", errorMessage(error));
+      }
+      this.log("auto-denied permission request", request.requestId, toolName);
+      this.queueOutgoing(turn, [
+        `⚠️ 已自动拒绝权限请求：${toolName}（飞书桥不提供人工审批）`,
+      ]);
+    }
+  }
+
+  private queueOutgoing(turn: Turn, texts: string[]): void {
+    for (const raw of texts) {
+      const text = raw?.trim();
+      if (!text) continue;
+      if (turn.aborted || this.stopped) break;
+      turn.sentAnything = true;
+      turn.sendChain = turn.sendChain.then(async () => {
+        if (turn.aborted || this.stopped) return;
+        await this.sendSafe(turn.chatId, text);
+      });
+    }
+  }
+
+  private async sendSafe(chatId: string, text: string): Promise<void> {
+    if (this.stopped) return;
+    try {
+      await this.options.send(chatId, text);
+    } catch (error) {
+      this.log("send failed", chatId, errorMessage(error));
+    }
+  }
+
+  private async endTurn(
+    turn: Turn,
+    options: { errorText?: string; dropPartial?: boolean } = {},
+  ): Promise<void> {
+    if (turn.finishing || turn.finished) return;
+    turn.finishing = true;
+    this.clearTurnTimers(turn);
+    try {
+      if (!turn.aborted && !this.stopped) {
+        const tail = turn.renderer.finish({
+          aborted: options.dropPartial === true,
+        });
+        this.queueOutgoing(turn, tail);
+        if (options.errorText) this.queueOutgoing(turn, [options.errorText]);
+        await turn.sendChain;
+        if (!turn.sentAnything) {
+          this.queueOutgoing(turn, ["❌ lewis 没有返回结果"]);
+          await turn.sendChain;
+        }
+      }
+      await turn.sendChain;
+    } finally {
+      turn.finished = true;
+      turn.finishing = false;
+      const state = this.chats.get(turn.chatId);
+      if (state) {
+        if (state.activeTurn === turn) state.activeTurn = undefined;
+        if (state.sessionId && !this.stopped) this.persistSession(state);
+      }
+    }
+  }
+}

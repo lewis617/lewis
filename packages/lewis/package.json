@@ -29,7 +29,7 @@
     "build": "rimraf dist && node scripts/bundle.mjs",
     "type-check": "tsrs --noEmit",
     "test": "vitest run",
-    "lint": "oxlint --type-aware",
+    "lint": "oxlint --type-aware --threads 1",
     "format": "prettier --write .",
     "prepublishOnly": "pnpm run build"
   },
@@ -92,6 +92,5 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.18.0",
   "license": "MIT"
 }

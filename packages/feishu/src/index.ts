@@ -1,0 +1,73 @@
+import { ChatBridge } from "./bridge/chatBridge.js";
+import { DaemonRpcClient } from "./bridge/daemonClient.js";
+import { SessionStore } from "./bridge/sessions.js";
+import { loadConfig } from "./config.js";
+import { FeishuAdapter } from "./feishu/adapter.js";
+import { hasLoosePermissions, loadCredentials } from "./feishu/creds.js";
+
+function log(...args: unknown[]): void {
+  console.log(new Date().toISOString(), ...args);
+}
+
+async function main(): Promise<void> {
+  const initialConfig = loadConfig();
+  const credentials = loadCredentials(initialConfig.credsPath);
+  const config = loadConfig(process.env, credentials.workdir);
+  if (hasLoosePermissions(config.credsPath)) {
+    log(`warning: ${config.credsPath} is readable by other users; chmod 600 is recommended`);
+  }
+
+  const daemon = new DaemonRpcClient({
+    socketPath: config.daemonSocket,
+    lewisBin: config.lewisBin,
+    log,
+  });
+  const sessions = new SessionStore(config.sessionsPath);
+
+  let adapter: FeishuAdapter | undefined;
+  const bridge = new ChatBridge({
+    daemon,
+    sessions,
+    send: async (chatId, text) => {
+      if (!adapter) throw new Error("Feishu adapter is not ready");
+      await adapter.sendText(chatId, text);
+    },
+    workdir: config.workdir,
+    permissionMode: config.permissionMode,
+    turnTimeoutMs: config.turnTimeoutMs,
+    logger: log,
+  });
+  adapter = new FeishuAdapter({
+    appId: credentials.appId,
+    appSecret: credentials.appSecret,
+    onMessage: (chatId, message) => bridge.handleIncomingMessage(chatId, message),
+    isChatBusy: (chatId) => bridge.isBusy(chatId),
+    log,
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log("shutting down", signal);
+    bridge.stop();
+    adapter?.stop();
+    daemon.dispose();
+    process.exit(0);
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+  await adapter.start();
+  log(
+    "feishu bridge started",
+    `workdir=${config.workdir}`,
+    `socket=${config.daemonSocket}`,
+    `sessions=${config.sessionsPath}`,
+  );
+}
+
+main().catch((error: unknown) => {
+  console.error("feishu bridge failed to start:", error);
+  process.exit(1);
+});
