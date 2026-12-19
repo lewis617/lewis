@@ -1,0 +1,128 @@
+name: CI (Windows)
+
+# Windows compatibility check. The suite spawns real `git`, shells, and daemon
+# sockets (named pipes on Windows — see `tests/helpers/daemonSocket.ts`), resolves
+# `.cmd`/`.exe` shims and reads/writes temp paths, so it is the half that can
+# actually pass on Linux and fail here.
+#
+# Triggers:
+#   - pull_request → main: gated *inside* the job by dorny/paths-filter,
+#     deliberately not by a `paths` filter on the trigger (see the trap below).
+#   - workflow_dispatch: manual runs from the Actions tab.
+#   - No push: a PR run already validated the tree that lands, so re-running
+#     after merge would burn two Windows runners per merge and add no coverage.
+#
+# Trap — never move the filter back onto the trigger. A workflow-level `paths`
+# filter does not skip jobs, it skips the whole workflow, so no check run is
+# created for that head sha. For a required context, "no check run" is
+# indistinguishable from "still running": the PR sits in "Expected — waiting for
+# status to be reported" and can never merge. Filtering inside the job keeps one
+# check run per leg on a doc-only PR (green, ~10s, nothing to do), which is far
+# cheaper than a PR that is stuck shut.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-windows:
+    runs-on: windows-latest
+    # Two shards: the suite is ~10300 tests, and every leg pays the same
+    # checkout + node + install + build fixed cost, so sharding is what keeps
+    # the Windows wall clock near the Linux one.
+    #
+    # fail-fast: false — one red shard must not throw away the other's result;
+    # the page should say which shard failed, all at once.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Detect Windows-relevant changes
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            win:
+              - 'src/**'
+              - 'tests/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'vitest.config.ts'
+              - 'tsconfig.json'
+              - '.github/workflows/ci-windows.yml'
+              - '!**/*.md'
+
+      # Cache pnpm/action-setup's install dir so jobs skip re-downloading the
+      # action tarball from codeload (429 rate limits, pnpm/action-setup#177).
+      # On hit we skip the action and prepend its bin dirs to PATH ourselves.
+      # The key pins the pnpm version — keep it in sync with the `version`
+      # input below (package.json "packageManager").
+      - name: Cache pnpm install
+        if: steps.filter.outputs.win == 'true'
+        id: pnpm-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/setup-pnpm
+          key: pnpm-setup-v5-${{ runner.os }}-${{ runner.arch }}-12.18.0
+
+      - name: Add cached pnpm to PATH
+        if: steps.filter.outputs.win == 'true' && steps.pnpm-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          # Mirror pnpm/action-setup's env: node_modules/.bin/bin holds the
+          # self-updated target version (higher precedence), node_modules/.bin
+          # the bootstrap symlink. GITHUB_PATH is used verbatim, so write
+          # native Windows paths on Windows runners.
+          PNPM_HOME="${USERPROFILE:-$HOME}/.cache/setup-pnpm/node_modules/.bin"
+          PNPM_BIN="$PNPM_HOME/bin"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            PNPM_HOME="${PNPM_HOME//\//\\}"
+            PNPM_BIN="${PNPM_BIN//\//\\}"
+          fi
+          echo "$PNPM_HOME" >> "$GITHUB_PATH"
+          echo "$PNPM_BIN" >> "$GITHUB_PATH"
+          echo "PNPM_HOME=$PNPM_HOME" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm (cache miss)
+        if: steps.filter.outputs.win == 'true' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v5
+        with:
+          version: 12.18.0
+          dest: ~/.cache/setup-pnpm
+          run_install: false
+
+      - name: Setup Node.js
+        if: steps.filter.outputs.win == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.filter.outputs.win == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        if: steps.filter.outputs.win == 'true'
+        run: pnpm build
+
+      # Run tests WITHOUT type-check or lint on Windows: both are
+      # platform-agnostic (identical result on Linux) and already enforced by the
+      # blocking Linux CI, so they would add ~40s of redundant work per leg. The
+      # only purpose of this workflow is whether the tests themselves pass
+      # cross-platform.
+      #
+      # Shards are split by file, so 1/2 + 2/2 together are the same suite as one
+      # leg at half the wall clock.
+      - name: Tests (shard ${{ matrix.shard }}/2)
+        if: steps.filter.outputs.win == 'true'
+        run: pnpm test --shard=${{ matrix.shard }}/2
