@@ -629,19 +629,27 @@ describe("userSettings", () => {
   });
 
   describe("聚焦视图（顶层 viewMode）", () => {
-    it("回读顶层键；只认 verbose / focus 两档，其余按未设置处理", () => {
+    it("回读顶层键；只认 focus 一档，其余按未设置处理", () => {
       seedFile({ viewMode: "focus" });
       expect(readUserPreferenceSettings(FILE).viewMode).toBe("focus");
-      seedFile({ viewMode: "verbose" });
-      expect(readUserPreferenceSettings(FILE).viewMode).toBe("verbose");
 
-      for (const raw of ["brief", "FOCUS", true, 1, null]) {
+      for (const raw of [
+        "verbose",
+        "default",
+        "brief",
+        "FOCUS",
+        true,
+        1,
+        null,
+      ]) {
         seedFile({ viewMode: raw });
         expect(readUserPreferenceSettings(FILE).viewMode).toBe(undefined);
       }
     });
 
-    it("旧写法 default 已退役：按未设置处理（不留兼容别名）", () => {
+    it("旧写法 verbose / default 已退役：按未设置处理（不留兼容别名）", () => {
+      seedFile({ viewMode: "verbose" });
+      expect(readUserPreferenceSettings(FILE).viewMode).toBe(undefined);
       seedFile({ viewMode: "default" });
       expect(readUserPreferenceSettings(FILE).viewMode).toBe(undefined);
     });
@@ -668,18 +676,18 @@ describe("userSettings", () => {
       expect(result.viewMode).toBe("focus");
     });
 
-    it("写回 verbose 是显式值（不删键：载荷没有删键语义）", async () => {
-      seedFile({ viewMode: "focus" });
+    it("写回 focus 是显式值（不删键：载荷没有删键语义）", async () => {
+      seedFile({ viewMode: "verbose" });
 
-      await updateUserPreferenceSettings({ viewMode: "verbose" }, FILE);
+      await updateUserPreferenceSettings({ viewMode: "focus" }, FILE);
 
-      expect(writtenJson()).toEqual({ viewMode: "verbose" });
+      expect(writtenJson()).toEqual({ viewMode: "focus" });
     });
 
-    it("非法档位算空载荷：不写盘，也不把文件改坏", async () => {
+    it("非法档位（含退役的 verbose）算空载荷：不写盘，也不把文件改坏", async () => {
       seedFile({ viewMode: "focus" });
 
-      for (const raw of ["brief", "default"]) {
+      for (const raw of ["verbose", "brief", "default"]) {
         await updateUserPreferenceSettings({ viewMode: raw as never }, FILE);
       }
 

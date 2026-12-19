@@ -632,7 +632,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   //  - `/focus on|off` 只覆盖**这个进程里的当前会话**，不写盘 —— 对齐 CC（命令写
   //    会话级 flag，`viewMode` 只是「启动时的默认视图」）。所以敲完 /focus 之后
   //    设置页那一行不变，这是刻意的两层语义。
-  // 读不到配置（还没登录 / 文件坏）按缺省档处理：`undefined` 就是聚焦视图。
+  // 读不到配置（还没登录 / 文件坏）按缺省档处理：`undefined` 就是完整转录。
   const [focusView, setFocusView] = useState(() =>
     isFocusViewMode(readUserPreferenceView().values.viewMode),
   );

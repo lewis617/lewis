@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_VIEW_MODE,
-  isFocusViewMode,
-} from "@core/constants/viewMode.js";
+import { isFocusViewMode } from "@core/constants/viewMode.js";
 
 /**
- * 视图档位的缺省与判定：缺省档是聚焦视图，
- * 四端都经这一个判定口 —— 未设置、`"focus"` 都算开，只有显式 `"verbose"` 才是
- * 普通视图（旧的 `"default"` 已退役，读到它等于未设置）。
+ * 视图档位判定：缺省（未设置）是完整转录，只有显式 `"focus"` 才是聚焦视图。
+ * 退役的 `"verbose"` / `"default"` 读作未设置。
  */
 describe("viewMode", () => {
-  it("缺省档是 focus", () => {
-    expect(DEFAULT_VIEW_MODE).toBe("focus");
-  });
-
-  it("只有显式 verbose 才算关：未设置与 focus 都算开", () => {
-    expect(isFocusViewMode(undefined)).toBe(true);
+  it("只有显式 focus 才算聚焦：未设置是完整转录", () => {
+    expect(isFocusViewMode(undefined)).toBe(false);
     expect(isFocusViewMode("focus")).toBe(true);
-    expect(isFocusViewMode("verbose")).toBe(false);
   });
 });
