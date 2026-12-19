@@ -5,6 +5,7 @@ import type {
   AssistantContentUpdate,
   AssistantMessageAddedParams,
   AssistantMessageDiscardedParams,
+  CompactionStateUpdate,
   FileAttachment,
   ImageAttachment,
   IncomingUserMessage,
@@ -201,6 +202,9 @@ export class ChatBridge {
     );
     daemon.onNotification("loadingChange", (params, sessionId) =>
       this.onLoadingChange(params, sessionId),
+    );
+    daemon.onNotification("compactionStateChange", (params, sessionId) =>
+      this.onCompactionStateChange(params, sessionId),
     );
     daemon.onNotification("sessionIdChange", (params, sessionId) =>
       this.onSessionIdChange(params, sessionId),
@@ -601,6 +605,21 @@ export class ChatBridge {
     const notice = params as NoticeUpdate | undefined;
     if (!notice || typeof notice !== "object") return;
     turn.renderer.onNoticeAdded(notice);
+  }
+
+  private onCompactionStateChange(params: unknown, sessionId?: string): void {
+    if (this.stopped) return;
+    const state = this.chatForSession(sessionId);
+    if (!state) return;
+    const update = params as Partial<CompactionStateUpdate> | undefined;
+    if (typeof update?.isCompacting !== "boolean") return;
+    const text = update.isCompacting ? "开始压缩" : "压缩结束";
+    const turn = state.activeTurn;
+    if (turn && !turn.finished && !turn.aborted) {
+      this.queueOutgoing(turn, [text]);
+      return;
+    }
+    void this.sendSafe(state.chatId, text);
   }
 
   private onLoadingChange(params: unknown, sessionId?: string): void {

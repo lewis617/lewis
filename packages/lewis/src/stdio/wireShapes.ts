@@ -89,6 +89,8 @@ export const wireShapes = {
     loading,
     ...(latestTotalTokens === undefined ? {} : { latestTotalTokens }),
   }),
+
+  compactionStateChange: (isCompacting: boolean) => ({ isCompacting }),
 } as const;
 
 /**

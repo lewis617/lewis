@@ -297,6 +297,45 @@ describe("ChatBridge", () => {
     expect(messagesOf()).toEqual(["❌ Something broke"]);
   });
 
+  it("forwards compaction state changes as simple chat messages", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.emit("compactionStateChange", { isCompacting: true }, "sess-1");
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["开始压缩"]);
+
+    daemon.emit("compactionStateChange", { isCompacting: false }, "sess-1");
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual(["开始压缩", "压缩结束"]);
+
+    daemon.streamText("sess-1", "done");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 3);
+    expect(messagesOf()).toEqual(["开始压缩", "压缩结束", "done"]);
+  });
+
+  it("forwards compaction state changes without an active turn", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["❌ lewis 没有返回结果"]);
+
+    daemon.emit("compactionStateChange", { isCompacting: true }, "sess-1");
+    daemon.emit("compactionStateChange", { isCompacting: false }, "sess-1");
+    await waitForSends(messagesOf(), 3);
+    expect(messagesOf()).toEqual([
+      "❌ lewis 没有返回结果",
+      "开始压缩",
+      "压缩结束",
+    ]);
+  });
+
   it("reports an error when a turn produces no result", async () => {
     const { bridge, daemon, messagesOf } = setup();
 

@@ -1285,6 +1285,13 @@ export class AgentBridge {
           ctx.registeredSessionId,
         );
       },
+      onCompactionStateChange: (isCompacting: boolean) => {
+        this.emit(
+          "compactionStateChange",
+          wireShapes.compactionStateChange(isCompacting),
+          ctx.registeredSessionId,
+        );
+      },
       onBackgroundTasksChange: (tasks: BackgroundTask[]) => {
         this.emit(
           "backgroundTasksChange",

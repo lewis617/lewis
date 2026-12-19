@@ -125,3 +125,8 @@ export interface NoticeUpdate {
 export interface AssistantMessageDiscardedParams {
   messageId: string;
 }
+
+/** `compactionStateChange` notification: compaction started or ended. */
+export interface CompactionStateUpdate {
+  isCompacting: boolean;
+}
