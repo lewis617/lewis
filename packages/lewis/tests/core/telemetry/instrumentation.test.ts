@@ -62,8 +62,6 @@ const COUNTER_NAMES = [
   "lewis.pull_requests",
   "lewis.active_time",
   "lewis.code_edit_tool.decision",
-  "lewis.completion.outcome",
-  "lewis.next_edit.outcome",
 ];
 
 function setupMocks() {

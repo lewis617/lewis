@@ -181,7 +181,7 @@ function renderStatusLine(data: PollResultData): string {
 }
 
 /**
- * 把一份 `data` 渲成模型侧与四端 UI 看到的那段文本。
+ * 把一份 `data` 渲成模型侧与各端 UI 看到的那段文本。
  *
  * 三条路，互斥：
  *

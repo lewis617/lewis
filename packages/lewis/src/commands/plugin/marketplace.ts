@@ -61,19 +61,6 @@ export async function listMarketplacesCommand() {
   }
 }
 
-export async function removeMarketplaceCommand(argv: { name: string }) {
-  const pluginCore = new PluginCore(process.cwd());
-  try {
-    await pluginCore.removeMarketplace(argv.name);
-    console.log(`Successfully removed marketplace: ${argv.name}`);
-    process.exit(0);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Failed to remove marketplace: ${message}`);
-    process.exit(1);
-  }
-}
-
 export async function updateMarketplaceCommand(argv: { name?: string }) {
   const pluginCore = new PluginCore(process.cwd());
   try {

@@ -20,18 +20,10 @@ import type {
   ModBlitArgs,
   ModBlitResult,
   ModPanelEventResult,
-  ModPromptEditEvent,
-  ModPromptOrigin,
-  ModPromptSuggestEvent,
   ModPanelRenderResult,
   ModPaneLayout,
   ModPaneViewPayload,
-  ModPanelUpdatePayload,
-  ModPromptFillMode,
-  ModRenderSurface,
-  ModStatusPayload,
   ModSessionUsage,
-  ModUiCopyResult,
   ModSurfaceMetrics,
 } from "./types/mods.js";
 import { MOD_LIMITS } from "./types/mods.js";
@@ -63,12 +55,6 @@ import type { PermissionCallback } from "./types/permissions.js";
 import { ASK_USER_QUESTION_TOOL_NAME } from "./constants/tools.js";
 import type { HookEvent, HookEventConfig } from "./types/hooks.js";
 import type { ContextBreakdown } from "./types/contextBreakdown.js";
-import type { BtwHistoryTurn } from "./types/btw.js";
-import type {
-  MessageWindow,
-  MessageWindowResult,
-} from "./types/messageWindow.js";
-import type { TranscriptOutlineEntry } from "./types/transcriptOutline.js";
 import type { TranscriptExport } from "./services/transcriptExport.js";
 import type { Task } from "./types/tasks.js";
 import type { BackgroundTask } from "./types/processes.js";
@@ -81,14 +67,6 @@ import type { WorktreeSession } from "./utils/worktreeSession.js";
 import type { RewindCheckpoint } from "./utils/rewindCheckpoints.js";
 import path from "node:path";
 import { InitializationService } from "./services/initializationService.js";
-import { getCompletion, getNextEdit } from "./services/aiService.js";
-import type {
-  CompletionSnippet,
-  NextEditExcerpt,
-  NextEditHistoryEntry,
-  NextEditRegion,
-  NextEditSuggestion,
-} from "./types/completion.js";
 import {
   InteractionService,
   type InteractionContext,
@@ -109,12 +87,9 @@ import {
   flushTelemetry,
 } from "./telemetry/instrumentation.js";
 import {
-  recordCompletionOutcome,
-  recordNextEditOutcome,
   recordSession,
 } from "./telemetry/metrics.js";
 import type { RecordContext } from "./telemetry/metrics.js";
-import { languageFromPath } from "./telemetry/language.js";
 import {
   flushSessionActivity,
   recordUserActivity,
@@ -145,13 +120,6 @@ function classifyMemoryTier(
     !relative.startsWith("..") &&
     !path.isAbsolute(relative);
   return insideWorkdir ? "Project" : "User";
-}
-
-/** 把钩子交回来的偏移夹进草稿里（负数、`NaN`、越界都落回给的默认值）。 */
-function clampOffset(value: unknown, fallback: number, length: number): number {
-  const raw =
-    typeof value === "number" && Number.isFinite(value) ? value : fallback;
-  return Math.min(Math.max(0, Math.trunc(raw)), length);
 }
 
 export class Agent {
@@ -199,50 +167,10 @@ export class Agent {
   private systemPrompt?: string; // Custom system prompt
   private stream: boolean; // Streaming mode flag
   private sessionStartTime: number = Date.now();
-  /** Model and language of the most recent completion, for `reportCompletionOutcome`. */
-  private lastCompletion: { model?: string; language?: string } | null = null;
-  /** Same, for the most recent next-edit suggestion (`reportNextEditOutcome`). */
-  private lastNextEdit: { model?: string; language?: string } | null = null;
-  /**
-   * `$.prompt.fill` requests waiting for the surface's answer, keyed by the id
-   * the host carries back.
-   */
-  private readonly modPromptFills = new Map<
-    string,
-    (filled: boolean) => void
-  >();
-  private modPromptFillSeq = 0;
-  /**
-   * `$.prompt.read` requests waiting for the surface's answer, keyed by the id
-   * the host carries back.
-   */
-  private readonly modPromptReads = new Map<
-    string,
-    (box: { text: string; cursor: number }) => void
-  >();
-  private modPromptReadSeq = 0;
-  /**
-   * `$.prompt.suggest` requests waiting for the surface's answer, keyed by the id
-   * the host carries back.
-   */
-  private readonly modPromptSuggests = new Map<
-    string,
-    (shown: boolean) => void
-  >();
-  private modPromptSuggestSeq = 0;
-  /**
-   * `$.ui.copy` requests waiting for the surface's answer.
-   */
-  private readonly modCopies = new Map<
-    string,
-    (result: { isCopied: boolean; reason?: string }) => void
-  >();
-  private modCopySeq = 0;
   /**
    * `$.ui.blit` 请求等着画布那端的回执。
    *
-   * 与 `modCopies` 同一个形状：键是这一帧的 `blitId`，晚到的那条按「已经答过」
-   * 丢掉 —— 一帧没画上不影响下一帧。
+   * 键是这一帧的 `blitId`，晚到的那条按「已经答过」丢掉 —— 一帧没画上不影响下一帧。
    */
   private readonly modRasterBlits = new Map<
     string,
@@ -330,7 +258,7 @@ export class Agent {
   }
 
   /**
-   * Route a webview interaction to the mod that owns the panel.
+   * Route a UI interaction to the mod that owns the panel.
    *
    * Public because the stdio bridge is a different layer: it receives the
    * `modPanelEvent` RPC and hands the payload straight here.
@@ -343,11 +271,6 @@ export class Agent {
     return this.modManager.handlePanelEvent(payload);
   }
 
-  /** Panel snapshots for panels opened before the host attached (resync). */
-  public getModPanels(): ModPanelUpdatePayload[] {
-    return this.modManager.paneSnapshots();
-  }
-
   /**
    * What the surface currently shows and where its keyboard is.
    *
@@ -358,17 +281,6 @@ export class Agent {
    */
   public setModPaneView(view: ModPaneViewPayload): void {
     this.modManager.setPaneView(view);
-  }
-
-  /**
-   * The status lines mods currently show.
-   *
-   * For replay only: a `session.start` push lands before the client has
-   * registered the session and is dropped by the router, so the surface asks for
-   * this snapshot at the same moment it resyncs the panels.
-   */
-  public getModStatuses(): ModStatusPayload[] {
-    return this.modManager.statusSnapshots();
   }
 
   /**
@@ -411,132 +323,6 @@ export class Agent {
     metrics: ModSurfaceMetrics = {},
   ): Promise<string> {
     return this.modManager.renderPromptHint(props, metrics);
-  }
-
-  /**
-   * Settle a `$.prompt.fill`.
-   *
-   * The surface is the only thing that can say whether the text landed, so the
-   * request travels down as a notification and comes back as this RPC. A
-   * `requestId` that is unknown by now (timed out, session gone) is ignored:
-   * the mod has already been answered `{ isFilled: false }`.
-   */
-  public resolveModPromptFill(requestId: string, filled: boolean): void {
-    this.settleModPromptFill(requestId, filled);
-  }
-
-  /**
-   * Settle a `$.prompt.read`.
-   *
-   * Anything the surface cannot say reads as an empty draft: "nobody is drawing
-   * a composer" and "the person has not typed yet" are one answer to a mod.
-   */
-  public resolveModPromptRead(
-    requestId: string,
-    text: string,
-    cursor: number,
-  ): void {
-    const settle = this.modPromptReads.get(requestId);
-    this.modPromptReads.delete(requestId);
-    settle?.({
-      text: typeof text === "string" ? text : "",
-      cursor: Number.isFinite(cursor) ? cursor : 0,
-    });
-  }
-
-  /**
-   * Settle a `$.prompt.suggest`.
-   *
-   * The surface is the only one that knows whether the ghost text went up (the
-   * composer may be busy or absent), so — exactly like `fill` — the request goes
-   * out as a notification and the answer comes back here.
-   */
-  public resolveModPromptSuggest(requestId: string, isShown: boolean): void {
-    const settle = this.modPromptSuggests.get(requestId);
-    this.modPromptSuggests.delete(requestId);
-    settle?.(isShown === true);
-  }
-
-  /**
-   * 用户在输入框里做完一次编辑。
-   *
-   * 链尾就是「把这次编辑应用上去」：`text` 是编辑**之前**的草稿，`start`/`end`
-   * 圈出被替换的那一段，`inputText` 是放进去的字。所以 `next({ ...e, text })`
-   * 是「换一份草稿再做同一次编辑」，`next({ ...e, inputText })` 是「换成别的
-   * 字」；不调 `next` 直接答 `{ text: e.text, cursor: e.cursor }` 等于吃掉这次
-   * 按键（拼写检查、语法闸门就这么写）。
-   */
-  public async dispatchModPromptEdit(event: {
-    key?: unknown;
-    text: string;
-    cursor: number;
-    start: number;
-    end: number;
-    inputText: string;
-  }): Promise<{ text: string; cursor: number }> {
-    const normalized: ModPromptEditEvent = {
-      ...event,
-      origin: { kind: "composer" },
-    };
-    return this.modManager.dispatchPromptEdit(normalized, (current) => {
-      const box: Record<string, unknown> =
-        typeof current === "object" && current !== null
-          ? (current as Record<string, unknown>)
-          : {};
-      const base = typeof box.text === "string" ? box.text : event.text;
-      const start = clampOffset(box.start, event.start, base.length);
-      const end = clampOffset(box.end, event.end, base.length);
-      const inputText =
-        typeof box.inputText === "string" ? box.inputText : event.inputText;
-      const from = Math.min(start, end);
-      const to = Math.max(start, end);
-      const text = `${base.slice(0, from)}${inputText}${base.slice(to)}`;
-      // 光标落在填进去的字后面：钩子没给就是「接着打字」。
-      return { text, cursor: from + inputText.length };
-    });
-  }
-
-  /**
-   * 一个建议要摆进输入框。
-   *
-   * `plugin` 缺省表示这是引擎自己的推荐（`origin: { kind: "suggestion" }`）；
-   * `$.prompt.suggest` 走 `plugin` 那一支，于是别的 mod 能看见、能换、能否。
-   * 链尾是宿主那一趟往返（`next({ ...e, text })` 改的就是要摆的那条）。
-   */
-  public async dispatchModPromptSuggest(request: {
-    text: string;
-    plugin?: string;
-  }): Promise<{ isShown: boolean; text: string }> {
-    const origin: ModPromptOrigin = request.plugin
-      ? { kind: "plugin", name: request.plugin }
-      : { kind: "suggestion" };
-    const event: ModPromptSuggestEvent = { text: request.text, origin };
-    return this.modManager.dispatchPromptSuggest(event, async (current) => {
-      const text =
-        typeof current === "object" &&
-        current !== null &&
-        typeof (current as { text?: unknown }).text === "string"
-          ? (current as { text: string }).text
-          : request.text;
-      const isShown = await this.showModPromptSuggestion(text, request.plugin);
-      return { isShown };
-    });
-  }
-
-  /**
-   * Settle a `$.ui.copy`.
-   *
-   * A refusal is an answer, not an error: `isCopied: false` with a `reason` is
-   * exactly what the mod compares against.
-   */
-  public resolveModCopy(
-    requestId: string,
-    isCopied: boolean,
-    reason?: string,
-  ): void {
-    const settle = this.modCopies.get(requestId);
-    this.modCopies.delete(requestId);
-    settle?.({ isCopied: isCopied === true, reason });
   }
 
   /**
@@ -621,173 +407,10 @@ export class Agent {
   }
 
   /**
-   * Ask the surface to put a draft in its composer.
-   *
-   * Resolves `false` — never rejects — when there is no surface to ask, or when
-   * nobody answers in time. The timer is not a nicety: without it a mod
-   * awaiting a wedged webview would hang until the session dies.
-   */
-  private fillModPrompt(request: {
-    text: string;
-    mode: ModPromptFillMode;
-  }): Promise<boolean> {
-    const notify = this.options.callbacks?.onModPromptFill;
-    if (!notify) return Promise.resolve(false);
-    const requestId = `prompt-fill-${++this.modPromptFillSeq}`;
-    return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        this.settleModPromptFill(requestId, false);
-      }, MOD_LIMITS.promptFillTimeoutMs);
-      // A pending fill must not keep the process alive on its own.
-      timer.unref?.();
-      this.modPromptFills.set(requestId, (filled) => {
-        clearTimeout(timer);
-        resolve(filled);
-      });
-      try {
-        notify({
-          sessionId: this.sessionId,
-          requestId,
-          text: request.text,
-          mode: request.mode,
-        });
-      } catch {
-        // A host that throws on its own callback is a host that cannot fill.
-        this.settleModPromptFill(requestId, false);
-      }
-    });
-  }
-
-  private settleModPromptFill(requestId: string, filled: boolean): void {
-    const settle = this.modPromptFills.get(requestId);
-    // Delete before settling: the settle path clears the timer and resolves, and
-    // a late reply arriving in the same tick must find nothing to settle again.
-    this.modPromptFills.delete(requestId);
-    settle?.(filled);
-  }
-
-  /**
-   * Read the draft the person is typing right now.
-   *
-   * `$.prompt.fill`'s mirror image, on the same channel discipline: no surface
-   * wired, no answer in time, or a host that throws all read as an empty draft —
-   * the mod gets `{ text: "", cursor: 0 }` rather than a rejection.
-   */
-  private readModPrompt(): Promise<{ text: string; cursor: number }> {
-    const notify = this.options.callbacks?.onModPromptRead;
-    if (!notify) return Promise.resolve({ text: "", cursor: 0 });
-    const requestId = `prompt-read-${++this.modPromptReadSeq}`;
-    return new Promise<{ text: string; cursor: number }>((resolve) => {
-      const timer = setTimeout(() => {
-        this.resolveModPromptRead(requestId, "", 0);
-      }, MOD_LIMITS.promptReadTimeoutMs);
-      timer.unref?.();
-      this.modPromptReads.set(requestId, (box) => {
-        clearTimeout(timer);
-        resolve(box);
-      });
-      try {
-        notify({ sessionId: this.sessionId, requestId });
-      } catch {
-        this.resolveModPromptRead(requestId, "", 0);
-      }
-    });
-  }
-
-  /**
-   * Ask the surface to show a suggestion above the composer.
-   *
-   * Same discipline as `fill` / `read`: no surface wired, or nobody answering in
-   * time, both read as `isShown: false` — a suggestion that did not land is a
-   * normal result, not an error, and the mod is expected to degrade on its own.
-   */
-  private showModPromptSuggestion(
-    text: string,
-    plugin?: string,
-  ): Promise<boolean> {
-    const notify = this.options.callbacks?.onModPromptSuggest;
-    if (!notify) return Promise.resolve(false);
-    const requestId = `prompt-suggest-${++this.modPromptSuggestSeq}`;
-    return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        this.resolveModPromptSuggest(requestId, false);
-      }, MOD_LIMITS.promptFillTimeoutMs);
-      // A pending suggestion must not keep the process alive on its own.
-      timer.unref?.();
-      this.modPromptSuggests.set(requestId, (shown) => {
-        clearTimeout(timer);
-        resolve(shown);
-      });
-      try {
-        notify({
-          sessionId: this.sessionId,
-          requestId,
-          text,
-          plugin: plugin ?? "lewis",
-        });
-      } catch {
-        // A host that throws on its own callback is a host that cannot show it.
-        this.resolveModPromptSuggest(requestId, false);
-      }
-    });
-  }
-
-  /**
-   * Ask the surface to put text on the clipboard.
-   *
-   * Refuses politely where there is no clipboard: no surface wired, or an answer
-   * that never arrives, both read as `no-surface` rather than an error.
-   */
-  private copyModText(request: {
-    text: string;
-    surface?: ModRenderSurface;
-  }): Promise<ModUiCopyResult> {
-    const notify = this.options.callbacks?.onModCopy;
-    if (!notify)
-      return Promise.resolve({ isCopied: false, reason: "no-surface" });
-    const requestId = `copy-${++this.modCopySeq}`;
-    return new Promise<ModUiCopyResult>((resolve) => {
-      const timer = setTimeout(() => {
-        this.resolveModCopy(requestId, false, "no-surface");
-      }, MOD_LIMITS.promptReadTimeoutMs);
-      timer.unref?.();
-      this.modCopies.set(requestId, (result) => {
-        clearTimeout(timer);
-        resolve(
-          result.isCopied
-            ? { isCopied: true }
-            : {
-                isCopied: false,
-                // 协议里只有三个词：认得出的原样透传，剩下的（宿主自造的
-                // 理由）归一成「被拒」，别把没约定的字符串漏给 mod。
-                reason:
-                  result.reason === "no-clipboard"
-                    ? "no-clipboard"
-                    : result.reason === "no-surface"
-                      ? "no-surface"
-                      : "refused",
-              },
-        );
-      });
-      try {
-        notify({
-          sessionId: this.sessionId,
-          requestId,
-          text: request.text,
-          ...(request.surface ? { surface: request.surface } : {}),
-        });
-      } catch {
-        this.resolveModCopy(requestId, false, "no-surface");
-      }
-    });
-  }
-
-  /**
    * Repaint one already-drawn `Raster`.
    *
-   * Same channel as `copyModText`: the surface owns the canvas, so the request
-   * goes out with a `blitId` and the answer comes back through
-   * `resolveModBlit`. No host wired, or nobody answering in time, both read as
+   * The surface owns the canvas, so the request goes out with a `blitId` and
+   * the answer comes back through `resolveModBlit`. No host wired, or nobody answering in time, both read as
    * `{ deny }` rather than an error — the next frame is on its way anyway.
    */
   private blitModRaster(
@@ -799,7 +422,7 @@ export class Agent {
     return new Promise<ModBlitResult>((resolve) => {
       const timer = setTimeout(() => {
         this.resolveModBlit(blitId, { deny: "画布没有回执" });
-      }, MOD_LIMITS.promptReadTimeoutMs);
+      }, MOD_LIMITS.hostReplyTimeoutMs);
       // A pending frame must not keep the process alive on its own.
       timer.unref?.();
       this.modRasterBlits.set(blitId, (result) => {
@@ -844,107 +467,6 @@ export class Agent {
    */
   public getConfiguredModels(): ConfiguredModel[] {
     return this.configurationService.getConfiguredModels();
-  }
-
-  /**
-   * Run one inline (ghost-text) code completion for a cursor context.
-   *
-   * This is deliberately outside the conversation turn loop: no tools, no
-   * system prompt assembly, no hooks, and **no** share of the conversation's
-   * 1 QPS slot (completion fires on every typing pause, the conversation does
-   * not). Throttling and cancellation belong to the caller — a host supersedes
-   * its own in-flight request on the next keystroke.
-   */
-  public async getCompletion(params: {
-    prefix: string;
-    suffix: string;
-    language?: string;
-    filePath?: string;
-    snippets?: CompletionSnippet[];
-    abortSignal?: AbortSignal;
-  }): Promise<{ text: string; model: string }> {
-    const result = await getCompletion({
-      gatewayConfig: this.getGatewayConfig(),
-      modelConfig: this.getModelConfig(),
-      ...params,
-    });
-
-    // Kept for `reportCompletionOutcome`: the host reports only what it knows
-    // (shown / accepted), never the model or the language — those are the
-    // CLI's to derive, and a suggestion has at most one of each.
-    this.lastCompletion = {
-      model: result.model,
-      language: languageFromPath(params.filePath),
-    };
-
-    return result;
-  }
-
-  /**
-   * Predict the user's next edit in the current file.
-   *
-   * Sibling of `getCompletion` and deliberately built the same way: outside the
-   * conversation turn loop, no tools, no hooks, no share of the 1 QPS slot. The
-   * difference is the input — an edit trajectory plus a rewritable window — and
-   * the answer, which replaces lines rather than inserting at a caret.
-   */
-  public async getNextEdit(params: {
-    edits: NextEditHistoryEntry[];
-    region: NextEditRegion;
-    excerpt: NextEditExcerpt;
-    language?: string;
-    filePath?: string;
-    abortSignal?: AbortSignal;
-  }): Promise<{ suggestion: NextEditSuggestion | null; model: string }> {
-    const result = await getNextEdit({
-      gatewayConfig: this.getGatewayConfig(),
-      modelConfig: this.getModelConfig(),
-      ...params,
-    });
-
-    // Recorded even when the answer was "nothing to change": the host is the
-    // side that knows what it rendered, and the report carries no identity
-    // beyond "the most recent suggestion".
-    this.lastNextEdit = {
-      model: result.model,
-      language: languageFromPath(params.filePath),
-    };
-
-    return result;
-  }
-
-  /**
-   * Record one event in the life of the most recent completion suggestion:
-   * `displayed` when the host rendered it, `accepted` when the user took it.
-   *
-   * The host is the only side that knows either fact (the CLI merely returned
-   * some text), so this arrives over RPC rather than being inferred here. With
-   * no suggestion yet — or on a host that has no acceptance signal at all —
-   * the call is a no-op, which is exactly the "no half data" rule.
-   */
-  public reportCompletionOutcome(outcome: "displayed" | "accepted"): void {
-    const last = this.lastCompletion;
-    if (!last) return;
-
-    recordCompletionOutcome(
-      { outcome, model: last.model, language: last.language },
-      this.telemetryContext,
-    );
-  }
-
-  /**
-   * The next-edit sibling of `reportCompletionOutcome`, into its own series
-   * (`lewis.next_edit.outcome`): the two capabilities have different
-   * denominators, so their rates must never be mixed.
-   */
-  public reportNextEditOutcome(outcome: "displayed" | "accepted"): void {
-    const last = this.lastNextEdit;
-    if (!last) return;
-
-    recordNextEditOutcome(
-      { outcome, model: last.model, language: last.language },
-      this.telemetryContext,
-    );
   }
 
   /**
@@ -1044,36 +566,6 @@ export class Agent {
     // down here rather than resolved inside ModManager.
     this.modManager.setSessionUsageProvider(() => this.getSessionUsage());
 
-    // Plugin mods can put a draft in the composer (`$.prompt.fill`). Unlike `submit`, this one
-    // travels out to the surface and back: only the UI knows whether the text
-    // landed, so the answer arrives later through `resolveModPromptFill`.
-    this.modManager.setPromptFiller((request) => this.fillModPrompt(request));
-
-    // `$.prompt.read` — the draft the person is typing right now. Same channel as `fill`, answered the same way.
-    this.modManager.setPromptDraftReader(() => this.readModPrompt());
-
-    // `$.prompt.suggest` — ghost text above the composer, Tab to accept. The chain in ModManager calls this only
-    // when no mod vetoed it, so this sink is the "show it" tail.
-    this.modManager.setPromptSuggestionSink(async (request) => ({
-      isShown: await this.showModPromptSuggestion(request.text, request.plugin),
-    }));
-
-    // `$.ui.notice` — one line under a tool call.
-    // Push-only: a host without tool blocks leaves it unwired and the mod's call
-    // still succeeds.
-    this.modManager.setNoticeSink((plugin, toolUseId, text) => {
-      this.options.callbacks?.onModNotice?.({
-        sessionId: this.sessionId,
-        plugin,
-        toolUseId,
-        text,
-      });
-    });
-
-    // `$.ui.copy` — put text on the surface's clipboard.
-    // A refusal travels back as `isCopied: false`, never as a rejection.
-    this.modManager.setCopySink((request) => this.copyModText(request));
-
     // `$.ui.blit` — repaint one `Raster` without re-running `ui.render`. Only the terminal draws a cell canvas and it
     // lives in this process, so this channel is answered through
     // `resolveModBlit`; other surfaces are refused upstream by ModManager.
@@ -1093,17 +585,9 @@ export class Agent {
       const previousCwd = this.workdir;
       this.workdir = newCwd;
       this.container.register("CurrentWorkdir", newCwd);
-      this.options.callbacks?.onWorkdirChange?.(newCwd);
       if (newCwd !== previousCwd) {
         this.notifyCwdChanged(previousCwd);
       }
-    });
-
-    // Workspace relocations (EnterWorktree / ExitWorktree) are a different
-    // event from a `cd`: the conversation moved to another working tree, so the
-    // surfaces that show "the project the user is looking at" must follow.
-    this.aiManager.setOnWorkspaceRootChange((newRoot) => {
-      this.options.callbacks?.onWorkspaceRootChange?.(newRoot);
     });
 
     // Wire up message queue to process when agent becomes idle.
@@ -1168,15 +652,6 @@ export class Agent {
     return this.messageManager.getTranscriptPath();
   }
 
-  /**
-   * 会话消息大纲的索引：整份转录里每条
-   * 带文本用户消息的 id 与文本首段。只读快照——不触发模型请求、不动上下文，页面
-   * 拿它画左边缘那列刻度、点击时再用 `from` 取那一页。
-   */
-  public getTranscriptOutline(): Promise<TranscriptOutlineEntry[]> {
-    return this.messageManager.getTranscriptOutline();
-  }
-
   public get latestTotalTokens(): number {
     return this.messageManager.getLatestTotalTokens();
   }
@@ -1237,10 +712,9 @@ export class Agent {
   }
 
   /**
-   * Where the session's tools run *right now* — it moves: a `cd` in Bash (via
-   * `onWorkdirChange`) and EnterWorktree both rewrite it. Never use it as a
-   * session identity; that is the container's `SessionWorkdir` (see
-   * containerSetup).
+   * Where the session's tools run *right now* — it moves: a `cd` in Bash and
+   * EnterWorktree both rewrite it. Never use it as a session identity; that is
+   * the container's `SessionWorkdir` (see containerSetup).
    */
   public get currentWorkdir(): string {
     return this.workdir;
@@ -1281,7 +755,6 @@ export class Agent {
     const previousCwd = this.workdir;
     this.workdir = newCwd;
     this.container.register("CurrentWorkdir", newCwd);
-    this.options.callbacks?.onWorkdirChange?.(newCwd);
     if (newCwd !== previousCwd) {
       this.notifyCwdChanged(previousCwd);
     }
@@ -2062,18 +1535,14 @@ export class Agent {
   }
 
   public async clearMessages(): Promise<void> {
-    // Aligned with webview (ChatApp handleClearChat): /clear is ignored
-    // while the agent is running, instead of aborting the AI mid-turn
-    // (which used to inject a late "Request was aborted" error into the
-    // newly cleared session).
+    // /clear is ignored while the agent is running, instead of aborting the
+    // AI mid-turn (which used to inject a late "Request was aborted" error into
+    // the newly cleared session).
     if (this.aiManager.isLoading) {
       return;
     }
 
     this.aiManager.abortAIMessage();
-    // 侧聊段的冻结前缀指向的是这场对话：对话被清空，段也就作废了（在途的那一轮
-    // 一并中止）。
-    this.aiManager.releaseAllBtwSegments();
     // The REPL context belongs to this conversation: clearing it means the variables,
     // the timers and any background script go with it. Released *before* the session
     // id is replaced, because that id is the key the context is filed under.
@@ -2158,8 +1627,8 @@ export class Agent {
    * @param customInstructions - Optional custom instructions for compaction
    */
   public async compact(customInstructions?: string): Promise<void> {
-    // Aligned with webview: /compact is ignored while the agent is running,
-    // instead of aborting the AI mid-turn before compacting.
+    // /compact is ignored while the agent is running, instead of aborting the
+    // AI mid-turn before compacting.
     if (this.aiManager.isLoading) {
       return;
     }
@@ -2263,7 +1732,6 @@ export class Agent {
    */
   public async backgroundCurrentTask(): Promise<void> {
     await this.foregroundTaskManager.backgroundCurrentTask();
-    this.options.callbacks?.onBackgroundCurrentTask?.();
   }
 
   /**
@@ -2370,9 +1838,6 @@ export class Agent {
       reason: "prompt_input_exit",
     });
     await this.modManager.dispose();
-    // 侧聊段依附于这场对话：销毁时一并丢弃，在途的那一轮随之中止（否则它会带着
-    // 网络句柄活过 destroy）。
-    this.aiManager.releaseAllBtwSegments();
     this.abortBashCommand();
     this.abortSlashCommand();
     this.cronManager.stop();
@@ -2432,13 +1897,6 @@ export class Agent {
   }
 
   /**
-   * Trigger the rewind UI callback
-   */
-  public triggerShowRewind(): void {
-    this.messageManager.triggerShowRewind();
-  }
-
-  /**
    * Ask a side question without interrupting the main agent.
    *
    * Runs a single-turn fork of the conversation that reuses the main loop's
@@ -2448,42 +1906,20 @@ export class Agent {
    *
    * @param question - The side question to ask
    * @param abortSignal - Optional signal to abort the pending request
-   * @param history - Earlier side-chat turns (follow-up questions); see
-   *   `BtwHistoryTurn`. Appended after the main-conversation prefix so the
-   *   prompt cache still matches.
-   * @param segmentId - Names one side-chat segment: the parent-conversation
-   *   prefix is captured on that segment's first question and reused for the
-   *   rest of it. Omit it
-   *   for the CLI's single-turn overlay.
    * @returns Promise that resolves to the AI's answer
    */
   public async askBtw(
     question: string,
     abortSignal?: AbortSignal,
     onContent?: (content: string) => void,
-    onReasoning?: (content: string) => void,
-    history?: BtwHistoryTurn[],
-    segmentId?: string,
   ): Promise<string> {
     this.assertNotDestroyed();
     const result = await this.aiManager.runBtwFork(
       question,
       abortSignal,
       onContent,
-      onReasoning,
-      history,
-      segmentId,
     );
     return result.content ?? result.error ?? "No response received";
-  }
-
-  /**
-   * Discard one side-chat segment: release its frozen parent-conversation prefix and abort
-   * the question that is still in flight. A later ask with the same id would
-   * fork a fresh prefix — the UI starts a new segment instead.
-   */
-  public closeBtw(segmentId: string): void {
-    this.aiManager.releaseBtwSegment(segmentId);
   }
 
   /**
@@ -2762,20 +2198,8 @@ export class Agent {
   }
 
   /**
-   * Get the full message thread including parent sessions
-   */
-  public async getFullMessageThread(): Promise<{
-    messages: Message[];
-    sessionIds: string[];
-  }> {
-    return this.messageManager.getFullMessageThread();
-  }
-
-  /**
    * 导出当前会话的完整转录（`/export` 的 SDK 半边）：整条线程 + 供命令反馈用的统计。
    *
-   * 与 `getFullMessageThread()` 的差别是读不到时的态度——那个把「文件没了」
-   * 返回成空数组，导出要能对用户说清是「转录已被清理」还是「读失败」。
    * 渲染成文字由宿主做（CLI 用 Ink 组件渲染再剥 ANSI，与 Claude Code 同路）。
    */
   public async exportTranscript(): Promise<TranscriptExport> {
@@ -2791,27 +2215,6 @@ export class Agent {
    */
   public getRewindCheckpoints(): Promise<RewindCheckpoint[]> {
     return this.messageManager.getRewindCheckpoints();
-  }
-
-  /** 按 id 找回滚目标（位置 + 文本），供「回滚到这条消息」用。 */
-  public findRewindTarget(
-    messageId: string,
-  ): Promise<{ index: number; content: string } | undefined> {
-    return this.messageManager.findRewindTarget(messageId);
-  }
-
-  /**
-   * Answer a `getMessages` request: the whole list, or (`since` / `before` /
-   * `limit`) one page of it. Older pages come from the transcript and are never
-   * retained here — the in-memory list stays at the last compaction.
-   *
-   * 宿主读路径：工具块的正文在 `result` 里，由双写保证（`data` 是剥过的骨架，
-   * 不能拿来渲染 —— `Read` 的 `file.content`、`Bash` 的 `stdout` 都是空串）。
-   */
-  public async getMessagePage(
-    window: MessageWindow,
-  ): Promise<MessageWindowResult> {
-    return this.messageManager.getMessagePage(window);
   }
 
   /** Totals for the session list (the list starts at the last compaction). */

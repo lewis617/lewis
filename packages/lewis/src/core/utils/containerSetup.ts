@@ -563,21 +563,6 @@ export function setupAgentContainer(
 
   const subagentManager = new SubagentManager(container, {
     workdir,
-    callbacks: {
-      onSubagentUserMessageAdded: callbacks.onSubagentUserMessageAdded,
-      onSubagentAssistantMessageAdded:
-        callbacks.onSubagentAssistantMessageAdded,
-      onSubagentAssistantContentUpdated:
-        callbacks.onSubagentAssistantContentUpdated,
-      onSubagentAssistantReasoningUpdated:
-        callbacks.onSubagentAssistantReasoningUpdated,
-      onSubagentToolBlockUpdated: callbacks.onSubagentToolBlockUpdated,
-      onSubagentMessagesChange: (subagentId, messages) => {
-        callbacks.onSubagentMessagesChange?.(subagentId, messages);
-      },
-      onSubagentLatestTotalTokensChange:
-        callbacks.onSubagentLatestTotalTokensChange,
-    },
     onUsageAdded: (usage: Usage) => addUsage(usage),
     stream,
   });

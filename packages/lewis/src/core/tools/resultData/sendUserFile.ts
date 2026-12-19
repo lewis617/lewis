@@ -8,7 +8,7 @@
  *
  * CC 有、我方没有的字段（都没有产生点，不进 `data`）：
  * - `display`（`render` / `attach`）：CC 的入参，客户端据此决定内嵌预览还是下载卡
- *   片。我方没有这个入参，点击路由由 `kind` 决定（`webview/src/utils/deliveredFiles.ts`）。
+ *   片。我方没有这个入参，点击路由由 `kind` 决定。
  * - attachment 的 `file_uuid` / `media_type` / `pathValidated` / `upload_error` /
  *   `upload_error_code` / `upload_suspected_limit_bytes` / `scaled` / `thumbnail` /
  *   `project_path`：全部属于 CC 的「上传到会话的一份副本」通道（图片缩放成 PNG/JPEG
@@ -18,7 +18,7 @@
  *   没有消费方。
  *
  * 我方扩展字段（CC 无对应）：`name`（卡片标签）与 `kind`（点击路由）。CC 的客户端
- * 靠文件类型自己推导这两件事，我方的分类是三端共用的一份常量
+ * 靠文件类型自己推导这两件事，我方的分类是一份共用常量
  * （`constants/deliverableFiles.ts`），所以随结果传下去，避免宿主各自猜。
  *
  * 正文照 CC 的 `mapToolResultToToolResultBlockParam`（`2045-…:408`）在「没有上传

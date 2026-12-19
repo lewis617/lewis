@@ -29,9 +29,8 @@ export type HookEvent =
   | "PostCompact";
 
 // One-line summary per hook event, aligned with Claude Code's
-// HookEventMetadata.summary (hooksConfigManager.ts). Shared by the CLI
-// /hooks detail view and the webview settings hooks page; unknown/plugin
-// events fall back to displaying the event name itself.
+// HookEventMetadata.summary (hooksConfigManager.ts). Used by the CLI /hooks
+// detail view; unknown/plugin events fall back to displaying the event name.
 export const HOOK_EVENT_SUMMARIES: Record<HookEvent, string> = {
   PreToolUse: "Before tool execution",
   PostToolUse: "After tool execution",

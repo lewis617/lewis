@@ -15,10 +15,6 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
     ...actual,
     createSession: vi.fn().mockResolvedValue(undefined),
     appendMessages: vi.fn().mockResolvedValue(undefined),
-    loadFullMessageThread: vi.fn().mockImplementation(async (sessionId) => ({
-      messages: [],
-      sessionIds: [sessionId],
-    })),
     loadSessionFromJsonl: vi.fn().mockImplementation(async (sessionId) => ({
       id: sessionId,
       messages: [],
@@ -76,35 +72,6 @@ describe("MessageManager compaction list", () => {
     expect((messages[2].blocks[0] as { content: string }).content).toBe("msg4");
     expect((messages[3].blocks[0] as { content: string }).content).toBe("msg5");
     expect(messageManager.getSessionId()).toBe(initialSessionId);
-  });
-
-  it("compactMessagesAndUpdateSession hands the compact message to the callback", async () => {
-    const onCompactBlockAdded = vi.fn();
-    const manager = new MessageManager(container, {
-      callbacks: { onCompactBlockAdded },
-      workdir,
-    });
-    manager.addUserMessage({ content: "msg1" });
-    manager.addAssistantMessage("msg2");
-
-    await manager.compactMessagesAndUpdateSession("compacted content");
-
-    // Hosts append this message to their webview list instead of pulling the
-    // full list.
-    expect(onCompactBlockAdded).toHaveBeenCalledTimes(1);
-    const [content, message] = onCompactBlockAdded.mock.calls[0] as [
-      string,
-      Message,
-    ];
-    expect(content).toBe("compacted content");
-    expect(message).toEqual(
-      expect.objectContaining({
-        role: "assistant",
-        blocks: [{ type: "compact", content: "compacted content" }],
-      }),
-    );
-    // The same object is in the list after the fold — no second copy.
-    expect(manager.getMessages()).toContain(message);
   });
 
   it("initializeFromSession rebuilds the list from the last compact boundary", () => {

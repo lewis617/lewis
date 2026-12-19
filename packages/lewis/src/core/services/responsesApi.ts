@@ -497,7 +497,7 @@ export interface ResponsesTextRequest {
 /**
  * One-shot, tool-less text request over the Responses endpoint.
  *
- * Web content processing, inline completion and next-edit all need exactly this
+ * Web content processing needs exactly this
  * and nothing else (no tools, no streaming, one string back). They share it so a
  * model that only speaks Responses does not work in the main loop but fail the
  * moment the same model summarises a web page.

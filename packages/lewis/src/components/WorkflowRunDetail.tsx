@@ -7,11 +7,9 @@
  * panel is gone). One component, so the two commands cannot disagree about what
  * a run's progress looks like.
  *
- * The information set matches what the webview renders through
- * `WorkflowRunProgress` — same fields, same order, same zero-value rules — but
- * the carrier differs: Ink text lines instead of a DOM block, and the log lines
- * are capped because an Ink panel does not scroll. That split is the
- * cross-renderer rule.
+ * Fields, order and zero-value rules stay fixed so every entry shows the same
+ * progress; the carrier is Ink text lines, and log lines are capped because an
+ * Ink panel does not scroll.
  */
 
 import React from "react";
@@ -200,9 +198,8 @@ const WorkflowRunDetail: React.FC<{
         </Box>
       )}
 
-      {/* Agent list: one row per started
-          agent, same fields and order as the webview. A run without any drops
-          the block — an empty "Agents:" title reads as missing data. */}
+      {/* Agent list: one row per started agent. A run without any drops the
+          block — an empty "Agents:" title reads as missing data. */}
       {(run.agents ?? []).length > 0 && (
         <Box flexDirection="column" marginTop={1}>
           <Text color="cyan" bold>

@@ -8,7 +8,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import path from "node:path";
 import { SubagentManager } from "@core/managers/subagentManager.js";
 import { ToolManager } from "@core/managers/toolManager.js";
-import type { SubagentManagerCallbacks } from "@core/managers/subagentManager.js";
 import type { SubagentConfiguration } from "@core/utils/subagentParser.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 
@@ -41,15 +40,12 @@ vi.mock("@core/services/aiService.js", () => ({
 describe("SubagentManager - instance additional directories inheritance", () => {
   let subagentManager: SubagentManager;
   let parentToolManager: ToolManager;
-  let callbacks: SubagentManagerCallbacks;
   let mockGatewayConfig: GatewayConfig;
   let mockModelConfig: ModelConfig;
   let container: Container;
   const instanceDirs = [path.resolve("/tmp/test/shared-session")];
 
   beforeEach(async () => {
-    callbacks = {};
-
     container = new Container();
     container.register("PermissionManager", {
       getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
@@ -115,7 +111,6 @@ describe("SubagentManager - instance additional directories inheritance", () => 
 
     subagentManager = new SubagentManager(container, {
       workdir: "/tmp/test",
-      callbacks,
       stream: false,
     });
 

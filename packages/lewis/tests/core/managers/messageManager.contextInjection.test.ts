@@ -20,10 +20,6 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
     ...actual,
     createSession: vi.fn().mockResolvedValue(undefined),
     appendMessages: vi.fn().mockResolvedValue(undefined),
-    loadFullMessageThread: vi.fn().mockImplementation(async (sessionId) => ({
-      messages: [],
-      sessionIds: [sessionId],
-    })),
     loadSessionFromJsonl: vi.fn().mockImplementation(async (sessionId) => ({
       id: sessionId,
       messages: [],

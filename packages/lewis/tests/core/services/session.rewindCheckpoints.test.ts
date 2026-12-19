@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { findRewindTarget, loadRewindCheckpoints } from "@core/services/session.js";
+import { loadRewindCheckpoints } from "@core/services/session.js";
 import { forEachLine } from "@core/utils/fileUtils.js";
 import { promises as fs } from "fs";
 
@@ -177,35 +177,5 @@ describe("loadRewindCheckpoints()", () => {
       [],
     );
     expect(forEachLine).not.toHaveBeenCalled();
-  });
-});
-
-describe("findRewindTarget()", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(fs.access).mockResolvedValue(undefined);
-  });
-
-  it("给出位置与文本，同 id 取最后一次出现", async () => {
-    mockTranscript([
-      userLine("u1", "one"),
-      assistantLine("a1", "hi"),
-      userLine("u2", "two"),
-      assistantLine("a2", "hi again"),
-      userLine("u2", "two"),
-    ]);
-
-    await expect(findRewindTarget(SESSION_ID, "/repo", "u2")).resolves.toEqual({
-      index: 4,
-      content: "two",
-    });
-  });
-
-  it("找不到这个 id 时返回 undefined", async () => {
-    mockTranscript([userLine("u1", "one")]);
-
-    await expect(
-      findRewindTarget(SESSION_ID, "/repo", "missing"),
-    ).resolves.toBeUndefined();
   });
 });

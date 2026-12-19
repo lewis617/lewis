@@ -31,8 +31,6 @@ import {
   type ModConfigRow,
   type ModHookOrigin,
   type ModModelCompleteResult,
-  type ModPromptEditEvent,
-  type ModPromptSuggestEvent,
   type ModPanelEventPayload,
   type ModPanelCloseResult,
   type ModPanelScrollRequest,
@@ -43,8 +41,6 @@ import {
   type ModPanelTree,
   type ModPanelUpdatePayload,
   type ModPermissionRequestEvent,
-  type ModPromptBox,
-  type ModPromptFillMode,
   type ModPromptSubmitResult,
   type ModRenderSurface,
   type ModSessionCompactEvent,
@@ -80,7 +76,6 @@ import {
   type ModTurnCompleteTrigger,
   type ModTurnStartEvent,
   type ModTurnStepEvent,
-  type ModUiCopyResult,
   type PluginMod,
 } from "../types/mods.js";
 import type { Plugin } from "../types/plugins.js";
@@ -130,7 +125,7 @@ type ClassicEventName =
  *   **不带树**。树永远由 surface 拉取（{@link renderPane}）：
  *   surface 收到 `stale` 后自己来要，宿主不主动推树，也不缓存一份给别的
  *   surface —— 每次请求都重新跑 `ui.render`。
- * - {@link handlePanelEvent}：webview 回传的点击/输入/关闭。
+ * - {@link handlePanelEvent}：渲染端回传的点击/输入/关闭。
  *
  * ## 面板状态归属
  *
@@ -419,8 +414,6 @@ type ModValueHookName =
   // A 档第二批：都是「引擎算了一份
   // 值、插件可以换掉它」的形状，与上面那批同一条链。
   | "agent.offer"
-  | "prompt.edit"
-  | "prompt.suggest"
   // `turn.step` 也在这条链上：引擎算了一份「这次请求用哪个模型」，插件可以
   // 换掉它（`{ ...e, model }`）。它是生成器事件，但改写语义与这一族相同。
   | "turn.step"
@@ -447,9 +440,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * 常量）；mod 用 `$.tool.check` / `$.tool.call` / `$.agent.spawn` 主动进链时换成
  * 它自己（`{ plugin: <插件名>, tier: "user" }`，由 `ModRuntimeHost` 的第二实参
  * 带进来）。链上的守卫靠这个值区分「这是引擎在执行」还是「这是插件自己来问的」。
- *
- * 别和事件体里的 `e.origin` 混：那是 `prompt.suggest` 的「谁提的建议」
- * （`{ kind: "plugin" | "suggestion", name? }`），语义完全不同。
  */
 
 /**
@@ -756,15 +746,7 @@ export class ModManager {
     string,
     { revision: number; tree: ModPanelTree | null }
   >();
-  /**
-   * modId → 它当前贴的那一行状态。
-   *
-   * 只为了**重放**：`session.start` 里的推送比客户端注册会话更早，会被
-   * `NotificationRouter` 按 v1 语义丢掉（`if (!agent) return`）。surface 挂上来
-   * 时要的那份快的照（{@link statusSnapshots}）顺带把这一行补回去，否则
-   * 「启动时贴一次就该一直挂着」的用法会一条都看不到。toast 不重放：它是
-   * 瞬时消息，晚了就不该再弹。
-   */
+  /** modId → 它当前贴的那一行状态（`$.ui.status`，`null` 清除）。 */
   private readonly statusLines = new Map<
     string,
     { plugin: string; text: string }
@@ -800,67 +782,11 @@ export class ModManager {
    */
   private turnAborter?: (turnId: string) => void;
   /**
-   * `$.prompt.fill` 的出口。
-   *
-   * 与 `promptSubmitter` 的区别是这条路**要等回执**：填输入框的是界面进程，
-   * 会话这边只知道「发下去」和「填了没有」。配对、超时、宿主能力判断都在
-   * `Agent` 里做（见 `Agent.fillModPrompt`），这个 manager 只转一手。
-   */
-  private promptFiller?: (request: {
-    text: string;
-    mode: ModPromptFillMode;
-  }) => Promise<boolean>;
-  /**
-   * `$.prompt.read` 的出口。
-   *
-   * 与 `promptFiller` 是同一条通道的两头，配对与超时也一样留在 `Agent` 那边
-   * —— 这里只转一手，答不出来就是 `{ text: "", cursor: 0 }`。
-   */
-  private promptDraftReader?: () => Promise<ModPromptBox>;
-  /**
-   * `$.prompt.suggest` 的出口。
-   *
-   * 与 `promptFiller` 同一条通道的第三种用法：摆成暗色建议、Tab 采纳。没接上
-   * 时答 `{ isShown: false }` —— 终端就是这一档。
-   */
-  private promptSuggestionSink?: (request: {
-    text: string;
-    plugin: string;
-  }) => Promise<{ isShown: boolean }>;
-  /**
-   * `$.ui.notice` 的出口。
-   *
-   * 只推不拉：宿主不画工具块就不传，mod 的调用照常成功（同 `logSink`）。
-   */
-  private noticeSink?: (
-    plugin: string,
-    toolUseId: string,
-    text: string | null,
-  ) => void;
-  /**
-   * 每个 `tool_use_id` 上**当前**贴着 notice 的插件名。
-   *
-   * 工具结束由宿主替插件撤掉那一行，所以宿主得知道谁贴过：同一个工具可以被几个
-   * mod 各贴一行，收口时要逐条发 `text: null`。插件自己 `undefined` 撤掉时同步
-   * 从集合里删掉，免得清理时多出一条重复的 null。
-   */
-  private readonly noticeOwners = new Map<string, Set<string>>();
-  /**
-   * `$.ui.copy` 的出口。
-   *
-   * 要等回执（谁写、写没写成都在界面那一端），所以是个 Promise；没接上时按
-   * `no-surface` 作答。
-   */
-  private copySink?: (request: {
-    text: string;
-    surface?: ModRenderSurface;
-  }) => Promise<ModUiCopyResult>;
-  /**
    * `$.ui.blit` 的出口。
    *
-   * 与 `copySink` 同形：真的去换像素的是界面那一端，会话这边只知道「发下去」
-   * 和「换上了没有」。「这一端有没有画布」由这里先判（见 {@link blitRaster}），
-   * 配对、超时、宿主通道留在 `Agent` 那边。
+   * 真的去换像素的是界面那一端，会话这边只知道「发下去」和「换上了没有」。
+   * 「这一端有没有画布」由这里先判（见 {@link blitRaster}），配对、超时、
+   * 宿主通道留在 `Agent` 那边。
    */
   private blitSink?: (
     request: ModBlitArgs & { modId: string },
@@ -1024,85 +950,6 @@ export class ModManager {
     this.modelBridge = bridge;
   }
 
-  /** 接上「摆建议」通道（见 `promptSuggestionSink`）。 */
-  setPromptSuggestionSink(
-    fn: (request: {
-      text: string;
-      plugin: string;
-    }) => Promise<{ isShown: boolean }>,
-  ): void {
-    this.promptSuggestionSink = fn;
-  }
-
-  /** 接上「填草稿」通道（见 `promptFiller`）。 */
-  setPromptFiller(
-    fn: (request: {
-      text: string;
-      mode: ModPromptFillMode;
-    }) => Promise<boolean>,
-  ): void {
-    this.promptFiller = fn;
-  }
-
-  /** 接上「读草稿」通道（见 `promptDraftReader`）。 */
-  setPromptDraftReader(fn: () => Promise<ModPromptBox>): void {
-    this.promptDraftReader = fn;
-  }
-
-  /** 接上「工具行下面贴一行」的出口（见 `noticeSink`）。 */
-  setNoticeSink(
-    fn: (plugin: string, toolUseId: string, text: string | null) => void,
-  ): void {
-    this.noticeSink = fn;
-  }
-
-  /**
-   * `$.ui.notice` 的唯一出口：记账之后照旧交给 `noticeSink`。
-   *
-   * 账照记不误，哪怕 sink 没接（终端就没有工具块）：清理时自然是一条空操作，
-   * 但这里不为它特判 —— 「谁贴过」是宿主自己的事实，与有没有人画无关。
-   */
-  private publishNotice(
-    pluginName: string,
-    toolUseId: string,
-    text: string | null,
-  ): void {
-    const owners = this.noticeOwners.get(toolUseId);
-    if (text === null) {
-      if (owners) {
-        owners.delete(pluginName);
-        if (owners.size === 0) this.noticeOwners.delete(toolUseId);
-      }
-    } else if (owners) {
-      owners.add(pluginName);
-    } else {
-      this.noticeOwners.set(toolUseId, new Set([pluginName]));
-    }
-    this.noticeSink?.(pluginName, toolUseId, text);
-  }
-
-  /**
-   * 工具调用结束（成功或失败都算）：把它身上贴着的 notice 全部撤掉，插件不必在 `turn.complete` 里自己清理。
-   *
-   * 直接发 `text: null`、不走 `publishNotice`：这一步只是撤，不该再记一笔账。
-   */
-  clearToolNotices(toolUseId: string): void {
-    const owners = this.noticeOwners.get(toolUseId);
-    if (!owners || owners.size === 0) return;
-    for (const plugin of owners) this.noticeSink?.(plugin, toolUseId, null);
-    this.noticeOwners.delete(toolUseId);
-  }
-
-  /** 接上剪贴板通道（见 `copySink`）。 */
-  setCopySink(
-    fn: (request: {
-      text: string;
-      surface?: ModRenderSurface;
-    }) => Promise<ModUiCopyResult>,
-  ): void {
-    this.copySink = fn;
-  }
-
   /** 接上画布通道（见 `blitSink`）。 */
   setRasterBlitSink(
     fn: (request: ModBlitArgs & { modId: string }) => Promise<ModBlitResult>,
@@ -1227,7 +1074,6 @@ export class ModManager {
               // `cd` 过之后读的相对路径跟着落在新目录。
               workdir: () => this.options.workdir?.() ?? process.cwd(),
               submitPrompt: (text) => this.submitPrompt(mod.id, text),
-              fillPrompt: (request) => this.fillPrompt(request),
               sessionUsage: () => this.usageSnapshot(),
               sessionId: () => this.facts.sessionId(),
               workspaceRoot: () => this.facts.workspaceRoot(),
@@ -1249,12 +1095,7 @@ export class ModManager {
                 this.spawnModAgent(mod.id, plugin.name, args),
               completeModel: (request) =>
                 this.completeModModel(mod.id, plugin.name, request),
-              suggestPrompt: (request) => this.suggestPrompt(request),
               listSessionMessages: () => this.facts.sessionMessages(),
-              readPromptDraft: () => this.readPromptDraft(),
-              showNotice: (toolUseId, text) =>
-                this.publishNotice(plugin.name, toolUseId, text),
-              copyText: (request) => this.copyText(request),
               blit: (request) => this.blitRaster(mod.id, request),
               envGet: (name) => this.facts.env(name),
               settingsRead: (query) => this.facts.settings(query),
@@ -1700,118 +1541,6 @@ export class ModManager {
   }
 
   /**
-   * 派发 `prompt.edit`：用户在输入框里做完一次编辑。
-   *
-   * 链尾是宿主算好的 `{ text, cursor }`；`next({ ...e, text })` 就是「把这次编辑
-   * 应用到另一份草稿上」，不调 `next` 直接返回 `{ text: e.text, cursor: e.cursor }`
-   * 等于吃掉这次按键。
-   */
-  async dispatchPromptEdit(
-    event: ModPromptEditEvent,
-    tail: (current: unknown) => { text: string; cursor: number },
-    signal?: AbortSignal,
-  ): Promise<{ text: string; cursor: number }> {
-    if (this.disposed) return tail(event);
-    return this.runValueHookChain<{ text: string; cursor: number }>(
-      "prompt.edit",
-      event,
-      tail,
-      (modId, value, fallback) => {
-        if (!isPlainRecord(value) || typeof value.text !== "string") {
-          logger.warn(
-            `[Lewis] ${modId} 的 prompt.edit 只认 { text, cursor }：这一条被忽略`,
-          );
-          return fallback;
-        }
-        const cursor =
-          typeof value.cursor === "number" && Number.isFinite(value.cursor)
-            ? Math.min(Math.max(0, Math.trunc(value.cursor)), value.text.length)
-            : value.text.length;
-        return { text: value.text, cursor };
-      },
-      signal,
-    );
-  }
-
-  /**
-   * 派发 `prompt.suggest`：一个建议要摆进输入框。
-   *
-   * 答案只说「摆没摆上」；换一个建议靠 `next({ ...e, text })`。链尾是宿主的
-   * 「摆上去」——它可能因为输入框已有字、一轮在跑而答 `false`。
-   */
-  async dispatchPromptSuggest(
-    event: ModPromptSuggestEvent,
-    tail: (
-      current: unknown,
-    ) => { isShown: boolean } | Promise<{ isShown: boolean }>,
-    signal?: AbortSignal,
-    /** 谁发起了这次派发（见 {@link ENGINE_ORIGIN}）：建议一律由引擎摆上来。 */
-    origin: ModHookOrigin = ENGINE_ORIGIN,
-  ): Promise<{ isShown: boolean; text: string }> {
-    if (this.disposed) return { isShown: false, text: event.text };
-    // 这条链不走 `runValueHookChain`：链尾是**一次宿主往返**（问输入框摆不
-    // 摆），只有真的没人否掉时才该发生。放进去会让 `{ isShown: false }` 的否
-    // 决晚于「已经摆上去了」。
-    const loaded = [...this.mods.values()].filter((item) => item.runtime);
-    let submitted = event.text;
-    const fromIndex = async (
-      index: number,
-      current: unknown,
-    ): Promise<{ isShown: boolean }> => {
-      for (let i = index; i < loaded.length; i += 1) {
-        const item = loaded[i]!;
-        const runtime = item.runtime!;
-        if (!runtime.matchesHook("prompt.suggest", current)) continue;
-        let inner: { isShown: boolean } | undefined;
-        const result = await runtime.callHook("prompt.suggest", current, {
-          signal,
-          origin,
-          engine: async (nextEvent) => {
-            // `next()` 不带参数 = 「按现在这份继续」。漏了兜底，下层收到的是
-            // `undefined`，链尾也按 `tail(undefined)` 算，整段事件凭空消失
-            // （`runtime.runChain` 同口径）。
-            inner = await fromIndex(
-              i + 1,
-              nextEvent === undefined ? current : nextEvent,
-            );
-            return inner;
-          },
-        });
-        if (!result.ok) {
-          logger.warn(
-            `[Lewis] ${item.mod.id} 的 prompt.suggest 失败：${result.error}`,
-          );
-          if (inner !== undefined) return inner;
-          continue;
-        }
-        // 交给下面之后自己那份不算数（与其余几条链同一条纪律）。
-        if (inner !== undefined) return inner;
-        // 没调 `next` 也没表态：只是看看，接着问下一个。
-        if (result.value === undefined) continue;
-        const value = result.value;
-        if (!isPlainRecord(value) || typeof value.isShown !== "boolean") {
-          logger.warn(
-            `[Lewis] ${item.mod.id} 的 prompt.suggest 只认 { isShown: boolean }：这一条被忽略`,
-          );
-          continue;
-        }
-        // `{ isShown }` 就是这条事件的答案，两种取值都算数：`false` 是不摆，
-        // `true` 是「摆上」—— 宿主照旧按自己的输入框状态尽力而为，但不再往下
-        // 问。CC 的这条事件以 `isShown` 为结果键，谁给出合法值谁就收敛。
-        return { isShown: value.isShown };
-      }
-      // 链尾按走到那里的那份事件算：`next({ ...e, text })` 换过的建议才是要摆
-      // 上去的那条。
-      if (isPlainRecord(current) && typeof current.text === "string") {
-        submitted = current.text;
-      }
-      return await tail(current);
-    };
-    const result = await fromIndex(0, event);
-    return { isShown: result.isShown, text: submitted };
-  }
-
-  /**
    * 派发 `tool.check`：宿主已经算出决定之后，让插件**换掉**它。
    *
    * 与 `tool.call` 那条链的分工：那条回答「拦不拦」，这条回答「允不允许」。
@@ -1901,8 +1630,7 @@ export class ModManager {
    * `$.tool.check`：跑一遍 `tool.check` 链。
    *
    * 基底决定是 `allow`：没有真实调用时宿主没算过规则与权限模式，唯一诚实的起
-   * 点是「还没人拦」。`tool_use_id` 编一个稳定的临时值 —— 事件形状要求它，但
-   * 它不会出现在任何 `ui.notice` 上。
+   * 点是「还没人拦」。`tool_use_id` 编一个稳定的临时值，只为满足事件形状。
    */
   async checkModTool(
     request: {
@@ -2698,32 +2426,6 @@ export class ModManager {
   }
 
   /**
-   * 当前所有面板的元信息（`initialize` / 会话恢复 / webview 重建时补发）。
-   *
-   * 一律带 `stale: true`：接上来的这个 surface 手里一帧都没有，必须自己去拉
-   * —— 宿主不缓存树，没法替它回放上一次渲染的内容。
-   */
-  paneSnapshots(): ModPanelUpdatePayload[] {
-    return [...this.panes.values()].map((pane) =>
-      this.payloadOf(pane, { stale: true }),
-    );
-  }
-
-  /**
-   * 当前每个插件贴的状态行（surface 挂上来时重放用，见 `statusLines`）。
-   *
-   * 顺序按插件首次贴出的先后；清掉的行不在里面。
-   */
-  statusSnapshots(): ModStatusPayload[] {
-    return [...this.statusLines].map(([modId, line]) => ({
-      sessionId: this.options.sessionId,
-      modId,
-      plugin: line.plugin,
-      text: line.text,
-    }));
-  }
-
-  /**
    * 派发 `ui.press` / `ui.input` / `ui.select`：控件自己的回调之前先问一遍插件。
    *
    * 返回这次交互最终派给哪个控件、带什么值。返回值只认 `element` / `value`：
@@ -2910,7 +2612,7 @@ export class ModManager {
     return { denied: true, reason: raw.deny };
   }
 
-  /** webview 回传的交互：`focus` / `close` 会带回「归不归 mod」，其余只表示「处理完了」。 */
+  /** 渲染端回传的交互：`focus` / `close` 会带回「归不归 mod」，其余只表示「处理完了」。 */
   async handlePanelEvent(
     payload: ModPanelEventPayload,
   ): Promise<Partial<ModPanelEventResult>> {
@@ -3027,8 +2729,6 @@ export class ModManager {
     this.closeAllPanes(false);
     this.bands.clear();
     this.statusLines.clear();
-    // 会话都没了，工具行也没了：`noticeSink` 那头不必再收一轮 null。
-    this.noticeOwners.clear();
     this.blitWindows.clear();
     this.disposed = true;
   }
@@ -3341,61 +3041,6 @@ export class ModManager {
     }
     logger.info(`[Lewis] ${modId} 收掉了一轮：${turnId}`);
     abort(turnId);
-  }
-
-  /**
-   * 把草稿填进界面上的输入框。
-   *
-   * 与 `submitPrompt` 相反的两处：这条路**不抛错**（填不上是正常结果，mod 拿到
-   * `false` 自己降级），也**不改会话**（不开轮次、不进上下文）。会话已经结束、
-   * 或者宿主根本没接这条通道（终端 CLI、没挂 surface）时直接答 `false`。
-   */
-  private async fillPrompt(request: {
-    text: string;
-    mode: ModPromptFillMode;
-  }): Promise<boolean> {
-    if (this.disposed) return false;
-    const fill = this.promptFiller;
-    if (!fill) return false;
-    return await fill(request);
-  }
-
-  /**
-   * 读输入框里此刻的草稿。
-   *
-   * 与 `fillPrompt` 一样不抛错：没人画、宿主没接、读失败都给空输入框。
-   */
-  private async readPromptDraft(): Promise<ModPromptBox> {
-    const read = this.promptDraftReader;
-    if (this.disposed || !read) return { text: "", cursor: 0 };
-    try {
-      return await read();
-    } catch (error) {
-      logger.debug("[Lewis] 读草稿失败", error);
-      return { text: "", cursor: 0 };
-    }
-  }
-
-  /**
-   * 把一段文本交给界面写进剪贴板。
-   *
-   * 三种失败态都由界面那一端判；没接通道时是 `no-surface` —— 「没有人能接」
-   * 与「接了但写不进去」是两句话，别混成一个 `false`。
-   */
-  private async copyText(request: {
-    text: string;
-    surface?: ModRenderSurface;
-  }): Promise<ModUiCopyResult> {
-    const copy = this.copySink;
-    if (this.disposed || !copy) {
-      return { isCopied: false, reason: "no-surface" };
-    }
-    try {
-      return await copy(request);
-    } catch (error) {
-      logger.debug("[Lewis] $.ui.copy 失败", error);
-      return { isCopied: false, reason: "refused" };
-    }
   }
 
   /**
@@ -4190,44 +3835,6 @@ export class ModManager {
       },
     );
     return await bridge.complete({ ...request, plugin });
-  }
-
-  /**
-   * `$.prompt.suggest`。
-   *
-   * 与 `fillPrompt` 一样不抛错：没人画输入框（终端、headless）时答
-   * `{ isShown: false }`，mod 自己降级。
-   */
-  private async suggestPrompt(request: {
-    text: string;
-    plugin: string;
-  }): Promise<{ isShown: boolean }> {
-    const suggest = this.promptSuggestionSink;
-    if (this.disposed || !suggest) return { isShown: false };
-    // 与引擎自己的推荐走同一条链：`e.origin`
-    // 标明是谁提的，别的 mod 能换 `text`，也能用 `{ isShown: false }` 否掉。
-    // 链尾才是「问宿主摆不摆」——真摆了之后回包里的 `text` 就是摆上去的那条。
-    const result = await this.dispatchPromptSuggest(
-      { text: request.text, origin: { kind: "plugin", name: request.plugin } },
-      async (current) => {
-        const text =
-          isPlainRecord(current) && typeof current.text === "string"
-            ? current.text
-            : request.text;
-        try {
-          const answer = await suggest({ text, plugin: request.plugin });
-          return { isShown: answer.isShown };
-        } catch (error) {
-          logger.debug("[Lewis] 摆建议失败", error);
-          return { isShown: false };
-        }
-      },
-      // 这条链是**这个 mod** 主动进的（两处 origin 别混：实参里那个
-      // `{ kind, name }` 是「谁提的建议」，这是「谁发起了这次派发」）。
-      undefined,
-      { plugin: request.plugin, tier: "user" },
-    );
-    return { isShown: result.isShown };
   }
 
   /**

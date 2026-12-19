@@ -8,16 +8,13 @@
  * made "where do I even start this login?" a question in the first place.
  *
  * Dependency-free on purpose: this module is re-exported from
- * `@lewis617/lewis/constants`, which is the only SDK entry the webview bundle may
- * load.
+ * `@lewis617/lewis/constants`, the node-free SDK entry UI bundles may load.
  */
 
 /** A login is pending: the user has a page to open, and it will connect itself. */
 export const MCP_OAUTH_AUTH_REQUIRED_TEXT =
   "需要授权：打开授权页面完成登录后会自动连接";
 
-/** The same state, third person, for a status badge or a one-line row. */
-export const MCP_OAUTH_AUTH_REQUIRED_BADGE_TEXT = "待授权";
 
 /** The login attempt ended badly (rejected, unexchangeable, timed out). */
 export const MCP_OAUTH_AUTH_FAILED_TEXT = "授权失败";
@@ -42,32 +39,6 @@ export const MCP_OAUTH_PASTE_NOT_A_URL_TEXT =
 export const MCP_OAUTH_PASTE_MISSING_CODE_TEXT =
   "这个地址里没有授权码。请复制浏览器被重定向到的完整地址。";
 
-/**
- * The sentence that frames 「重新授权」/「清除授权」 on a server row.
- *
- * Taken from Claude Code's desktop app, because it answers the question those two
- * buttons raise: they only mean anything for a server you signed in to with
- * OAuth, not for a stdio server holding a token in its `env`.
- */
-export const MCP_OAUTH_ACTIONS_SCOPE_TEXT =
-  "「重新授权」与「清除授权」只对用 OAuth 登录过的服务器有效。";
-
-/** Confirm-before-opening an authorization page on a hostname we have not seen. */
-export function mcpOAuthOpenDomainConfirm(
-  hostname: string,
-  serverName: string,
-): string {
-  return `打开 ${hostname} 完成 ${serverName} 的授权？`;
-}
-
-/**
- * Why the confirm exists: the authorization URL comes from the server's own
- * config (`.mcp.json` can be committed by anyone), so opening it without asking
- * hands a browser tab — and whatever the user types into it — to a host nobody
- * chose.
- */
-export const MCP_OAUTH_OPEN_DOMAIN_DETAIL_TEXT =
-  "授权页面会把登录凭据交给这个域。只有在你信任该服务器时继续。";
 
 /** Clearing authentication was confirmed by the authorization server. */
 export const MCP_OAUTH_CLEARED_AND_REVOKED_TEXT =

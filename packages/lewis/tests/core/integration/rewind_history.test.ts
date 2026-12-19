@@ -13,7 +13,6 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
-    loadFullMessageThread: vi.fn(),
     loadRewindCut: vi.fn(),
     loadSessionFromJsonl: vi.fn(),
     truncateSession: vi.fn().mockResolvedValue(undefined),

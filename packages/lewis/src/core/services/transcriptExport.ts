@@ -3,10 +3,9 @@
  * 以及默认文件名。把转录渲染成文字是宿主的事（CLI 用 Ink 组件渲染再剥 ANSI，
  * 与 Claude Code 同一条路），这里不碰显示。
  *
- * 为什么不复用 `loadFullMessageThread()`：它读不到文件时返回空数组，`/export`
- * 无法区分「这份转录已被清理」和「读失败」，而 `cleanupPeriodDays` 默认 30 天
- * 就会清掉转录（`utils/sessionCleanup.ts`），用户真会撞上。这里显式 stat 一次，
- * 把两种情况分成两个 reason 抛出去。
+ * 读不到文件时返回空数组无法区分「这份转录已被清理」和「读失败」，而
+ * `cleanupPeriodDays` 默认 30 天就会清掉转录（`utils/sessionCleanup.ts`），
+ * 用户真会撞上。这里显式 stat 一次，把两种情况分成两个 reason 抛出去。
  */
 import { stat } from "fs/promises";
 import type { Message } from "../types/messaging.js";

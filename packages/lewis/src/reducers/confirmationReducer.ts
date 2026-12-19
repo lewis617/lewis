@@ -125,7 +125,7 @@ export function confirmationReducer(
               // The rule namespace is the tool that will read it back: a
               // `Bash(…)` rule is invisible to the PowerShell evaluator, whose
               // `rulePattern()` requires the prefix to name its own tool. Same
-              // shape as the webview's `handleAutoConfirm`.
+              // shape as the CLI's auto-confirm handling.
               const rule = suggestedPrefix
                 ? `${toolName}(${suggestedPrefix})`
                 : `${toolName}(${toolInput?.command})`;

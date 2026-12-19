@@ -46,7 +46,7 @@ import {
   extractLatestTotalTokens,
   PLUGIN_CHANGE_PENDING_MESSAGE,
   PLUGIN_RELOADED_MESSAGE,
-  readUserPreferenceView,
+  readCliSettings,
   onHostNotice,
   buildExportFilename,
   describeTranscriptUnavailable,
@@ -162,7 +162,7 @@ export interface ChatContextType {
    * 聚焦视图：回答的每一段都留在屏幕上，夹在
    * 段与段之间的过程各折成一行。
    *
-   * 初值来自 settings.json 顶层 `viewMode`（持久默认，与设置页那颗开关同一键）；
+   * 初值来自 settings.json 顶层 `viewMode`（持久默认）；
    * `/focus on|off` 只在**本会话**上覆盖它，不落盘。
    */
   focusView: boolean;
@@ -171,7 +171,7 @@ export interface ChatContextType {
   /**
    * 减少动效（settings.json 顶层 `prefersReducedMotion`）：为真时状态行的动效退化成静止/慢速明暗 —— 雪花不轮转、进行态那行
    * 文案不扫光。启动时读一次，与 `viewMode` 同一层语义；终端读不到系统的「减少
-   * 动效」，只能由这个键决定（webview 那一端跟系统设置走 CSS）。
+   * 动效」，只能由这个键决定。
    */
   prefersReducedMotion: boolean;
   isTaskListVisible: boolean;
@@ -575,8 +575,7 @@ const applyToolBlockUpdate = (
  * Append a block to the last message — only when it is an assistant message
  * (the current turn's in-flight reply). If the last message is a user message,
  * the block belongs BELOW it: create a new assistant message instead of
- * polluting the stale assistant from an earlier turn. Same rule the webview
- * reducer applies (APPEND_NOTICE_BLOCK).
+ * polluting the stale assistant from an earlier turn.
  *
  * Both the error and the system line use this: the SDK appends them to the
  * same place (`appendBlockToLastAssistant`), so the CLI must not invent a
@@ -627,18 +626,17 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
 
   // 聚焦视图。两层，别把它们混成一颗状态：
-  //  - **持久默认**来自 settings.json 顶层 `viewMode`（设置页那颗开关写它，四端
-  //    读同一份用户级文件），启动时读一次；
+  //  - **持久默认**来自 settings.json 顶层 `viewMode`，启动时读一次；
   //  - `/focus on|off` 只覆盖**这个进程里的当前会话**，不写盘 —— 对齐 CC（命令写
   //    会话级 flag，`viewMode` 只是「启动时的默认视图」）。所以敲完 /focus 之后
-  //    设置页那一行不变，这是刻意的两层语义。
+  //    持久设置不变，这是刻意的两层语义。
   // 读不到配置（还没登录 / 文件坏）按缺省档处理：`undefined` 就是完整转录。
   const [focusView, setFocusView] = useState(() =>
-    isFocusViewMode(readUserPreferenceView().values.viewMode),
+    isFocusViewMode(readCliSettings().viewMode),
   );
   // 减少动效：只读一次（与上面的 `viewMode` 同一层），没有会话级覆盖。
   const [prefersReducedMotion] = useState(
-    () => readUserPreferenceView().values.prefersReducedMotion === true,
+    () => readCliSettings().prefersReducedMotion === true,
   );
   const isExpandedRef = useRef(isExpanded);
 
@@ -1002,7 +1000,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           // 唯一信号上——`/clear` 换新 id、`/resume` 载入另一条都经由此，
           // 不再依赖每个切会话的动作自己记得清。
           setFocusView(
-            isFocusViewMode(readUserPreferenceView().values.viewMode),
+            isFocusViewMode(readCliSettings().viewMode),
           );
         },
         onCompactionStateChange: (isCompactingState) => {
@@ -1046,7 +1044,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         onModelChange: (model) => {
           setCurrentModelState(model);
         },
-        // CLI 的选择器只要名字，能力标识是 webview 输入卡片的事。
+        // CLI 的选择器只要名字，能力标识由具体界面自行展示。
         onConfiguredModelsChange: (models) => {
           setConfiguredModels(models.map((m) => m.name));
         },

@@ -7,7 +7,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { SubagentManager } from "@core/managers/subagentManager.js";
 import { ToolManager } from "@core/managers/toolManager.js";
-import type { SubagentManagerCallbacks } from "@core/managers/subagentManager.js";
 import type { SubagentConfiguration } from "@core/utils/subagentParser.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { PermissionMode } from "@core/types/permissions.js";
@@ -41,14 +40,11 @@ vi.mock("@core/services/aiService.js", () => ({
 describe("SubagentManager - permissionModeOverride", () => {
   let subagentManager: SubagentManager;
   let parentToolManager: ToolManager;
-  let callbacks: SubagentManagerCallbacks;
   let mockGatewayConfig: GatewayConfig;
   let mockModelConfig: ModelConfig;
   let container: Container;
 
   beforeEach(async () => {
-    callbacks = {};
-
     container = new Container();
     container.register("PermissionManager", {
       getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
@@ -114,7 +110,6 @@ describe("SubagentManager - permissionModeOverride", () => {
 
     subagentManager = new SubagentManager(container, {
       workdir: "/tmp/test",
-      callbacks,
       stream: false,
     });
 

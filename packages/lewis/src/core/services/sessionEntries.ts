@@ -109,7 +109,7 @@ export async function forEachTranscriptEntry(
 
 /**
  * 扫一遍转录里的消息（跳过保留条目），并给出每条消息在**完整线程**里的位置，
- * 从 0 起——与 `getFullMessageThread()` 返回数组的下标同义，所以能直接喂给
+ * 从 0 起——与完整线程消息数组的下标同义，所以能直接喂给
  * `truncateHistory(index)`。
  *
  * 不攒消息：调用方要什么就当场投影成什么，扫描期间的峰值只与投影本身有关。
@@ -239,9 +239,7 @@ export interface RewindCutAccumulator {
  * 下标、以及 `truncateSession(keepMessageCount)` 的行计数同义——三者必须同义，
  * 否则回滚点会与真正裁掉的盘上位置错开。
  *
- * 以前这里是 `getFullMessageThread()`：为切两段把整条线程的消息对象全造出来，
- * 其中压缩之前那部分造完就为了被 `sliceFromLastCompact` 扔掉。现在 `kept` 只留
- * 压缩后的上下文，`removed` 只留真被裁掉的那段。
+ * `kept` 只留压缩后的上下文，`removed` 只留真被裁掉的那段。
  */
 export function createRewindCutAccumulator(
   index: number,

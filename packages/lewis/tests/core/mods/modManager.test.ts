@@ -426,10 +426,6 @@ exports.register = function ($, on) {
       },
     ]);
 
-    // 最后贴的是 null（已清除），所以快照里没有它：surface 挂上来时重放的
-    // 是「此刻还挂着」的那几行，toast 一律不重放（瞬时消息，晚了就不该再弹）。
-    expect(manager.statusSnapshots()).toEqual([]);
-
     await manager.dispose();
   });
 
@@ -457,31 +453,6 @@ exports.register = function ($, on) {
     await expect(bare.startSession()).resolves.toBeUndefined();
     await bare.dispose();
     await manager.dispose();
-  });
-
-  it("statusSnapshots 只回还挂着的那几行，dispose 之后清空", async () => {
-    const a = path.join(ROOT, "mods", "a.tsx");
-    const b = path.join(ROOT, "mods", "b.tsx");
-    const { manager } = createManager({
-      [a]: `exports.register = function ($, on) { on("session.start", function () { $.ui.status("甲"); }); };`,
-      [b]: `exports.register = function ($, on) { on("session.start", function () { $.ui.status("乙"); }); };`,
-    });
-    await manager.loadFromPlugins([
-      plugin([
-        { id: "todo:a", path: a },
-        { id: "todo:b", path: b },
-      ]),
-    ]);
-    await manager.startSession();
-
-    // 顺序是「谁先贴出来」；一条 mod 一行，互不覆盖。
-    expect(manager.statusSnapshots()).toEqual([
-      { sessionId: "s1", modId: "todo:a", plugin: "todo", text: "甲" },
-      { sessionId: "s1", modId: "todo:b", plugin: "todo", text: "乙" },
-    ]);
-
-    await manager.dispose();
-    expect(manager.statusSnapshots()).toEqual([]);
   });
 
   it("dispose 之后不再推带：surface 已经走了", async () => {
@@ -606,7 +577,6 @@ describe("ModManager.loadFromPlugins", () => {
 
     expect(fakeEsbuild.transform).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
-    expect(manager.paneSnapshots()).toEqual([]);
   });
 
   it("esbuild 不可用时开一个错误面板（不静默降级）", async () => {
@@ -735,7 +705,7 @@ exports.register = function ($, on) {
 
   it("没有 register 的文件当作共享模块，不产生面板", async () => {
     const sharedPath = path.join(ROOT, "mods", "shared.ts");
-    const { manager } = createManager({
+    const { manager, updates } = createManager({
       [MOD_PATH]: COUNTER_MOD,
       [sharedPath]: `exports.label = "x";`,
     });
@@ -748,11 +718,8 @@ exports.register = function ($, on) {
     ]);
     await manager.startSession();
 
-    await vi.waitFor(() =>
-      expect(manager.paneSnapshots().map((pane) => pane.modId)).toEqual([
-        "todo:panel",
-      ]),
-    );
+    await vi.waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ modId: "todo:panel", paneId: "p1" });
   });
 });
 
@@ -1050,7 +1017,6 @@ exports.register = function ($, on) {
       paneId: "p1",
       closed: true,
     });
-    expect(manager.paneSnapshots()).toEqual([]);
     // 一期没有「面板被关掉」事件：mod 侧不该被调用，store 里
     // 也就不会多出任何东西。
     expect(probe.files.has(storeFile("todo"))).toBe(false);
@@ -1147,7 +1113,6 @@ describe("ModManager.reload / dispose", () => {
     await vi.waitFor(() => expect(updates.length).toBeGreaterThanOrEqual(3));
     expect(updates[1]).toMatchObject({ paneId: "p1", closed: true });
     expect(updates.at(-1)).toMatchObject({ paneId: "p1", title: "计数器" });
-    expect(manager.paneSnapshots()).toHaveLength(1);
   });
 
   it("dispose 之后一切静默（agent 已销毁）", async () => {
@@ -1160,7 +1125,6 @@ describe("ModManager.reload / dispose", () => {
 
     await manager.dispose();
     expect(updates.at(-1)).toMatchObject({ closed: true });
-    expect(manager.paneSnapshots()).toEqual([]);
 
     await manager.handlePanelEvent({
       sessionId: "s1",
@@ -1458,67 +1422,6 @@ exports.register = function ($, on) {
     );
 
     await manager.dispose();
-  });
-
-  /** 在 `session.start` 里填一次草稿的 mod。 */
-  const fillMod = `
-exports.register = function ($, on) {
-  on("session.start", function () {
-    return $.prompt.fill({ text: "基于这个再改一版", mode: "append" });
-  });
-};
-`;
-
-  it("$.prompt.fill 把文本与 mode 交给接上的填草稿通道", async () => {
-    const { manager } = createManager({ [MOD_PATH]: fillMod });
-    const fill = vi.fn(async () => true);
-    manager.setPromptFiller(fill);
-
-    await manager.loadFromPlugins([
-      plugin([{ id: "todo:panel", path: MOD_PATH }]),
-    ]);
-    await manager.startSession();
-
-    expect(fill).toHaveBeenCalledWith({
-      text: "基于这个再改一版",
-      mode: "append",
-    });
-
-    await manager.dispose();
-  });
-
-  it("宿主没接填草稿通道时 $.prompt.fill 答 false，不抛错", async () => {
-    // 终端 CLI、没挂 surface 的宿主就是这一种：填不上是正常结果。
-    const { manager } = createManager({ [MOD_PATH]: fillMod });
-
-    await manager.loadFromPlugins([
-      plugin([{ id: "todo:panel", path: MOD_PATH }]),
-    ]);
-    await manager.startSession();
-
-    // `session.start` 正常结束，没有任何错误摘要被推出来。
-    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
-
-    await manager.dispose();
-  });
-
-  it("dispose 之后 $.prompt.fill 一律答 false", async () => {
-    const { manager } = createManager();
-    const fill = vi.fn(async () => true);
-    manager.setPromptFiller(fill);
-    await manager.dispose();
-
-    await expect(
-      (
-        manager as unknown as {
-          fillPrompt(request: {
-            text: string;
-            mode: "replace" | "append" | "insert";
-          }): Promise<boolean>;
-        }
-      ).fillPrompt({ text: "late", mode: "replace" }),
-    ).resolves.toBe(false);
-    expect(fill).not.toHaveBeenCalled();
   });
 
   it("dispose 之后不能再投递", async () => {
@@ -2482,192 +2385,9 @@ exports.register = function ($, on) {
     await manager.dispose();
   });
 
-  it("没接剪贴板 / 输入框通道时按「没人接」作答，不抛错", async () => {
-    const { manager } = createManager(
-      {
-        [MOD_PATH]: `
-        exports.register = function ($, on) {
-          on("session.start", function () { $.ui.open({ id: "p1", title: "面板" }); });
-          on("ui.render", async function () {
-            var draft = await $.prompt.read();
-            var copied = await $.ui.copy({ text: "hi" });
-            return __lewis.h("Text", null,
-              [draft.text, String(draft.cursor), due(copied)].join("|"));
-          });
-        };
-        function due(copied) { return String(copied.isCopied) + ":" + String(copied.reason); }
-        `,
-      },
-      {},
-    );
-    await manager.loadFromPlugins([
-      plugin([{ id: "todo:panel", path: MOD_PATH }]),
-    ]);
-    await manager.startSession();
 
-    const frame = await pull(manager);
-    expect(String((frame.tree as { children: string[] }).children[0])).toBe(
-      "|0|false:no-surface",
-    );
-
-    await manager.dispose();
-  });
-
-  it("$.ui.notice 带上插件名转发到出口；没接线时调用照样成功", async () => {
-    const notices: Array<[string, string, string | null]> = [];
-    const { manager } = createManager(
-      {
-        [MOD_PATH]: `
-        exports.register = function ($, on) {
-          on("session.start", function () {
-            $.ui.notice("tool-1", "3 个文件");
-            $.ui.notice("tool-1", undefined);
-          });
-        };
-        `,
-      },
-      {},
-    );
-    manager.setNoticeSink((pluginName, toolUseId, text) =>
-      notices.push([pluginName, toolUseId, text]),
-    );
-    await manager.loadFromPlugins([
-      plugin([{ id: "todo:panel", path: MOD_PATH }]),
-    ]);
-    await manager.startSession();
-
-    await vi.waitFor(() =>
-      expect(notices).toEqual([
-        ["todo", "tool-1", "3 个文件"],
-        ["todo", "tool-1", null],
-      ]),
-    );
-
-    await manager.dispose();
-  });
-
-  it("草稿读取接上之后原样把输入框内容交回 mod", async () => {
-    const { manager } = createManager(
-      {
-        [MOD_PATH]: `
-        exports.register = function ($, on) {
-          on("session.start", function () { $.ui.open({ id: "p1", title: "面板" }); });
-          on("ui.render", async function () {
-            var draft = await $.prompt.read();
-            return __lewis.h("Text", null, draft.text + "@" + draft.cursor);
-          });
-        };
-        `,
-      },
-      {},
-    );
-    manager.setPromptDraftReader(async () => ({ text: "半句话", cursor: 3 }));
-    await manager.loadFromPlugins([
-      plugin([{ id: "todo:panel", path: MOD_PATH }]),
-    ]);
-    await manager.startSession();
-
-    const frame = await pull(manager);
-    expect(String((frame.tree as { children: string[] }).children[0])).toBe(
-      "半句话@3",
-    );
-
-    await manager.dispose();
-  });
 });
 
-/**
- * 工具行上那一行的收口：工具结束由宿主撤，插件不必
- * 自己清理。所以宿主得记「哪个 tool_use_id 上是谁贴的」—— 同一个工具可以被几个
- * mod 各贴一行，收口时要逐条发 `text: null`；插件自己撤掉的那条不能再撤一遍。
- */
-describe("ModManager 自动撤除工具行上的 notice", () => {
-  /** 在 `session.start` 里贴一行的 mod。 */
-  const noticeAtStart = (line: string) => `
-exports.register = function ($, on) {
-  on("session.start", function () {
-    ${line}
-  });
-};
-`;
-
-  /** 接上 notice 出口的 manager：`sources` 是「插件名 → 这个插件的 mod 源码」。 */
-  async function sinkManager(sources: Record<string, string>) {
-    const notices: Array<[string, string, string | null]> = [];
-    const files: Record<string, string> = {};
-    const plugins: Plugin[] = [];
-    for (const [name, source] of Object.entries(sources)) {
-      const file = path.join(ROOT, "mods", `${name}.tsx`);
-      files[file] = source;
-      plugins.push(namedPlugin(name, [{ id: `${name}:panel`, path: file }]));
-    }
-    const { manager } = createManager(files);
-    manager.setNoticeSink((pluginName, toolUseId, text) =>
-      notices.push([pluginName, toolUseId, text]),
-    );
-    await manager.loadFromPlugins(plugins);
-    await manager.startSession();
-    return { manager, notices };
-  }
-
-  it("工具结束时逐条撤：同一个工具上两个插件各收到一条 null", async () => {
-    const { manager, notices } = await sinkManager({
-      todo: noticeAtStart('$.ui.notice("tool-1", "todo 贴的");'),
-      guard: noticeAtStart('$.ui.notice("tool-1", "guard 贴的");'),
-    });
-    await vi.waitFor(() => expect(notices).toHaveLength(2));
-
-    manager.clearToolNotices("tool-1");
-
-    // 顺序跟着记账的迭代走，不按下标断言：按内容认。
-    const cleared = notices.slice(2);
-    expect(cleared).toHaveLength(2);
-    expect(cleared).toEqual(
-      expect.arrayContaining([
-        ["todo", "tool-1", null],
-        ["guard", "tool-1", null],
-      ]),
-    );
-
-    await manager.dispose();
-  });
-
-  it("没有贴过的工具、以及清完再清一次：都不发 null（幂等）", async () => {
-    const { manager, notices } = await sinkManager({
-      todo: noticeAtStart('$.ui.notice("tool-1", "已校验");'),
-    });
-    await vi.waitFor(() => expect(notices).toHaveLength(1));
-
-    manager.clearToolNotices("tool-2");
-    expect(notices).toHaveLength(1);
-
-    manager.clearToolNotices("tool-1");
-    expect(notices).toHaveLength(2);
-
-    manager.clearToolNotices("tool-1");
-    expect(notices).toHaveLength(2);
-
-    await manager.dispose();
-  });
-
-  it("插件自己先撤掉的那一行，收口时不会多出一条 null", async () => {
-    const { manager, notices } = await sinkManager({
-      todo: noticeAtStart(
-        '$.ui.notice("tool-1", "已校验"); $.ui.notice("tool-1", undefined);',
-      ),
-    });
-    await vi.waitFor(() => expect(notices).toHaveLength(2));
-
-    manager.clearToolNotices("tool-1");
-
-    expect(notices).toEqual([
-      ["todo", "tool-1", "已校验"],
-      ["todo", "tool-1", null],
-    ]);
-
-    await manager.dispose();
-  });
-});
 
 describe("ModManager 的轮次事件（turn.start / turn.step / session.compact）", () => {
   const TIMELINE_MOD = `
@@ -4672,11 +4392,9 @@ exports.register = function ($, on) {
  * 跨 mod 的链由 `ModManager` 自己用 `for` 循环驱动（`runtime.callHook` 只问一个
  * mod），所以「谁发起了这次派发」只能由入口一路传下去 —— `next.origin` 就是它。
  *
- * 两档：引擎自己发起（执行工具、算提示词段、摆建议）是 `{ engine, core }`；
+ * 两档：引擎自己发起（执行工具、算提示词段）是 `{ engine, core }`；
  * mod 用 `$` 主动进链是它自己（`{ <插件名>, user }`）。链上的守卫靠这个值区分
  * 「引擎在干活」和「插件自己来问」。
- *
- * 别和事件体里的 `e.origin` 混：那是 `prompt.suggest` 的「谁提的建议」。
  */
 describe("跨 mod 链的 next.origin", () => {
   /** 每条链的钩子都把 `next.origin` 贴成一行状态（发起者 + 哪一层）。 */
@@ -4689,7 +4407,7 @@ describe("跨 mod 链的 next.origin", () => {
     const { manager, statuses } = createManager({
       [MOD_PATH]: `
 exports.register = function ($, on) {
-${["tool.check", "tool.call", "prompt.suggest"]
+${["tool.check", "tool.call"]
   .map((name) => reportHook(name))
   .join("\n")}
 };
@@ -4700,7 +4418,7 @@ ${["tool.check", "tool.call", "prompt.suggest"]
     ]);
     await manager.startSession();
 
-    // 三条都是宿主的入口：审批时装工具表、执行工具、把建议摆进输入框。
+    // 两条都是宿主的入口：审批时装工具表、执行工具。
     await manager.dispatchToolCheck({
       tool: "Bash",
       tool_use_id: "call-1",
@@ -4712,13 +4430,8 @@ ${["tool.check", "tool.call", "prompt.suggest"]
       tool_use_id: "call-1",
       input: { command: "ls" },
     });
-    await manager.dispatchPromptSuggest(
-      { text: "收尾", origin: { kind: "suggestion" } },
-      async () => ({ isShown: true }),
-    );
 
     expect(statuses.map((entry) => entry.text).sort()).toEqual([
-      "prompt.suggest:engine/core",
       "tool.call:engine/core",
       "tool.check:engine/core",
     ]);

@@ -84,8 +84,6 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
     sendMessage: vi.fn().mockResolvedValue(undefined),
     abortMessage: vi.fn(),
     renameSession: vi.fn().mockResolvedValue(undefined),
-    // 分页在 SDK 里对着内存列表切片：这一层只被要求「窗口传下去、回包原样答回来」。
-    getMessagePage: vi.fn(async () => ({ messages: [], hasMore: false })),
     getThreadSummary: vi.fn(() => ({
       messageCount: 0,
       firstUserText: undefined,
@@ -411,31 +409,25 @@ test("getMessages answers the whole list, trimmed for the wire", async () => {
   expect(reply.contextUsagePercent).toBe(0);
 });
 
-test("getMessages passes the window down and refuses a malformed one", async () => {
+test("getMessages returns the newest limit messages and refuses a malformed limit", async () => {
   const { bridge } = createBridge();
-  const agent = createMockAgent({
-    getMessagePage: vi.fn(async () => ({
-      messages: [],
-      hasMore: true,
-      totalCount: 10,
-    })),
-  });
-  vi.mocked(Agent.create).mockResolvedValue(agent);
+  const messages: Message[] = [
+    { id: "m1", role: "user", blocks: [], timestamp: "2026-01-01T00:00:00.000Z" },
+    { id: "m2", role: "assistant", blocks: [], timestamp: "2026-01-01T00:00:01.000Z" },
+    { id: "m3", role: "user", blocks: [], timestamp: "2026-01-01T00:00:02.000Z" },
+  ];
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent({ messages }));
   await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
 
-  await bridge.handleRequest(
+  const reply = (await bridge.handleRequest(
     "getMessages",
-    { before: "m5", limit: 3 },
+    { limit: 2 },
     "test-session-id",
-  );
-  expect(agent.getMessagePage).toHaveBeenCalledWith({ before: "m5", limit: 3 });
+  )) as { messages: Message[] };
+  expect(reply.messages.map((m) => m.id)).toEqual(["m2", "m3"]);
 
   await expect(
-    bridge.handleRequest(
-      "getMessages",
-      { since: "m1", before: "m9" },
-      "test-session-id",
-    ),
+    bridge.handleRequest("getMessages", { limit: 0 }, "test-session-id"),
   ).rejects.toMatchObject({ code: INVALID_PARAMS });
 });
 

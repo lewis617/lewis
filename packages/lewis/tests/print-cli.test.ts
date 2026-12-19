@@ -369,68 +369,6 @@ test("startPrintCli drains before destroying on the error path too", async () =>
   expect(order).toEqual(["drainAutoMemory", "destroy"]);
 });
 
-test("subagent content callbacks are not registered in print mode", async () => {
-  const mockAgent = {
-    sendMessage: vi.fn(),
-    destroy: vi.fn(),
-    drainAutoMemory: vi.fn(),
-    abortMessage: vi.fn(),
-    usages: [],
-    sessionFilePath: "/mock/session.json",
-  };
-
-  let capturedCallbacks:
-    | Record<string, (...args: unknown[]) => void>
-    | undefined;
-  vi.mocked(Agent.create).mockImplementation(async (options) => {
-    capturedCallbacks = options.callbacks as Record<
-      string,
-      (...args: unknown[]) => void
-    >;
-    return mockAgent as unknown as Agent;
-  });
-
-  const stdout = captureStdout();
-  stderrWriteSpy.mockClear();
-
-  await startPrintCli({ message: "test message" });
-
-  stdout.chunks.length = 0;
-  stderrWriteSpy.mockClear();
-
-  // Subagent callbacks should not be registered in print mode
-  expect(capturedCallbacks?.onSubagentAssistantMessageAdded).toBeUndefined();
-  expect(capturedCallbacks?.onSubagentAssistantContentUpdated).toBeUndefined();
-  expect(
-    capturedCallbacks?.onSubagentAssistantReasoningUpdated,
-  ).toBeUndefined();
-  expect(capturedCallbacks?.onSubagentUserMessageAdded).toBeUndefined();
-
-  // Calling them as undefined should not produce output
-  capturedCallbacks?.onSubagentAssistantContentUpdated?.({
-    subagentId: "test-subagent-123",
-    messageId: "msg-123",
-    chunk: "Hello from subagent",
-    stage: "streaming",
-  });
-  expect(stdout.chunks).toEqual([]);
-
-  // An error notice is recorded for the envelope's `errors` and printed
-  // nowhere: Claude Code's print mode leaves stderr silent for a run that got
-  // that far.
-  capturedCallbacks?.onNoticeAdded?.({
-    level: "error",
-    content: "Something went wrong",
-  });
-  expect(
-    stderrWriteSpy.mock.calls.some((call) =>
-      String(call[0]).includes("Something went wrong"),
-    ),
-  ).toBe(false);
-  expect(stdout.chunks).toEqual([]);
-
-  stdout.restore();
-});
 
 test("工具调用与推理都不打印：只记进 tool_calls / 事件", async () => {
   const mockAgent = {

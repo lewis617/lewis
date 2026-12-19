@@ -11,9 +11,8 @@ import { lastStartedToolLabel } from "./toolHeadLabel.js";
  *
  * Rows are cut on **assistant text blocks**: every text block stays, and the
  * process that sits between two of them (tool calls, thinking, compaction
- * blocks) folds into a single `fold` row per segment. Same split rule as the
- * webview's focus view; only the folded shape
- * differs, because terminal history cannot be expanded again.
+ * blocks) folds into a single `fold` row per segment. Folded rows stay
+ * folded, because terminal history cannot be expanded again.
  *
  * Rows carry the index of the round's **last** message rather than of the block
  * they came from: `<Static>` truncation keeps cutting on message count, and a
@@ -47,12 +46,12 @@ export type FocusRow =
       block: MessageBlock;
     }
   /**
-   * One process segment, folded into a single line summarised the same way the
-   * webview's card header is: tool calls, plus failures, plus whether the
-   * segment holds thinking (a segment with neither falls back to "Process").
+   * One process segment, folded into a single line: tool calls, plus failures,
+   * plus whether the segment holds thinking (a segment with neither falls back
+   * to "Process").
    *
    * Thinking blocks and compaction blocks are *in* the segment but are not
-   * counted: the line reports calls, like the webview, not every folded entry.
+   * counted: the line reports calls, not every folded entry.
    */
   | {
       kind: "fold";
@@ -90,8 +89,7 @@ export interface FocusLive {
    *
    * It names the last call, not the one running right now: once a call is done
    * the line keeps saying it, and only the next call — or a paragraph that
-   * lands, which closes the segment — changes it. Same judgement, same string as the webview's folded card
-   * header (only the language differs: this side stays English).
+   * lands, which closes the segment — changes it. The wording stays English.
    *
    * Always set while the round is live. It is a row of its own at the bottom of
    * the message list (`● Bash`, same `● ` marker and same gray as the summary
@@ -311,7 +309,7 @@ const projectRound = (
    * the tail segment of a running round is still going to grow.
    */
   let segment: string[] = [];
-  /** What the open segment will report once it closes (webview's card header). */
+  /** What the open segment will report once it closes. */
   let segmentToolCalls = 0;
   let segmentFailures = 0;
   let segmentHasReasoning = false;
@@ -320,7 +318,7 @@ const projectRound = (
    * shows its summary (`lastStartedToolLabel`) and keeps showing it after the
    * call is done. Reset when the segment closes — those calls are in the
    * segment's summary by then, and the segment after the paragraph starts from
-   * its own emptiness, like every webview card has its own header.
+   * its own emptiness.
    */
   let lastTool: ToolBlock | undefined;
 
@@ -366,14 +364,12 @@ const projectRound = (
         // The line names the last call that has actually started executing. A
         // call whose parameters are still streaming has nothing to name yet:
         // naming it here would change the label twice per call — bare name
-        // first, name plus params once the call runs — which is the width jump
-        // the webview's card header was reported for (2026-12-15, same
-        // judgement here). A call that is done keeps the label: no falling back
-        // to `Thinking` between two calls.
+        // first, name plus params once the call runs — a width jump users
+        // reported (2026-12-15). A call that is done keeps the label: no falling
+        // back to `Thinking` between two calls.
         // `Poll` is the wait of the REPL's async lane (a dispatched script has
         // not come back yet): naming it says nothing, so the line stays on the
-        // last call that actually did something — the same exception the
-        // webview's card header makes.
+        // last call that actually did something.
         if (
           block.type === "tool" &&
           block.name &&

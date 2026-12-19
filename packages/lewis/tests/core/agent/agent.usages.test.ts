@@ -18,7 +18,6 @@ vi.mock("@core/managers/toolManager", () => ({
 
 describe("Agent Usage Tracking", () => {
   let agent: Agent;
-  let usagesHistory: Usage[];
   let originalEnv: NodeJS.ProcessEnv;
 
   beforeEach(async () => {
@@ -31,18 +30,9 @@ describe("Agent Usage Tracking", () => {
     process.env.LEWIS_DISABLE_AUTO_MEMORY = "true";
     delete process.env.LEWIS_CONTEXT_WINDOW;
 
-    // Create mock callbacks that track usage changes
-    usagesHistory = [];
-    const mockCallbacks = {
-      onLoadingChange: vi.fn(),
-      onUsagesChange: vi.fn((usages: Usage[]) => {
-        usagesHistory = [...usages];
-      }),
-    };
-
     // Create Agent instance with required parameters
     agent = await Agent.create({
-      callbacks: mockCallbacks,
+      callbacks: { onLoadingChange: vi.fn() },
     });
 
     // Inject mock ToolManager into the container
@@ -123,8 +113,6 @@ describe("Agent Usage Tracking", () => {
 
       expect(agent.usages).toHaveLength(1);
       expect(agent.usages[0]).toMatchObject(expectedUsage);
-      expect(usagesHistory).toHaveLength(1);
-      expect(usagesHistory[0]).toMatchObject(expectedUsage);
     });
 
     it("should accumulate multiple usage entries from multiple AI calls", async () => {
@@ -164,7 +152,6 @@ describe("Agent Usage Tracking", () => {
         ...usage2,
         operation_type: "agent",
       });
-      expect(usagesHistory).toHaveLength(2);
     });
 
     it("should maintain correct order of usage entries", async () => {
@@ -202,8 +189,8 @@ describe("Agent Usage Tracking", () => {
     });
   });
 
-  describe("integration with usage callbacks", () => {
-    it("should trigger onUsageChange callback when usage is tracked", async () => {
+  describe("integration with usage tracking", () => {
+    it("should expose tracked usage on the agent", async () => {
       const mockCallAgent = vi.mocked(aiService.callAgent);
 
       mockCallAgent.mockResolvedValue({
@@ -217,9 +204,8 @@ describe("Agent Usage Tracking", () => {
 
       await agent.sendMessage("Test message");
 
-      // Verify callback was triggered with usage data
-      expect(usagesHistory).toHaveLength(1);
-      expect(usagesHistory[0]).toMatchObject({
+      expect(agent.usages).toHaveLength(1);
+      expect(agent.usages[0]).toMatchObject({
         prompt_tokens: 100,
         completion_tokens: 50,
         total_tokens: 150,
@@ -252,9 +238,9 @@ describe("Agent Usage Tracking", () => {
       await agent.sendMessage("Second message");
 
       // Verify accumulated usage data
-      expect(usagesHistory).toHaveLength(2);
-      expect(usagesHistory[0].total_tokens).toBe(75);
-      expect(usagesHistory[1].total_tokens).toBe(120);
+      expect(agent.usages).toHaveLength(2);
+      expect(agent.usages[0].total_tokens).toBe(75);
+      expect(agent.usages[1].total_tokens).toBe(120);
     });
   });
 
@@ -294,7 +280,6 @@ describe("Agent Usage Tracking", () => {
 
       // Should not add any usage when no usage data is provided
       expect(agent.usages).toHaveLength(0);
-      expect(usagesHistory).toHaveLength(0);
     });
 
     it("should track compaction usage when it occurs", async () => {
@@ -359,11 +344,6 @@ describe("Agent Usage Tracking", () => {
       // Create new agent instance with initial messages
       await agent.destroy();
       agent = await Agent.create({
-        callbacks: {
-          onUsagesChange: vi.fn((usages: Usage[]) => {
-            usagesHistory = [...usages];
-          }),
-        },
         messages: initialMessages,
       });
 

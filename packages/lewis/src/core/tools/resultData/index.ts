@@ -129,7 +129,7 @@ import {
   type WorkflowResultData,
 } from "./workflow.js";
 
-/** 纯函数：输入是落盘的 `data`，输出是模型侧与四端 UI 看到的那段文本。 */
+/** 纯函数：输入是落盘的 `data`，输出是模型侧与各端 UI 看到的那段文本。 */
 export type ToolResultRenderer = (data: unknown) => string | undefined;
 
 const RENDERERS: Record<string, ToolResultRenderer> = {

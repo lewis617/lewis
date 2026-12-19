@@ -4,7 +4,6 @@ export {
   setSessionCustomTitle,
   truncateContent,
   loadSessionFromJsonl,
-  loadFullMessageThread,
   sessionExistsAnywhere,
   readSessionWorkdir,
   relocateSessionTranscript,

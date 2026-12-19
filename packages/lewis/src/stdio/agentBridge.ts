@@ -61,12 +61,6 @@ import {
 } from "../utils/worktree.js";
 import { logger } from "../utils/logger.js";
 import {
-  InvalidMessageWindowError,
-  normalizeMessageWindow,
-  type MessageWindow,
-  type MessageWindowResult,
-} from "./messageWindow.js";
-import {
   ringPercentOf,
   toBackgroundTaskSummaries,
   wireShapes,
@@ -244,16 +238,10 @@ export class AgentBridge {
           sessionId,
         );
       case "getMessages":
-        return this.getMessages(sessionId, {
-          since: p.since as string | undefined,
-          // 上翻取更早的锚点。漏了这一行，SDK 会退回「首屏」分支——每次都答
-          // 同一份内存尾部，客户端永远接不上更早的页。
-          before: p.before as string | undefined,
-          // 大纲点未加载刻度时的起点锚点（含）。同样必须原样转进去：漏掉它，
-          // SDK 会答一份尾页，客户端「跳过去」实际落到了会话末尾。
-          from: p.from as string | undefined,
-          limit: p.limit as number | undefined,
-        });
+        return this.getMessages(
+          sessionId,
+          p.limit as number | undefined,
+        );
 
       // ── Git / worktree (host-level — no session required) ──
       case "createWorktree":
@@ -1070,68 +1058,41 @@ export class AgentBridge {
   /**
    * Read a session's display messages.
    *
-   * With no parameters this returns the whole list the agent holds, read once
-   * and cached nowhere. The parameters pick one page instead:
-   *
-   * - `limit` — the newest `limit` messages (首屏；按单帧预算给 100).
-   * - `before` — the page just above that id, read from the transcript
-   *             (上翻取更早；压缩之前的历史走这条). Comes back with `hasMore`
-   *             so the page knows when it reached the start of the session.
-   * - `since` — everything appended after the given message id (catching up
-   *             after a reconnect).
-   *
-   * `since` / `before` are positions, not version numbers: message ids are
-   * stable, so a caller can name its last known message without the list
-   * carrying a sequence number. The one failure that matters is the anchor
-   * having been truncated away (rewind / clear) — there is no seq/version in
-   * the store that could detect it otherwise — and that comes back as
-   * `reset: true` (for `since`) or `anchorLost: true` (for `before`) so the
-   * caller re-pulls / retries instead of guessing.
-   *
-   * Ids can repeat (old transcripts re-appended the preserved rounds at each
-   * compact point), so anchors are resolved to their **last** occurrence:
-   * "after `since`" means after the newest copy the caller could have seen.
+   * With no parameters this returns the whole list the agent holds, read once.
+   * With limit it returns the newest limit messages — daemon clients use
+   * { limit: 1 } for the last-message preview in session disambiguation.
    */
   private async getMessages(
     sessionId?: string,
-    window?: MessageWindow,
-  ): Promise<MessageWindowResult> {
+    limit?: number,
+  ): Promise<{
+    messages: Message[];
+    contextUsagePercent?: number;
+    threadSummary: {
+      messageCount: number;
+      firstUserText?: string;
+      lastActiveAt?: string;
+    };
+  }> {
     const entry = this.requireSession(sessionId);
-    const contextUsagePercent = this.contextUsagePercentOf(entry.agent);
-
-    // The validation lives in `messageWindow.ts` because the reconciliation
-    // rules belong to the wire contract, not to this registry: every host must
-    // answer identically.
-    let normalized: MessageWindow | undefined;
-    try {
-      normalized = normalizeMessageWindow(window);
-    } catch (err) {
-      if (err instanceof InvalidMessageWindowError) {
-        throw new RpcError(PROTOCOL_INVALID_PARAMS, err.message);
-      }
-      throw err;
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+      throw new RpcError(
+        PROTOCOL_INVALID_PARAMS,
+        "getMessages limit must be a positive integer, got " + String(limit),
+      );
     }
-    // The totals ride along with the window: the list starts at the last
-    // compaction, so this reply is the only place a host can learn the
-    // thread's size and its first user message (the session-title fallback).
+    const contextUsagePercent = this.contextUsagePercentOf(entry.agent);
     const threadSummary = entry.agent.getThreadSummary();
+    const messages = entry.agent.messages;
     // Trimmed on the way out, never in the agent's own list: no UI renders tool
     // pictures, and the agent has to keep them for the next request. The trim is
     // copy-on-write, so a message with no picture keeps its identity.
-    if (!normalized) {
-      return {
-        // `Agent.messages` already hands back a copy, so this reply is a
-        // single-pass view for the host that asked once — do not copy again
-        // (a long session makes this O(n) per call).
-        messages: messagesForUi(entry.agent.messages),
-        contextUsagePercent,
-        threadSummary,
-      };
-    }
-    const page = await entry.agent.getMessagePage(normalized);
+    const selected =
+      limit === undefined
+        ? messages
+        : messages.slice(Math.max(0, messages.length - limit));
     return {
-      ...page,
-      messages: messagesForUi(page.messages),
+      messages: messagesForUi(selected),
       contextUsagePercent,
       threadSummary,
     };

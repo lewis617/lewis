@@ -3,7 +3,6 @@ import { SubagentManager } from "@core/managers/subagentManager.js";
 import { ToolManager } from "@core/managers/toolManager.js";
 import { BackgroundTaskManager } from "@core/managers/backgroundTaskManager.js";
 import { Container } from "@core/utils/container.js";
-import type { SubagentManagerCallbacks } from "@core/managers/subagentManager.js";
 import type { SubagentConfiguration } from "@core/utils/subagentParser.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { BackgroundShell } from "@core/types/processes.js";
@@ -42,7 +41,6 @@ vi.mock("@core/services/aiService.js", () => ({
 describe("SubagentManager instance lifecycle and tool tracking", () => {
   let subagentManager: SubagentManager;
   let parentToolManager: ToolManager;
-  let callbacks: SubagentManagerCallbacks;
   let notifyMods: ReturnType<typeof vi.fn>;
   let collectSubagentStopContext: ReturnType<typeof vi.fn>;
   let mockGatewayConfig: GatewayConfig;
@@ -50,10 +48,6 @@ describe("SubagentManager instance lifecycle and tool tracking", () => {
   let container: Container;
 
   beforeEach(async () => {
-    callbacks = {
-      onSubagentToolBlockUpdated: vi.fn(),
-    };
-
     container = new Container();
     container.register("PermissionManager", {
       getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
@@ -115,7 +109,6 @@ describe("SubagentManager instance lifecycle and tool tracking", () => {
       collectPromptSection: vi.fn(async (section) => section.text),
       rewritePromptAttachment: vi.fn(async (attachment) => attachment.text),
       dispatchTurnStep: vi.fn(async (event) => event),
-      clearToolNotices: vi.fn(),
     } as unknown as Record<string, unknown>);
 
     parentToolManager = new ToolManager({
@@ -144,7 +137,6 @@ describe("SubagentManager instance lifecycle and tool tracking", () => {
 
     subagentManager = new SubagentManager(container, {
       workdir: "/tmp/test",
-      callbacks,
       stream: false,
     });
 

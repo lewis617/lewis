@@ -5,17 +5,14 @@
  *
  * Two gates enforce it and they must agree on the number:
  *
- * - the webview paste path (`packages/webview/src/utils/imageValidation.ts`)
- *   downsamples an oversized paste in the browser, before it becomes a message;
+ * - the paste path downsamples an oversized paste before it becomes a message;
  * - the SDK's outbound rewrite pass (`utils/imageRewrite.ts`, via sharp) is the
  *   catch-all for every other source (Read tool, file paths, hosts that cannot
  *   re-encode).
  *
- * The value lives here rather than in `utils/imageBudget.ts` because the
- * webview is a browser bundle: by contract it may only take *values* from
- * `@lewis617/lewis/constants`, and `utils/*` is not a public subpath. Copying
- * `2000` into the webview would let the two gates drift apart silently — the
- * paste would shrink to one number while the SDK judged by another.
+ * The value lives here rather than in `utils/imageBudget.ts` because UI entries
+ * may only take *values* from `@lewis617/lewis/constants`, and `utils/*` is not a
+ * public subpath; copying `2000` would let the two gates drift apart silently.
  *
  * Not to be confused with the gateway's *hard* bound: `MAX_IMAGE_DIMENSION_PX`
  * in `utils/imageDimensions.ts` (8192px per side) is where the upstream starts

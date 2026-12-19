@@ -469,7 +469,7 @@ function renderDispatched(data: ReplResultData): string {
 }
 
 /**
- * 把一份 `data` 渲成模型侧与四端 UI 看到的那段文本。
+ * 把一份 `data` 渲成模型侧与各端 UI 看到的那段文本。
  *
  * 同一个渲染器服务两条路：脚本当场的结果（`REPL` 的 `execute`），和后台脚本的结局
  * （`Poll` 的答问、`<event kind="repl-eval">` 那条消息）。一个渲染器，两条路就不可

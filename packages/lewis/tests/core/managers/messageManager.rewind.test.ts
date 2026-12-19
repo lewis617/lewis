@@ -19,7 +19,6 @@ vi.mock("@core/services/session.js", async (importOriginal) => {
     reAppendSessionMetadata: vi.fn().mockResolvedValue(undefined),
     truncateSession: vi.fn().mockResolvedValue(undefined),
     loadSessionFromJsonl: vi.fn(),
-    loadFullMessageThread: vi.fn(),
     loadRewindCut: vi.fn(),
   };
 });
@@ -53,25 +52,6 @@ describe("MessageManager Single-Session Rewind", () => {
     expect(sessionService.reAppendSessionMetadata).toHaveBeenCalledTimes(1);
   });
 
-  it("should call loadFullMessageThread when getFullMessageThread is called", async () => {
-    const mockThread = {
-      messages: [
-        { role: "user", blocks: [{ type: "text", content: "msg1" }] },
-      ] as Message[],
-      sessionIds: ["session1"],
-    };
-    vi.mocked(sessionService.loadFullMessageThread).mockResolvedValue(
-      mockThread,
-    );
-
-    const result = await messageManager.getFullMessageThread();
-    expect(sessionService.loadFullMessageThread).toHaveBeenCalledWith(
-      messageManager.getSessionId(),
-      workdir,
-    );
-    expect(result).toEqual(mockThread);
-  });
-
   it("should truncate history within a single session", async () => {
     const messages = [
       {
@@ -91,7 +71,7 @@ describe("MessageManager Single-Session Rewind", () => {
       },
     ];
 
-    // Mock loadFullMessageThread to return current session's messages
+    // Mock loadRewindCut to slice the current session's messages
     vi.mocked(sessionService.loadRewindCut).mockImplementation(
       async (_sessionId, _workdir, index) =>
         rewindCutOf(messages as Message[], index),
