@@ -1,0 +1,89 @@
+import React from "react";
+import { Box, Text } from "ink";
+import type { Message, MessageBlock } from "../core/index.js";
+import { ToolDisplay } from "./ToolDisplay.js";
+import { CompactDisplay } from "./CompactDisplay.js";
+import { ReasoningDisplay } from "./ReasoningDisplay.js";
+import { Markdown } from "./Markdown.js";
+import { streamingTail } from "../utils/streamingText.js";
+
+export interface MessageBlockItemProps {
+  block: MessageBlock;
+  message: Message;
+  isExpanded: boolean;
+  paddingTop?: number;
+}
+
+export const MessageBlockItem = ({
+  block,
+  message,
+  isExpanded,
+  paddingTop = 0,
+}: MessageBlockItemProps) => {
+  return (
+    <Box flexDirection="column" paddingTop={paddingTop}>
+      {block.type === "text" && block.content.trim() && (
+        <Box>
+          {message.role === "user" || isExpanded ? (
+            <Text
+              backgroundColor={message.role === "user" ? "gray" : undefined}
+              color="white"
+            >
+              {block.content}
+            </Text>
+          ) : block.stage === "streaming" ? (
+            <Text color="gray" wrap="truncate-end">
+              {streamingTail(block.content)}
+            </Text>
+          ) : (
+            <Markdown>{block.content}</Markdown>
+          )}
+        </Box>
+      )}
+
+      {/* A line for the human, never sent to the model (see NoticeBlock in the
+          SDK): a failed turn (`error`, red) or a hook's status line (`info`,
+          muted). */}
+      {block.type === "notice" && (
+        <Box>
+          {block.level === "error" ? (
+            <Text color="red">Error: {block.content}</Text>
+          ) : (
+            <Text
+              color={block.level === "warning" ? "yellow" : "gray"}
+              dimColor
+            >
+              {block.content}
+            </Text>
+          )}
+        </Box>
+      )}
+
+      {block.type === "tool" && (
+        <ToolDisplay block={block} isExpanded={isExpanded} />
+      )}
+
+      {block.type === "image" && (
+        <Box>
+          <Text color="magenta" bold>
+            # Image
+          </Text>
+          {block.imageUrls && block.imageUrls.length > 0 && (
+            <Text color="gray" dimColor>
+              {" "}
+              ({block.imageUrls.length})
+            </Text>
+          )}
+        </Box>
+      )}
+
+      {block.type === "compact" && (
+        <CompactDisplay block={block} isExpanded={isExpanded} />
+      )}
+
+      {block.type === "reasoning" && (
+        <ReasoningDisplay block={block} isExpanded={isExpanded} />
+      )}
+    </Box>
+  );
+};

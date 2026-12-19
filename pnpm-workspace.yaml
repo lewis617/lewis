@@ -1,0 +1,19 @@
+allowBuilds:
+  esbuild: true
+  protobufjs: true
+minimumReleaseAgeExclude:
+  - wave-search-tools-darwin-arm64@0.3.0
+  - wave-search-tools-darwin-x64@0.3.0
+  - wave-search-tools-linux-arm64@0.3.0
+  - wave-search-tools-linux-x64@0.3.0
+  - wave-search-tools-win32-x64@0.3.0
+  - wave-search-tools@0.3.0
+  - "@tsrs/darwin-arm64@7.1.0-rc.1"
+  - "@tsrs/darwin-x64@7.1.0-rc.1"
+  - "@tsrs/linux-arm64-gnu@7.1.0-rc.1"
+  - "@tsrs/linux-arm64-musl@7.1.0-rc.1"
+  - "@tsrs/linux-x64-gnu@7.1.0-rc.1"
+  - "@tsrs/linux-x64-musl@7.1.0-rc.1"
+  - "@tsrs/win32-arm64@7.1.0-rc.1"
+  - "@tsrs/win32-x64@7.1.0-rc.1"
+  - tsrs@7.1.0-rc.1
