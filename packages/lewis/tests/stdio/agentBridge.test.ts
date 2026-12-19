@@ -756,6 +756,357 @@ test("loading and background-task changes are pushed with their payloads", async
   ]);
 });
 
+test("streaming content chunks are coalesced per message and end flushes immediately", async () => {
+  const { bridge, notifications } = createBridge();
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+  const callbacks = lastCallbacks();
+  vi.useFakeTimers();
+  try {
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "Hel",
+      stage: "streaming",
+    });
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "lo",
+      stage: "streaming",
+    });
+    expect(notifications).toEqual([]);
+    vi.advanceTimersByTime(99);
+    expect(notifications).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(notifications).toEqual([
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m1", chunk: "Hello", stage: "streaming" },
+        sessionId: "test-session-id",
+      },
+    ]);
+
+    // Boundaries flush pending deltas in arrival order, then emit immediately.
+    notifications.length = 0;
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "A",
+      stage: "streaming",
+    });
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m2",
+      chunk: "B",
+      stage: "streaming",
+    });
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m2",
+      chunk: "",
+      stage: "end",
+    });
+    expect(notifications).toEqual([
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m1", chunk: "A", stage: "streaming" },
+        sessionId: "test-session-id",
+      },
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m2", chunk: "B", stage: "streaming" },
+        sessionId: "test-session-id",
+      },
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m2", chunk: "", stage: "end" },
+        sessionId: "test-session-id",
+      },
+    ]);
+    vi.advanceTimersByTime(200);
+    expect(notifications).toHaveLength(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("tool streaming updates are coalesced and stripped, snapshots emit immediately", async () => {
+  const { bridge, notifications } = createBridge();
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+  const callbacks = lastCallbacks();
+  const image = { data: "aGVsbG8=", mediaType: "image/png" };
+  vi.useFakeTimers();
+  try {
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "start",
+      parameters: "",
+      images: [image],
+    });
+    expect(notifications).toEqual([
+      {
+        method: "toolBlockUpdated",
+        params: {
+          id: "t1",
+          messageId: "m1",
+          name: "Bash",
+          stage: "start",
+          parameters: "",
+        },
+        sessionId: "test-session-id",
+      },
+    ]);
+
+    notifications.length = 0;
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "streaming",
+      parametersChunk: '{"a',
+      parameters: "should-be-stripped",
+      images: [image],
+    });
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "streaming",
+      parametersChunk: '":1}',
+      images: [image],
+    });
+    expect(notifications).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(notifications).toEqual([
+      {
+        method: "toolBlockUpdated",
+        params: {
+          id: "t1",
+          messageId: "m1",
+          name: "Bash",
+          stage: "streaming",
+          parametersChunk: '{"a":1}',
+        },
+        sessionId: "test-session-id",
+      },
+    ]);
+    expect("parameters" in (notifications[0].params as object)).toBe(false);
+    expect("images" in (notifications[0].params as object)).toBe(false);
+
+    // A boundary snapshot flushes pending streaming deltas before itself.
+    notifications.length = 0;
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "streaming",
+      parametersChunk: '{"b',
+    });
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "running",
+      parameters: '{"b":2}',
+      images: [image],
+    });
+    expect(notifications).toEqual([
+      {
+        method: "toolBlockUpdated",
+        params: {
+          id: "t1",
+          messageId: "m1",
+          name: "Bash",
+          stage: "streaming",
+          parametersChunk: '{"b',
+        },
+        sessionId: "test-session-id",
+      },
+      {
+        method: "toolBlockUpdated",
+        params: {
+          id: "t1",
+          messageId: "m1",
+          name: "Bash",
+          stage: "running",
+          parameters: '{"b":2}',
+        },
+        sessionId: "test-session-id",
+      },
+    ]);
+    expect("images" in (notifications[1].params as object)).toBe(false);
+
+    notifications.length = 0;
+    callbacks.onToolBlockUpdated!({
+      id: "t1",
+      messageId: "m1",
+      name: "Bash",
+      stage: "end",
+      parameters: '{"b":2}',
+      success: true,
+      result: "ok",
+    });
+    expect(notifications[0]).toMatchObject({
+      method: "toolBlockUpdated",
+      params: {
+        id: "t1",
+        messageId: "m1",
+        stage: "end",
+        parameters: '{"b":2}',
+        success: true,
+        result: "ok",
+      },
+    });
+    vi.advanceTimersByTime(200);
+    expect(notifications).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("notices emit immediately and discarding a message drops its pending deltas", async () => {
+  const { bridge, notifications } = createBridge();
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+  const callbacks = lastCallbacks();
+  vi.useFakeTimers();
+  try {
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "half",
+      stage: "streaming",
+    });
+    callbacks.onAssistantMessageDiscarded!("m1");
+    expect(notifications).toEqual([
+      {
+        method: "assistantMessageDiscarded",
+        params: { messageId: "m1" },
+        sessionId: "test-session-id",
+      },
+    ]);
+    vi.advanceTimersByTime(200);
+    expect(notifications).toHaveLength(1);
+
+    notifications.length = 0;
+    callbacks.onNoticeAdded!({
+      level: "error",
+      content: "boom",
+      scope: "turn",
+    });
+    callbacks.onNoticeAdded!({ level: "info", content: "hello" });
+    expect(notifications).toEqual([
+      {
+        method: "noticeAdded",
+        params: { level: "error", content: "boom", scope: "turn" },
+        sessionId: "test-session-id",
+      },
+      {
+        method: "noticeAdded",
+        params: { level: "info", content: "hello" },
+        sessionId: "test-session-id",
+      },
+    ]);
+    expect("scope" in (notifications[1].params as object)).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("streaming frames flush before boundaries and follow sessionIdChange", async () => {
+  const { bridge, notifications } = createBridge();
+  vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+  const callbacks = lastCallbacks();
+  vi.useFakeTimers();
+  try {
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "a",
+      stage: "streaming",
+    });
+    callbacks.onLoadingChange!(false);
+    expect(notifications).toEqual([
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m1", chunk: "a", stage: "streaming" },
+        sessionId: "test-session-id",
+      },
+      {
+        method: "loadingChange",
+        params: { loading: false, latestTotalTokens: 100 },
+        sessionId: "test-session-id",
+      },
+    ]);
+
+    notifications.length = 0;
+    callbacks.onSessionIdChange!("renamed-session-id");
+    expect(notifications).toEqual([
+      {
+        method: "sessionIdChange",
+        params: { sessionId: "renamed-session-id" },
+        sessionId: "test-session-id",
+      },
+    ]);
+    notifications.length = 0;
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m2",
+      chunk: "b",
+      stage: "streaming",
+    });
+    vi.advanceTimersByTime(100);
+    expect(notifications).toEqual([
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m2", chunk: "b", stage: "streaming" },
+        sessionId: "renamed-session-id",
+      },
+    ]);
+
+    // Pending deltas flush under the old envelope before a session rename.
+    notifications.length = 0;
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m3",
+      chunk: "c",
+      stage: "streaming",
+    });
+    callbacks.onSessionIdChange!("newer-session-id");
+    expect(notifications).toEqual([
+      {
+        method: "assistantContentUpdated",
+        params: { messageId: "m3", chunk: "c", stage: "streaming" },
+        sessionId: "renamed-session-id",
+      },
+      {
+        method: "sessionIdChange",
+        params: { sessionId: "newer-session-id" },
+        sessionId: "renamed-session-id",
+      },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("destroying a session disposes its coalescer so pending deltas never flush", async () => {
+  const { bridge, notifications } = createBridge();
+  const agent = createMockAgent();
+  vi.mocked(Agent.create).mockResolvedValue(agent);
+  await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
+  const callbacks = lastCallbacks();
+  vi.useFakeTimers();
+  try {
+    callbacks.onAssistantContentUpdated!({
+      messageId: "m1",
+      chunk: "pending",
+      stage: "streaming",
+    });
+    await bridge.handleRequest("destroy", undefined, "test-session-id");
+    vi.advanceTimersByTime(200);
+    expect(notifications).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 // ── Worktrees ────────────────────────────────────────────────────
 
 test("createWorktree creates one under the given repo and reports the base branch", async () => {

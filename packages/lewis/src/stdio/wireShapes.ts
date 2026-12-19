@@ -9,7 +9,24 @@
  * silently join the wire.
  */
 
-import type { BackgroundTask, BackgroundTaskSummary } from "../core/index.js";
+import type {
+  AgentCallbacks,
+  BackgroundTask,
+  BackgroundTaskSummary,
+  NoticeLevel,
+  NoticeScope,
+  ToolBlockUpdateCallbackParams,
+} from "../core/index.js";
+import { toolBlockUpdateForUi } from "./uiPayload.js";
+
+/**
+ * A content delta exactly as the SDK callback hands it over — derived rather
+ * than re-declared, so a field added there cannot leave this table describing
+ * a shape the agent does not produce.
+ */
+type StreamDelta = Parameters<
+  NonNullable<AgentCallbacks["onAssistantContentUpdated"]>
+>[0];
 
 /**
  * Context-window usage as the percentage the ring renders: `used / window`.
@@ -28,6 +45,46 @@ export function ringPercentOf(tokens: number, contextWindow: number): number {
 
 /** The shapes the bridge puts on the wire, keyed by the method they ride under. */
 export const wireShapes = {
+  /**
+   * A pure-delta frame carries the delta and nothing else — no accumulated
+   * value, so a notification's size is independent of how long the stream has
+   * been running. Coalescing happens before this pick, so a frame can carry
+   * several callback chunks joined together.
+   */
+  assistantContentUpdated: (params: StreamDelta) => ({
+    messageId: params.messageId,
+    chunk: params.chunk,
+    stage: params.stage,
+  }),
+
+  /**
+   * `streaming` frames carry only the delta (`parametersChunk`), while
+   * `start` / `running` (one-time snapshots) and `end` (the authoritative
+   * full value) keep `parameters`.
+   *
+   * `images` is cut on every stage: tool pictures are base64 that no bridge
+   * client renders, and one of them can be larger than a frame should be.
+   */
+  toolBlockUpdated: (params: ToolBlockUpdateCallbackParams) => {
+    const trimmed = toolBlockUpdateForUi(params);
+    if (trimmed.stage !== "streaming") return trimmed;
+    const { parameters, ...rest } = trimmed;
+    return rest;
+  },
+
+  /** A notice line as the callback gave it; `scope` is omitted when absent. */
+  noticeAdded: (notice: {
+    level: NoticeLevel;
+    content: string;
+    scope?: NoticeScope;
+  }) => ({
+    level: notice.level,
+    content: notice.content,
+    ...(notice.scope === undefined ? {} : { scope: notice.scope }),
+  }),
+
+  assistantMessageDiscarded: (messageId: string) => ({ messageId }),
+
   loadingChange: (loading: boolean, latestTotalTokens?: number) => ({
     loading,
     ...(latestTotalTokens === undefined ? {} : { latestTotalTokens }),
