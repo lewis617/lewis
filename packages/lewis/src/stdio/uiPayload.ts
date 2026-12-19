@@ -20,7 +20,11 @@
  * common message (no images) keeps its identity and costs nothing.
  */
 
-import type { Message, ToolBlock } from "../core/index.js";
+import type {
+  Message,
+  ToolBlock,
+  ToolBlockUpdateCallbackParams,
+} from "../core/index.js";
 
 /** A message whose tool blocks carry no image bytes. */
 export function messageForUi(message: Message): Message {
@@ -38,6 +42,15 @@ export function messagesForUi(messages: Message[]): Message[] {
   const trimmed = messages.map(messageForUi);
   const changed = trimmed.some((message, index) => message !== messages[index]);
   return changed ? trimmed : messages;
+}
+
+/** A `toolBlockUpdated` frame whose block carries no image bytes. */
+export function toolBlockUpdateForUi(
+  params: ToolBlockUpdateCallbackParams,
+): ToolBlockUpdateCallbackParams {
+  if (!params.images || params.images.length === 0) return params;
+  const { images, ...rest } = params;
+  return rest;
 }
 
 function hasImages(block: ToolBlock): boolean {

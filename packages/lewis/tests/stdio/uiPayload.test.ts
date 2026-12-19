@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import type { Message } from "@core/index.js";
-import { messageForUi, messagesForUi } from "../../src/stdio/uiPayload.js";
+import {
+  messageForUi,
+  messagesForUi,
+  toolBlockUpdateForUi,
+} from "../../src/stdio/uiPayload.js";
 
 /**
  * Tool image bytes never reach the wire: they live on `ToolBlock.images` and
@@ -97,5 +101,38 @@ describe("messagesForUi", () => {
     expect(trimmed[0]).toBe(plain);
     expect(trimmed[1]).not.toBe(page[1]);
     expect(page[1].blocks[1]).toMatchObject({ images: [IMAGE] });
+  });
+});
+
+describe("toolBlockUpdateForUi", () => {
+  it("drops images and keeps the rest of the update", () => {
+    const update = {
+      id: "t1",
+      messageId: "m1",
+      name: "Read",
+      stage: "end" as const,
+      success: true,
+      images: [IMAGE],
+    };
+    const trimmed = toolBlockUpdateForUi(update);
+    expect("images" in trimmed).toBe(false);
+    expect(trimmed).toEqual({
+      id: "t1",
+      messageId: "m1",
+      name: "Read",
+      stage: "end",
+      success: true,
+    });
+    expect(update.images).toEqual([IMAGE]);
+  });
+
+  it("returns the same object when there are no images", () => {
+    const update = {
+      id: "t1",
+      messageId: "m1",
+      stage: "running" as const,
+      parameters: "{}",
+    };
+    expect(toolBlockUpdateForUi(update)).toBe(update);
   });
 });

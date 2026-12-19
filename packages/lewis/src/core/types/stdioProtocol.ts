@@ -52,13 +52,38 @@ export type ClientNotificationMethod = "permissionResponse";
 // ── Server → Client notification methods ────────────────────────
 
 /**
- * The notifications a daemon client listens to. Everything else a client needs
- * it pulls — a notification nobody reads is a frame nobody wants.
+ * The notifications a daemon client listens to. Everything a client can
+ * re-read in full it pulls over an RPC (`getMessages`, `getSessionInfo`);
+ * what a pull cannot recover is pushed: a streaming delta grows a reply the
+ * client already holds, and an error notice is appended *inside* the last
+ * message — the `since` anchor is that very message, so a signal would return
+ * nothing and the change would never arrive. A notification nobody reads is a
+ * frame nobody wants, so this union stays limited to what bridge clients
+ * actually consume.
  */
 export type ServerNotificationMethod =
   /** A message was appended to the conversation (the client re-reads or renders it). */
   | "userMessageAdded"
   | "assistantMessageAdded"
+  /**
+   * A half-streamed assistant message was discarded (streaming fallback):
+   * `{ messageId }`. Clients drop whatever they buffered for that message.
+   */
+  | "assistantMessageDiscarded"
+  /**
+   * A pure-delta text chunk: `{ messageId, chunk, stage }`. `stage: "end"`
+   * closes the block; the daemon coalesces streaming chunks so the frame rate
+   * is bounded regardless of token rate.
+   */
+  | "assistantContentUpdated"
+  /**
+   * A tool block changed: a `ToolBlockUpdateCallbackParams` pick. Streaming
+   * frames carry only `parametersChunk` (and omit `parameters`); images are
+   * cut on every stage.
+   */
+  | "toolBlockUpdated"
+  /** A human-facing notice was appended: `{ level, content, scope? }`. */
+  | "noticeAdded"
   /** Turn/streaming state: `{ loading, latestTotalTokens? }`. */
   | "loadingChange"
   /** Background tasks changed: `{ tasks }` (summaries, not the live objects). */

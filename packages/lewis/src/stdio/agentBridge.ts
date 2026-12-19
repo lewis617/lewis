@@ -72,6 +72,7 @@ import {
   wireShapes,
 } from "./wireShapes.js";
 import { messageForUi, messagesForUi } from "./uiPayload.js";
+import { StreamNotificationCoalescer } from "./streamNotifications.js";
 
 export type NotificationEmitter = (
   method: ServerNotificationMethod,
@@ -137,6 +138,11 @@ interface SessionEntry {
    * either (it reports each worktree's current HEAD too).
    */
   createdWorktreeBranch?: string;
+  /**
+   * Coalescer for this session's streaming notifications. Disposed when the
+   * session is destroyed so buffered deltas never flush after teardown.
+   */
+  streamNotifications?: StreamNotificationCoalescer;
 }
 
 /**
@@ -149,6 +155,7 @@ interface SessionEntry {
 interface SessionContext {
   agent?: Agent;
   registeredSessionId?: string;
+  streamNotifications?: StreamNotificationCoalescer;
 }
 
 export class AgentBridge {
@@ -420,6 +427,7 @@ export class AgentBridge {
       agent,
       createdWorkdir,
       createdWorktreeBranch,
+      streamNotifications: ctx.streamNotifications,
     });
 
     return this.initializeReply(
@@ -639,6 +647,7 @@ export class AgentBridge {
         this.sessions.delete(sessionId);
         createdWorkdir = entry.createdWorkdir;
         createdWorktreeBranch = entry.createdWorktreeBranch;
+        entry.streamNotifications?.dispose();
         await entry.agent.destroy();
       }
     }
@@ -756,6 +765,7 @@ export class AgentBridge {
   public async destroyAll(): Promise<void> {
     const entries = [...this.sessions.values()];
     this.sessions.clear();
+    for (const entry of entries) entry.streamNotifications?.dispose();
     await Promise.all(
       entries.map((entry) => entry.agent.destroy().catch(() => {})),
     );
@@ -1263,10 +1273,20 @@ export class AgentBridge {
    * daemon client actually reads are emitted here (see
    * `ServerNotificationMethod`); everything else a client needs it pulls over
    * an RPC (`getMessages`, `getSessionInfo`, `listDaemonSessions`).
+   *
+   * Streaming callbacks (`onAssistantContentUpdated`, `onToolBlockUpdated`)
+   * go through `StreamNotificationCoalescer`: token-level chunks are merged
+   * into ~100 ms frames, while non-streaming notifications flush pending
+   * deltas first so wire order still matches callback order.
    */
   private createCallbacks(ctx: SessionContext): AgentCallbacks {
+    const stream = new StreamNotificationCoalescer((method, params) => {
+      this.emit(method, params, ctx.registeredSessionId);
+    });
+    ctx.streamNotifications = stream;
     return {
       onUserMessageAdded: () => {
+        stream.flush();
         const msg = this.findLastUserMessage(ctx.agent);
         if (msg)
           this.emit(
@@ -1276,6 +1296,7 @@ export class AgentBridge {
           );
       },
       onAssistantMessageAdded: (messageId: string) => {
+        stream.flush();
         const msg = ctx.agent?.messages.find((m) => m.id === messageId);
         if (msg)
           this.emit(
@@ -1284,7 +1305,21 @@ export class AgentBridge {
             ctx.registeredSessionId,
           );
       },
+      onAssistantMessageDiscarded: (messageId: string) => {
+        stream.discardAssistantMessage(messageId);
+      },
+      onAssistantContentUpdated: (params) => {
+        stream.pushContent(params);
+      },
+      onToolBlockUpdated: (params) => {
+        stream.pushToolBlock(params);
+      },
+      onNoticeAdded: (notice) => {
+        stream.pushNotice(notice);
+      },
       onLoadingChange: (loading: boolean) => {
+        // A turn end must never overtake the text/tool frames it closes.
+        stream.flush();
         this.emit(
           "loadingChange",
           wireShapes.loadingChange(loading, ctx.agent?.latestTotalTokens),
@@ -1292,6 +1327,7 @@ export class AgentBridge {
         );
       },
       onBackgroundTasksChange: (tasks: BackgroundTask[]) => {
+        stream.flush();
         this.emit(
           "backgroundTasksChange",
           { tasks: toBackgroundTaskSummaries(tasks) },
@@ -1300,6 +1336,8 @@ export class AgentBridge {
       },
       onSessionIdChange: (newSessionId: string) => {
         const oldSessionId = ctx.registeredSessionId;
+        // Flush under the old envelope before the client learns the new id.
+        stream.flush();
         // Emit with the OLD sessionId so the client's router can deliver it
         this.emit("sessionIdChange", { sessionId: newSessionId }, oldSessionId);
         // Update the sessions Map key atomically (single-threaded, no await)
