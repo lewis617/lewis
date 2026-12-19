@@ -135,6 +135,19 @@ describe("DaemonRpcClient", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("rejects a hung request after timeoutMs and keeps the connection usable", async () => {
+    const dir = tempDir();
+    const socketPath = path.join(dir, "daemon.sock");
+    await startServer(socketPath, defaultResponder);
+    const client = new DaemonRpcClient({ socketPath, autoStart: false });
+    clients.push(client);
+
+    await expect(
+      client.request("hang", undefined, undefined, { timeoutMs: 50 }),
+    ).rejects.toThrow(/timed out/);
+    expect(await client.request("echo", "still alive")).toBe("still alive");
+  });
+
   it("rejects error responses with DaemonRpcError", async () => {
     const dir = tempDir();
     const socketPath = path.join(dir, "daemon.sock");

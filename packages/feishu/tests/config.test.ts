@@ -23,4 +23,12 @@ describe("loadConfig", () => {
     expect(DEFAULT_WORKDIR).toBe("/home/liuyiqi/github/lewis");
     expect(config.workdir).toBe(DEFAULT_WORKDIR);
   });
+
+  it("disables the per-turn wall-clock timeout by default and keeps it opt-in", () => {
+    expect(loadConfig({}, undefined).turnTimeoutMs).toBe(0);
+    expect(loadConfig({ LEWIS_BRIDGE_TIMEOUT_MS: "0" }, undefined).turnTimeoutMs).toBe(0);
+    expect(
+      loadConfig({ LEWIS_BRIDGE_TIMEOUT_MS: "600000" }, undefined).turnTimeoutMs,
+    ).toBe(600_000);
+  });
 });

@@ -12,6 +12,9 @@ const bridges: ChatBridge[] = [];
 
 interface SetupOverrides {
   turnTimeoutMs?: number;
+  livenessProbeIntervalMs?: number;
+  livenessProbeTimeoutMs?: number;
+  livenessProbeMaxFailures?: number;
 }
 
 function setup(overrides: SetupOverrides = {}) {
@@ -37,7 +40,18 @@ function setup(overrides: SetupOverrides = {}) {
     sessions,
     send,
     workdir: "/tmp/work",
-    turnTimeoutMs: overrides.turnTimeoutMs ?? 0,
+    ...(overrides.turnTimeoutMs !== undefined
+      ? { turnTimeoutMs: overrides.turnTimeoutMs }
+      : {}),
+    ...(overrides.livenessProbeIntervalMs !== undefined
+      ? { livenessProbeIntervalMs: overrides.livenessProbeIntervalMs }
+      : {}),
+    ...(overrides.livenessProbeTimeoutMs !== undefined
+      ? { livenessProbeTimeoutMs: overrides.livenessProbeTimeoutMs }
+      : {}),
+    ...(overrides.livenessProbeMaxFailures !== undefined
+      ? { livenessProbeMaxFailures: overrides.livenessProbeMaxFailures }
+      : {}),
   };
   const bridge = new ChatBridge(options);
   bridges.push(bridge);
@@ -60,6 +74,7 @@ function noGetMessages(daemon: FakeDaemon): void {
 
 afterEach(() => {
   for (const bridge of bridges.splice(0)) bridge.stop();
+  vi.useRealTimers();
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -432,7 +447,7 @@ describe("ChatBridge", () => {
     expect(initRequests[1]?.params).toMatchObject({ restoreSessionId: "sess-1" });
   });
 
-  it("times out a stalled turn, aborts it and reports the timeout", async () => {
+  it("honors an explicit opt-in hard timeout when configured", async () => {
     const { bridge, daemon, messagesOf } = setup({ turnTimeoutMs: 60 });
 
     bridge.handleIncomingText("chat-1", "slow");
@@ -443,6 +458,96 @@ describe("ChatBridge", () => {
     const abortRequest = daemon.requests.find((r) => r.method === "abortMessage");
     expect(abortRequest?.params).toEqual({ resumeQueue: false });
     expect(abortRequest?.sessionId).toBe("sess-1");
+  });
+
+  it("keeps a 30-minute turn running while liveness probes succeed", async () => {
+    vi.useFakeTimers();
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "long task");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(daemon.sends).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+
+    expect(daemon.sends).toHaveLength(1);
+    expect(
+      daemon.requests.filter((r) => r.method === "listPendingPermissions").length,
+    ).toBeGreaterThanOrEqual(60);
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
+    expect(messagesOf().join("")).not.toContain("超时");
+    expect(messagesOf().join("")).not.toContain("失去响应");
+
+    daemon.streamText("sess-1", "done");
+    daemon.completeTurn("sess-1");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messagesOf()).toEqual(["done"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("treats a JSON-RPC error answer to the probe as alive", async () => {
+    vi.useFakeTimers();
+    const { bridge, daemon, messagesOf } = setup({
+      livenessProbeIntervalMs: 1000,
+      livenessProbeTimeoutMs: 100,
+      livenessProbeMaxFailures: 2,
+    });
+    daemon.override("listPendingPermissions", () => {
+      const error = new Error("Method not found: listPendingPermissions");
+      error.name = "DaemonRpcError";
+      throw error;
+    });
+
+    bridge.handleIncomingText("chat-1", "old daemon");
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(daemon.sends).toHaveLength(1);
+    expect(messagesOf().join("")).not.toContain("失去响应");
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
+  });
+
+  it("ends the turn and aborts when consecutive liveness probes fail", async () => {
+    vi.useFakeTimers();
+    const { bridge, daemon, messagesOf } = setup({
+      livenessProbeIntervalMs: 1000,
+      livenessProbeTimeoutMs: 100,
+      livenessProbeMaxFailures: 3,
+    });
+    daemon.override("listPendingPermissions", () => new Promise<never>(() => {}));
+
+    bridge.handleIncomingText("chat-1", "stuck");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(daemon.sends).toHaveLength(1);
+
+    // Probe ticks at 1000/2000/3000ms; each times out 100ms later, so the
+    // third failure lands at 3100ms.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(messagesOf().join("")).not.toContain("失去响应");
+    await vi.advanceTimersByTimeAsync(500);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messagesOf().some((m) => m.includes("与 lewis daemon 失去响应"))).toBe(
+      true,
+    );
+    const abortRequest = daemon.requests.find((r) => r.method === "abortMessage");
+    expect(abortRequest?.params).toEqual({ resumeQueue: false });
+    expect(abortRequest?.sessionId).toBe("sess-1");
+    expect(bridge.isBusy("chat-1")).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("clears liveness probe timers when the bridge stops", async () => {
+    vi.useFakeTimers();
+    const { bridge, daemon } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(daemon.sends).toHaveLength(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    bridge.stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
 

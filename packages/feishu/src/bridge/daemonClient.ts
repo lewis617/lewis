@@ -86,9 +86,29 @@ export interface DaemonRpcClientOptions {
   log?: (...args: unknown[]) => void;
 }
 
+export interface DaemonRequestOptions {
+  /** Reject and drop the pending request if no response arrives within this window. */
+  timeoutMs?: number;
+}
+
+export class DaemonRpcTimeoutError extends Error {
+  constructor(method: string, timeoutMs: number) {
+    super(`Daemon request timed out after ${timeoutMs}ms: ${method}`);
+    this.name = "DaemonRpcTimeoutError";
+  }
+}
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+function clearPendingTimer(pending: PendingRequest): void {
+  if (pending.timer) {
+    clearTimeout(pending.timer);
+    pending.timer = undefined;
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -146,6 +166,7 @@ export class DaemonRpcClient implements BridgeDaemon {
     method: string,
     params?: unknown,
     sessionId?: string,
+    options?: DaemonRequestOptions,
   ): Promise<unknown> {
     await this.ensureConnected();
     const socket = this.socket;
@@ -156,11 +177,21 @@ export class DaemonRpcClient implements BridgeDaemon {
     if (params !== undefined) envelope.params = params;
     if (sessionId) envelope.sessionId = sessionId;
     return await new Promise<unknown>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const pending: PendingRequest = { resolve, reject };
+      const timeoutMs = options?.timeoutMs;
+      if (timeoutMs !== undefined && timeoutMs > 0) {
+        pending.timer = setTimeout(() => {
+          if (!this.pending.delete(id)) return;
+          reject(new DaemonRpcTimeoutError(method, timeoutMs));
+        }, timeoutMs);
+        pending.timer.unref?.();
+      }
+      this.pending.set(id, pending);
       try {
         socket.write(JSON.stringify(envelope) + "\n");
       } catch (error) {
         this.pending.delete(id);
+        clearPendingTimer(pending);
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
@@ -220,6 +251,7 @@ export class DaemonRpcClient implements BridgeDaemon {
     const error = new Error("Daemon client disposed");
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
+      clearPendingTimer(pending);
       pending.reject(error);
     }
   }
@@ -366,6 +398,7 @@ export class DaemonRpcClient implements BridgeDaemon {
     const error = new Error("Connection to lewis daemon closed");
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
+      clearPendingTimer(pending);
       pending.reject(error);
     }
     for (const handler of [...this.closeHandlers]) {
@@ -394,6 +427,7 @@ export class DaemonRpcClient implements BridgeDaemon {
       const pending = this.pending.get(id);
       if (!pending) return;
       this.pending.delete(id);
+      clearPendingTimer(pending);
       if (message.error && typeof message.error === "object") {
         const error = message.error as { code?: unknown; message?: unknown };
         pending.reject(
