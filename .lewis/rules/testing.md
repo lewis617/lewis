@@ -1,0 +1,32 @@
+---
+paths:
+  - "packages/*/tests/**/*"
+---
+
+- `packages/*/tests` directories contain test files that are easy to mock, can run locally and on CI/CD
+  - Testing framework is vitest
+  - Run test use `cd packages/xxx && pnpm test test_file`
+  - **只跑相关测试，尽量不要跑全量**（按改到的源文件反查测试文件）。包级 `test` 或全仓跑要用户点名
+  - Use HookTester to test hooks
+  - Ink components render through the in-repo harness `packages/lewis/tests/helpers/inkHarness.ts` (`render` / `cleanup`, a drop-in for the retired `ink-testing-library`); after a key press, a `rerender` or a synchronous callback use `await settle()`, which flushes until the output stops changing — no polling and no `sleep`
+  - Reserve `vi.waitFor` for changes an **async** source still owes you (a promise, a timer, a socket), not for frames. It polls every 50ms by default and that interval is hard-coded in vitest, so `packages/lewis` wraps it to 5ms in `tests/setup.ts` (~35% faster suites, 2026-10-23). Don't lower it further: the remaining cost is `sleep()` and rendering, not polling
+  - Use `as unknown as` `Awaited<>` `ReturnType<>` `typeof` to simplify type check, for example:
+    - `vi.mocked(fs.readdir).mockResolvedValueOnce(initialFiles as unknown as Awaited<ReturnType<typeof fs.readdir>>);`
+    - `vi.mocked(fs.stat).mockResolvedValue({ isFile: () => true } as unknown as Awaited<ReturnType<typeof fs.stat>>);`
+  - When using `mockImplementation`, function arguments don't require explicit type annotations as TypeScript can infer them from context
+  - A unit test mocks `fs`; when the real filesystem (or a spawned process / git / inotify) is what's under test, put it in a `*.integration.test.ts` suite with `mkdtemp` — the real directory _is_ what is under test. A temp dir in a pure unit test buys nothing and only adds a slow, flaky, path-dependent fixture — and when the code under test only needs a directory _name_, hand it a fake path and mock `readFileSync`
+  - A green suite must also be quiet: `pnpm -F @lewis617/lewis test` output carries no `stderr | <test>` block, no `Warning:`, no `DeprecationWarning`, no logger line (`[<timestamp>] [DEBUG|INFO|WARN|ERROR] …`) — they bury the next real failure
+    - Spy the stream the code reports to (`console.error`, `process.stdout.write`) and `mockRestore()` it; when the diagnostic is part of the contract, assert on it instead of only muting it
+    - Fallback branches kick logging side effects (no image codec → `ensureRuntimeDeps()`, no ripgrep → install): `vi.mock` that module in the test walking the branch
+    - Mocks return what the caller indexes: `mockReturnValue([])` for a fixed-length `string[]` path list feeds `undefined` to `fs.existsSync` (`DEP0187`)
+    - `vi.mock` / `vi.hoisted` at module top level only
+  - Avoid unnecessary `setTimeout` or `sleep` in tests to keep them fast; prefer awaiting promises or using `vi.waitFor` if needed
+  - A negative assertion ("it never happens again") is only as strong as its window: derive it from the implementation constant that would produce the event (times any test scale), never a hardcoded ms — too narrow and the test passes without observing anything
+  - A loop of press → `sleep` → press pays for one full frame render per keystroke (~120ms on the Windows runner vs ~12ms locally), so it can spend vitest's default 5s `testTimeout` on rendering alone — the btw scroll cases timed out on `main` this way (2026-10-23). Write the repeated keys in one go and `vi.waitFor` the settled frame; derive the press count from the component's own constants instead of a magic number
+  - Note: `logger` in `packages/lewis` appends to log files instead of printing to stdout/stderr to avoid interfering with the Ink UI. Do not use `logger` to debug in tests. Use temporary `console.log` to debug and remove them after.
+- Path expectations MUST be cross-platform: the Windows jobs (`check-windows` shards 1 and 2 in `.github/workflows/ci-windows.yml`) run the same unit suites on a real `windows-latest` runner as required PR checks, so a POSIX-only expectation fails the PR
+  - Build expected values and mock keys with `path.join` / `path.resolve`, never hardcode `/` — POSIX literals turn into `\` (or gain a drive letter) on Windows
+  - Resolve a fixture base first, then derive with `path.join`: `const WORKDIR = path.resolve("/fake/project")` → `path.join(WORKDIR, ".lewis", "x.js")`
+  - High-risk spots: concatenated paths inside `toEqual`, paths used as Map/Set keys, verbatim matching of error messages containing paths, `toContain("/.lewis/...")`, `toHaveBeenCalledWith(path, ...)`
+  - Compute paths with the same function the implementation uses (implementation uses `path.join` → expectation uses `path.join` too); never hand-write separators in tests
+- While writing tests about `Agent`, always use `await Agent.create` instead of `new Agent`

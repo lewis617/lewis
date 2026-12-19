@@ -1,0 +1,5 @@
+- For type and lint (oxlint) errors:
+  - This repo has no eslint: lint is oxlint — `pnpm lint` at the repo root (forwards to `@lewis617/lewis`), or `pnpm -F @lewis617/lewis lint`; `pnpm exec eslint` just fails with `Command not found`
+  - Don't write any types
+  - Do not modify tsconfig unless user ask you to do that
+  - Do not prefix unused variables with underscore, just remove them
