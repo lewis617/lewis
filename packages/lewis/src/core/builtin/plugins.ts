@@ -688,6 +688,8 @@ export function register($, on) {
     $.command.register({
       name: "diff",
       description: "Show uncommitted changes and edits from earlier turns",
+      // 纯面板开关：忙时也立刻执行，不排进消息队列（immediate）。
+      immediate: true,
     });
   });
 
