@@ -23,12 +23,6 @@ const getActionDescription = (
     return "Execute operation";
   }
 
-  // Shell tools (Bash / PowerShell) share one line: the command is what the user
-  // is being asked to approve, whatever shell will run it.
-  if (isShellToolName(toolName)) {
-    return `Execute command: ${toolInput.command || "unknown command"}`;
-  }
-
   switch (toolName) {
     case EDIT_TOOL_NAME:
       return `Edit file: ${toolInput.file_path || "unknown file"}`;
@@ -77,7 +71,11 @@ export const ConfirmationDetails: React.FC<ConfirmationDetailsProps> = ({
   const { columns: terminalColumns } = useTerminalSize();
   const columns = terminalColumns || 80;
 
-  const headerRows = 2 + (warning ? 1 : 0);
+  // Shell commands (Bash / PowerShell) are rendered as a wrapped, scrollable
+  // block in the content area instead of a single truncating header line, so
+  // they no longer occupy the fixed header's description row.
+  const isShellCommand = isShellToolName(toolName) && !!toolInput;
+  const headerRows = (isShellCommand ? 1 : 2) + (warning ? 1 : 0);
 
   // Number of content rows rendered at once. The header stays fixed above the
   // scrollable area; rows are budgeted for the scroll indicators and hint.
@@ -96,6 +94,42 @@ export const ConfirmationDetails: React.FC<ConfirmationDetailsProps> = ({
     parameters: JSON.stringify(toolInput),
     startLineNumber,
   });
+
+  // Shell command rows: the command is what the user is approving, so it is
+  // shown in full — never folded into one truncating line. The label shares the
+  // first row (keeping the familiar "Execute command: …" line), continuation
+  // lines of a multi-line command are indented two spaces, and every row lets
+  // Ink wrap at the terminal width (CJK wide characters, long URLs and
+  // heredocs included). Because these rows live in the scrollable content
+  // below, a command taller than the viewport is paged with the ↑/↓ indicators
+  // and scroll keys instead of silently losing its tail.
+  const shellCommandLines: React.ReactNode[] = [];
+  if (isShellCommand) {
+    const rawCommand = toolInput?.command;
+    const command =
+      typeof rawCommand === "string" && rawCommand.length > 0
+        ? rawCommand
+        : rawCommand
+          ? String(rawCommand)
+          : "unknown command";
+    shellCommandLines.push(
+      ...command.split(/\r\n?|\n/).map((line, index) =>
+        index === 0 ? (
+          <Box key="shell-command-0">
+            <Text color="yellow" wrap="wrap">
+              Execute command: {line}
+            </Text>
+          </Box>
+        ) : (
+          <Box key={`shell-command-${index}`} paddingLeft={2}>
+            <Text color="yellow" wrap="wrap">
+              {line || " "}
+            </Text>
+          </Box>
+        ),
+      ),
+    );
+  }
 
   const showToolInput =
     toolName !== WRITE_TOOL_NAME &&
@@ -135,6 +169,7 @@ export const ConfirmationDetails: React.FC<ConfirmationDetailsProps> = ({
     : [];
 
   const contentLines: React.ReactNode[] = [
+    ...shellCommandLines,
     ...diffLines,
     ...jsonLines,
     ...planLines,
@@ -197,9 +232,11 @@ export const ConfirmationDetails: React.FC<ConfirmationDetailsProps> = ({
       <Text color="yellow" bold wrap="truncate-end">
         Tool: {toolName}
       </Text>
-      <Text color="yellow" wrap="truncate-end">
-        {getActionDescription(toolName, toolInput)}
-      </Text>
+      {!isShellCommand && (
+        <Text color="yellow" wrap="truncate-end">
+          {getActionDescription(toolName, toolInput)}
+        </Text>
+      )}
       {warning && (
         <Text color="red" wrap="truncate-end">
           ⚠ {warning}
