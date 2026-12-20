@@ -164,6 +164,13 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
     接口报错）；不做音频转码。端口每次启动随机分配，若复用同一个仍在运行的 daemon
     里已存在的旧会话，旧会话保存的 MCP 地址可能指向上一次桥进程的端口；此时在飞书里
     删除该 chat 的 session 映射重开会话（或重启 daemon）即可恢复 `sendFile`。
+- **禁用的工具**：桥在每次 `initialize` 都带上 `disallowedTools`（daemon 原样转给
+  `Agent.create`，工具管理器建表时就把它剔除，模型看不到也调不到），与 popo-bridge 同一
+  策略：`AskUserQuestion`（飞书没有选项对话框，问了没人能答，去掉后模型改用文本提问）、
+  `EnterPlanMode` / `ExitPlanMode`（计划模式要宿主审批，聊天会话没有这个界面）、
+  `SendUserFile`（只把路径变成本机可点击，飞书里没有作用，发文件请用 MCP 的 `sendFile`）。
+  注意会话在 daemon 里还活着时 `initialize` 走复用分支不重建工具表，新的名单要重开会话
+  （删 `~/.lewis/feishu-sessions.json` 对应条目）或重启 daemon 才生效。
 - **权限**：默认 `bypassPermissions`，正常情况下不会产生待审批请求。若极端情况下
   daemon 里出现挂起的权限请求（`listPendingPermissions` 可见），桥会在工具开始执行
   （`toolBlockUpdated` 的 `running`）时立即并做有限次延迟重查，发现挂起请求就

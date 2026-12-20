@@ -1,4 +1,5 @@
 import { TurnRenderer, formatNotice } from "./turnRenderer.js";
+import { BRIDGE_DISALLOWED_TOOLS } from "./toolPolicy.js";
 import { collapseWhitespace } from "./render.js";
 import type { SessionStore } from "./sessions.js";
 import type {
@@ -66,6 +67,12 @@ export interface ChatBridgeOptions {
   ) => Record<string, ChatMcpServerConfig> | undefined;
   permissionMode?: string;
   entrypoint?: string;
+  /**
+   * Tools removed from every session the bridge opens (`disallowedTools` on
+   * daemon `initialize`). Defaults to {@link BRIDGE_DISALLOWED_TOOLS}: the
+   * interaction-requiring tools a chat session cannot serve.
+   */
+  disallowedTools?: string[];
   /**
    * Optional hard wall-clock cap on a whole turn (0 = disabled, the default).
    * Long tasks are not interrupted by wall clock; daemon liveness probing is
@@ -225,6 +232,7 @@ export class ChatBridge {
   private readonly livenessProbeMaxFailures: number;
   private readonly permissionMode: string;
   private readonly entrypoint: string;
+  private readonly disallowedTools: string[];
   private readonly chats = new Map<string, ChatState>();
   private readonly sessionToChat = new Map<string, string>();
   private turnCounter = 0;
@@ -242,6 +250,8 @@ export class ChatBridge {
       options.livenessProbeMaxFailures ?? DEFAULT_LIVENESS_PROBE_MAX_FAILURES;
     this.permissionMode = options.permissionMode ?? "bypassPermissions";
     this.entrypoint = options.entrypoint ?? "cli";
+    this.disallowedTools =
+      options.disallowedTools ?? BRIDGE_DISALLOWED_TOOLS;
 
     const daemon = options.daemon;
     daemon.onNotification("userMessageAdded", (params, sessionId) =>
@@ -384,6 +394,7 @@ export class ChatBridge {
         workdir: this.options.workdir,
         permissionMode: this.permissionMode,
         entrypoint: this.entrypoint,
+        disallowedTools: this.disallowedTools,
         ...this.mcpServersParams(state.chatId),
       })) as { sessionId?: unknown } | undefined;
       const freshId = typeof init?.sessionId === "string" ? init.sessionId : "";
@@ -408,6 +419,7 @@ export class ChatBridge {
         restoreSessionId: storedSessionId,
         permissionMode: this.permissionMode,
         entrypoint: this.entrypoint,
+        disallowedTools: this.disallowedTools,
         ...this.mcpServersParams(state.chatId),
       })) as { sessionId?: unknown } | undefined;
     } catch (error) {
