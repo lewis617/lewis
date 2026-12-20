@@ -355,6 +355,7 @@ export class TurnRenderer {
           const line = formatToolLine(
             block.name,
             typeof block.parameters === "string" ? block.parameters : undefined,
+            block.compactParams,
           );
           const existing = this.bufferText().trim();
           const flushed = existing ? `${existing}\n\n${line}` : line;
