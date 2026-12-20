@@ -351,7 +351,7 @@ export class ChatBridge {
         } catch (error) {
           this.log("session attach failed", state.chatId, errorMessage(error));
           state.needForce = false;
-          await this.sendSafe(state.chatId, `❌ 无法连接 lewis：${errorMessage(error)}`);
+          await this.sendSafe(state.chatId, `无法连接 lewis：${errorMessage(error)}`);
           continue;
         }
         if (state.pendingMessage !== null) {
@@ -528,14 +528,14 @@ export class ChatBridge {
               this.sendTurnRequest(state, turn, message, true, retries + 1);
             } catch (retryError) {
               await this.endTurn(turn, {
-                errorText: `❌ lewis 发送失败：${errorMessage(retryError)}`,
+                errorText: `lewis 发送失败：${errorMessage(retryError)}`,
               });
             }
           })();
           return;
         }
         void this.endTurn(turn, {
-          errorText: `❌ lewis 发送失败：${failureMessage}`,
+          errorText: `lewis 发送失败：${failureMessage}`,
         });
       },
     );
@@ -632,7 +632,7 @@ export class ChatBridge {
     // Start ending the turn first so an abort's loadingChange(false) cannot
     // race in and finalize the turn with the default no-result message.
     const ending = this.endTurn(turn, {
-      errorText: "❌ 与 lewis daemon 失去响应，本回合已终止",
+      errorText: "与 lewis daemon 失去响应，本回合已终止",
       dropPartial: true,
     });
     void this.options.daemon
@@ -683,7 +683,7 @@ export class ChatBridge {
     // Start ending the turn first so the abort's loadingChange(false) cannot
     // race in and finalize the turn with the default no-result message.
     const ending = this.endTurn(turn, {
-      errorText: `❌ lewis 超时（${seconds} 秒），已中断`,
+      errorText: `lewis 超时（${seconds} 秒），已中断`,
       dropPartial: true,
     });
     void this.options.daemon
@@ -871,7 +871,7 @@ export class ChatBridge {
       const turn = state.activeTurn;
       if (turn && !turn.finished && !turn.aborted) {
         void this.endTurn(turn, {
-          errorText: "❌ 与 lewis daemon 的连接已断开，本回合已终止",
+          errorText: "与 lewis daemon 的连接已断开，本回合已终止",
         });
       }
     }
@@ -990,7 +990,7 @@ export class ChatBridge {
         if (options.errorText) this.queueOutgoing(turn, [options.errorText]);
         await turn.sendChain;
         if (!turn.sentAnything) {
-          this.queueOutgoing(turn, ["❌ lewis 没有返回结果"]);
+          this.queueOutgoing(turn, ["lewis 没有返回结果"]);
           await turn.sendChain;
         }
       }
