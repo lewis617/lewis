@@ -1,6 +1,6 @@
 /* 指令弹窗 */
 .slash-commands-popup {
-  border: 1px solid var(--lewis-widget-border);
+  border: 1px solid var(--lewis-border-light);
   min-width: 300px;
   max-width: 400px;
   max-height: 320px;
@@ -12,7 +12,7 @@
 .slash-commands-empty {
   padding: 12px;
   text-align: center;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   font-style: italic;
 }
@@ -37,7 +37,7 @@
 }
 
 .slash-command-item.selected .slash-command-description {
-  color: var(--lewis-list-activeSelectionForeground);
+  color: var(--lewis-list-selection-fg);
   opacity: 0.85;
 }
 
@@ -81,7 +81,7 @@
 .slash-command-description {
   font-size: 12px;
   font-weight: 400;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   line-height: 1.3;
   margin-top: 2px;
 }

@@ -1,6 +1,6 @@
 .workflow-run-row {
   font-size: 12px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .workflow-run-label {
@@ -8,7 +8,7 @@
 }
 
 .workflow-run-script {
-  font-family: var(--lewis-editor-font-family, monospace);
+  font-family: var(--lewis-font-mono, monospace);
   word-break: break-all;
 }
 
@@ -23,7 +23,7 @@
 }
 
 .workflow-run-oversized {
-  color: var(--lewis-editorWarning-foreground, #d18616);
+  color: var(--lewis-editor-warning, #d18616);
 }
 
 .workflow-run-error {
@@ -48,11 +48,11 @@
 }
 
 .workflow-run-logs {
-  background: var(--lewis-textCodeBlock-background, rgba(0, 0, 0, 0.15));
+  background: var(--lewis-bg-code, rgba(0, 0, 0, 0.15));
   padding: 8px;
   border-radius: 4px;
   font-size: 12px;
-  font-family: var(--lewis-editor-font-family, monospace);
+  font-family: var(--lewis-font-mono, monospace);
   max-height: 200px;
   overflow: auto;
   white-space: pre-wrap;
@@ -78,11 +78,11 @@
 }
 
 .workflow-agent-row:hover {
-  background: var(--lewis-list-hoverBackground, rgba(255, 255, 255, 0.08));
+  background: var(--lewis-fill-hover, rgba(255, 255, 255, 0.08));
 }
 
 .workflow-agent-row:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder, #007acc);
+  outline: 1px solid var(--lewis-border-focus, #007acc);
 }
 
 .workflow-agent-index {
@@ -90,7 +90,7 @@
 }
 
 .workflow-agent-meta {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .workflow-agent-card-title {
@@ -101,7 +101,7 @@
 
 .workflow-agent-empty {
   font-size: 12px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   margin-left: 8px;
 }
 
@@ -119,32 +119,32 @@
 
 /* ---- 桌面 · 后台任务面板：接 token ----
    角色口径同 BackgroundTasksPane.css：行 = 辅助 12/20；Logs = 代码 13/20
-   （`--lewis-editor-font-size` 跟宿主编辑器字号，`--cc-font-size-*` 没有 13 这档）；
+   （`--lewis-font-size-code` 跟宿主编辑器字号，`--lewis-font-size-*` 没有 13 这档）；
    段落标题跟面板既有的 `.background-task-block-title` 同档（12/20/600 + 描述灰）。 */
 :root .background-tasks-pane .workflow-run-row {
-  font-size: var(--cc-font-size-sm, 12px);
-  line-height: var(--cc-line-height-sm, 20px);
+  font-size: var(--lewis-font-size-sm, 12px);
+  line-height: var(--lewis-line-height-sm, 20px);
 }
 
 /* 字段名用站内强调蓝（浅 5.61 / 深 7.6，两档都过 AA），替换原暗色板的
    #569cd6（浅色面上只有 2.95）。 */
 :root .background-tasks-pane .workflow-run-label,
 :root .background-tasks-pane .workflow-run-phase-title {
-  color: var(--cc-text-link, #2f5edb);
+  color: var(--lewis-text-link, #2f5edb);
 }
 
 :root .background-tasks-pane .workflow-run-section-title {
-  font-size: var(--cc-font-size-sm, 12px);
-  font-weight: var(--cc-font-weight-semibold, 600);
-  line-height: var(--cc-line-height-sm, 20px);
-  color: var(--lewis-descriptionForeground);
+  font-size: var(--lewis-font-size-sm, 12px);
+  font-weight: var(--lewis-font-weight-semibold, 600);
+  line-height: var(--lewis-line-height-sm, 20px);
+  color: var(--lewis-text-description);
 }
 
-/* 错误 / 失败项 → 语义层 `--cc-state-failed`，与列表状态点、错误输出块同源
+/* 错误 / 失败项 → 语义层 `--lewis-state-failed`，与列表状态点、错误输出块同源
    （浅 #D92D20 4.83 / 深 #F19B95 8.75）。 */
 :root .background-tasks-pane .workflow-run-error,
 :root .background-tasks-pane .workflow-run-failure {
-  color: var(--cc-state-failed, #d92d20);
+  color: var(--lewis-state-failed, #d92d20);
 }
 
 /* 规模提醒那一行是**字面信息**（128 agents / 1.4M tokens），按
@@ -152,24 +152,21 @@
    primary/regular，状态语义交给带标签的图标」——文字回描述灰（6.29 / 7.49），
    橙色只留在 ⚠ 这个图形上（3.12 ≥ 非文本 3:1）。同 0915-F-03 版本胶囊的旧账。 */
 :root .background-tasks-pane .workflow-run-oversized {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 :root
   .background-tasks-pane
   .workflow-run-oversized
   span[role="img"] {
-  color: var(--lewis-editorWarning-foreground, #d18616);
+  color: var(--lewis-editor-warning, #d18616);
 }
 :root .background-tasks-pane .workflow-run-logs {
   box-sizing: border-box;
-  border: 1px solid var(--lewis-textBlockQuote-border, rgba(128, 128, 128, 0.2));
-  border-radius: var(--cc-radius-lg, 12px);
+  border: 1px solid var(--lewis-blockquote-border, rgba(128, 128, 128, 0.2));
+  border-radius: var(--lewis-radius-lg, 12px);
   padding: 12px;
-  background: var(
-    --cc-bg-code,
-    var(--lewis-textCodeBlock-background, rgba(0, 0, 0, 0.15))
-  );
-  font-size: var(--lewis-editor-font-size, 13px);
-  line-height: var(--cc-line-height-sm, 20px);
+  background: var(--lewis-bg-code, rgba(0, 0, 0, 0.15));
+  font-size: var(--lewis-font-size-code, 13px);
+  line-height: var(--lewis-line-height-sm, 20px);
 }

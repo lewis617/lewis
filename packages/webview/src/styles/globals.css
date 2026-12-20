@@ -1,9 +1,9 @@
 /* Lewis webview global styles */
 
 body {
-  font-family: var(--lewis-font-family);
-  font-size: var(--lewis-font-size);
-  background-color: var(--lewis-panel-background);
+  font-family: var(--lewis-font-sans);
+  font-size: var(--lewis-font-size-md);
+  background-color: var(--lewis-bg-conversation);
   color: var(--lewis-editor-foreground);
   margin: 0;
   padding: 0;
@@ -38,12 +38,12 @@ body {
 /* ---- Scrollbars (desktop visual refresh) ----
    Pill thumb inside a wide transparent track, per the prototype's scrollbar
    spec: 16px track, 8px visual pill (4px transparent borders + padding-box
-   clip), track always invisible. The three interaction shades map onto the
-   `--lewis-scrollbarSlider-*` tokens (default / hover / active) instead of the
+   clip), track always invisible. Interaction shades map onto the
+   `--lewis-scrollbar-thumb` / `--lewis-scrollbar-thumb-hover` tokens instead of the
    prototype's fixed-opacity grays, so the theme owns the colors. */
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--lewis-scrollbarSlider-hoverBackground);
+  background-color: var(--lewis-scrollbar-thumb-hover);
 }
 
 ::-webkit-scrollbar-corner {

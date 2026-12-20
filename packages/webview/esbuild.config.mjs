@@ -33,8 +33,8 @@ const frontendConfig = {
 };
 
 // xterm.css still references the legacy editor token prefix. Map it to the
-// Lewis token prefix at bundle time so the terminal chunk follows our theme
-// without modifying the third-party package on disk.
+// single --lewis-* namespace at bundle time so the terminal chunk follows our
+// theme without modifying the third-party package on disk.
 const LEGACY_TOKEN_PREFIX = "--" + "vscode" + "-";
 const LEWIS_TOKEN_PREFIX = "--lewis-";
 const xtermTokenShim = {

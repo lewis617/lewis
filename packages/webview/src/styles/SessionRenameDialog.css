@@ -18,21 +18,21 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background-color: var(--lewis-panel-background, #131415);
-  border: 1px solid var(--lewis-widget-border, #1f2021);
+  background-color: var(--lewis-bg-conversation, #131415);
+  border: 1px solid var(--lewis-border-light, #1f2021);
   box-shadow: 0 4px 9px rgba(0, 0, 0, 0.42);
 }
 
 .session-rename-title {
   font-weight: 600;
-  color: var(--lewis-foreground, #bfbfbf);
+  color: var(--lewis-text-default, #bfbfbf);
 }
 
 .session-rename-input {
   height: 32px;
   box-sizing: border-box;
   padding: 0 8px;
-  border: 1px solid var(--lewis-input-border, var(--lewis-widget-border));
+  border: 1px solid var(--lewis-border, var(--lewis-border-light));
   font-family: inherit;
 }
 
@@ -47,7 +47,7 @@
 .session-rename-error {
   font-size: 12px;
   line-height: 16px;
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
 }
 
 .session-rename-actions {
@@ -69,13 +69,13 @@
 }
 
 .session-rename-btn--ghost {
-  border: 1px solid var(--lewis-widget-border);
+  border: 1px solid var(--lewis-border-light);
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .session-rename-btn--ghost:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .session-rename-btn--primary {
@@ -101,12 +101,12 @@
 
 /* 1023 评论（她：「`div.session-rename-dialog`「重命名 / 取消 / 保存」…… 这里的表单
    也看下」）：输入框改走 skill「Desktop form field colors and focus」那份**共享字段
-   映射** `--cc-field-*`（host-desktop.css 根级声明，与设置页、侧栏搜索、创作集页头 /
-   弹层字段同一份），不再读宿主注入的 `--lewis-input-*`：
-     · 默认底 --cc-field-bg / 默认描边 --cc-field-border
-     · hover 只改描边 → --cc-field-border-hover（不换底）
-     · 聚焦描边 → --cc-field-border-focus，1px 就地变色、无外扩环、零位移
-     · 已输入文字 → --cc-field-text（= 1 级字色）
+   映射** `--lewis-field-*`（host-desktop.css 根级声明，与设置页、侧栏搜索、创作集页头 /
+   弹层字段同一份），不再读基础主题的 `--lewis-input-*`：
+     · 默认底 --lewis-field-bg / 默认描边 --lewis-field-border
+     · hover 只改描边 → --lewis-field-border-hover（不换底）
+     · 聚焦描边 → --lewis-field-border-focus，1px 就地变色、无外扩环、零位移
+     · 已输入文字 → --lewis-field-text（= 1 级字色）
    几何：**32 高 / r8 / 0·8 内衬 / 14px**。高度不再在桌面端另立档 —— 1023 评论「输入表单
    高度应该是 32px」⇒ 直接沿用 base 的 32px（= 桌面端字段统一高度，与创作集页头搜索框、
    弹层字段、设置页输入框同高），这里只改圆角 / 字号 / 配色三个值。
@@ -117,9 +117,9 @@
 :root .session-rename-input {
   border-radius: 8px;
   font-size: 14px;
-  border-color: var(--cc-field-border, var(--lewis-input-border, var(--lewis-widget-border)));
-  background-color: var(--cc-field-bg, var(--lewis-input-background));
-  color: var(--cc-field-text, var(--lewis-input-foreground, var(--lewis-foreground)));
+  border-color: var(--lewis-field-border, var(--lewis-border, var(--lewis-border-light)));
+  background-color: var(--lewis-field-bg, var(--lewis-input-bg));
+  color: var(--lewis-field-text, var(--lewis-text-primary, var(--lewis-text-default)));
 }
 
 /* 组内 4px：参考件实测「字段底 → 说明行盒顶」4.5px（12/20 行高）；本弹窗错误行是
@@ -129,24 +129,24 @@
 }
 
 :root .session-rename-input:hover:not(:focus) {
-  border-color: var(--cc-field-border-hover, var(--cc-field-border));
+  border-color: var(--lewis-field-border-hover, var(--lewis-field-border));
 }
 
 :root .session-rename-input:focus {
-  border-color: var(--cc-field-border-focus, var(--lewis-focusBorder));
+  border-color: var(--lewis-field-border-focus, var(--lewis-border-focus));
 }
 
-/* 错误态：描边取产品危险红（桌面端 --lewis-errorForeground 已桥到 --cc-color-danger，
+/* 错误态：描边取产品危险红（桌面端 --lewis-color-danger 已桥到 --lewis-color-danger，
    与弹窗里那行错误文字同源同值）。放在 hover / focus 之后，且显式带 :hover / :focus
    两个组合 —— 否则 `:hover:not(:focus)` (0,4,0) 会把 (0,3,0) 的危险色盖掉
    （设置页那轮踩过同类坑）。 */
 :root .session-rename-input[aria-invalid="true"] {
-  border-color: var(--cc-color-danger, var(--lewis-errorForeground));
+  border-color: var(--lewis-color-danger);
 }
 
 :root .session-rename-input[aria-invalid="true"]:hover,
 :root .session-rename-input[aria-invalid="true"]:focus {
-  border-color: var(--cc-color-danger, var(--lewis-errorForeground));
+  border-color: var(--lewis-color-danger);
 }
 :root .session-rename-btn {
   height: 32px;
@@ -160,21 +160,21 @@
    依据 references/common-components.md:23「Keep red for semantic danger and restrained
    branding, not routine primary actions」+ :85「The confirmation action's color tier
    follows the caller-declared operation category」：重命名是**普通确认**（非破坏），
-   故保存键回到普通填充主按钮档（--cc-action-primary / -hover / -active），与
+   故保存键回到普通填充主按钮档（--lewis-action-primary / -hover / -active），与
    1014 确认弹窗的非破坏档同源同值。此前桌面端覆写成 --lewis-brand-primary 品牌红。
-   color 必须显式给：浅色档未桥接 --lewis-button-foreground（只有 dark 块桥了）。 */
+   color 必须显式给（--lewis-action-primary-text 浅 #ffffff / 深 #191c1e）。 */
 :root .session-rename-btn--primary {
   border-color: transparent;
-  background: var(--cc-action-primary, #1f2329);
-  color: var(--cc-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #1f2329);
+  color: var(--lewis-action-primary-text, #ffffff);
 }
 
 :root .session-rename-btn--primary:hover {
-  background: var(--cc-action-primary-hover, #34383f);
+  background: var(--lewis-action-primary-hover, #34383f);
 }
 
-/* 浅色档未定义 --cc-action-primary-active（同 0915 第十处）→ fallback 取 skill
+/* 浅色档未定义 --lewis-action-primary-active（同 0915 第十处）→ fallback 取 skill
    浅色档字面量 #111318；深色档有该 token，自动生效。 */
 :root .session-rename-btn--primary:active {
-  background: var(--cc-action-primary-active, #111318);
+  background: var(--lewis-action-primary-active, #111318);
 }

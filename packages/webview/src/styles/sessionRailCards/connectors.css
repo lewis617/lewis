@@ -6,9 +6,9 @@
    和设置页 .mcp-status-auth 同一个色（ConfigurationDialog.css）。 */
 
 .session-rail-row-secondary.session-rail-connector-status--failed {
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
 }
 
 .session-rail-row-secondary.session-rail-connector-status--auth {
-  color: var(--lewis-charts-yellow, #e6a23c);
+  color: var(--lewis-chart-yellow, #e6a23c);
 }

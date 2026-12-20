@@ -5,7 +5,7 @@
  * loads. CSS is inlined (style-src allows 'unsafe-inline'); the JS bundle is
  * referenced as a file so script-src can stay 'self'.
  *
- * Both VS Code theme variable sets (theme-base-dark/light) are inlined with
+ * Both desktop theme variable sets (theme-base-dark/light) are inlined with
  * `:root[data-theme="dark|light"]` selectors so the renderer can switch themes
  * by toggling the `data-theme` attribute on <html>. chat.css follows the
  * variable sets so `var(--lewis-*)` resolves against the active theme.

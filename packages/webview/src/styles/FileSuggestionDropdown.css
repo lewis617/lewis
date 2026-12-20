@@ -1,14 +1,14 @@
 /* File Suggestion Dropdown Styles */
 .file-suggestion-dropdown {
-  background: var(--lewis-dropdown-background);
+  background: var(--lewis-dropdown-bg);
   border: 1px solid var(--lewis-dropdown-border);
   max-height: 300px;
   min-width: 300px;
   max-width: 500px;
   overflow-y: auto;
   z-index: 1000;
-  font-family: var(--lewis-font-family);
-  /* 弹层列表文字 13 → 14（skill theme/element-plus.css:50 基线 --cc-font-size-md = 14px；
+  font-family: var(--lewis-font-sans);
+  /* 弹层列表文字 13 → 14（skill theme/element-plus.css:50 基线 --lewis-font-size-md = 14px；
      同批的 .model-popup-item / .rewind-popup-item / .history-item-prompt 由桌面层
      host-desktop.css 已置 14px，此容器是漏网的一处） */
   font-size: 14px;
@@ -28,7 +28,7 @@
   align-items: center;
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid var(--lewis-list-inactiveSelectionBackground);
+  border-bottom: 1px solid var(--lewis-list-inactive-selection-bg);
   min-height: 40px;
   transition: background-color 0.1s ease;
 }
@@ -39,11 +39,11 @@
 
 .suggestion-item:hover,
 .suggestion-item.selected {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .suggestion-item.selected {
-  background: var(--lewis-list-activeSelectionBackground);
+  background: var(--lewis-fill-pressed);
 }
 
 i.codicon.suggestion-icon,
@@ -69,14 +69,14 @@ span.codicon.suggestion-icon {
 }
 
 .suggestion-name {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .suggestion-path {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -85,14 +85,14 @@ span.codicon.suggestion-icon {
 }
 
 .suggestion-highlight {
-  background-color: var(--lewis-editor-findMatchHighlightBackground);
-  color: var(--lewis-editor-findMatchHighlightForeground);
+  background-color: var(--lewis-editor-find-match-highlight-bg);
+  color: inherit;
   border-radius: 2px;
   padding: 0 1px;
 }
 
 .suggestion-empty {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-style: italic;
   cursor: default;
 }
@@ -103,24 +103,24 @@ span.codicon.suggestion-icon {
 
 /* Knowledge base option specific styles */
 .suggestion-item.kb-option {
-  border-bottom: 2px solid var(--lewis-panel-border);
-  background: var(--lewis-button-secondaryBackground);
+  border-bottom: 2px solid var(--lewis-border-light);
+  background: var(--lewis-action-secondary);
 }
 
 .suggestion-item.kb-option:hover,
 .suggestion-item.kb-option.selected {
-  background: var(--lewis-button-secondaryHoverBackground);
+  background: var(--lewis-button-secondary-hover-bg);
 }
 
 .suggestion-item.kb-option .suggestion-icon {
-  color: var(--lewis-button-secondaryForeground);
+  color: var(--lewis-text-primary);
 }
 
 .suggestion-item.kb-option .suggestion-name {
-  color: var(--lewis-button-secondaryForeground);
+  color: var(--lewis-text-primary);
 }
 
 .suggestion-item.kb-option .suggestion-path {
-  color: var(--lewis-button-secondaryForeground);
+  color: var(--lewis-text-primary);
   opacity: 0.8;
 }

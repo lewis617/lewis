@@ -22,7 +22,7 @@
   background: transparent;
   border: 0;
   border-radius: 4px;
-  color: var(--lewis-input-placeholderForeground, #858b8f);
+  color: var(--lewis-input-placeholder, #858b8f);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -33,11 +33,11 @@
 }
 
 .focus-fold-head:hover {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .focus-fold-head:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder, #1676d2);
+  outline: 1px solid var(--lewis-border-focus, #1676d2);
   outline-offset: 1px;
 }
 
@@ -48,7 +48,7 @@
    里的秒数会被染成失败红（2026-12-12 用户报「本轮有失败工具的时候，折叠头的
    秒数还是红色的」）。失败计数只在结算态出现，那档红也只给结算态。 */
 .focus-fold.has-error:not(.is-live) .focus-fold-meta {
-  color: var(--cc-state-failed, #d92d20);
+  color: var(--lewis-state-failed, #d92d20);
   opacity: 1;
 }
 
@@ -80,7 +80,7 @@
 .focus-fold-meta {
   flex: none;
   font-size: inherit;
-  color: var(--lewis-descriptionForeground, #8a8a86);
+  color: var(--lewis-text-description, #8a8a86);
   opacity: 0.8;
   /* 往折叠图标那边收 5px：那颗图标是 16px 的盒子，而箭头图形只有 5.3px 宽、
      两侧各留 5.3px 空白（真机量：盒 243–259，图形 248.6–253.9）。盒子老老实实
@@ -113,7 +113,7 @@
   top: 0;
   white-space: nowrap;
   pointer-events: none;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   /* 盒子跟可见区同宽：文案比可见区更长时，若让这份复制文本撑开到自然宽度，
      光带的坐标系就成了「整段文案」—— 下面 mask 的 220% 与 keyframes 的位移
      都按行宽算，而可见区只是其中一小段：光带扫到右缘被硬切、亮度到峰值后

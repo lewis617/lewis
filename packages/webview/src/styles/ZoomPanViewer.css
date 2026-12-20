@@ -16,8 +16,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background: var(--lewis-titleBar-activeBackground);
-  border-bottom: 1px solid var(--lewis-panel-border);
+  background: var(--lewis-titlebar-bg);
+  border-bottom: 1px solid var(--lewis-border-light);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
@@ -28,13 +28,13 @@
 }
 
 .control-btn {
-  background: var(--lewis-button-secondaryBackground);
-  color: var(--lewis-button-secondaryForeground);
+  background: var(--lewis-action-secondary);
+  color: var(--lewis-text-primary);
   border: 1px solid var(--lewis-button-border, transparent);
   border-radius: 4px;
   padding: 4px 10px;
   font-size: 12px;
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
@@ -47,24 +47,24 @@
 }
 
 .control-btn:hover {
-  background: var(--lewis-button-secondaryHoverBackground);
-  border-color: var(--lewis-focusBorder);
+  background: var(--lewis-button-secondary-hover-bg);
+  border-color: var(--lewis-border-focus);
 }
 
 .zoom-info {
-  background: var(--lewis-badge-background);
-  color: var(--lewis-badge-foreground);
+  background: var(--lewis-badge-bg);
+  color: var(--lewis-badge-fg);
   padding: 4px 8px;
   border-radius: 12px;
   font-size: 11px;
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
   min-width: 50px;
   text-align: center;
 }
 
 .close-btn {
-  background: var(--lewis-button-background);
-  color: var(--lewis-button-foreground);
+  background: var(--lewis-action-primary);
+  color: var(--lewis-action-primary-text);
   border: none;
   border-radius: 4px;
   padding: 8px 12px;
@@ -74,7 +74,7 @@
 }
 
 .close-btn:hover {
-  background: var(--lewis-button-hoverBackground);
+  background: var(--lewis-action-primary-hover);
 }
 
 .fullscreen-content {
@@ -107,7 +107,7 @@
   height: auto;
   max-width: 100%;
   max-height: 100%;
-  background: var(--lewis-editor-background);
+  background: var(--lewis-bg-inspector);
   border-radius: 8px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
@@ -124,12 +124,12 @@
 
 .fullscreen-help {
   padding: 8px 20px;
-  background: var(--lewis-statusBar-background);
-  color: var(--lewis-statusBar-foreground);
+  background: var(--lewis-status-bar-bg);
+  color: var(--lewis-status-bar-fg);
   text-align: center;
   font-size: 12px;
-  font-family: var(--lewis-font-family);
-  border-top: 1px solid var(--lewis-panel-border);
+  font-family: var(--lewis-font-sans);
+  border-top: 1px solid var(--lewis-border-light);
 }
 
 /* Dark theme adjustments for fullscreen */

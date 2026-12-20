@@ -1,21 +1,21 @@
 /* Mermaid Renderer Component Styles */
 .mermaid-renderer {
-  border: 1px solid var(--lewis-panel-border);
+  border: 1px solid var(--lewis-border-light);
   overflow: hidden;
-  background: var(--lewis-editor-background);
+  background: var(--lewis-bg-inspector);
   margin: 12px 0;
 }
 
 /* Tab Navigation */
 .mermaid-tabs {
   display: flex;
-  border-bottom: 1px solid var(--lewis-panel-border);
+  border-bottom: 1px solid var(--lewis-border-light);
   position: relative;
 }
 
 .mermaid-tabs .tab-button {
   border: none;
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
@@ -23,8 +23,8 @@
 
 .mermaid-tabs .tab-button.active {
   border-bottom-color: var(
-    --lewis-tab-activeBorder,
-    var(--lewis-focusBorder)
+    --lewis-tab-active-border,
+    var(--lewis-border-focus)
   );
 }
 
@@ -38,7 +38,7 @@
 .mermaid-preview {
   padding: 16px;
   text-align: center;
-  background: var(--lewis-editor-background);
+  background: var(--lewis-bg-inspector);
   position: relative;
 }
 
@@ -60,7 +60,7 @@
 
 .action-button {
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   border: none;
   border-radius: 3px;
   padding: 4px;
@@ -72,8 +72,8 @@
 }
 
 .action-button:hover {
-  background: var(--lewis-toolbar-hoverBackground);
-  color: var(--lewis-foreground);
+  background: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
 }
 
 .action-button i.codicon {
@@ -115,16 +115,16 @@
 .source-code {
   margin: 0;
   padding: 16px;
-  background: var(--lewis-textCodeBlock-background);
+  background: var(--lewis-bg-code);
   color: var(--lewis-editor-foreground);
   font-family: var(
-    --lewis-editor-font-family,
+    --lewis-font-mono,
     "Menlo",
     "Monaco",
     "Courier New",
     monospace
   );
-  font-size: var(--lewis-editor-font-size, 13px);
+  font-size: var(--lewis-font-size-code, 13px);
   line-height: 1.6;
   overflow-x: auto;
   border: none;
@@ -138,16 +138,16 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
-  color: var(--lewis-foreground);
-  font-family: var(--lewis-font-family);
+  color: var(--lewis-text-default);
+  font-family: var(--lewis-font-sans);
   font-size: 14px;
 }
 
 .loading-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid var(--lewis-progressBar-background);
-  border-top: 2px solid var(--lewis-progressBar-foreground);
+  border: 2px solid var(--lewis-progress-bg);
+  border-top: none;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-right: 8px;
@@ -165,10 +165,10 @@
 /* Error State */
 .mermaid-error {
   padding: 16px;
-  background: var(--lewis-inputValidation-errorBackground);
-  color: var(--lewis-inputValidation-errorForeground);
-  border-left: 4px solid var(--lewis-inputValidation-errorBorder);
-  font-family: var(--lewis-font-family);
+  background: var(--lewis-validation-error-bg);
+  color: var(--lewis-validation-error-fg);
+  border-left: 4px solid var(--lewis-validation-error-border);
+  font-family: var(--lewis-font-sans);
 }
 
 .error-icon {
@@ -189,10 +189,10 @@
 .error-message pre {
   margin: 0 0 12px 0;
   padding: 8px;
-  background: var(--lewis-textCodeBlock-background);
+  background: var(--lewis-bg-code);
   border-radius: 4px;
   font-family: var(
-    --lewis-editor-font-family,
+    --lewis-font-mono,
     "Menlo",
     "Monaco",
     "Courier New",
@@ -209,8 +209,8 @@
 .mermaid-empty {
   padding: 24px;
   text-align: center;
-  color: var(--lewis-descriptionForeground);
-  font-family: var(--lewis-font-family);
+  color: var(--lewis-text-description);
+  font-family: var(--lewis-font-sans);
 }
 
 .mermaid-empty p {
@@ -229,16 +229,16 @@
 .source-code {
   margin: 0;
   padding: 16px;
-  background: var(--lewis-textCodeBlock-background);
+  background: var(--lewis-bg-code);
   color: var(--lewis-editor-foreground);
   font-family: var(
-    --lewis-editor-font-family,
+    --lewis-font-mono,
     "Menlo",
     "Monaco",
     "Courier New",
     monospace
   );
-  font-size: var(--lewis-editor-font-size, 13px);
+  font-size: var(--lewis-font-size-code, 13px);
   line-height: 1.6;
   overflow-x: auto;
   border: none;

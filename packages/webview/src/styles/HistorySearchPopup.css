@@ -27,8 +27,8 @@
 
 .history-search-input {
   flex: 1;
-  background-color: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border);
+  background-color: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border);
   outline: none;
 }
 
@@ -61,7 +61,7 @@
 
 .history-item-time {
   font-size: 11px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .history-search-loading,

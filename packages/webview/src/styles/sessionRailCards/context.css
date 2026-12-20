@@ -11,7 +11,7 @@
      才不会看起来像满格。 */
   background-color: color-mix(
     in srgb,
-    var(--lewis-descriptionForeground, #9d9d9d) 25%,
+    var(--lewis-text-description, #9d9d9d) 25%,
     transparent
   );
   overflow: hidden;
@@ -21,8 +21,8 @@
   height: 100%;
   border-radius: 2px;
   background-color: var(
-    --lewis-progressBar-background,
-    var(--lewis-button-background, #2f81ae)
+    --lewis-progress-bg,
+    var(--lewis-action-primary, #2f81ae)
   );
   transition: width 0.2s ease;
 }
@@ -31,11 +31,11 @@
    —— ≥75 warning、≥90 danger。单色条的填充与卡头那行百分比文字都按它取色；
    有构成报告时条本身是分类色（那一段的信息量在「谁最大」），分档只落在卡头文字上。 */
 .session-rail-context-meter-fill.is-warning {
-  background-color: var(--lewis-list-warningForeground, #e5ba7d);
+  background-color: var(--lewis-list-warning-fg, #e5ba7d);
 }
 
 .session-rail-context-meter-fill.is-danger {
-  background-color: var(--lewis-errorForeground, #f48771);
+  background-color: var(--lewis-color-danger, #f48771);
 }
 
 /* 卡头数字行左端（spec 场景 7）：与右端同一行；列只有 280 宽，宽了先省这一段，
@@ -48,11 +48,11 @@
 }
 
 .session-rail-context-summary.is-warning {
-  color: var(--lewis-list-warningForeground, #e5ba7d);
+  color: var(--lewis-list-warning-fg, #e5ba7d);
 }
 
 .session-rail-context-summary.is-danger {
-  color: var(--lewis-errorForeground, #f48771);
+  color: var(--lewis-color-danger, #f48771);
 }
 
 /* 卡头数字行右端的「已用 / 窗口」（spec 场景 7）：紧凑写法（`12.3k / 200k`），
@@ -93,7 +93,7 @@
   min-width: 0;
   font-size: 11px;
   line-height: 16px;
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }
 
 .session-rail-context-legend-swatch {
@@ -113,7 +113,7 @@
 
 .session-rail-context-legend-tokens {
   flex: 0 0 auto;
-  color: var(--lewis-foreground, #ccc);
+  color: var(--lewis-text-default, #ccc);
   font-variant-numeric: tabular-nums;
 }
 
@@ -130,7 +130,7 @@
   margin-top: 2px;
   font-size: 11px;
   line-height: 16px;
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }
 
 /* 「压缩对话」（spec 场景 79/80）：/compact 的第二个入口，样子是列里的**次级
@@ -151,17 +151,14 @@
   padding: 0 10px;
   border: 1px solid
     var(
-      --lewis-input-border,
-      var(--cc-border-lighter, rgba(128, 128, 128, 0.28))
+      --lewis-border,
+      var(--lewis-border-lighter, rgba(128, 128, 128, 0.28))
     );
   border-radius: 6px;
-  background-color: var(
-    --lewis-button-secondaryBackground,
-    var(--cc-action-secondary, #eef0f3)
-  );
+  background-color: var(--lewis-action-secondary, #eef0f3);
   color: var(
-    --lewis-button-secondaryForeground,
-    var(--cc-action-secondary-text, #1f2329)
+    --lewis-text-primary,
+    var(--lewis-action-secondary-text, #1f2329)
   );
   font: inherit;
   font-size: 12px;
@@ -171,8 +168,8 @@
 
 .session-rail-context-compact:hover:not(:disabled) {
   background-color: var(
-    --lewis-button-secondaryHoverBackground,
-    var(--cc-action-secondary-hover, #e3e6ea)
+    --lewis-button-secondary-hover-bg,
+    var(--lewis-action-secondary-hover, #e3e6ea)
   );
 }
 
@@ -188,6 +185,6 @@
 }
 
 .session-rail-context-compact:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-border-focus, #007fd4);
   outline-offset: 1px;
 }

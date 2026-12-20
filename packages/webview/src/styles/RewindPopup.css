@@ -19,7 +19,7 @@
 .rewind-popup-header {
   padding: 8px 12px;
   border-bottom: 1px solid var(--lewis-dropdown-border);
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
 }
 
@@ -48,7 +48,7 @@
 .rewind-popup-empty {
   padding: 20px;
   text-align: center;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   display: flex;
   flex-direction: column;

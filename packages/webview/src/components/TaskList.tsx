@@ -140,19 +140,19 @@ export const TaskList: React.FC<TaskListProps> = ({
   const pending = visibleTasks.filter((t) => t.status === "pending").length;
 
   // 状态 class 对齐 desktop .task-list-stat-dot.is-succeeded/is-running/is-pending，
-  // 供桌面端 host-desktop.css 覆盖为 desktop state 色（--cc-state-succeeded/running/idle）。
+  // 供桌面端 host-desktop.css 覆盖为 desktop state 色（--lewis-state-succeeded/running/idle）。
   const stats = [
     {
       count: completed,
       label: "已完成",
       cls: "is-succeeded",
-      color: "var(--lewis-testing-iconPassed, #73c991)",
+      color: "var(--lewis-testing-icon-passed, #73c991)",
     },
     {
       count: inProgress,
       label: "进行中",
       cls: "is-running",
-      color: "var(--lewis-blue, #75beff)",
+      color: "var(--lewis-state-running, #75beff)",
     },
     {
       count: pending,

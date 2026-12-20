@@ -120,9 +120,9 @@ function lastPathSegment(dirPath: string): string {
 /**
  * Desktop indicator per the 2026-10-23 skill contract
  * (`references/common-components.md` §Choice controls → Desktop Radio and
- * Checkbox): 16×16 box, solid `--cc-action-primary` selected surface with an
- * `--cc-action-primary-text` mark, unselected outline 1px
- * `--cc-text-secondary` (dark: `--cc-text-placeholder`), checkbox outer radius
+ * Checkbox): 16×16 box, solid `--lewis-action-primary` selected surface with an
+ * `--lewis-action-primary-text` mark, unselected outline 1px
+ * `--lewis-text-secondary` (dark: `--lewis-text-placeholder`), checkbox outer radius
  * ≈4px (path `rx 3.5`) and a mark thickness that differs by theme (check 1.7 /
  * 2.1). Colors and thickness live in host-desktop.css so both themes resolve at
  * paint time instead of re-rendering on a theme switch.
@@ -204,13 +204,13 @@ const OptionIndicator: React.FC<{ multiSelect: boolean; checked: boolean }> = ({
           width="15"
           height="15"
           rx="2.5"
-          fill="var(--lewis-checkbox-background)"
+          fill="var(--lewis-checkbox-bg)"
           stroke="var(--lewis-checkbox-border)"
         />
         {checked && (
           <path
             d="M4.25 8.1L6.35 9.55L11.25 4.35"
-            stroke="var(--lewis-checkbox-foreground)"
+            stroke="var(--lewis-checkbox-fg)"
             strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -234,12 +234,12 @@ const OptionIndicator: React.FC<{ multiSelect: boolean; checked: boolean }> = ({
         r="7.5"
         stroke={
           checked
-            ? "var(--lewis-focusBorder)"
+            ? "var(--lewis-border-focus)"
             : "var(--lewis-checkbox-border)"
         }
       />
       {checked && (
-        <circle cx="8" cy="8" r="3" fill="var(--lewis-focusBorder)" />
+        <circle cx="8" cy="8" r="3" fill="var(--lewis-border-focus)" />
       )}
     </svg>
   );

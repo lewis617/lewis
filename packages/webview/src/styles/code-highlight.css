@@ -12,7 +12,7 @@
     .bash-command
   )
   .hljs-quote {
-  color: var(--lewis-descriptionForeground, #6a9955);
+  color: var(--lewis-text-description, #6a9955);
   font-style: italic;
 }
 

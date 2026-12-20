@@ -1,22 +1,22 @@
 /* SettingsPage - full-height settings page (left navigation + right content)
    Visual details follow the designer's prototype (desktop-ui settings.css):
-   grid layout with --cc-settings-navigation-width left column, 32px nav items,
-   radius 6px nav / radius 12px cards, 3px tab underline. All colors map to VS
-   Code theme tokens (--lewis-*) - no hardcoded color values. */
+   grid layout with --lewis-settings-navigation-width left column, 32px nav items,
+   radius 6px nav / radius 12px cards, 3px tab underline. All colors map to
+   --lewis-* semantic tokens - no hardcoded color values. */
 
 /* 布局 token 由两个宿主共享：设置页，以及整页形态的插件市场（`.plugin-market-page`
    直接复用同一份插件市场视图，spec ecosystem/plugin.md「插件市场」场景 1/2——视图内
    的页签/卡片都吃这组变量，缺了会在整页形态下退化成无边框）。 */
 .settings-page,
 .plugin-market-page {
-  --cc-settings-navigation-width: 240px;
-  --cc-settings-bg: var(--lewis-editor-background);
-  --cc-settings-surface: var(--lewis-panel-background);
-  --cc-settings-navigation-bg: var(--lewis-sideBar-background);
-  --cc-settings-selected-bg: var(--lewis-list-activeSelectionBackground);
-  --cc-settings-selected-text: var(--lewis-list-activeSelectionForeground);
-  --cc-settings-border: var(--lewis-panel-border);
-  --cc-settings-border-light: var(--lewis-widget-border);
+  --lewis-settings-navigation-width: 240px;
+  --lewis-settings-bg: var(--lewis-bg-inspector);
+  --lewis-settings-surface: var(--lewis-bg-conversation);
+  --lewis-settings-navigation-bg: var(--lewis-bg-navigation);
+  --lewis-settings-selected-bg: var(--lewis-fill-pressed);
+  --lewis-settings-selected-text: var(--lewis-list-selection-fg);
+  --lewis-settings-border: var(--lewis-border-light);
+  --lewis-settings-border-light: var(--lewis-border-light);
 }
 
 .settings-page {
@@ -25,17 +25,17 @@
   flex: 1 1 auto;
   height: 100%;
   min-height: 0;
-  background: var(--cc-settings-bg);
-  color: var(--lewis-foreground);
+  background: var(--lewis-settings-bg);
+  color: var(--lewis-text-default);
   /* 市场切换条两端渐隐的底色（spec ecosystem/plugin 场景 5）：谁是切换条身后的
-     背景谁就给出这个色——设置页自己画的背景是 --cc-settings-bg。插件市场整页里
+     背景谁就给出这个色——设置页自己画的背景是 --lewis-settings-bg。插件市场整页里
      背景由 .plugin-market-content 画（见 PluginMarketPage.css），故那边另有一份。 */
-  --cc-tabs-fade-bg: var(--cc-settings-bg);
+  --lewis-tabs-fade-bg: var(--lewis-settings-bg);
 }
 
 .settings-layout {
   display: grid;
-  grid-template-columns: var(--cc-settings-navigation-width) minmax(0, 1fr);
+  grid-template-columns: var(--lewis-settings-navigation-width) minmax(0, 1fr);
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -45,11 +45,11 @@
    按控件有没有自身边界分两种语言：
    ① 无边界控件（返回 / 导航项 / 页签 / 筛选胶囊 / 主次按钮 / 弹窗关闭）走契约
       的外移环：skill theme/layout.css:211 与 desktop-ui global.css:44 均为
-      `outline: 2px solid var(--cc-border-focus); outline-offset: 2px`。
+      `outline: 2px solid var(--lewis-border-focus); outline-offset: 2px`。
    ② 自身带 1px 边界的表单控件（输入类 / 行内操作按钮 / 作用域胶囊 / 单选卡 /
       安装按钮）不套外移环，焦点色落在自身边框上——此前一刀切套外移环，与控件
       自身边框叠成「1px 边框 + 2px 空隙 + 2px 外环」的双圈（设计师 0915 走查）。
-      参考实现同语言：desktop-ui settings.css:566 `border-color: var(--cc-border-focus)`；
+      参考实现同语言：desktop-ui settings.css:566 `border-color: var(--lewis-border-focus)`；
       skill element-plus.css:114 亦把焦点落在控件自身边界上。
    范围仅限设置页；对话流有自己的焦点处理，不在本规则内。
    `.plugin-market-page` 是同一份插件市场视图在整页形态下的宿主（spec ecosystem/
@@ -62,7 +62,7 @@
 .plugin-market-page input:focus-visible,
 .plugin-market-page select:focus-visible,
 .plugin-market-page textarea:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  outline: 2px solid var(--lewis-border-focus, #005fb8);
   outline-offset: 2px;
 }
 
@@ -84,7 +84,7 @@
 .plugin-market-page .settings-scope-option:focus-visible,
 .plugin-market-page .settings-plugin-act:focus-visible {
   outline: none;
-  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  border-color: var(--lewis-border-focus, #005fb8);
 }
 
 /* 危险操作（移除市场）保住红色语义：红边不动，焦点环贴边同色加粗（单圈、无空隙） */
@@ -97,14 +97,14 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--cc-settings-navigation-bg);
-  border-right: 1px solid var(--cc-settings-border);
+  background: var(--lewis-settings-navigation-bg);
+  border-right: 1px solid var(--lewis-settings-border);
 }
 
 /* 字级修正（设计师 0915 指示，分三批；依据见 docs/desktop-density-restore.md「第八处」）：
    ① 正文类 13 → 14/22：skill design-system.md:66「Body text defaults to 14px」；
    ② 控件与标题类 13 → 14：skill theme/element-plus.css:50 基线 --el-font-size-base =
-      --cc-font-size-md(14px)，且标题不得小于正文（conversation-typography.md:35）；
+      --lewis-font-size-md(14px)，且标题不得小于正文（conversation-typography.md:35）；
    ③ 代码/等宽类仍是 13px（本文件无代码角色），未动。
    规则：非等宽的 UI 文字不再用 13px；紧凑元信息/描述走辅助档 12/20
    （conversation-typography.md:37「时间、数量、依赖等辅助信息 12 / 20」、
@@ -147,7 +147,7 @@
 }
 
 .settings-back:hover {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .settings-back i.codicon {
@@ -182,7 +182,7 @@
   height: 32px;
   margin: 0;
   padding: 0 8px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 14px;
   font-weight: 500;
   line-height: 19px;
@@ -198,7 +198,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
   line-height: 22px;
   text-align: left;
@@ -224,7 +224,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  background: var(--cc-settings-surface);
+  background: var(--lewis-settings-surface);
 }
 
 .settings-view {
@@ -248,24 +248,24 @@
 
 /* 设计师 0916 评论（点页头 `h1`「全局设置」）「这里是否绑定了全局的字体，字重500就好」：
    ① 字体族：h1 无自身 `font-family` 声明，继承 `body`（globals.css:4）的
-      `var(--lewis-font-family)` —— 实测 computed 与 body 逐字相同
+      `var(--lewis-font-sans)` —— 实测 computed 与 body 逐字相同
       （`-apple-system, "system-ui", sans-serif`，宿主注入的 UI 栈），随宿主字体设置变
       ⇒ **已绑全局字体**（本项为审计结论，无需改动）。
-   ② 字重：600 → 500（`--cc-font-weight-medium`，var 带 500 fallback；与同页
+   ② 字重：600 → 500（`--lewis-font-weight-medium`，var 带 500 fallback；与同页
       `.settings-section-heading h2` / `.settings-row-copy h3` 的 token 写法一致）。
-   字号 20 / 行高 25 / 颜色（1 级 `--lewis-foreground`）/ 盒 712×25 均未动。
+   字号 20 / 行高 25 / 颜色（1 级 `--lewis-text-default`）/ 盒 712×25 均未动。
    本条对所有使用 `.settings-page-header` 的设置视图（全局设置 / 记忆 / 项目设置 /
    插件市场 / 技能 / 子代理 / 钩子 / MCP 服务）统一生效。 */
 .settings-page-header h1 {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 20px;
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
   line-height: 25px;
 }
 
 .settings-page-header p {
   margin-top: 4px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   /* 0915-D-03：页头说明按契约 design-system.md:179 的 supporting 档 14px / 22px
      （原 13px / 22px） */
   font-size: 14px;
@@ -285,28 +285,28 @@
 
 /* 设计师 0916 评论（点 `h2`「基础设置」）「这里」+（点 `h3`「AI 回复语言」）
    「下面类似的地方都不要加粗」：设置页的**分节标题**与**卡片内行标题**都不再加粗，
-   600 → 400（`--cc-font-weight-regular`）。两者只靠字号（14px）与位置表达层级，
+   600 → 400（`--lewis-font-weight-regular`）。两者只靠字号（14px）与位置表达层级，
    与同页正文/说明同级；导航分组标题（`.settings-nav-group h2` 500）与页头主标题
    （`.settings-page-header h1` 600）不在本条范围，未动。
    注：skill `common-components.md:11` 有「group headings retain their own typography」
    的保留句，若契约把设置页分节标题也算 group heading，需 codex 一并回写。 */
 .settings-section-heading h2 {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
   line-height: 25px;
 }
 
 .settings-section-heading p {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
 .settings-card {
   overflow: hidden;
   padding: 0 12px;
-  background: var(--cc-settings-surface);
-  border: 1px solid var(--cc-settings-border-light);
+  background: var(--lewis-settings-surface);
+  border: 1px solid var(--lewis-settings-border-light);
   border-radius: 12px;
 }
 
@@ -322,7 +322,7 @@
 }
 
 .settings-row + .settings-row {
-  border-top: 1px solid var(--cc-settings-border-light);
+  border-top: 1px solid var(--lewis-settings-border-light);
 }
 
 /* 卡内分组标题（桌面端设置 → 「系统通知」，spec desktop-notifications.md 故事 3
@@ -331,14 +331,14 @@
    以区别于说明文字，不加粗（与分节标题 / 行标题同一条「不要加粗」口径）。上内衬
    与行的上内衬同为 12px，使标题在视觉上更靠近它引领的第一行。 */
 .settings-row + .settings-row-group-title {
-  border-top: 1px solid var(--cc-settings-border-light);
+  border-top: 1px solid var(--lewis-settings-border-light);
 }
 
 .settings-row-group-title {
   padding-top: 12px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 12px;
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
   line-height: 20px;
 }
 
@@ -367,14 +367,14 @@
    行盒 26px / 字号 14px / 颜色未动；行右控件由 `space-between` 定位，字重变轻只收窄
    标题自身文字宽，不动控件列与行高。 */
 .settings-row-copy h3 {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
   line-height: 26px;
 }
 
 .settings-row-copy p {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
@@ -383,13 +383,13 @@
    「全局默认；当前模型自带上下文上限时以模型配置为准」）：「这里用了不一致的字体
    颜色，和其他说明保持一致」——原实现在本行叠了 `opacity: 0.75`，同色被渲成更淡的
    一层，比同页其他说明（`.settings-row-copy p` / `.settings-plugin-desc`，
-   都直接走 `--lewis-descriptionForeground` 不加透明度）
+   都直接走 `--lewis-text-description` 不加透明度）
    明显更浅（实测：浅色 #888888 / 3.56:1 对同级说明 #606060 / 6.29:1；深色
    #7C8183 / 4.7:1 对 #A0A5A8 / 7.49:1，卡面浅 #FFFFFF / 深 #111314）。
    去掉该透明度后渲染色与其余说明逐值一致；档位差异只保留字号行高（说明 12/20
    对正文 14/22）。 */
 .settings-row-copy .settings-row-hint {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
@@ -404,7 +404,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 14px;
 }
 
@@ -413,11 +413,11 @@
   min-height: 32px;
   box-sizing: border-box;
   padding: 4px 8px;
-  color: var(--lewis-input-foreground);
-  background: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border);
+  color: var(--lewis-text-primary);
+  background: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border);
   border-radius: 6px;
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
   font-size: 14px;
 }
 
@@ -428,10 +428,10 @@
   min-height: 32px;
   box-sizing: border-box;
   padding: 4px 8px;
-  color: var(--lewis-input-foreground);
-  background: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border);
-  font-family: var(--lewis-font-family);
+  color: var(--lewis-text-primary);
+  background: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border);
+  font-family: var(--lewis-font-sans);
   font-size: 14px;
 }
 
@@ -484,7 +484,7 @@
    因此替换自绘触发器后焦点行为与改前完全一致。 */
 .settings-select-trigger:focus {
   outline: none;
-  border-color: var(--lewis-focusBorder);
+  border-color: var(--lewis-border-focus);
 }
 
 .settings-control:has(> .settings-select)::after,
@@ -497,7 +497,7 @@
   width: 8px;
   height: 4.5px;
   transform: translateY(-50%);
-  background: var(--lewis-input-foreground);
+  background: var(--lewis-text-primary);
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><g transform='translate(0,16) scale(1,-1)'><path d='M7.99977 7.22354L5.17108 10.0522C4.91078 10.3125 4.48875 10.3125 4.22844 10.0522C3.96813 9.79192 3.96812 9.36988 4.22843 9.10957L7.29266 6.04533C7.68318 5.65481 8.31635 5.65481 8.70687 6.04534L11.7711 9.10957C12.0314 9.36988 12.0314 9.79192 11.7711 10.0522C11.5108 10.3125 11.0888 10.3125 10.8285 10.0522L7.99977 7.22354Z' fill='%23000'/></g></svg>")
     center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><g transform='translate(0,16) scale(1,-1)'><path d='M7.99977 7.22354L5.17108 10.0522C4.91078 10.3125 4.48875 10.3125 4.22844 10.0522C3.96813 9.79192 3.96812 9.36988 4.22843 9.10957L7.29266 6.04533C7.68318 5.65481 8.31635 5.65481 8.70687 6.04534L11.7711 9.10957C12.0314 9.36988 12.0314 9.79192 11.7711 10.0522C11.5108 10.3125 11.0888 10.3125 10.8285 10.0522L7.99977 7.22354Z' fill='%23000'/></g></svg>")
@@ -522,14 +522,14 @@
 .settings-text-input:focus,
 .settings-textarea:focus {
   outline: none;
-  border-color: var(--lewis-focusBorder);
+  border-color: var(--lewis-border-focus);
 }
 
 /* 「未设置」态的灰字占位符（spec agent-config 场景 7：文件里没有该键时显示系统
    默认而不是假装一个真实值）：与同行的说明文字/单位同色，弱于输入值本身。 */
 .settings-number-input::placeholder,
 .settings-text-input::placeholder {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   opacity: 0.75;
 }
 
@@ -554,8 +554,8 @@
   justify-content: center;
   height: 32px;
   padding: 4px 16px;
-  color: var(--lewis-button-foreground);
-  background: var(--lewis-button-background);
+  color: var(--lewis-action-primary-text);
+  background: var(--lewis-action-primary);
   border: 0;
   font-size: 14px;
   font-weight: 500;
@@ -563,11 +563,11 @@
 }
 
 .settings-save-btn:hover:not(:disabled) {
-  background: var(--lewis-button-hoverBackground);
+  background: var(--lewis-action-primary-hover);
 }
 
 /* 0915 审计后修复（设计师授权「添加按钮补按压态」）：契约 dark-theme.md:30 给了
-   pointer-down 档 --cc-action-primary-active（浅 #111318 / 深 #C7CCCF），此前未接，
+   pointer-down 档 --lewis-action-primary-active（浅 #111318 / 深 #C7CCCF），此前未接，
    按下时底色与 hover 同色、无按压反馈。
    注意：深色档已定义该 token（host-desktop.css:155 #c7cccf），**浅色档没有定义**
    （浅色块只有 primary / primary-hover），故 fallback 必须写字面量 #111318
@@ -576,7 +576,7 @@
    作用域为整个 .settings-save-btn 类（含全局设置 / MCP / 钩子 / 记忆 的「保存」），
    如只想要弹窗内那一颗，说一声收窄。 */
 .settings-save-btn:active:not(:disabled) {
-  background: var(--cc-action-primary-active, #111318);
+  background: var(--lewis-action-primary-active, #111318);
 }
 
 .settings-save-btn:disabled {
@@ -593,7 +593,7 @@
   height: 59px;
   padding-top: 12px;
   box-sizing: border-box;
-  border-bottom: 1px solid var(--cc-settings-border-light);
+  border-bottom: 1px solid var(--lewis-settings-border-light);
 }
 
 .settings-tab {
@@ -603,7 +603,7 @@
   justify-content: center;
   height: 100%;
   padding: 0 2px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   background: transparent;
   border: 0;
   /* 设计师 0915 评论（插件市场「lewis-plugins-official」tab）：「tab 里面的字号
@@ -616,7 +616,7 @@
 }
 
 .settings-tab.is-active {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-weight: 500;
 }
 
@@ -626,7 +626,7 @@
   bottom: -1px;
   left: 0;
   height: 3px;
-  background: var(--lewis-foreground);
+  background: var(--lewis-text-default);
   /* 设计师 0916 评论（点 MCP 视图的 `button.settings-tab.is-active`「用户级」）：
      「调整 tab 选中高亮条的样式，左下右下圆角是 0，上面不变，高度不变」。
      原 `border-radius: 999px`（四角胶囊）在本条 3px 高的盒上被浏览器按「圆角收缩」
@@ -635,7 +635,7 @@
      注意**不能写 `999px 999px 0 0`**：那样左侧相邻两角之和 999px 仍大于盒高 3px，
      收缩系数变成 3/999，上两角会被放大到 **3px**（顶角明显变圆，实测像素差 100+）——
      必须写回折算后的真实值 `1.5px`，才满足「上面不变」。
-     高度 3px、`bottom: -1px`、颜色 `--lewis-foreground`、宽度（right/left: 0）均未动。 */
+     高度 3px、`bottom: -1px`、颜色 `--lewis-text-default`、宽度（right/left: 0）均未动。 */
   border-radius: 1.5px 1.5px 0 0;
   content: "";
 }
@@ -654,7 +654,7 @@
    右边，故放在容器外、独占一行左对齐），同辅助说明行的字号档。 */
 .agents-local-hint {
   margin: 8px 0 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
@@ -665,13 +665,13 @@
    用错误色：它是唯一会让用户误判「文件是空的」的形态。 */
 .agents-editor-status {
   margin: 8px 0 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
 
 .agents-editor-status.is-read-error {
-  color: var(--lewis-errorForeground);
+  color: var(--lewis-color-danger);
 }
 
 /* 并发冲突提示（场景 12）：保存被拒 + 磁盘已重读，草稿还留着可恢复。独占一行，
@@ -682,7 +682,7 @@
   align-items: baseline;
   gap: 8px;
   margin: 8px 0 0;
-  color: var(--lewis-errorForeground);
+  color: var(--lewis-color-danger);
   font-size: 12px;
   line-height: 20px;
 }
@@ -691,7 +691,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--lewis-textLink-foreground);
+  color: var(--lewis-link-fg);
   font-size: 12px;
   line-height: 20px;
   cursor: pointer;
@@ -699,7 +699,7 @@
 }
 
 .agents-editor-restore:hover {
-  color: var(--lewis-textLink-activeForeground);
+  color: var(--lewis-link-active-fg);
 }
 
 .project-list {
@@ -713,7 +713,7 @@
   flex: 0 0 auto;
   height: 32px;
   padding: 0 8px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -725,8 +725,8 @@
 
 .project-item:hover,
 .project-item.is-active {
-  color: var(--lewis-foreground);
-  background: var(--lewis-list-hoverBackground);
+  color: var(--lewis-text-default);
+  background: var(--lewis-fill-hover);
 }
 
 .settings-textarea {
@@ -737,11 +737,11 @@
   padding: 8px 12px;
   box-sizing: border-box;
   resize: vertical;
-  color: var(--lewis-input-foreground);
-  background: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border);
+  color: var(--lewis-text-primary);
+  background: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border);
   outline: none;
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
   font-size: 14px;
   line-height: 22px;
 }
@@ -772,8 +772,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border);
+  background: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border);
   border-radius: 20px;
   box-sizing: border-box;
   transition: 0.2s;
@@ -793,17 +793,17 @@
 }
 
 .settings-switch input:checked + .settings-switch-slider {
-  background: var(--lewis-button-background);
-  border-color: var(--lewis-button-background);
+  background: var(--lewis-action-primary);
+  border-color: var(--lewis-action-primary);
 }
 
 .settings-switch input:checked + .settings-switch-slider::before {
-  background: var(--lewis-button-foreground);
+  background: var(--lewis-action-primary-text);
   transform: translateX(20px);
 }
 
 .settings-switch input:focus-visible + .settings-switch-slider {
-  box-shadow: 0 0 0 1px var(--lewis-focusBorder);
+  box-shadow: 0 0 0 1px var(--lewis-border-focus);
 }
 
 /* 置灰不可切换 */
@@ -817,7 +817,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 14px;
 }
 
@@ -828,7 +828,7 @@
 /* ---- Read-only value (settings page is a read-only browser) ---- */
 
 .settings-readonly-value {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
@@ -845,7 +845,7 @@
   align-items: center;
   gap: 8px;
   padding: 48px 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 14px;
 }
 
@@ -918,7 +918,7 @@
 }
 
 .settings-project-card {
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   border-radius: 6px;
   overflow: hidden;
 }
@@ -928,7 +928,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.1));
   font-size: 14px;
   font-weight: 600;
 }
@@ -961,15 +961,15 @@
   background: none;
   border: none;
   padding: 2px 4px;
-  color: var(--lewis-button-foreground, #fff);
-  background: var(--lewis-button-background, #0e639c);
+  color: var(--lewis-action-primary-text, #fff);
+  background: var(--lewis-action-primary, #0e639c);
   border-radius: 4px;
   font-size: 12px;
   cursor: pointer;
 }
 
 .settings-card-link-btn:hover {
-  background: var(--lewis-button-hoverBackground, #1177bb);
+  background: var(--lewis-action-primary-hover, #1177bb);
 }
 
 /* 列表行操作按钮：0915-D-02 统一到 8px / 28px（原 4px / 23px 均越契约刻度） */
@@ -979,18 +979,18 @@
   height: 28px;
   padding: 0 10px;
   background: none;
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   border-radius: 8px;
   font-size: 12px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .settings-row-btn:hover {
   background: var(
-    --cc-fill-hover,
-    var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+    --lewis-fill-hover,
+    var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15))
   );
 }
 
@@ -1000,16 +1000,16 @@
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 8px;
-  background: var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
-  color: var(--lewis-descriptionForeground);
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15));
+  color: var(--lewis-text-description);
 }
 
 .settings-tag-off {
   background: var(
-    --lewis-inputValidation-errorBackground,
+    --lewis-validation-error-bg,
     rgba(244, 135, 113, 0.2)
   );
-  color: var(--lewis-errorForeground, #f48771);
+  color: var(--lewis-color-danger, #f48771);
 }
 
 /* 行内小型开关（钩子） */
@@ -1029,8 +1029,8 @@
   margin-left: 6px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--cc-fill, var(--lewis-badge-background));
-  color: var(--cc-text-regular, var(--lewis-badge-foreground));
+  background: var(--lewis-fill, var(--lewis-badge-bg));
+  color: var(--lewis-text-regular, var(--lewis-badge-fg));
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
@@ -1087,7 +1087,7 @@
      下划线 3px 完整可见并继续盖住分隔线（逐行像素核对与改动前一致）。 */
   padding-bottom: 1px;
   border-bottom: 0;
-  box-shadow: inset 0 -1px 0 var(--cc-settings-border-light);
+  box-shadow: inset 0 -1px 0 var(--lewis-settings-border-light);
   /* 滚动条隐藏，与桌面面板标签条同一口径（DesktopPanelTabs.css:28-35「滚动条会压
      在 tab 下方、像裁掉了内容」）：条内只有 1px 的余量留给下划线，经典滚动条
      （Windows/Linux 会占 ~8px 布局空间）会把段盒压扁、下划线重新被裁。
@@ -1134,7 +1134,7 @@
      定位层之上（弹窗仍是 2000，不受影响）。 */
   z-index: 1;
   /* 与 `.settings-plugin-view .settings-tabs` 的底部分隔线同款、同色、同高度位置 */
-  box-shadow: inset 0 -1px 0 var(--cc-settings-border-light);
+  box-shadow: inset 0 -1px 0 var(--lewis-settings-border-light);
 }
 
 .settings-plugin-tabs-fade.is-start {
@@ -1143,14 +1143,14 @@
   /* 切换条盒高 59px（12px 上内衬 + 46px 段盒 + 1px 下内衬），同
      `.settings-plugin-view .settings-tabs` */
   height: 59px;
-  background: linear-gradient(to right, var(--cc-tabs-fade-bg), transparent);
+  background: linear-gradient(to right, var(--lewis-tabs-fade-bg), transparent);
 }
 
 .settings-plugin-tabs-fade.is-end {
   top: 0;
   bottom: 0;
   right: calc(100% + 12px);
-  background: linear-gradient(to left, var(--cc-tabs-fade-bg), transparent);
+  background: linear-gradient(to left, var(--lewis-tabs-fade-bg), transparent);
 }
 
 .settings-plugin-ops {
@@ -1179,17 +1179,17 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  background: var(--lewis-editor-background);
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  background: var(--lewis-bg-inspector);
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   border-radius: 8px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
 }
 
 .settings-plugin-icon-btn:hover {
   background: var(
-    --cc-fill-hover,
-    var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+    --lewis-fill-hover,
+    var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15))
   );
 }
 
@@ -1216,8 +1216,8 @@
 }
 
 /* 插件筛选（全部/已安装/未安装）：与添加插件市场弹窗的分段 tab 同一形制
-   （.settings-modal-seg 一族：静态轨道 = --cc-fill + 3px 内衬；激活段 =
-   --cc-bg-segment-active 面 + --cc-text-segment-active 字 + 600 字重），
+   （.settings-modal-seg 一族：静态轨道 = --lewis-fill + 3px 内衬；激活段 =
+   --lewis-bg-segment-active 面 + --lewis-text-segment-active 字 + 600 字重），
    设计师 0915 走查指定「也用这个 tab，高度 32px，宽度和现在差不多」。
    轨道总高 32px：32 = 3px 内衬 ×2 + 26px 段高，与右侧 32px 搜索框同高；
    段内左右内衬沿用原胶囊的 12px，故整组宽度与改前基本一致。 */
@@ -1228,7 +1228,7 @@
   height: 32px;
   padding: 3px;
   box-sizing: border-box;
-  background: var(--cc-fill, var(--lewis-toolbar-hoverBackground));
+  background: var(--lewis-fill, var(--lewis-toolbar-hover-bg));
   border-radius: 8px;
 }
 
@@ -1237,7 +1237,7 @@
   align-items: center;
   height: 26px;
   padding: 0 12px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -1249,17 +1249,17 @@
 .settings-plugin-chip:hover {
   /* 分段轨道上的 hover 只提文字色（与 .settings-modal-seg-item 同口径）；
      原胶囊的填充式 hover 会在轨道上叠成第二层面 */
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .settings-plugin-chip.is-active {
   /* 设计师 0915 追加指示：浅色档 = 白面 + 炭黑字（这个组件的特殊规范，与主按钮反相）；
      深色档 = 主按钮档（浅灰面 + 深字，即上一轮定的「反白」），两档都由
-     --cc-bg-segment-active / --cc-text-segment-active 一对角色管（写在 host-desktop.css）。
+     --lewis-bg-segment-active / --lewis-text-segment-active 一对角色管（写在 host-desktop.css）。
      浅色 #1F2329/#FFFFFF 实测 15.78:1、深色 #191C1E/#E0E3E5 13.28:1（≥13:1）。
      宿主回退仍落到 button 变量，非 desktop 宿主外观不变。 */
-  color: var(--cc-text-segment-active, var(--lewis-button-foreground));
-  background: var(--cc-bg-segment-active, var(--lewis-button-background));
+  color: var(--lewis-text-segment-active, var(--lewis-action-primary-text));
+  background: var(--lewis-bg-segment-active, var(--lewis-action-primary));
   font-weight: 600;
 }
 
@@ -1281,7 +1281,7 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--lewis-textLink-foreground);
+  color: var(--lewis-link-fg);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -1305,13 +1305,13 @@
    设计师 2026-11-16 两条评论：先点 `input.settings-text-input.settings-plugin-search`
    「优化搜索框样式和」，再点 `div.desktop-sidebar-search-field`「这里保持一致」。
    参照物是那个侧栏字段（它已随侧栏搜索框删除，SidebarSessionSearch.css 一并删掉）实测：191×30 / r8 / 描边
-   --cc-field-border / 底 --cc-field-bg / 0 8 内衬 / gap 6 / 放大镜 16×16 取
-   --cc-text-secondary / 14·400 / 占位 --cc-field-placeholder / hover 只换描边
-   --cc-field-border-hover / 聚焦 --cc-field-border-focus（1px，无外扩环）。
+   --lewis-field-border / 底 --lewis-field-bg / 0 8 内衬 / gap 6 / 放大镜 16×16 取
+   --lewis-text-secondary / 14·400 / 占位 --lewis-field-placeholder / hover 只换描边
+   --lewis-field-border-hover / 聚焦 --lewis-field-border-focus（1px，无外扩环）。
    改前实测（浅色）：180×32 / 描边 #DCDFE6（hover 无任何反馈）/ 聚焦近黑 #1F2329 +
    3px 外框 / 底 #FFFFFF / 占位 #606060 / 没有放大镜 / 有内容时是浏览器原生 search
    的蓝色 ✕；深色底 #313131（参照物是 #1B1D1E）、描边 #414649、占位 #A0A5A8。
-   圆角改前已是 8（设置页桌面档此前已收到 --cc-radius-md，不是 6）。
+   圆角改前已是 8（设置页桌面档此前已收到 --lewis-radius-md，不是 6）。
 
    几何 30：照参照物那一档（设置页其它字段是 32，两者差 2 —— 这里跟参照物走）。
    几何与配色都只挂桌面端点名的那一颗，不扩散到设置页其它字段。 */
@@ -1325,21 +1325,21 @@
   height: 30px;
   padding: 0 8px;
   box-sizing: border-box;
-  border: 1px solid var(--cc-field-border, #c5c9ce);
-  border-radius: var(--cc-radius-md, 8px);
-  background: var(--cc-field-bg);
+  border: 1px solid var(--lewis-field-border, #c5c9ce);
+  border-radius: var(--lewis-radius-md, 8px);
+  background: var(--lewis-field-bg);
   /* 盒色同时供左侧放大镜取色（次级文字档，与侧栏字段同一个取值） */
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 /* hover 只换描边、不动底色；`:not(:focus-within)` 让聚焦优先 */
 :root .settings-plugin-search-field:hover:not(:focus-within) {
-  border-color: var(--cc-field-border-hover, #6c7076);
+  border-color: var(--lewis-field-border-hover, #6c7076);
 }
 
 /* 聚焦：就地 1px 变色（与既有边对齐），不外扩环、不位移 */
 :root .settings-plugin-search-field:focus-within {
-  border-color: var(--cc-field-border-focus, #565a60);
+  border-color: var(--lewis-field-border-focus, #565a60);
 }
 
 :root .settings-plugin-search-icon {
@@ -1379,12 +1379,12 @@
   border: none;
   outline: none;
   background: transparent;
-  color: var(--cc-field-text);
+  color: var(--lewis-field-text);
   font-size: 14px;
 }
 
 :root .settings-plugin-search::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 
@@ -1408,18 +1408,18 @@
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   cursor: pointer;
 }
 
 :root .settings-plugin-search-clear:hover {
-  color: var(--cc-text-primary, #1f2329);
-  background: var(--cc-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary, #1f2329);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 
-/* 键盘焦点：外移 1px 环、走 --cc-border-focus（同一行其它控件的既有语言） */
+/* 键盘焦点：外移 1px 环、走 --lewis-border-focus（同一行其它控件的既有语言） */
 :root .settings-plugin-search-clear:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  outline: 2px solid var(--lewis-border-focus, #005fb8);
   outline-offset: 1px;
 }
 
@@ -1428,7 +1428,7 @@
    归辅助档 12/20，与 .settings-plugin-desc 同口径。 */
 .settings-plugin-checking {
   flex: 1 1 auto;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 20px;
 }
@@ -1457,12 +1457,12 @@
 
 .settings-plugin-update-name {
   flex: 1 1 100%;
-  color: var(--lewis-foreground, #bfbfbf);
+  color: var(--lewis-text-default, #bfbfbf);
 }
 
 .settings-plugin-update-versions,
 .settings-plugin-update-scope {
-  color: var(--lewis-descriptionForeground, #8c8c8c);
+  color: var(--lewis-text-description, #8c8c8c);
 }
 
 .settings-plugin-update-scope {
@@ -1487,7 +1487,7 @@
 }
 
 .settings-plugin-row:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .settings-plugin-info {
@@ -1503,7 +1503,7 @@
 }
 
 .settings-plugin-name {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
   font-weight: 600;
 }
@@ -1514,15 +1514,15 @@
    走升级胶囊（见下），不再单独出现灰胶囊。
 
    历史：0915-F-03 曾把「已安装 vX · 最新 vY」的**文字**从
-   --lewis-editorWarning-foreground 改回正文色（浅色 3.11:1 不达 4.5，依
+   --lewis-editor-warning 改回正文色（浅色 3.11:1 不达 4.5，依
    desktop-theme-bridge.md「信号色不自动等于可读文字色：字面信息用既有
    primary/regular，状态语义交给带标签的图标/指示」）。0917 参考图把可更新语义
    改成「带底色的徽标 + 描边徽标」，橙色只用在徽标上（见下），文字本身回到中性档。 */
 .settings-plugin-version {
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--cc-fill, var(--lewis-badge-background));
-  color: var(--cc-text-regular, var(--lewis-descriptionForeground));
+  background: var(--lewis-fill, var(--lewis-badge-bg));
+  color: var(--lewis-text-regular, var(--lewis-text-description));
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
@@ -1543,8 +1543,8 @@
   gap: 3px;
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--cc-fill, var(--lewis-badge-background));
-  color: var(--cc-text-regular, var(--lewis-descriptionForeground));
+  background: var(--lewis-fill, var(--lewis-badge-bg));
+  color: var(--lewis-text-regular, var(--lewis-text-description));
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
@@ -1560,19 +1560,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--cc-text-regular, var(--lewis-descriptionForeground));
+  color: var(--lewis-text-regular, var(--lewis-text-description));
   font-size: 12px;
   line-height: 1;
 }
 
 /* 「可更新」徽标（spec 场景 10）：橙底 + 配对前景。用主题 token 自带配对的
-   --lewis-activityWarningBadge-*（浅色 #f2c94c/#202020、深色 #b27c00/#ffffff），
+   --lewis-badge-warning-*（浅色 #f2c94c/#202020、深色 #b27c00/#ffffff），
    不自己拼「橙底白字」——浅色下白字落在亮橙上不足 4.5:1。 */
 .settings-plugin-update-badge {
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--lewis-activityWarningBadge-background, #b27c00);
-  color: var(--lewis-activityWarningBadge-foreground, #ffffff);
+  background: var(--lewis-badge-warning-bg, #b27c00);
+  color: var(--lewis-badge-warning-fg, #ffffff);
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
@@ -1588,7 +1588,7 @@
   align-items: center;
   min-width: 0;
   margin-top: 4px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   /* 设计师 0915 评论（点插件行描述）「这里属于描述，应该都是 12px」：描述归辅助档
      12/20（conversation-typography.md:37 辅助 12/20；design-system.md:67 compact
      metadata 12px），不做正文 14/22。副作用：13px 时临界换行的三行（Code Reviewer /
@@ -1617,8 +1617,8 @@
 .settings-plugin-scope {
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--cc-fill, var(--lewis-badge-background));
-  color: var(--cc-text-regular, var(--lewis-descriptionForeground));
+  background: var(--lewis-fill, var(--lewis-badge-bg));
+  color: var(--lewis-text-regular, var(--lewis-text-description));
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
@@ -1633,8 +1633,8 @@
 .settings-plugin-off {
   padding: 0 6px;
   border-radius: 6px;
-  background: var(--cc-fill, var(--lewis-badge-background));
-  color: var(--lewis-descriptionForeground);
+  background: var(--lewis-fill, var(--lewis-badge-bg));
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
@@ -1671,12 +1671,12 @@
 }
 
 .settings-plugin-act.is-primary {
-  color: var(--lewis-button-foreground);
-  background: var(--lewis-button-background);
+  color: var(--lewis-action-primary-text);
+  background: var(--lewis-action-primary);
 }
 
 .settings-plugin-act.is-primary:hover {
-  background: var(--lewis-button-hoverBackground);
+  background: var(--lewis-action-primary-hover);
 }
 
 /* 行内次要操作直接沿用「更换安装作用域」弹窗底部那三颗的分档 —— 设计师 0915 对
@@ -1689,38 +1689,29 @@
    盒尺寸仍归本行的紧凑基线（14px / 28 / 与主操作同 min-width），所以观感与弹窗同族、
    行内三颗仍逐像素对齐。不另立色值：改 token 就同时改了弹窗和本行。 */
 .settings-plugin-act.is-secondary {
-  color: var(--ccp-secondary-text, var(--lewis-foreground));
-  background: var(--ccp-secondary-bg, none);
-  border-color: var(
-    --ccp-secondary-border,
-    var(--lewis-panel-border, rgba(128, 128, 128, 0.35))
-  );
+  color: var(--lewis-text-default);
+  background: none;
+  border-color: var(--lewis-border-light, rgba(128, 128, 128, 0.35));
 }
 
 .settings-plugin-act.is-secondary:hover:not(:disabled) {
-  background: var(
-    --ccp-secondary-hover-bg,
-    var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
-  );
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15));
 }
 
 .settings-plugin-act.is-secondary:active:not(:disabled) {
-  background: var(
-    --ccp-secondary-active-bg,
-    var(--lewis-toolbar-activeBackground, rgba(128, 128, 128, 0.2))
-  );
+  background: var(--lewis-toolbar-active-bg, rgba(128, 128, 128, 0.2));
 }
 
 .settings-plugin-act.is-danger {
-  color: var(--cc-color-danger, var(--lewis-errorForeground, #f48771));
+  color: var(--lewis-color-danger, #f48771);
   background: none;
-  border-color: var(--cc-color-danger, var(--lewis-errorForeground, #f48771));
+  border-color: var(--lewis-color-danger, #f48771);
 }
 .settings-plugin-act.is-secondary:disabled,
 .settings-plugin-act.is-danger:disabled {
-  color: var(--lewis-disabledForeground, var(--lewis-descriptionForeground));
+  color: var(--lewis-disabled-foreground, var(--lewis-text-description));
   background: none;
-  border-color: var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border-color: var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   cursor: not-allowed;
 }
 /* ---- 设置页弹窗（添加插件市场 / 安装作用域；原型 .mask + .dialog）---- */
@@ -1736,7 +1727,7 @@
   /* 0915-D-06：遮罩保持模态遮罩（0.4 黑）。desktop-theme-bridge.md 明确
      「editorWidget → overlay 的映射不授权把遮罩换成轻量 approval scrim；
      modal / nonmodal 由面契约决定」——设置弹窗是模态（拦截交互、Esc 关闭），
-     故不接入 --cc-overlay-scrim（浅 5% / 深 30%）。 */
+     故不接入 --lewis-overlay-scrim（浅 5% / 深 30%）。 */
   background: rgba(0, 0, 0, 0.4);
 }
 
@@ -1745,20 +1736,20 @@
   max-height: 80vh;
   overflow-y: auto;
   padding: 22px 24px 20px;
-  color: var(--lewis-foreground);
-  /* 0915-D-06：弹窗面接入产品语义角色（原 --lewis-editorWidget-background
+  color: var(--lewis-text-default);
+  /* 0915-D-06：弹窗面接入产品语义角色（原 --lewis-editor-widget-bg
      是编辑器面：浅 #FAFAFD / 深 #202020）。
      0915：改取新增的「模态弹窗面」角色（浅 #FFFFFF / 深 #181A1B）——深色底下
-     弹窗与侧边导航同色。不能改共享的 --cc-bg-overlay：那是菜单/气泡/确认卡共用
+     弹窗与侧边导航同色。不能改共享的 --lewis-bg-overlay：那是菜单/气泡/确认卡共用
      的 floating surface，深色档 #232526 是 dark-theme.md:11 的已接受决策。 */
   background: var(
-    --cc-bg-modal,
+    --lewis-bg-modal,
     var(
-      --cc-bg-overlay,
-      var(--lewis-editorWidget-background, var(--lewis-dropdown-background))
+      --lewis-bg-overlay,
+      var(--lewis-editor-widget-bg, var(--lewis-dropdown-bg))
     )
   );
-  border: 1px solid var(--cc-settings-border-light);
+  border: 1px solid var(--lewis-settings-border-light);
   border-radius: 12px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
 }
@@ -1797,15 +1788,15 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   background: transparent;
   border: 0;
   cursor: pointer;
 }
 
 .settings-modal-close:hover {
-  color: var(--lewis-foreground);
-  background: var(--cc-fill-hover, var(--lewis-toolbar-hoverBackground));
+  color: var(--lewis-text-default);
+  background: var(--lewis-fill-hover, var(--lewis-toolbar-hover-bg));
 }
 
 .settings-modal-close i.codicon {
@@ -1824,16 +1815,16 @@
   gap: 3px;
   margin-top: 14px;
   padding: 3px;
-  /* 0915-T-01：静态轨道是 resting 填充面（非 hover）→ --cc-fill
-     （原借 --lewis-toolbar-hoverBackground，角色不符） */
-  background: var(--cc-fill, var(--lewis-toolbar-hoverBackground));
+  /* 0915-T-01：静态轨道是 resting 填充面（非 hover）→ --lewis-fill
+     （原借 --lewis-toolbar-hover-bg，角色不符） */
+  background: var(--lewis-fill, var(--lewis-toolbar-hover-bg));
   border-radius: 8px;
 }
 
 .settings-modal-seg-item {
   flex: 1;
   padding: 7px 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -1848,10 +1839,10 @@
 }
 
 .settings-modal-seg-item.is-active {
-  /* 与筛选分段同一对角色（--cc-bg-segment-active / --cc-text-segment-active）：
-     浅色白面 + 炭黑字 / 深色浅灰面 + 深字。弹窗本体的面是 --cc-bg-modal，未动。 */
-  color: var(--cc-text-segment-active, var(--lewis-button-foreground));
-  background: var(--cc-bg-segment-active, var(--lewis-button-background));
+  /* 与筛选分段同一对角色（--lewis-bg-segment-active / --lewis-text-segment-active）：
+     浅色白面 + 炭黑字 / 深色浅灰面 + 深字。弹窗本体的面是 --lewis-bg-modal，未动。 */
+  color: var(--lewis-text-segment-active, var(--lewis-action-primary-text));
+  background: var(--lewis-bg-segment-active, var(--lewis-action-primary));
   font-weight: 600;
 }
 
@@ -1873,7 +1864,7 @@
 .settings-modal-row .settings-save-btn {
   flex: 0 0 auto;
   white-space: nowrap;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 
 /* 「选择文件夹」（添加插件市场弹窗 · 本地路径档）：设计师 0915 评论「加号图标 +
@@ -1893,7 +1884,7 @@
 
 .settings-modal-note {
   margin: 10px 0 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1909,7 +1900,7 @@
   flex-direction: column;
   margin-top: 14px;
   overflow: hidden;
-  border: 1px solid var(--cc-settings-border-light);
+  border: 1px solid var(--lewis-settings-border-light);
   border-radius: 8px;
 }
 
@@ -1926,7 +1917,7 @@
   gap: 12px;
   min-height: 40px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--cc-settings-border-light);
+  border-bottom: 1px solid var(--lewis-settings-border-light);
 }
 
 .settings-market-manage-row:last-child {
@@ -1934,12 +1925,12 @@
 }
 
 .settings-market-manage-name {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
 }
 
 .settings-market-manage-note {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 12px;
 }
 
@@ -1962,21 +1953,21 @@
   flex-direction: row;
   align-items: flex-start;
   width: 100%;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   text-align: left;
-  background: var(--cc-fill, var(--lewis-toolbar-hoverBackground));
+  background: var(--lewis-fill, var(--lewis-toolbar-hover-bg));
   border: 1px solid transparent;
   cursor: pointer;
 }
 
 .settings-scope-option:hover {
-  border-color: var(--cc-settings-border);
+  border-color: var(--lewis-settings-border);
 }
 
 .settings-scope-option.is-selected {
-  /* 持久选中面 = --cc-fill-pressed（浅色桥接后与深色同族；描边走 --cc-border-focus） */
-  background: var(--lewis-list-activeSelectionBackground);
-  border-color: var(--lewis-focusBorder);
+  /* 持久选中面 = --lewis-fill-pressed（浅色/深色同族；描边走 --lewis-border-focus） */
+  background: var(--lewis-fill-pressed);
+  border-color: var(--lewis-border-focus);
 }
 
 /* 右侧文本列（标题 + 描述）：内距 6px 沿用原选项列的 gap，
@@ -1992,7 +1983,7 @@
 }
 
 /* 0915-F-04：深色选中面 #393E41 上，descriptionForeground(#A0A5A8) 只有 4.35:1；
-   选中态内的次级文字改用 --cc-text-regular（浅 #565A60 / 深 #C4C7C9，均 ≥5.6:1）。
+   选中态内的次级文字改用 --lewis-text-regular（浅 #565A60 / 深 #C4C7C9，均 ≥5.6:1）。
    未选中态维持原描述色。 */
 
 /* 锚点工程（spec 场景 12/13）：**一行**「工程名（工程根目录）」——只写「项目配置」
@@ -2012,7 +2003,7 @@
   word-break: break-all;
 }
 
-/* 同 0915-F-04：选中面上 descriptionForeground 对比不足，次级文字换 --cc-text-regular */
+/* 同 0915-F-04：选中面上 descriptionForeground 对比不足，次级文字换 --lewis-text-regular */
 
 /* 单选指示（原型 .scope-radio：外圈 + 选中实心点）
    `margin-top: 1px` = 与右侧标题**首行**行盒垂直居中对齐（标题 14px 且
@@ -2024,14 +2015,14 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border: 1.5px solid var(--cc-settings-border);
+  border: 1.5px solid var(--lewis-settings-border);
   border-radius: 50%;
 }
 
 .settings-scope-radio::after {
   width: 8px;
   height: 8px;
-  background: var(--lewis-focusBorder);
+  background: var(--lewis-border-focus);
   border-radius: 50%;
   content: "";
   opacity: 0;
@@ -2066,7 +2057,7 @@
    本档把三者收到同一条控件基线：高 32px（= `references/vue-element-plus.md:55`
    设置页控件 32px，与同弹窗「选择文件夹」32px、「添加」32px 一致）、字号 14px
    （= `theme/element-plus.css:50` 控件基线 `--el-font-size-base`）、圆角 8px
-   （= `tokens/tokens.css` `--cc-radius-md`；与上一轮「添加按钮圆角用 8」同口径，
+   （= `tokens/tokens.css` `--lewis-radius-md`；与上一轮「添加按钮圆角用 8」同口径，
    使弹窗内四个按钮圆角一致）。层级只靠填充区分：卸载 = 危险描边（最左）、
    取消 = 次要描边、保存 = 主色实心（最右）——与 Element Plus 按钮层级的写法一致。
    内衬同取 0 16px（与主按钮一致），使 2 字标签的三个按钮盒宽相同（60×32），
@@ -2075,7 +2066,7 @@
   height: 32px;
   padding: 0 16px;
   font-size: 14px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 
 /* 「卸载」钉在最左（评论「卸载按钮放在最左边」）：`margin-right: auto` 把它推到
@@ -2086,5 +2077,5 @@
 }
 
 .settings-modal-actions .settings-save-btn {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }

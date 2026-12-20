@@ -50,7 +50,7 @@ i.codicon.session-rail-task-kind-icon {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--cc-text-secondary, var(--lewis-descriptionForeground, #999));
+  color: var(--lewis-text-secondary, var(--lewis-text-description, #999));
   cursor: pointer;
 }
 
@@ -66,12 +66,12 @@ i.codicon.session-rail-task-icon {
 }
 
 .session-rail-task-stop:not(:disabled):hover {
-  background: var(--cc-fill-hover, rgba(128, 128, 128, 0.14));
-  color: var(--cc-text-primary, inherit);
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.14));
+  color: var(--lewis-text-primary, inherit);
 }
 
 .session-rail-task-stop:not(:disabled):active {
-  background: var(--cc-fill-pressed, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-fill-pressed, rgba(128, 128, 128, 0.2));
 }
 
 /* 带槽的行里状态字优先保住：它是这一行的状态判据，被压成「运...」就失去意义。
@@ -101,7 +101,7 @@ i.codicon.session-rail-task-spinner {
 }
 
 .session-rail-task-stop:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #a0a5a8);
+  outline: 2px solid var(--lewis-border-focus, #a0a5a8);
   outline-offset: 1px;
 }
 
@@ -111,6 +111,6 @@ i.codicon.session-rail-task-spinner {
    「跑完了所以变次要」的一行。 */
 .session-rail-finished-tasks .session-rail-finished-tasks-failed {
   flex-shrink: 0;
-  color: var(--cc-color-danger, var(--lewis-errorForeground, #d93025));
+  color: var(--lewis-color-danger, #d93025);
   font-variant-numeric: tabular-nums;
 }

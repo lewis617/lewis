@@ -191,7 +191,7 @@ export const chrome = (dark: boolean) =>
       },
       ".cm-scroller": {
         fontFamily:
-          "var(--lewis-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace)",
+          "var(--lewis-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
         lineHeight: "20px",
         overflow: "auto",
       },
@@ -205,8 +205,8 @@ export const chrome = (dark: boolean) =>
         // line numbers (spec「文件面板」场景 11 asks for the number column to
         // stay put, which only reads correctly if the code slides *under* it).
         backgroundColor:
-          "var(--lewis-sideBar-background, var(--lewis-panel-background))",
-        color: "var(--lewis-editorLineNumber-foreground, #858585)",
+          "var(--lewis-bg-navigation, var(--lewis-bg-conversation))",
+        color: "var(--lewis-editor-line-number, #858585)",
         border: "none",
         userSelect: "none",
       },
@@ -218,12 +218,12 @@ export const chrome = (dark: boolean) =>
       },
       ".cm-activeLine": {
         backgroundColor:
-          "var(--lewis-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
+          "var(--lewis-editor-line-highlight-bg, rgba(255,255,255,0.04))",
       },
       ".cm-activeLineGutter": {
         backgroundColor:
-          "var(--lewis-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
-        color: "var(--lewis-editorLineNumber-activeForeground, #c6c6c6)",
+          "var(--lewis-editor-line-highlight-bg, rgba(255,255,255,0.04))",
+        color: "var(--lewis-editor-line-number-active, #c6c6c6)",
       },
       ".cm-cursor": {
         borderLeftColor: "var(--lewis-editor-foreground, #cccccc)",
@@ -231,7 +231,7 @@ export const chrome = (dark: boolean) =>
       ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, .cm-content ::selection":
         {
           backgroundColor:
-            "var(--lewis-editor-selectionBackground, rgba(38,79,120,0.7))",
+            "var(--lewis-editor-selection-bg, rgba(38,79,120,0.7))",
         },
       "&.cm-focused": { outline: "none" },
     },

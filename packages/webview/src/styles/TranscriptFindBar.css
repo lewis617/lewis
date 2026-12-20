@@ -25,9 +25,9 @@
   gap: 4px;
   margin-top: 8px;
   padding: 5px 6px;
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   border-radius: 6px;
-  background: var(--lewis-editorWidget-background, rgba(40, 40, 40, 0.96));
+  background: var(--lewis-editor-widget-bg, rgba(40, 40, 40, 0.96));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
@@ -37,15 +37,15 @@
   padding: 3px 6px;
   font-family: inherit;
   font-size: 12px;
-  color: var(--lewis-input-foreground);
-  background: var(--lewis-input-background);
-  border: 1px solid var(--lewis-input-border, rgba(128, 128, 128, 0.4));
+  color: var(--lewis-text-primary);
+  background: var(--lewis-input-bg);
+  border: 1px solid var(--lewis-border, rgba(128, 128, 128, 0.4));
   border-radius: 3px;
   outline: none;
 }
 
 .transcript-find-input:focus {
-  border-color: var(--lewis-focusBorder, #007fd4);
+  border-color: var(--lewis-border-focus, #007fd4);
 }
 
 .transcript-find-count {
@@ -53,12 +53,12 @@
   min-width: 54px;
   font-size: 11px;
   text-align: right;
-  color: var(--lewis-descriptionForeground, #8b9099);
+  color: var(--lewis-text-description, #8b9099);
   font-variant-numeric: tabular-nums;
 }
 
 .transcript-find-count--error {
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
 }
 
 .transcript-find-btn {
@@ -71,33 +71,33 @@
   background: transparent;
   font-family: inherit;
   font-size: 11px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
 }
 
 .transcript-find-btn:hover {
-  background: var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.2));
 }
 
 .transcript-find-btn.active {
   background: var(
-    --lewis-inputOption-activeBackground,
+    --lewis-input-option-active-bg,
     rgba(0, 127, 212, 0.4)
   );
-  border-color: var(--lewis-inputOption-activeBorder, #007fd4);
+  border-color: var(--lewis-input-option-active-border, #007fd4);
 }
 
 /* 命中高亮：包在已渲染的文本节点上（见 utils/transcriptFind.ts 的
    wrapTextRange），不动 markdown 结构。 */
 mark.transcript-find-hit {
   background: var(
-    --lewis-editor-findMatchHighlightBackground,
+    --lewis-editor-find-match-highlight-bg,
     rgba(234, 92, 0, 0.33)
   );
   color: inherit;
 }
 
 mark.transcript-find-hit--current {
-  background: var(--lewis-editor-findMatchBackground, rgba(81, 92, 106, 0.7));
-  outline: 1px solid var(--lewis-editor-findMatchBorder, #f38518);
+  background: var(--lewis-editor-find-match-bg, rgba(81, 92, 106, 0.7));
+  outline: 1px solid var(--lewis-editor-find-match-border, #f38518);
 }

@@ -21,9 +21,9 @@
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--lewis-editor-background, #1e1e1e);
+  background-color: var(--lewis-bg-inspector, #1e1e1e);
   color: var(--lewis-editor-foreground, #d4d4d4);
-  border: 1px solid var(--lewis-panel-border, rgba(255, 255, 255, 0.16));
+  border: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
   border-radius: 8px;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
   cursor: default;
@@ -40,7 +40,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(255, 255, 255, 0.16));
+  border-bottom: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
 }
 
 /* 标题是文件名（或「看不了这份文件」这类短句），长度没有上限。flex 子项的
@@ -89,7 +89,7 @@
 
 .ide-context-preview-close:hover {
   background-color: var(
-    --lewis-toolbar-hoverBackground,
+    --lewis-toolbar-hover-bg,
     rgba(255, 255, 255, 0.1)
   );
 }
@@ -99,9 +99,9 @@
 .ide-context-preview-notice {
   flex: 0 0 auto;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(255, 255, 255, 0.16));
-  background-color: var(--lewis-inputValidation-warningBackground, #352a05);
-  color: var(--lewis-inputValidation-warningForeground, #cca700);
+  border-bottom: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
+  background-color: var(--lewis-validation-warning-bg, #352a05);
+  color: var(--lewis-validation-warning-fg, #cca700);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -110,7 +110,7 @@
   margin: 0;
   padding: 12px;
   overflow: auto;
-  font-family: var(--lewis-editor-font-family, Menlo, Monaco, monospace);
+  font-family: var(--lewis-font-mono, Menlo, Monaco, monospace);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;

@@ -199,11 +199,11 @@ const SettingsSubagentsView: React.FC<SettingsSubagentsViewProps> = ({
                   <pre
                     style={{
                       background:
-                        "var(--lewis-textCodeBlock-background, rgba(0,0,0,0.15))",
+                        "var(--lewis-bg-code, rgba(0,0,0,0.15))",
                       padding: "8px",
                       borderRadius: "4px",
                       fontSize: "12px",
-                      fontFamily: "var(--lewis-editor-font-family, monospace)",
+                      fontFamily: "var(--lewis-font-mono, monospace)",
                       whiteSpace: "pre-wrap",
                       wordBreak: "break-word",
                       margin: "4px 0 0 0",

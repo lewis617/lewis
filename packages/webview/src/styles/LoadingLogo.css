@@ -23,7 +23,7 @@
   font-size: 12px;
   line-height: 18px;
   text-align: center;
-  color: var(--lewis-descriptionForeground, #9d9d9d);
+  color: var(--lewis-text-description, #9d9d9d);
   animation: loading-stage-fade-in 160ms ease-out;
 }
 
@@ -60,12 +60,12 @@
 }
 
 .loading-logo-base .codicon {
-  color: var(--lewis-foreground, #cccccc);
+  color: var(--lewis-text-default, #cccccc);
   opacity: 0.25;
 }
 
 .loading-logo-light .codicon {
-  color: var(--lewis-foreground, #cccccc);
+  color: var(--lewis-text-default, #cccccc);
 }
 
 .loading-logo-light {

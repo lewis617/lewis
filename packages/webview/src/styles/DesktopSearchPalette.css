@@ -1,8 +1,8 @@
 /* 桌面端 ⌘K / Ctrl+K 搜索面板（spec desktop/desktop-search-palette.md）。
    结构：整窗遮罩（.desktop-search-palette-layer，点它关闭）→ 居中的面板
    （.desktop-search-palette）→ 字段行 + 结果滚动区。
-   只引用 host-desktop.css 里真实定义过的 --cc-* 主题 token；圆角在本仓没有对应的
-   --cc-radius-* 定义（现有文件都只以 fallback 形式出现），这里直接写字面量。 */
+   只引用 host-desktop.css 里真实定义过的 --lewis-* 主题 token；圆角在本仓没有对应的
+   --lewis-radius-* 定义（现有文件都只以 fallback 形式出现），这里直接写字面量。 */
 
 .desktop-search-palette-layer {
   position: fixed;
@@ -28,14 +28,14 @@ html[data-theme="dark"] .desktop-search-palette-layer {
   box-sizing: border-box;
   width: min(640px, calc(100vw - 32px));
   max-height: 72vh;
-  border: 1px solid var(--cc-border-lighter, #ebeef5);
+  border: 1px solid var(--lewis-border-lighter, #ebeef5);
   border-radius: 12px;
-  background: var(--cc-bg-overlay, #ffffff);
-  box-shadow: var(--cc-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
+  background: var(--lewis-bg-overlay, #ffffff);
+  box-shadow: var(--lewis-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
   overflow: hidden;
 }
 
-/* 字段行：与侧栏搜索框同一族（--cc-field-*），只是不画自己的描边 —— 外面那圈
+/* 字段行：与侧栏搜索框同一族（--lewis-field-*），只是不画自己的描边 —— 外面那圈
    已经是面板的边。 */
 .desktop-search-palette-field {
   flex: none;
@@ -45,7 +45,7 @@ html[data-theme="dark"] .desktop-search-palette-layer {
   box-sizing: border-box;
   height: 44px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--cc-border-lighter, #ebeef5);
+  border-bottom: 1px solid var(--lewis-border-lighter, #ebeef5);
 }
 
 i.codicon.desktop-search-palette-field-icon {
@@ -57,7 +57,7 @@ i.codicon.desktop-search-palette-field-icon {
   height: 16px;
   font-size: 16px;
   line-height: 1;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 .desktop-search-palette-input {
@@ -68,14 +68,14 @@ i.codicon.desktop-search-palette-field-icon {
   border: none;
   outline: none;
   background: transparent;
-  color: var(--cc-field-text, #1f2329);
+  color: var(--lewis-field-text, #1f2329);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
 }
 
 .desktop-search-palette-input::placeholder {
-  color: var(--cc-field-placeholder, #979ca2);
+  color: var(--lewis-field-placeholder, #979ca2);
   opacity: 1;
 }
 
@@ -93,7 +93,7 @@ i.codicon.desktop-search-palette-field-icon {
   padding: 6px 8px 4px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 /* 行：高 32 / 0 8 内衬 / 字级与左栏会话行同档（14-22）。键盘选中与鼠标 hover 是
@@ -106,7 +106,7 @@ i.codicon.desktop-search-palette-field-icon {
   height: 32px;
   padding: 0 8px;
   border-radius: 6px;
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
   font-size: 14px;
   line-height: 22px;
   cursor: pointer;
@@ -114,12 +114,12 @@ i.codicon.desktop-search-palette-field-icon {
 
 .desktop-search-palette-row:hover,
 .desktop-search-palette-row.is-selected {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 
 html[data-theme="dark"] .desktop-search-palette-row:hover,
 html[data-theme="dark"] .desktop-search-palette-row.is-selected {
-  background: var(--cc-fill-hover, #303436);
+  background: var(--lewis-fill-hover, #303436);
 }
 
 i.codicon.desktop-search-palette-icon {
@@ -132,7 +132,7 @@ i.codicon.desktop-search-palette-icon {
   height: 16px;
   font-size: 16px;
   line-height: 1;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 .desktop-search-palette-label {
@@ -153,13 +153,13 @@ i.codicon.desktop-search-palette-icon {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   font-size: 12px;
 }
 
 /* 命中片段：沿用本仓既有的 find-match 口径（文件建议下拉等都用这一组 token）。 */
 .desktop-search-palette-mark {
-  background: var(--lewis-editor-findMatchHighlightBackground, #f8d486);
+  background: var(--lewis-editor-find-match-highlight-bg, #f8d486);
   color: inherit;
   border-radius: 2px;
 }
@@ -171,7 +171,7 @@ html[data-theme="dark"] .desktop-search-palette-mark {
 
 .desktop-search-palette-empty {
   padding: 20px 8px;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   font-size: 13px;
   text-align: center;
 }

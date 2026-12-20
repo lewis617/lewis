@@ -124,7 +124,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  color: var(--lewis-text-secondary, var(--lewis-text-description));
   opacity: 0;
   transition: opacity 0.18s ease;
   cursor: pointer;
@@ -165,17 +165,17 @@
 }
 
 .outline-scroll-btn:hover:not(:disabled) {
-  color: var(--cc-text-primary, var(--lewis-foreground));
+  color: var(--lewis-text-primary, var(--lewis-text-default));
 }
 
 .outline-scroll-btn:disabled {
   /* 到端的那一支用「禁用档」颜色变淡，不叠 opacity（颜色要来自既有变量）。 */
-  color: var(--cc-text-disabled, var(--lewis-disabledForeground));
+  color: var(--lewis-text-disabled, var(--lewis-disabled-foreground));
   cursor: default;
 }
 
 .outline-scroll-btn:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder);
+  outline: 1px solid var(--lewis-border-focus);
   outline-offset: 1px;
   border-radius: 2px;
 }
@@ -215,7 +215,7 @@
   border-radius: 1px;
   background: var(
     --outline-tick-idle,
-    var(--cc-text-disabled, var(--lewis-descriptionForeground))
+    var(--lewis-text-disabled, var(--lewis-text-description))
   );
   transform: translateY(-50%);
   transition:
@@ -226,7 +226,7 @@
 /* 深色档常态再压暗一档（设计师 1110：「默认状态颜色整体再暗一些不要那么抢眼」）。
    深色面上原取值是禁用档文字色 `#62686B`，对消息区底色 `#111314`（实测 computed，
    不是 #181A1B —— 那是导航面）的对比度 3.29 —— 一列几十条时是左留白里最亮的东西；
-   这里落到边框档 `--cc-border` `#414649`（对比度 1.95），与面板细线同族，退成一层
+   这里落到边框档 `--lewis-border` `#414649`（对比度 1.95），与面板细线同族，退成一层
    rail 纹理。文字色阶再往下没有了（禁用档已是最深的一档），所以这一档只能取自边框
    色阶。
    实现走**变量**（不是再加一条 `::before` 规则）：两段属性选择器 + 类 + 伪元素的
@@ -234,12 +234,12 @@
    hover、在视口内、当前这一轮一起压成同一个灰 —— 实测过。
    浅色档不动（白面上「更暗」= 更显眼，与「别抢眼」相反）。 */
 :root[data-theme="dark"] .outline-ticks {
-  --outline-tick-idle: var(--cc-border, var(--lewis-descriptionForeground));
+  --outline-tick-idle: var(--lewis-border, var(--lewis-text-description));
 }
 
 /* hover：那条自己换成「次要文字」档（= 原描述色的满不透明形态）。 */
 .outline-tick:hover::before {
-  background: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  background: var(--lewis-text-secondary, var(--lewis-text-description));
 }
 
 /* 「这一刻就在眼前」的那几轮：指针移开之后宽度回到一长一短的节奏，但如果这条
@@ -248,7 +248,7 @@
    宽度只归节奏（长 10 / 短 6）与悬停涟漪，颜色只归状态。
    必须写在 `.outline-tick::before` 之后（特异性相同，靠顺序取胜）。 */
 .outline-tick--in-view::before {
-  background: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  background: var(--lewis-text-secondary, var(--lewis-text-description));
 }
 
 /* 静止时的「当前这一轮」：指针不在刻度列上时它降到**次要档**，比选中态（前景色）
@@ -257,11 +257,11 @@
    与 `--in-view` 同色：当前这一轮本来也常落在视口里（长回答里则不在视口内，靠这一条
    单独撑住），两种情况并存时颜色一致，不会叠成第三档。 */
 .outline-tick--current::before {
-  background: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  background: var(--lewis-text-secondary, var(--lewis-text-description));
 }
 
 .outline-tick:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder);
+  outline: 1px solid var(--lewis-border-focus);
   outline-offset: 1px;
   border-radius: 2px;
 }
@@ -275,14 +275,14 @@
 .outline-tick--active::before,
 .outline-tick--active:hover::before {
   height: 2px;
-  background: var(--lewis-foreground);
+  background: var(--lewis-text-default);
 }
 
 /* 正在取页：点了还没加载进窗口的刻度，回包到达前那一格给「进行中」（spec 场景
    17，与上翻取页同一档：不新造视觉语言）。颜色提到次要档、透明度做一次呼吸；
    宽度仍归节奏与悬停涟漪，所以这一格不会把整列排布顶歪。 */
 .outline-tick--pending::before {
-  background: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  background: var(--lewis-text-secondary, var(--lewis-text-description));
   animation: outline-tick-pending 0.9s ease-in-out infinite;
 }
 
@@ -311,13 +311,13 @@
   display: flex;
   flex-direction: column;
   padding: 4px 12px;
-  border: 1px solid var(--cc-border, var(--lewis-editorWidget-border));
-  border-radius: var(--cc-radius-md, 8px);
-  background-color: var(--cc-bg-overlay, var(--lewis-editorWidget-background));
+  border: 1px solid var(--lewis-border, var(--lewis-editor-widget-border));
+  border-radius: var(--lewis-radius-md, 8px);
+  background-color: var(--lewis-bg-overlay, var(--lewis-editor-widget-bg));
   /* 盒级也把字色定下来（tooltip 的 `.tooltip-box` 是 `class="tooltip-box"` 上直接
      写着 color 的）：只靠子元素继承会漏掉「卡片里再塞别的节点」的情形。 */
-  color: var(--cc-text-primary, var(--lewis-editorWidget-foreground));
-  box-shadow: var(--cc-shadow-popover, 0 1px 4px rgba(0, 0, 0, 0.2));
+  color: var(--lewis-text-primary, var(--lewis-editor-widget-fg));
+  box-shadow: var(--lewis-shadow-popover, 0 1px 4px rgba(0, 0, 0, 0.2));
   /* 宽度由 TSX 按列宽夹取（内联 maxWidth），这里只兜一个上限与不换行塌缩。 */
   width: 280px;
   box-sizing: border-box;
@@ -331,7 +331,7 @@
    换行策略取 tooltip 的 **multiline** 档（`overflow-wrap: anywhere`，长英文串与路径
    也按宽度折行，不会撑出一条横向溢出）。 */
 .outline-card-question {
-  color: var(--cc-text-primary, var(--lewis-editorWidget-foreground));
+  color: var(--lewis-text-primary, var(--lewis-editor-widget-fg));
   font-size: 12px;
   line-height: 20px;
   display: -webkit-box;
@@ -345,5 +345,5 @@
    读起来是「这一下没成」的状态，不是一条提问。不另造一条红黄提示带：这一列里
    只该有一种浮层。 */
 .outline-card--failed .outline-card-question {
-  color: var(--cc-text-secondary, var(--lewis-descriptionForeground));
+  color: var(--lewis-text-secondary, var(--lewis-text-description));
 }

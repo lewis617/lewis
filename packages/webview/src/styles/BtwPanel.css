@@ -23,7 +23,7 @@
 }
 
 .btw-panel-prefix {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   white-space: nowrap;
 }
 
@@ -122,7 +122,7 @@
    底色在两套主题下都太接近面板底色，所以再给一道描边。 */
 .btw-turn-question {
   align-self: flex-end;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 14px;
   line-height: 22px;
   white-space: pre-wrap;
@@ -156,7 +156,7 @@
   max-height: 120px;
   padding: 4px 6px;
   border: 1px solid var(--lewis-dropdown-border);
-  background-color: var(--lewis-input-background);
+  background-color: var(--lewis-input-bg);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
@@ -165,7 +165,7 @@
 }
 
 .btw-panel-input:focus {
-  border-color: var(--lewis-focusBorder);
+  border-color: var(--lewis-border-focus);
 }
 
 /* 禁用态给得出「现在不能发」的线索，而不只是「点了没反应」

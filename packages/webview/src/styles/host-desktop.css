@@ -1,302 +1,235 @@
 /* ════════════════════════════════════════════════════════════════════
-   桌面语义 token 层（第一批：核心面/文字/按钮变量化）
+   桌面语义 token 层（核心面/文字/按钮等角色）
    取值权威源：desktop-skill feat/approved-dark-theme-contract
    tokens/desktop-dark-mapping.json（18 个 user-approved 核心 + derived）；
-   light = lewis 现状值快照（个别 ≠ desktop 官方 token 值，勿反写 skill）。
-   结构：每个模式一段 —— 先定义 --cc-* 语义变量，再把组件消费的
-   --lewis-* 桥接到语义变量。值档标注 user-approved / derived。
+   light = 现状值快照（个别 ≠ desktop 官方 token 值，勿反写 skill）。
+   结构：每个模式一段，直接定义 --lewis-* 语义变量（与 theme-base 共用同一
+   命名空间，不再设第二层变量桥接）。值档标注 user-approved / derived。
    ════════════════════════════════════════════════════════════════════ */
 
-/* ── 浅色：桌面语义值（现值快照；浅色桥接只替换既有覆盖，不新增）──
-   例外：1130 按评论补的 `--lewis-input-foreground` 桥 —— 深色块本来就有这条，
-   浅色漏写导致字段前景落到基础主题，属补齐对称，不是新语义。 */
+/* ── 浅色：桌面语义值（现值快照；只覆盖桌面语义角色）── */
 :root:root[data-theme="light"] {
   /* 表面 */
-  --cc-bg-conversation: #ffffff; /* 对话画布（= panel-background） */
-  --cc-bg-navigation: #f7f8fb; /* 左导航/侧栏 */
-  --cc-bg-inspector: #ffffff; /* 右 pane 内容面（editor-background base #fff） */
-  --cc-bg-overlay: #ffffff; /* 浮层：菜单/气泡/确认卡/面板 */
-  --cc-bg-modal: #ffffff; /* 模态弹窗面（设置页添加插件市场/安装作用域）。新增角色
+  --lewis-bg-conversation: #ffffff; /* 对话画布（= panel-background） */
+  --lewis-bg-navigation: #f7f8fb; /* 左导航/侧栏 */
+  --lewis-bg-inspector: #ffffff; /* 右 pane 内容面（editor-background base #fff） */
+  --lewis-bg-overlay: #ffffff; /* 浮层：菜单/气泡/确认卡/面板 */
+  --lewis-bg-modal: #ffffff; /* 模态弹窗面（设置页添加插件市场/安装作用域）。新增角色
                                       （设计师 0915 指示）：深色档要降到导航层 #181a1b，
-                                      但 --cc-bg-overlay 是菜单/气泡/确认卡共用的「floating
+                                      但 --lewis-bg-overlay 是菜单/气泡/确认卡共用的「floating
                                       surface #232526」已接受决策（dark-theme.md:11），
                                       故另立一盏，只喂 .settings-modal。浅色档照旧取
-                                      #ffffff（与原 --cc-bg-overlay 同值 → 浅色零视觉变化）。 */
-  --cc-bg-panel: #ffffff; /* 输入区卡片（task/queued = desktop composer-task-list 面） */
+                                      #ffffff（与原 --lewis-bg-overlay 同值 → 浅色零视觉变化）。 */
+  --lewis-bg-panel: #ffffff; /* 输入区卡片（task/queued = desktop composer-task-list 面） */
   /* 分段控件选中段（筛选 全部/已安装/未安装 与 弹窗分段 本地路径/远程仓库 共用同一对）。
      设计师 0915：浅色档 = 白面 + 炭黑字（本组件的特殊规范，与主按钮反相）。
      深色档见 dark 块（= 主按钮档，即她说的「反白」）。 */
-  --cc-bg-segment-active: #ffffff;
-  --cc-text-segment-active: #1f2329;
-  --cc-bg-code: #f7f8fa; /* 代码块/引用代码 */
+  --lewis-bg-segment-active: #ffffff;
+  --lewis-text-segment-active: #1f2329;
+  --lewis-bg-code: #f7f8fa; /* 代码块/引用代码 */
   /* 文字 */
-  --cc-text-primary: #1f2329; /* 顶级文字/激活（Figma cc 主文字） */
-  --cc-text-regular: #565a60; /* 常规文字/图标 */
-  --cc-text-secondary: #6c7076; /* 次要说明 */
-  --cc-text-placeholder: #8b8f95; /* 占位 */
-  --cc-text-disabled: #bec1c6; /* 禁用 */
+  --lewis-text-primary: #1f2329; /* 顶级文字/激活（Figma cc 主文字） */
+  --lewis-text-regular: #565a60; /* 常规文字/图标 */
+  --lewis-text-secondary: #6c7076; /* 次要说明 */
+  --lewis-text-placeholder: #8b8f95; /* 占位 */
+  --lewis-text-disabled: #bec1c6; /* 禁用 */
   /* diff 计数文字色：skill tokens/tokens.css:189-192（浅）。此前仓库没有这两枚，
      产出卡的 +N/−N 只能借宿主的 gitDecoration（文件树装饰色）——两个不同语义。
      深色档见 dark 块（宿主的 gitDecoration 红在 #202020 上只有 3.55:1）。 */
-  --cc-diff-added-text: #356b22;
-  --cc-diff-removed-text: #a31f24;
+  --lewis-diff-added-text: #356b22;
+  --lewis-diff-removed-text: #a31f24;
   /* 中性填充 */
-  --cc-fill: #f0f2f5; /* 用户气泡 */
-  --cc-fill-hover: #eef0f3; /* hover 面 */
-  --cc-fill-pressed: #e7e9ed; /* 按下/选中 */
-  /* 导航面（--cc-bg-navigation #F7F8FB）上的两档专用灰。fill 那套档位按白底设计，
+  --lewis-fill: #f0f2f5; /* 用户气泡 */
+  --lewis-fill-hover: #eef0f3; /* hover 面 */
+  --lewis-fill-pressed: #e7e9ed; /* 按下/选中 */
+  /* 导航面（--lewis-bg-navigation #F7F8FB）上的两档专用灰。fill 那套档位按白底设计，
      叠到导航底上被压平（hover #EEF0F3 对底 ΔE76 仅 2.9）。
      1126 设计师裁决（选 A）：不在别处插自造色，而是把这两档补进 token 体系 ——
-     `--cc-fill-nav-selected` = 行/入口的选中面，`--cc-fill-strong` = 叠在已 hover 或
+     `--lewis-fill-nav-selected` = 行/入口的选中面，`--lewis-fill-strong` = 叠在已 hover 或
      已选中面上的小按钮（侧栏「⋯」），保证按钮面永远比它所在的行面深一档。
-     导航面上的 hover 一律取 --cc-fill-pressed（不是 --cc-fill-hover）。
-     ⚠️ 命名注意：不能用 `--cc-fill-selected` —— skill tokens/tokens.css:78 那一枚是
-     「浅品牌色选中」（var(--cc-color-primary-soft)），references/dark-theme.md:20 明确
+     导航面上的 hover 一律取 --lewis-fill-pressed（不是 --lewis-fill-hover）。
+     ⚠️ 命名注意：不能用 `--lewis-fill-selected` —— skill tokens/tokens.css:78 那一枚是
+     「浅品牌色选中」（var(--lewis-color-primary-soft)），references/dark-theme.md:20 明确
      写着「不要把它全局重定义成中性选中」。故这里用 nav- 前缀另立一枚。 */
-  --cc-fill-nav-selected: #e0e3e8; /* 导航面选中 */
-  --cc-fill-strong: #d3d7de; /* 叠在选中/悬停面上的按钮 */
+  --lewis-fill-nav-selected: #e0e3e8; /* 导航面选中 */
+  --lewis-fill-strong: #d3d7de; /* 叠在选中/悬停面上的按钮 */
   /* 禁用态实底。契约 dark-theme.md:56「Disabled action = fill-light + text-disabled
      + border-lighter」把这一枚点名为禁用键的底；skill theme/desktop-colors.css:51
      （浅 #F5F7FA）/ :167（深 #1B1D1E）。仓库此前没有它，禁用键只能整颗 opacity 混色。
      深色档见 dark 块。 */
-  --cc-fill-light: #f5f7fa;
+  --lewis-fill-light: #f5f7fa;
   /* 主按钮 */
-  --cc-action-primary: #1f2329; /* 炭黑（lewis 现值） */
-  --cc-action-primary-hover: #34383f;
-  --cc-action-primary-text: #ffffff;
+  --lewis-action-primary: #1f2329; /* 炭黑（lewis 现值） */
+  --lewis-action-primary-hover: #34383f;
+  --lewis-action-primary-text: #ffffff;
   /* 次级实底（安静灰面）：消息动作键「回滚 / 转后台」那两颗的底色。深色档一直有
-     这一枚（#232526 = 浮层面），浅色档此前只把 `--lewis-button-secondaryBackground`
+     这一枚（#232526 = 浮层面），浅色档此前只把 `--lewis-action-secondary`
      直接写成字面 #f0f0f1 —— 两侧结构不对称，值也就没有语义可依。补上浅色档的同名
-     token，取值 = 原来的字面值（零视觉变化），桥接改为消费它。 */
-  --cc-action-secondary: #f0f0f1;
+     token，取值 = 原来的字面值（零视觉变化），组件直接消费它。 */
+  --lewis-action-secondary: #f0f0f1;
 
   /* 边框 */
-  --cc-border: #dcdfe6; /* 强边界（composer/输入框） */
-  --cc-border-light: #e4e7ed; /* quiet lines（面板分隔） */
-  --cc-border-lighter: #ebeef5; /* 浮层面板边 */
+  --lewis-border: #dcdfe6; /* 强边界（composer/输入框） */
+  --lewis-border-light: #e4e7ed; /* quiet lines（面板分隔） */
+  --lewis-border-lighter: #ebeef5; /* 浮层面板边 */
   /* 浮层阴影：skill references/dark-theme.md:38 的 Tooltip 配方
      「bg-overlay、text-primary、border、shadow-popover；same surface family as menus」。
      仓库此前没有这个角色（只有一处注释 2087 行提过它的名字）——设计师 2026-09-22
      指「按 skill 引入」。值 = skill tokens/tokens.css:130（浅）/
      theme/desktop-colors.css:174（深，见 dark 块）。 */
-  --cc-shadow-popover: 0 0 12px rgb(0 0 0 / 12%);
+  --lewis-shadow-popover: 0 0 12px rgb(0 0 0 / 12%);
   /* composer（AI 对话框）那档柔影：原来这组值只在 `.input-content:focus-within`
      里以字面量出现（另见深色档），2026-11-18 设计师要求在「会话目录缺失」的
      恢复卡上用同一档阴影 ⇒ 提成角色，composer 与恢复卡共用一个值，改一处两边同步。 */
-  --cc-shadow-composer: 0 0 12px rgb(31 35 41 / 12%);
+  --lewis-shadow-composer: 0 0 12px rgb(31 35 41 / 12%);
   /* 焦点环（浅色档）：skill tokens.css:84 / desktop-colors.css:64 均为
-     var(--cc-action-primary)。此前浅色档未定义本角色，只有深色档有，
-     于是 --lewis-focusBorder 桥接在浅色取不到值。 */
-  --cc-border-focus: var(--cc-action-primary);
-  /* 桥接：组件消费的 host token → 语义值（值与上版字面一致，浅色零回归） */
-  --lewis-button-background: var(--cc-action-primary);
-  --lewis-button-hoverBackground: var(--cc-action-primary-hover);
-  --lewis-button-secondaryBackground: var(--cc-action-secondary);
-  --lewis-button-secondaryForeground: var(--cc-action-primary);
-  --lewis-button-secondaryHoverBackground: var(--cc-fill-pressed);
-  --lewis-chat-requestBubbleBackground: var(--cc-fill);
-  --lewis-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
-  --lewis-panel-background: var(--cc-bg-conversation);
-  --lewis-sideBar-background: var(--cc-bg-navigation);
-  --lewis-textCodeBlock-background: var(--cc-bg-code);
-  --lewis-textBlockQuote-background: var(--cc-fill);
-  --lewis-textBlockQuote-border: var(--cc-border);
-  --lewis-terminal-background: #ffffff; /* 对话内命令输出面（现值，保持） */
-  --lewis-panel-border: var(--cc-border-light);
-  --lewis-widget-border: var(--cc-border-light);
-  --lewis-input-border: var(--cc-border);
-  --lewis-input-foreground: var(--cc-text-primary);
+     var(--lewis-action-primary)。深色档另有独立取值，见下。 */
+  --lewis-border-focus: var(--lewis-action-primary);
 
-  /* 0915-T-01：浅色补齐与深色档同族的三条中性角色桥接（desktop
-     references/desktop-theme-bridge.md「Mapping by meaning」）——
-     此前浅色沿用默认主题原值（半透明黑 / 蓝色），深色已桥接，
-     同一组件在两模式取到不同值族。语义依次为：
-     普通行 hover / 中性持久选中 / 键盘与控制焦点。 */
-  --lewis-list-hoverBackground: var(--cc-fill-hover);
-  --lewis-list-activeSelectionBackground: var(--cc-fill-pressed);
-  --lewis-focusBorder: var(--cc-border-focus);
-  --cc-text-link: #2f5edb;
+  --lewis-text-link: #2f5edb;
 
   /* 状态语义三色 + soft 底：skill tokens.css 契约「color-* fg + color-*-soft
      bg + icon/text 并存」；toast/状态反馈消费（0909 第 4 轮引入） */
-  --cc-color-success: #16a34a; /* = cc state-succeeded / session-succeeded */
-  --cc-color-success-soft: #f0fdf4;
-  /* 警示（warning）角色：skill tokens.css:38 的角色名 `--cc-color-warning`。
-     仓库此前没有这个角色（警示只散着用 host 的 inputValidation-warningBorder），
+  --lewis-color-success: #16a34a; /* = cc state-succeeded / session-succeeded */
+  --lewis-color-success-soft: #f0fdf4;
+  /* 警示（warning）角色：skill tokens.css:38 的角色名 `--lewis-color-warning`。
+     仓库此前没有这个角色（警示只散着用 host 的 --lewis-validation-warning-border），
      值直接挂到状态色族的 amber 上——同一个 amber 就是侧栏「等待确认」那颗点的
-     颜色，避免同一片界面里出现两种黄。深色档由暗块里的 `--cc-state-waiting`
+     颜色，避免同一片界面里出现两种黄。深色档由暗块里的 `--lewis-state-waiting`
      （#E8BF78）接管，恰好等于 skill 的 warning 深色值。 */
-  --cc-color-warning: var(--cc-state-waiting);
-  --cc-color-danger: #dc2626;
-  --cc-color-danger-soft: #fef2f2;
+  --lewis-color-warning: var(--lewis-state-waiting);
+  --lewis-color-danger: #dc2626;
+  --lewis-color-danger-soft: #fef2f2;
   /* 危险档的 hover/active 与浮层阴影：值取自 skill 权威表（theme/desktop-colors.css
      :33-34 / :79，浅色档），非自造。1014 确认弹窗按 skill compact confirmation
      变体消费（软底 + 危险字，hover 只提字色）。 */
-  --cc-color-danger-hover: #b91c1c;
-  --cc-color-danger-active: #991b1b;
-  --cc-shadow-overlay: 0 12px 36px rgb(31 35 41 / 16%);
-  --cc-color-info: #2563eb;
-  --cc-color-info-soft: #eff6ff;
-  --lewis-errorForeground: var(--cc-color-danger);
-  /* 状态色（F-08）：权威 = desktop theme/desktop-colors.css --cc-state-*
+  --lewis-color-danger-hover: #b91c1c;
+  --lewis-color-danger-active: #991b1b;
+  --lewis-shadow-overlay: 0 12px 36px rgb(31 35 41 / 16%);
+  --lewis-color-info: #2563eb;
+  --lewis-color-info-soft: #eff6ff;
+  /* 状态色（F-08）：权威 = desktop theme/desktop-colors.css --lewis-state-*
      浅色档（:78-83）。此前只在 lewis 侧硬编码（statusColors.ts 的 hex +
-     任务状态 !important），运行时取不到 --cc-state-*，深色也没有对应档。
+     任务状态 !important），运行时取不到 --lewis-state-*，深色也没有对应档。
      时间线节点、任务 dot、任务行 icon 统一消费这组 token。 */
-  --cc-state-idle: #98a2b3;
-  --cc-state-running: #2f5edb;
-  --cc-state-waiting: #e6a23c;
-  --cc-state-streaming: #e6a23c;
-  --cc-state-succeeded: #16a34a;
-  --cc-state-failed: #d92d20;
+  --lewis-state-idle: #98a2b3;
+  --lewis-state-running: #2f5edb;
+  --lewis-state-waiting: #e6a23c;
+  --lewis-state-streaming: #e6a23c;
+  --lewis-state-succeeded: #16a34a;
+  --lewis-state-failed: #d92d20;
 
   /* 桌面字号 */
-  --lewis-font-size: 14px;
-  --lewis-editor-font-size: 13px;
 }
 
 /* ── 深色：桌面语义值（approved 核心 + derived，值档逐行标注）────── */
 :root:root[data-theme="dark"] {
   /* 表面 —— user-approved 层级 */
-  --cc-bg-conversation: #111314; /* 对话画布 canvas */
-  --cc-bg-navigation: #181a1b; /* 导航/侧栏 nav */
-  --cc-bg-inspector: #181a1b; /* 右 pane 内容面（= navigation 同级） */
-  --cc-bg-overlay: #232526; /* 浮层：菜单/气泡/确认卡/面板 floating */
-  --cc-bg-modal: #181a1b; /* 模态弹窗面（设置页添加插件市场/安装作用域）。新增角色
+  --lewis-bg-conversation: #111314; /* 对话画布 canvas */
+  --lewis-bg-navigation: #181a1b; /* 导航/侧栏 nav */
+  --lewis-bg-inspector: #181a1b; /* 右 pane 内容面（= navigation 同级） */
+  --lewis-bg-overlay: #232526; /* 浮层：菜单/气泡/确认卡/面板 floating */
+  --lewis-bg-modal: #181a1b; /* 模态弹窗面（设置页添加插件市场/安装作用域）。新增角色
                                       （设计师 0915 指示）：深色档取导航层 #181a1b（原随
-                                      --cc-bg-overlay 是 #232526）；浮层角色本身不动。 */
-  --cc-bg-panel: #181a1b; /* 输入区卡片（task/queued = desktop composer-task-list 面） */
+                                      --lewis-bg-overlay 是 #232526）；浮层角色本身不动。 */
+  --lewis-bg-panel: #181a1b; /* 输入区卡片（task/queued = desktop composer-task-list 面） */
   /* 分段控件选中段（同浅色档那对）。深色 = 主按钮档（浅灰面 + 深字），即设计师 0915
      说的「反白」；深色下主按钮面本身就是亮面，故与浅色档的「白面 + 炭黑字」同一语言：
      选中段 = 亮面 + 深字。 */
-  --cc-bg-segment-active: #e0e3e5;
-  --cc-text-segment-active: #191c1e;
-  --cc-bg-code: #1b1d1e; /* 代码面 */
+  --lewis-bg-segment-active: #e0e3e5;
+  --lewis-text-segment-active: #191c1e;
+  --lewis-bg-code: #1b1d1e; /* 代码面 */
   /* 文字 —— user-approved 中性梯度 */
-  --cc-text-primary: #e5e7e8;
-  --cc-text-regular: #c4c7c9;
-  --cc-text-secondary: #a0a5a8;
-  --cc-text-placeholder: #858b8f;
-  --cc-text-disabled: #62686b;
+  --lewis-text-primary: #e5e7e8;
+  --lewis-text-regular: #c4c7c9;
+  --lewis-text-secondary: #a0a5a8;
+  --lewis-text-placeholder: #858b8f;
+  --lewis-text-disabled: #62686b;
   /* diff 计数文字色深色档：skill theme/desktop-colors.css:217（同
      build_desktop_dark.py 的 derived 值）。浅色档注记见 light 块。 */
-  --cc-diff-added-text: #83d6a0;
-  --cc-diff-removed-text: #f19b95;
+  --lewis-diff-added-text: #83d6a0;
+  --lewis-diff-removed-text: #f19b95;
   /* 中性填充 —— hover/pressed user-approved，fill derived */
-  --cc-fill: #25292b; /* derived：气泡面（codex 效果 = 浮层面一档） */
-  --cc-fill-hover: #303436;
-  --cc-fill-pressed: #393e41;
+  --lewis-fill: #25292b; /* derived：气泡面（codex 效果 = 浮层面一档） */
+  --lewis-fill-hover: #303436;
+  --lewis-fill-pressed: #393e41;
   /* 导航面两档（浅色块注记见 :59）。深色侧**未做面阶提档**（半透明白 8% / 12%
      合成后本来分得开，1126 只改浅色），故这两枚按现值登记，零视觉变化：
      selected = 会话行选中 12% 白；strong = 会话行「⋯」按钮 hover 12% 白
      （它叠在 8% 的行 hover 面之上，合成后自然更深，不需要第三档）。 */
-  --cc-fill-nav-selected: rgba(255, 255, 255, 0.12);
-  --cc-fill-strong: rgba(255, 255, 255, 0.12);
-  --cc-fill-light: #1b1d1e; /* 禁用态实底，见浅色块注记（skill :167） */
+  --lewis-fill-nav-selected: rgba(255, 255, 255, 0.12);
+  --lewis-fill-strong: rgba(255, 255, 255, 0.12);
+  --lewis-fill-light: #1b1d1e; /* 禁用态实底，见浅色块注记（skill :167） */
   /* 主按钮 —— user-approved：浅灰底 + 深字（dark 反转浅色炭黑钮） */
-  --cc-action-primary: #e0e3e5;
-  --cc-action-primary-hover: #f0f2f3;
-  --cc-action-primary-active: #c7cccf; /* derived */
-  --cc-action-primary-text: #191c1e;
-  --cc-action-secondary: #232526; /* derived：overlay 面 */
-  --cc-action-secondary-hover: #303436; /* derived */
-  --cc-action-secondary-text: #e5e7e8; /* derived = text-primary */
+  --lewis-action-primary: #e0e3e5;
+  --lewis-action-primary-hover: #f0f2f3;
+  --lewis-action-primary-active: #c7cccf; /* derived */
+  --lewis-action-primary-text: #191c1e;
+  --lewis-action-secondary: #232526; /* derived：overlay 面 */
+  --lewis-action-secondary-hover: #303436; /* derived */
+  --lewis-action-secondary-text: #e5e7e8; /* derived = text-primary */
   /* 边框 */
-  --cc-border: #414649; /* user-approved 强控制边界 */
-  --cc-border-light: #34393c; /* derived hairline */
-  --cc-border-lighter: #2d3133; /* user-approved 分隔/细边 */
-  --cc-border-focus: #a0a5a8; /* user-approved 焦点环 */
-  --cc-border-translucent: rgb(255 255 255 / 12%); /* derived 浮层边 */
+  --lewis-border: #414649; /* user-approved 强控制边界 */
+  --lewis-border-light: #34393c; /* derived hairline */
+  --lewis-border-lighter: #2d3133; /* user-approved 分隔/细边 */
+  --lewis-border-focus: #a0a5a8; /* user-approved 焦点环 */
+  --lewis-border-translucent: rgb(255 255 255 / 12%); /* derived 浮层边 */
   /* 浮层阴影深色档（浅色档见上文注释）：skill theme/desktop-colors.css:174 */
-  --cc-shadow-popover: 0 12px 30px rgb(0 0 0 / 40%);
+  --lewis-shadow-popover: 0 12px 30px rgb(0 0 0 / 40%);
   /* composer 柔影深色档：画布 #111314 上 12% 黑几乎不可见 ⇒ 40% 黑（同 composer
      聚焦档既有取值，见 .input-content:focus-within 深色规则）。 */
-  --cc-shadow-composer: 0 0 12px rgb(0 0 0 / 40%);
+  --lewis-shadow-composer: 0 0 12px rgb(0 0 0 / 40%);
 
-  /* 桥接：组件消费的 host token → 语义值（desktop deep 全面覆盖） */
-  --lewis-button-background: var(--cc-action-primary);
-  --lewis-button-hoverBackground: var(--cc-action-primary-hover);
-  --lewis-button-foreground: var(
-    --cc-action-primary-text
-  ); /* 新增：浅灰底深字 */
-  --lewis-button-secondaryBackground: var(--cc-action-secondary);
-  --lewis-button-secondaryForeground: var(--cc-action-secondary-text);
-  --lewis-button-secondaryHoverBackground: var(--cc-action-secondary-hover);
-  --lewis-chat-requestBubbleBackground: var(--cc-fill);
-  --lewis-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
-  --lewis-panel-background: var(--cc-bg-conversation);
-  --lewis-sideBar-background: var(--cc-bg-navigation);
-  --lewis-editor-background: var(--cc-bg-inspector); /* 新增：右 pane 面 */
-  --lewis-textCodeBlock-background: var(--cc-bg-code);
-  --lewis-textBlockQuote-background: rgba(255, 255, 255, 0.06); /* 第三轮收 */
-  --lewis-textBlockQuote-border: rgba(255, 255, 255, 0.12); /* 第三轮收 */
-  --lewis-terminal-background: var(--cc-bg-code); /* 对话内命令输出 */
-  --lewis-panel-border: var(--cc-border-light);
-  --lewis-widget-border: var(--cc-border-light);
-  --lewis-input-border: var(--cc-border);
-  --lewis-foreground: var(--cc-text-primary); /* 新增：正文主字 */
-  --lewis-editor-foreground: var(--cc-text-primary);
-  --lewis-input-foreground: var(--cc-text-primary);
-  --lewis-input-placeholderForeground: var(--cc-text-placeholder);
-  --lewis-descriptionForeground: var(--cc-text-secondary);
-  --lewis-disabledForeground: var(--cc-text-disabled);
-  --lewis-list-activeSelectionBackground: var(--cc-fill-pressed); /* 去蓝 */
-  --lewis-list-activeSelectionForeground: var(--cc-text-primary);
-  --lewis-list-hoverBackground: var(--cc-fill-hover); /* 去蓝 */
-  --lewis-focusBorder: var(--cc-border-focus); /* 去蓝 */
 
-  /* 链接蓝：Figma --cc-text-link 深色档 #4daafc（同浅色注释，供 host 取样） */
-  --cc-text-link: #4daafc;
+  /* 链接蓝：Figma --lewis-text-link 深色档 #4daafc（同浅色注释，供 host 取样） */
+  --lewis-text-link: #4daafc;
 
   /* 状态语义三色 + soft 底（深色档：feat/approved-dark-theme-contract
      build_desktop_dark.py 生成值，user-approved）
-     --cc-color-danger：2026-10-14 随 skill「统一到 danger 档」重定
+     --lewis-color-danger：2026-10-14 随 skill「统一到 danger 档」重定
      #F19B95 → #FC4E52（skill `91b70e4` / PR #6，user-approved 2026-10-14）。
      连带：所有消费该 token 的深色前景（toast error / 设置页错误提示等）同步变化。 */
-  --cc-color-success: #83d6a0;
+  --lewis-color-success: #83d6a0;
   /* 警示角色深色档：这里必须再声明一次 —— 主题属性挂在包裹 div 上而不是 :root，
      写在一处时 var() 会在 :root 处解析成浅色值再继承下去（实测卡片仍拿 #E6A23C）。 */
-  --cc-color-warning: var(--cc-state-waiting);
-  --cc-color-success-soft: #192b21;
-  --cc-color-danger: #fc4e52;
-  --cc-color-danger-soft: #332021;
+  --lewis-color-warning: var(--lewis-state-waiting);
+  --lewis-color-success-soft: #192b21;
+  --lewis-color-danger: #fc4e52;
+  --lewis-color-danger-soft: #332021;
   /* 危险档 hover/active 与浮层阴影深色档：权威 = skill theme/desktop-colors.css
      :134-135 / :180（PR #6 同批新增，非自造）。 */
-  --cc-color-danger-hover: #fd7175;
-  --cc-color-danger-active: #fd9597;
-  --cc-shadow-overlay: 0 16px 38px rgb(0 0 0 / 40%);
-  --cc-color-info: #8bbcf0;
-  --cc-color-info-soft: #1b2939;
+  --lewis-color-danger-hover: #fd7175;
+  --lewis-color-danger-active: #fd9597;
+  --lewis-shadow-overlay: 0 16px 38px rgb(0 0 0 / 40%);
+  --lewis-color-info: #8bbcf0;
+  --lewis-color-info-soft: #1b2939;
   /* 桌面端错误/危险语义统一（同浅色档说明）：深色下 errorForeground = #FC4E52 */
-  --lewis-errorForeground: var(--cc-color-danger);
-  /* 状态色深色档（F-08）：权威 = desktop theme/desktop-colors.css --cc-state-*
+  /* 状态色深色档（F-08）：权威 = desktop theme/desktop-colors.css --lewis-state-*
      深色档（:173-178）。此前桌面端「深色沿用浅色值」（无 dark token），
      任务状态与时间线节点在深色画布上偏暗；接入后随主题自动切换。 */
-  --cc-state-idle: #a0a5a8;
-  --cc-state-running: #8bbcf0;
-  --cc-state-waiting: #e8bf78;
-  --cc-state-streaming: #e8bf78;
-  --cc-state-succeeded: #83d6a0;
-  --cc-state-failed: #f19b95;
+  --lewis-state-idle: #a0a5a8;
+  --lewis-state-running: #8bbcf0;
+  --lewis-state-waiting: #e8bf78;
+  --lewis-state-streaming: #e8bf78;
+  --lewis-state-succeeded: #83d6a0;
+  --lewis-state-failed: #f19b95;
 
-  /* 中密度字号 */
-  --lewis-font-size: 14px;
-  --lewis-editor-font-size: 13px;
 }
 
-/* 字形色误用修补：三处组件把 --lewis-button-background 当文字/图标色用。
+/* 字形色误用修补：三处组件把 --lewis-action-primary 当文字/图标色用。
    dark 主按钮反转成浅灰底 #E0E3E5 后，这些「深色文字」会变浅灰不可读 →
-   桌面端统一改走中性正文色（foreground = --cc-text-primary） */
+   桌面端统一改走中性正文色（foreground = --lewis-text-primary） */
 :root .header-button.active {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 :root .todo-in_progress .todo-status-icon {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 /* 发送按钮禁用态：桌面端空输入 = 浅灰禁用（desktop composer 规范），
    不透明度不衰减，用底色区分而非透明度。 */
 :root .ai-send-btn:disabled {
-  background: var(--lewis-chat-requestBubbleBackground, #f0f2f5);
+  background: var(--lewis-fill, #f0f2f5);
   color: var(--lewis-text-disabled, #bec1c6);
   opacity: 1;
 }
@@ -311,8 +244,8 @@
    4 模式的统一中性色规则见下方 composer 区） */
 :root .desktop-pane--focused::before {
   background: var(
-    --cc-field-border,
-    var(--lewis-widget-border, rgba(128, 128, 128, 0.5))
+    --lewis-field-border,
+    var(--lewis-border-light, rgba(128, 128, 128, 0.5))
   );
 }
 
@@ -336,37 +269,37 @@
 }
 
 /* 输入卡聚焦：desktop 聚焦用 popover 级柔影，而非高对比描边。
-   值已提成 `--cc-shadow-composer`（恢复卡共用同一档，见 SessionFolderRecovery.css）。 */
+   值已提成 `--lewis-shadow-composer`（恢复卡共用同一档，见 SessionFolderRecovery.css）。 */
 :root .input-content:focus-within {
-  box-shadow: var(--cc-shadow-composer, 0 0 12px rgb(31 35 41 / 12%));
+  box-shadow: var(--lewis-shadow-composer, 0 0 12px rgb(31 35 41 / 12%));
 }
 /* 深色画布（#111314）上 12% 黑柔影不可见 → 提亮为浮层同款 40% 黑柔影；
    边框同时落 focus 中性灰（MessageInput base 用 foreground color-mix 在暗面
    过淡）。selector 含 :focus-within，specificity 高于常驻 .input-content dark
    块，无需考虑书写先后。 */
 :root[data-theme="dark"] .input-content:focus-within {
-  box-shadow: var(--cc-shadow-composer, 0 0 12px rgb(0 0 0 / 40%));
-  border-color: var(--cc-border-focus, #a0a5a8);
+  box-shadow: var(--lewis-shadow-composer, 0 0 12px rgb(0 0 0 / 40%));
+  border-color: var(--lewis-border-focus, #a0a5a8);
 }
 
 /* 工具行图标按钮：22px → 32px（desktop composer-icon-button 32×32），
    圆角 4px → 6px → 8px（设计师 0916 评论②：工具行内控件圆角统一 8px，
-   与发送按钮同档；走 --cc-radius-md）；图标保持 16px；Figma 图标色 #565A60
+   与发送按钮同档；走 --lewis-radius-md）；图标保持 16px；Figma 图标色 #565A60
    （base 用 vscode icon-foreground 偏暗），hover 面 #F0F2F5（desktop
    composer-icon-button 的 hover 值，与模型/权限按钮的 #EEF0F3 不同）。
 
-   这三项在这里只声明一次（`--cc-composer-icon*`），`.toolbar-icon-button` 与图标档的
+   这三项在这里只声明一次（`--lewis-composer-icon*`），`.toolbar-icon-button` 与图标档的
    模型/权限按钮共用（MessageInput.css / ModelPicker.css）：桌面端这一行本来就都是同一
    档图标按钮（32×32 / 8px / #565A60 / 同一个 hover 面），声明一次就不会再出现
    「一处改了另一处没改」。 */
 :root {
-  --cc-composer-icon: #565a60;
-  --cc-composer-icon-radius: var(--cc-radius-md, 8px);
-  --cc-composer-icon-hover: #f0f2f5;
+  --lewis-composer-icon: #565a60;
+  --lewis-composer-icon-radius: var(--lewis-radius-md, 8px);
+  --lewis-composer-icon-hover: #f0f2f5;
 }
 :root[data-theme="dark"] {
-  --cc-composer-icon: #9a9ea5;
-  --cc-composer-icon-hover: rgba(255, 255, 255, 0.08);
+  --lewis-composer-icon: #9a9ea5;
+  --lewis-composer-icon-hover: rgba(255, 255, 255, 0.08);
 }
 :root .toolbar-icon-button {
   width: 32px;
@@ -414,12 +347,12 @@
 :root
   .compress-context-button.is-warning
   .compress-context-ring-fill {
-  stroke: var(--lewis-list-warningForeground, #e5ba7d);
+  stroke: var(--lewis-list-warning-fg, #e5ba7d);
 }
 :root
   .compress-context-button.is-danger
   .compress-context-ring-fill {
-  stroke: var(--lewis-errorForeground, #f48771);
+  stroke: var(--lewis-color-danger, #f48771);
 }
 :root .compress-context-pct {
   font-size: 14px;
@@ -438,13 +371,13 @@
 
 /* 权限模式选择器（修改前询问）：14px 字号、32px 高（desktop permission-button）。
    Figma 文字/图标统一中性 #565A60（base 按模式着色绿/黄/蓝是错位）；
-   仅「跳过权限确认」为 danger 红（= 契约 `--cc-color-danger`；2026-10-14「统一到
+   仅「跳过权限确认」为 danger 红（= 契约 `--lewis-color-danger`；2026-10-14「统一到
    danger 档」后不再用字面量 #D92D20）。
    第二十轮：固定宽度 112px + 居中（desktop .permission-button width:112px
    justify-content:center）、无 caret（desktop 权限按钮只有 icon+label，
    chevron 仅 contextbar picker 有）。
    0916 评论②：圆角按设计师指示统一到 8px（原继承 base 的 6px），与工具行
-   其余控件（图标按钮 / 发送按钮）同档，走 --cc-radius-md */
+   其余控件（图标按钮 / 发送按钮）同档，走 --lewis-radius-md */
 :root .permission-mode-select {
   font-size: 14px;
   min-height: 32px;
@@ -452,7 +385,7 @@
   padding: 0;
   justify-content: center;
   gap: 6px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   color: #565a60;
   white-space: nowrap;
   box-sizing: border-box;
@@ -464,7 +397,7 @@
   font-weight: 400;
 }
 :root .permission-mode-select.mode-bypassPermissions {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
   font-weight: 400;
 }
 :root .permission-mode-select:hover {
@@ -480,20 +413,20 @@
   border-color: transparent;
 }
 :root .permission-mode-select.mode-bypassPermissions:hover {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root[data-theme="dark"] .permission-mode-select {
   color: #9a9ea5;
 }
 :root[data-theme="dark"]
   .permission-mode-select.mode-bypassPermissions {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root[data-theme="dark"] .permission-mode-select:hover {
   background: rgba(255, 255, 255, 0.08);
   /* 深色 hover 字接 1 级 token（#E5E7E8），原来是字面量 #FFFFFF —— 比 primary
      高半档；浅色档 hover 恰好就是 primary（#1F2329），两侧轻重才对得齐 */
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 :root[data-theme="dark"] .permission-mode-select:focus {
   background: transparent;
@@ -502,7 +435,7 @@
   .permission-mode-select.mode-bypassPermissions:hover,
 :root[data-theme="dark"]
   .permission-mode-select.mode-bypassPermissions:focus {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 
 /* 权限下拉 caret：第二十轮起 desktop 移除（desktop permission-button 无
@@ -560,11 +493,11 @@
   color: #1f2329;
 }
 :root .permission-mode-item.mode-bypassPermissions {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root .permission-mode-item.mode-bypassPermissions:hover {
-  background: var(--cc-color-danger-soft);
-  color: var(--cc-color-danger);
+  background: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger);
 }
 :root .permission-mode-icon {
   width: 16px;
@@ -572,55 +505,55 @@
   flex-shrink: 0;
 }
 :root[data-theme="dark"] .permission-mode-menu {
-  background: var(--cc-bg-overlay);
+  background: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
-  /* 菜单常态字接 `--cc-text-regular`（深色 #C4C7C9），原为 #9A9EA5 —— 比 token
+  /* 菜单常态字接 `--lewis-text-regular`（深色 #C4C7C9），原为 #9A9EA5 —— 比 token
      低两档：深色菜单底 #232526 上 5.72:1 vs 9.06:1。浅色档不变（token 浅色值
      #565A60 就是这一族原来的浅色值）。 */
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
   box-shadow: 0 0 12px rgb(0 0 0 / 40%);
 }
 :root[data-theme="dark"] .permission-mode-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 :root[data-theme="dark"] .permission-mode-item.selected {
   background: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 :root[data-theme="dark"] .permission-mode-item.selected:hover {
   background: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 :root[data-theme="dark"]
   .permission-mode-item.mode-bypassPermissions {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root[data-theme="dark"]
   .permission-mode-item.mode-bypassPermissions:hover {
-  background: var(--cc-color-danger-soft);
-  color: var(--cc-color-danger);
+  background: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger);
 }
 
 /* 发送按钮：Figma 32×32 r8 —— 未激活底 + 禁用文字（disabled），
    激活主按钮（:not(:disabled) 即 canSend）。颜色接语义 token。 */
 :root .ai-send-btn {
   border-radius: 8px;
-  background: var(--cc-fill, #f0f2f5);
-  color: var(--cc-text-disabled, #bec1c6);
+  background: var(--lewis-fill, #f0f2f5);
+  color: var(--lewis-text-disabled, #bec1c6);
 }
 :root .ai-send-btn:disabled,
 :root .ai-send-btn:disabled:hover {
-  background: var(--cc-fill, #f0f2f5);
-  color: var(--cc-text-disabled, #bec1c6);
+  background: var(--lewis-fill, #f0f2f5);
+  color: var(--lewis-text-disabled, #bec1c6);
   opacity: 1;
 }
 :root .ai-send-btn:not(:disabled) {
-  background: var(--cc-action-primary, #1f2329);
-  color: var(--cc-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #1f2329);
+  color: var(--lewis-action-primary-text, #ffffff);
 }
 :root .ai-send-btn:not(:disabled):hover {
-  background: var(--cc-action-primary-hover, #34383f);
+  background: var(--lewis-action-primary-hover, #34383f);
 }
 :root[data-theme="dark"] .ai-send-btn,
 :root[data-theme="dark"] .ai-send-btn:disabled {
@@ -629,11 +562,11 @@
 }
 /* 激活态（canSend）= 主按钮语义：浅灰底 #E0E3E5 + 深字 #191C1E（dark 反转） */
 :root[data-theme="dark"] .ai-send-btn:not(:disabled) {
-  background: var(--cc-action-primary, #e0e3e5);
-  color: var(--cc-action-primary-text, #191c1e);
+  background: var(--lewis-action-primary, #e0e3e5);
+  color: var(--lewis-action-primary-text, #191c1e);
 }
 :root[data-theme="dark"] .ai-send-btn:not(:disabled):hover {
-  background: var(--cc-action-primary-hover, #f0f2f3);
+  background: var(--lewis-action-primary-hover, #f0f2f3);
 }
 
 /* 新会话上下文栏：Figma 13439-9245 —— 卡片外独立横条（非卡片脚条）。
@@ -653,13 +586,14 @@
   align-items: flex-end;
 }
 
-/* 深色模式：--lewis-fill-light 未定义会回退浅灰 #f5f7fa 突兀。
-   浅色条 #f5f7fa 是比画布白暗一档的「略灰」面；深色原先对称取 nav 面 #181A1B。
+/* 深色模式：灰条不沿用浅色 --lewis-fill-light 的 #f5f7fa（突兀），改取浮层面
+   --lewis-bg-overlay #232526。浅色条 #f5f7fa 是比画布白暗一档的「略灰」面；
+   深色原先对称取 nav 面 #181A1B。
    设计师 2026-11-16 第二轮「（卡片与灰条）颜色调换一下」⇒ 灰条从 nav 面
    #181A1B 抬到浮层面 #232526（L* 14.5），卡片落回 nav 面（见上方 `.input-content`
    深色块）。灰条现在比卡片亮一档，靠卡片 1px 边框 #414649 分界。 */
 :root[data-theme="dark"] .input-workdir-row {
-  background: var(--cc-bg-overlay, #232526);
+  background: var(--lewis-bg-overlay, #232526);
 }
 
 /* 灰条内控件按钮化：Figma「本地 / 选择工作目录」按钮 32 高、r8（base
@@ -744,13 +678,13 @@
    「这个 checkbox 也按规范优化一下」）⇒ 换成 skill
    `references/common-components.md` §Choice controls「Desktop Radio and Checkbox」那一套：
      可见盒 16×16（原先生控件 13×13）/ 未选中 1px 圆角方框（外圆角 4px = 矢量 rx 3.5）/
-     选中实心 --cc-action-primary + --cc-action-primary-text 对勾
-     （Light stroke 1.7 / Dark 2.1，圆头圆角）/ 未选中描边浅 --cc-text-secondary
-     #6C7076、深 --cc-text-placeholder #858B8F / 键盘 focus-visible 出 2px outline
+     选中实心 --lewis-action-primary + --lewis-action-primary-text 对勾
+     （Light stroke 1.7 / Dark 2.1，圆头圆角）/ 未选中描边浅 --lewis-text-secondary
+     #6C7076、深 --lewis-text-placeholder #858B8F / 键盘 focus-visible 出 2px outline
      + 2px offset，取选中指示器色。
    原生 input 不删：视觉隐藏成 16×16 透明命中层压在指示器上（label 语义、空格键、
    自动化点按都不变）；指示器只是 `aria-hidden` 的画。
-   禁用（worktree 创建中）：指示器 50% 不透明度、文字走 --cc-text-disabled
+   禁用（worktree 创建中）：指示器 50% 不透明度、文字走 --lewis-text-disabled
    （浅 #BEC1C6 / 深 #62686B），hover 底色与提亮一起收掉（契约「suppress hover」）。 */
 :root .desktop-worktree-check-wrap {
   position: relative;
@@ -777,10 +711,10 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--cc-text-secondary, #6c7076);
+  border: 1px solid var(--lewis-text-secondary, #6c7076);
   border-radius: 4px;
   background: transparent;
-  color: var(--cc-action-primary-text, #ffffff);
+  color: var(--lewis-action-primary-text, #ffffff);
 }
 :root .desktop-worktree-check .codicon {
   display: block;
@@ -790,14 +724,14 @@
   opacity: 0;
 }
 :root[data-theme="dark"] .desktop-worktree-check {
-  border-color: var(--cc-text-placeholder, #858b8f);
+  border-color: var(--lewis-text-placeholder, #858b8f);
 }
 :root
   .desktop-worktree-checkbox
   input[type="checkbox"]:checked
   + .desktop-worktree-check {
-  border-color: var(--cc-action-primary, #1f2329);
-  background: var(--cc-action-primary, #1f2329);
+  border-color: var(--lewis-action-primary, #1f2329);
+  background: var(--lewis-action-primary, #1f2329);
 }
 :root
   .desktop-worktree-checkbox
@@ -810,7 +744,7 @@
   .desktop-worktree-checkbox
   input[type="checkbox"]:focus-visible
   + .desktop-worktree-check {
-  outline: 2px solid var(--cc-action-primary, #1f2329);
+  outline: 2px solid var(--lewis-action-primary, #1f2329);
   outline-offset: 2px;
 }
 :root
@@ -822,7 +756,7 @@
 :root .desktop-worktree-checkbox:has(input:disabled),
 :root .desktop-worktree-checkbox:has(input:disabled):hover {
   background: transparent;
-  color: var(--cc-text-disabled, #bec1c6);
+  color: var(--lewis-text-disabled, #bec1c6);
   cursor: not-allowed;
 }
 :root[data-theme="dark"]
@@ -830,7 +764,7 @@
 :root[data-theme="dark"]
   .desktop-worktree-checkbox:has(input:disabled):hover {
   background: transparent;
-  color: var(--cc-text-disabled, #62686b);
+  color: var(--lewis-text-disabled, #62686b);
   cursor: not-allowed;
 }
 :root
@@ -842,8 +776,8 @@
 :root .desktop-workdir-trigger:hover {
   /* 1126 评论（点 `div.desktop-host-trigger`「本地」）：「带背景色的 hover 色都要改成
      这个颜色」。这两颗都在侧栏底部的灰条上（导航面 #F7F8FB），随侧栏 hover 统一到
-     --cc-fill-pressed（对底 ΔE 5.3，原 fill-hover 只有 2.9）。深色由下方 8% 白覆盖。 */
-  background: var(--cc-fill-pressed, #e7e9ed);
+     --lewis-fill-pressed（对底 ΔE 5.3，原 fill-hover 只有 2.9）。深色由下方 8% 白覆盖。 */
+  background: var(--lewis-fill-pressed, #e7e9ed);
   color: #1f2329;
 }
 :root[data-theme="dark"] .desktop-host-trigger,
@@ -855,7 +789,7 @@
   background: rgba(255, 255, 255, 0.08);
   /* 灰条上主机 / 目录这两颗触发键本就在同一条规则里，hover 字色一并接 1 级
      token（#E5E7E8），原来是 #FFFFFF —— 只改一颗就得拆规则、两颗读数分岔 */
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 /* ── 消息流：时间线节点 6px → 8px（desktop design-node 8px）────────── */
@@ -892,26 +826,26 @@
   color: #1f2329;
 }
 :root[data-theme="dark"] .plus-menu {
-  background: var(--cc-bg-overlay);
+  background: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   /* 同 `.permission-mode-menu`：菜单常态字接 1 级常规 token（深色 #C4C7C9） */
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 :root[data-theme="dark"] .plus-menu-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 /* ── 左侧导航细节（对齐 desktop 规格）──────────────────────────── */
 
-/* 侧栏文字密度：13px → 14px（desktop --cc-font-size-md） */
+/* 侧栏文字密度：13px → 14px（desktop --lewis-font-size-md） */
 :root .desktop-sidebar-new-chat,
 :root .desktop-session-group-header,
 :root .desktop-session-item {
   font-size: 14px;
 }
 
-/* 分组头文字色 / 展开收起箭头色：都用 skill 的 **4 级字色** --cc-text-placeholder
+/* 分组头文字色 / 展开收起箭头色：都用 skill 的 **4 级字色** --lewis-text-placeholder
    （浅 #8B8F95 / 深 #858B8F）。
    0924 两轮评论：先「可以参考 skill 中的字体颜色，比如用 3 级或 4 级字体颜色，展开收起箭头
    颜色保持一致，字号不要改，保持 14px」，我在报告里把 3 级 / 4 级两档摆出来请她裁决，
@@ -922,30 +856,30 @@
    提亮家族把文字与箭头**一起**提到 1 级（浅 #1F2329 / 深 #FFFFFF），两态都保持一致。
    ⚠️ 已知代价（她 0924 明确接受、记一条例外）：4 级浅色 #8B8F95 在侧栏底上是 **3.06:1，
    低于 AA 的 4.5:1**；深色 4 级 #858B8F 是 5.06:1 能过。3 级那一档（浅 4.69 / 深 7.02）
-   两色都过 AA，若要回退改回 --cc-text-secondary 即可。 */
+   两色都过 AA，若要回退改回 --lewis-text-secondary 即可。 */
 :root[data-theme="light"] .desktop-session-group-header,
 :root[data-theme="light"] .desktop-session-group-chevron {
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
 }
 :root[data-theme="dark"] .desktop-session-group-header,
 :root[data-theme="dark"] .desktop-session-group-chevron {
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
 }
 
-/* hover：desktop --cc-fill-hover #eef0f3（浅色）；深色用中性 8% 白
+/* hover：desktop --lewis-fill-hover #eef0f3（浅色）；深色用中性 8% 白
    （替换 list-hoverBackground 的蓝灰调）。
 
    1126 评论（点 `.desktop-session-tree`）：「浅色模式下的 hover 和选中色，在灰色背景
-   上的时候太浅了，看看怎么优化」。侧栏底是 `--cc-bg-navigation` #F7F8FB，而 fill 这
+   上的时候太浅了，看看怎么优化」。侧栏底是 `--lewis-bg-navigation` #F7F8FB，而 fill 这
    一套档位是按白底设计的：hover #EEF0F3 叠上去对底 ΔE76 只有 2.9、选中 #EBEDF0 对底
    3.9，两态之间更只差 1.0 —— 悬停和选中在灰底上基本分不开。
-   ⇒ 导航底上各提一档：hover 取 `--cc-fill-pressed` #E7E9ED（对底 5.3），选中取
-   `--cc-fill-nav-selected` #E0E3E8（对底 7.5），两态差 2.2。这两档的归属见文件头 token
+   ⇒ 导航底上各提一档：hover 取 `--lewis-fill-pressed` #E7E9ED（对底 5.3），选中取
+   `--lewis-fill-nav-selected` #E0E3E8（对底 7.5），两态差 2.2。这两档的归属见文件头 token
    块（1126 方案 A：把导航面的选中 / 叠层按钮两档补进 token 体系，不再写散值）。
    深色不动：半透明白 8% / 12% 合成后对底本来就分得开。 */
 :root[data-theme="light"] .desktop-session-group-titlebar:hover,
 :root[data-theme="light"] .desktop-session-item:hover {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root[data-theme="dark"] .desktop-session-group-titlebar:hover,
 :root[data-theme="dark"] .desktop-session-item:hover {
@@ -953,41 +887,41 @@
 }
 
 /* 选中态：浅色原为 Figma 13656:5470「对话-选中」底 #EBEDF0（此前 desktop
-   --cc-fill-pressed #e7e9ed 已由新帧取代）；1126 她判「灰色背景上太浅」⇒ 浅色提到
+   --lewis-fill-pressed #e7e9ed 已由新帧取代）；1126 她判「灰色背景上太浅」⇒ 浅色提到
    #E0E3E8，与上面 hover 拉开一档。⚠️ 这是偏离 Figma 帧值的**有意识改动**（她的评论
    优先于帧），帧若再出版本需重新核。深色中性 12% 白、未动。
    --visible（同一会话在非聚焦 pane 的弱化态）：同族中性灰，比选中更浅 ——
    替换蓝灰 inactiveSelectionBackground（light #E4E6F1 / dark #37373d），
    浅色随 hover 一起提到 #E7E9ED，保持「visible 比 current 浅一档」的关系不变。 */
 :root[data-theme="light"] .desktop-session-item--current {
-  background: var(--cc-fill-nav-selected, #e0e3e8);
+  background: var(--lewis-fill-nav-selected, #e0e3e8);
 }
 :root[data-theme="dark"] .desktop-session-item--current {
   background: rgba(255, 255, 255, 0.12);
 }
 :root[data-theme="light"] .desktop-session-item--visible {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root[data-theme="dark"] .desktop-session-item--visible {
   background: rgba(255, 255, 255, 0.06);
 }
 /* 选中项 hover 保持选中底（不回落 hover 色） */
 :root[data-theme="light"] .desktop-session-item--current:hover {
-  background: var(--cc-fill-nav-selected, #e0e3e8);
+  background: var(--lewis-fill-nav-selected, #e0e3e8);
 }
 :root[data-theme="dark"] .desktop-session-item--current:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 /* 选中项标题字重（0916 第 2 轮修正）：选中不再靠字重强调 → 与未选中同值
-   regular 400（原 500 = --cc-font-weight-medium；用户走查：选中态字重不要变）。 */
+   regular 400（原 500 = --lewis-font-weight-medium；用户走查：选中态字重不要变）。 */
 :root .desktop-session-item--current .desktop-session-title {
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 /* 非当前会话标题不强调（用户 0904 走查：未选中不要加粗 → regular） */
 :root
   .desktop-session-item:not(.desktop-session-item--current)
   .desktop-session-title {
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 
 /* 分组间距：task-group gap 12px（0908 第 3 轮：对话/设置统一分类间距 12） */
@@ -1016,9 +950,9 @@
 :root .desktop-sidebar-new-chat {
   font-weight: 400;
 }
-/* hover 与 desktop sidebar-tool-button 一致（--cc-fill-hover #eef0f3）。
+/* hover 与 desktop sidebar-tool-button 一致（--lewis-fill-hover #eef0f3）。
    0916 用户裁决（账户热区 hover 审计追问后）：侧栏「导航面」hover 统一到
-   普通会话行现档 = 深色 8% 白（合成 #2A2B2C）/ 浅色 --cc-fill-hover
+   普通会话行现档 = 深色 8% 白（合成 #2A2B2C）/ 浅色 --lewis-fill-hover
    #EEF0F3。理由（实测对比度步长 vs 导航底 #181A1B）：8% = 1.231，契约
    #303436 = 1.389，而「当前会话」持久选中 12% 白 = 1.421 —— 用契约值会让
    hover 与选中几乎同亮（差 0.03），8% 与选中差 0.19，阶梯干净；浅色档
@@ -1029,8 +963,8 @@
   .desktop-sidebar-new-chat:hover:not(.is-active):not(:disabled) {
   /* 1126 评论：「新对话、插件市场、创作集的 hover、选中色也同步」。三个入口共用
      本类，选中态已由下方 `.is-active` 那条与会话行选中对齐；hover 这里从
-     #EEF0F3 提到与会话行 hover 同值（`--cc-fill-pressed` #E7E9ED）。 */
-  background: var(--cc-fill-pressed, #e7e9ed);
+     #EEF0F3 提到与会话行 hover 同值（`--lewis-fill-pressed` #E7E9ED）。 */
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root[data-theme="dark"]
   .desktop-sidebar-new-chat:hover:not(.is-active):not(:disabled) {
@@ -1045,8 +979,8 @@
 /* 消息流时间线节点：Figma design-node 12px / #16A34A / 白描边（覆盖此前
    desktop 推断的 8px 灰点）；行 padding-left 12px → 20px（节点 12 + gap 8）。
    颜色跟随 --dot-color（工具运行蓝/流式橙/成功绿/失败红，F-08 起由
-   statusColors.ts 注入 --cc-state-* 语义 token），无状态时回落
-   --cc-state-succeeded（浅色档即 Figma 绿 #16A34A）。 */
+   statusColors.ts 注入 --lewis-state-* 语义 token），无状态时回落
+   --lewis-state-succeeded（浅色档即 Figma 绿 #16A34A）。 */
 /* 行左内衬抽成变量：节点 12 + 间距 8。`.timeline-row` 与展开态末尾那条「收起」
    行（FocusFoldRow.css）都读它，换档只改这一处。 */
 :root {
@@ -1057,14 +991,14 @@
   height: 12px;
   left: 0;
   top: 15px;
-  background: var(--dot-color, var(--cc-state-succeeded, #16a34a));
+  background: var(--dot-color, var(--lewis-state-succeeded, #16a34a));
   border: 2px solid #ffffff;
   box-sizing: border-box;
 }
 /* 深色：2px 白描边在深色会话底上呈突兀白圈 → 同色描边，
    节点呈纯绿点（浅色白描边与白底融合保留） */
 :root[data-theme="dark"] .timeline-row::before {
-  border-color: var(--cc-bg-conversation, #111314);
+  border-color: var(--lewis-bg-conversation, #111314);
 }
 
 /* 聚焦视图的折叠卡头没有圆点（2026-11-27 定档：收起态不参与时间线）。左内衬
@@ -1127,14 +1061,14 @@
 }
 
 /* placeholder：Figma #8B8F95（base 用 input-placeholderForeground 偏暗）；
-   深色改成表单口径 `--cc-field-placeholder`。
+   深色改成表单口径 `--lewis-field-placeholder`。
    占位显示的两个判据见 MessageInput.css：`[data-empty]` 与 `:empty` 都要覆盖，
    否则走 JS 判据的那一次会掉回 base 色。
 
    1126 评论：「深色模式占位符的字体颜色和表单保持一致」。改前深色吃的是
-   `--cc-text-placeholder` #858B8F —— 那是「文字」族（:198，正文梯度
+   `--lewis-text-placeholder` #858B8F —— 那是「文字」族（:198，正文梯度
    primary→regular→secondary→placeholder→disabled）的第四档，与输入框占位不同族；
-   表单族（`--cc-field-*`，见下面那段）单独维护 placeholder：浅 #979CA2 / 深 #6E757A，
+   表单族（`--lewis-field-*`，见下面那段）单独维护 placeholder：浅 #979CA2 / 深 #6E757A，
    input / textarea / 侧栏搜索框都吃它。两族在深色下不是一个值（#858B8F vs #6E757A），
    同屏并排看得出来。故深色改指表单 token，取表单的实测值而不是重写十六进制。
    浅色她只点名「深色模式」，保持 Figma 定稿 #8B8F95 不动（浅色表单值 #979CA2 比它
@@ -1148,7 +1082,7 @@
 :root[data-theme="dark"] .content-editable-input:empty:before,
 :root[data-theme="dark"]
   .content-editable-input[data-empty="true"]:before {
-  color: var(--cc-field-placeholder, #6e757a);
+  color: var(--lewis-field-placeholder, #6e757a);
 }
 
 /* Composer 卡片常态：Figma 白底卡片 stroke #DCDFE6。无 resting 阴影 ——
@@ -1162,16 +1096,16 @@
    变量」，看到效果后又补「这里的颜色和（灰条）这里，调换一下」⇒ 最终
    **卡片取灰条原来的 nav 面 #181A1B，灰条抬到浮层面 #232526**（两条规则一起换，
    见下方 `.input-workdir-row` 深色块）。
-   面阶实测 L*：画布 `--cc-bg-conversation` #111314 = 5.7 ／ nav #181A1B = 9.1 ／
-   code `--cc-bg-code` #1B1D1E = 10.6 ／ 浮层 `--cc-bg-overlay` #232526 = 14.5。
+   面阶实测 L*：画布 `--lewis-bg-conversation` #111314 = 5.7 ／ nav #181A1B = 9.1 ／
+   code `--lewis-bg-code` #1B1D1E = 10.6 ／ 浮层 `--lewis-bg-overlay` #232526 = 14.5。
    卡片落 9.1（比画布浅 3.4、对比 1.07），灰条落 14.5（比卡片浅 5.4、对比 1.13）
    —— 层次变成「灰条在卡片之上」，与浅色相反（浅色卡 #FFF 100 > 条 #F5F7FA 97.2），
    这是她点名调换的结果，不是笔误。
    input-background 是全局 token（Diff/File/Settings/composer 共用）不可整体改
    → 局部覆盖；1px 强边框 #414649 保留勾卡。 */
 :root[data-theme="dark"] .input-content {
-  background-color: var(--cc-bg-navigation, #181a1b);
-  border-color: var(--cc-border, #414649);
+  background-color: var(--lewis-bg-navigation, #181a1b);
+  border-color: var(--lewis-border, #414649);
 }
 
 /* ── 消息流：Figma「02 · 对话 / 预览区展开」权威值 ──────────────── */
@@ -1187,7 +1121,7 @@
 :root .header-title {
   font-size: 14px;
   /* 0904 字重分组②：顶栏标题由用户点名降 500（medium token） */
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
   line-height: 22px;
 }
 :root[data-theme="light"] .header-title {
@@ -1305,7 +1239,7 @@
 }
 :root .bash-command-unified .bash-command-input {
   border-bottom: none;
-  background: var(--lewis-chat-requestBubbleBackground);
+  background: var(--lewis-fill);
   font-size: 13px;
   padding: 8px 12px 4px;
 }
@@ -1361,7 +1295,7 @@
    ① 圆角统一：write-preview-box、markdown pre 与 bash-unified 同为 12px
    （base 均为 6px，用户反馈「圆角和 bash 保持统一」）。
    ② 行内 code：base 用 textCodeBlock-background（light #f7f8fa 过浅，
-   dark #27292b 与 pre 同色无区分）→ light #eef0f3（--cc-fill-hover）、
+   dark #27292b 与 pre 同色无区分）→ light #eef0f3（--lewis-fill-hover）、
    dark 8% 白，均与 pre/引用块区分。 */
 
 /* Write 预览框圆角与 bash-unified 统一 */
@@ -1393,10 +1327,10 @@
    · 条：`gap: 18px`、下边框 1px、自身透明底；
    · 页签 `.settings-tab`：14px / 22px / 400（选中 500）、左右内衬 2px、
      `justify-content: center`，**任何状态底色都透明**；
-   · 选中：字色升到 1 级（`--lewis-foreground`），底部 3px 高亮条走 `::after`
+   · 选中：字色升到 1 级（`--lewis-text-default`），底部 3px 高亮条走 `::after`
      （`bottom: -1px` 压住条本身的 1px 下边框，`border-radius: 1.5px 1.5px 0 0`）。
-   base（`MermaidRenderer.css:15-49`）与之相悖：页签 12px / 内衬 8·16、选中态铺
-   `--lewis-tab-activeBackground`、hover 铺 `--lewis-tab-hoverBackground`，
+   base（`MermaidRenderer.css:15-49`）与之相悖：页签 12px / 内衬 8·16、选中与 hover
+   都铺旧版 tab 底色 token，
    文字靠左内衬定位。这里按参考逐条改过来：底色全部去掉、字号 14/22、水平内衬
    收到 2px 让文字居中且高亮条与文字同宽、hover 只提字色。
    标签带自身的底色她第二轮点了（对齐 bash 命令区，见下面那条规则）；1px 下边框
@@ -1408,11 +1342,11 @@
   /* 标签带底色对齐工具块命令区（评论 1109：点 `div.mermaid-tabs`「背景色和」+
      点 `div.bash-command-input`「这里保持一致」）。
      参考实测 `.bash-command-input`：浅 #F0F2F5、深 #25292B，取值走
-     `--lewis-chat-requestBubbleBackground`（同一个 token，两端天然同色）。
-     改前这里是 base 的 `--lewis-editorGroupHeader-tabsBackground`：
+     `--lewis-fill`（同一个 token，两端天然同色）。
+     改前这里是 base 的 旧版页签带底色 token：
      浅 #FAFAFD（与块底 #FFFFFF 只差 Δ5,5,2）、深 #181818（块底 #18181B，Δ0,2,3）
      —— 等于没有带子。 */
-  background: var(--lewis-chat-requestBubbleBackground);
+  background: var(--lewis-fill);
 }
 
 :root .mermaid-tabs .tab-button {
@@ -1426,18 +1360,18 @@
   line-height: 22px;
   font-weight: 400;
   text-align: center;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 /* 悬停只提字色，不铺底色（参考里 `.settings-tab` 没有 hover 底色） */
 :root .mermaid-tabs .tab-button:hover {
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 :root .mermaid-tabs .tab-button.active {
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-weight: 500;
 }
 
@@ -1449,20 +1383,20 @@
   left: 0;
   height: 3px;
   border-radius: 1.5px 1.5px 0 0;
-  background: var(--lewis-foreground);
+  background: var(--lewis-text-default);
   content: "";
 }
 
 /* 源码视图底色跟块底走（评论 1109：点 `pre.source-code`「这里背景色也应该是
-   纯白」）。改前 base 给的是 `--lewis-textCodeBlock-background`：浅 #F7F8FA
+   纯白」）。改前 base 给的是 `--lewis-bg-code`：浅 #F7F8FA
    （块底 #FFFFFF）、深 #1B1D1E（块底 #181A1B）—— 一条比块底更灰的底，看上去
-   像嵌了一块代码块。改成 `--lewis-editor-background`（就是块底那个 token）：
+   像嵌了一块代码块。改成 `--lewis-bg-inspector`（就是块底那个 token）：
    浅档实测纯白 #FFFFFF，深档 #181A1B，与预览页底色完全一致。
    `.mermaid-source` 包裹层与里面的 `pre.source-code` 两处都声明了同一个底色
    （base 两条规则），一起换掉，避免外层留着灰底露出一圈边。 */
 :root .mermaid-source,
 :root .mermaid-source .source-code {
-  background: var(--lewis-editor-background);
+  background: var(--lewis-bg-inspector);
 }
 
 /* 行内 code（非 pre 内）背景加深：light #eef0f3 / dark 8% 白 */
@@ -1473,7 +1407,7 @@
   background-color: rgba(255, 255, 255, 0.08);
 }
 :root .message-content {
-  font-family: var(--lewis-font-family);
+  font-family: var(--lewis-font-sans);
 }
 
 /* ── G2 / G3 / G4：字号与行高绑定命名角色（F-02 / F-03 / F-04 / F-05）──
@@ -1557,8 +1491,8 @@
 
 /* ═══ F-07 + V-01：表格表头配色 / 圆角 / 去斑马纹 + 列宽按内容分配
    （用户 2026-09-10 指示）═══
-   F-07 表头配色取 bash 命令区同一面（--cc-fill：light #F0F2F5 / dark #25292B
-   = --lewis-chat-requestBubbleBackground），与工具块统一；表格加 12px 圆角
+   F-07 表头配色取 bash 命令区同一面（--lewis-fill：light #F0F2F5 / dark #25292B
+   = --lewis-fill），与工具块统一；表格加 12px 圆角
    （桌面大圆角规范）；保留描边；去掉 base `tr:nth-child(even)` 的斑马纹
    （其 opacity:0.8 曾使浅色行对比降到 3.52:1，用户亦认为非必须）。
    圆角实现：base 为 border-collapse:collapse，折叠边框不参与圆角绘制（实测
@@ -1576,8 +1510,8 @@
 :root .markdown-content th,
 :root .markdown-content td {
   border: none;
-  border-right: 1px solid var(--cc-border-light);
-  border-bottom: 1px solid var(--cc-border-light);
+  border-right: 1px solid var(--lewis-border-light);
+  border-bottom: 1px solid var(--lewis-border-light);
   /* 按词换行：短 token 的 min-content 保持在「词」级别，列宽不会被压到逐字
      竖排；长地址/长英文串由 .md-cell-long-token 单独放开。 */
   overflow-wrap: normal;
@@ -1591,7 +1525,7 @@
   border-bottom: none;
 }
 :root .markdown-content th {
-  background-color: var(--cc-fill);
+  background-color: var(--lewis-fill);
 }
 :root .markdown-content tr:nth-child(even) {
   background-color: transparent;
@@ -1761,7 +1695,7 @@
 }
 
 /* ═══ 第二十六轮：消息内链接统一（颜色 + hover 下划线）═══
-   颜色：浅色 #2F5EDB（Figma --cc-text-link，write-tool-path/bash 已对齐、
+   颜色：浅色 #2F5EDB（Figma --lewis-text-link，write-tool-path/bash 已对齐、
    markdown 链接原为蓝色 #0069cc）；深色 #4daafc（theme-base-dark
    链接 token，write-tool-path 原 #9A9EA5 普通灰改链接蓝）。
    下划线：常态无（write-tool-path base 常驻 dotted 已移除），hover 出现
@@ -1803,7 +1737,7 @@
       避免同一「路径」概念在正文与代码里字形不一致。 */
 :root .markdown-content a.address-link,
 :root .markdown-content a.file-path-link {
-  font-family: var(--lewis-editor-font-family);
+  font-family: var(--lewis-font-mono);
   font-size: 13px;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1829,7 +1763,7 @@
   text-decoration-thickness: 1px;
 }
 :root .markdown-content a:hover {
-  color: #1f47b8; /* derived：--cc-text-link 加深（契约无 hover token） */
+  color: #1f47b8; /* derived：--lewis-text-link 加深（契约无 hover token） */
 }
 :root[data-theme="dark"] .markdown-content a:hover {
   color: #7fc0ff; /* derived：深色下提亮以体现「加深」反馈 */
@@ -1968,9 +1902,9 @@
 
 /* ═══ 第十八轮：预览面板工具栏（对齐原型 InspectorPanel.vue）═══════
    参考 desktop-ui InspectorPanel.vue + global.css：地址栏 44px 高 / 白底
-   #FFF（--cc-bg-panel）/ 底分隔线 #EBEEF5（--cc-border-lighter）；地址输入框
-   26px 高 / 浅灰底 #F0F2F5（--cc-fill）/ 无边框 / r8 / 14px；按钮 24×24
-   （figma-icon-button）/ r4 / 图标 #565A60 / hover #EEF0F3（--cc-fill-hover）；
+   #FFF（--lewis-bg-panel）/ 底分隔线 #EBEEF5（--lewis-border-lighter）；地址输入框
+   26px 高 / 浅灰底 #F0F2F5（--lewis-fill）/ 无边框 / r8 / 14px；按钮 24×24
+   （figma-icon-button）/ r4 / 图标 #565A60 / hover #EEF0F3（--lewis-fill-hover）；
    深色映射沿用 lewis 约定：12% 白边 / 6% 白底 / 8% 白 hover。 */
 
 /* ═══ 第二十七轮：预览头部背景（用户评论 toolbar 深色不应有背景）═══════
@@ -1978,12 +1912,12 @@
    1126 背景色审计（评论点 `div.background-tasks-pane-body`「这个页面的背景色都
    检查」）：浅色这条还写着字面量 `#ffffff` / `#ebeef5`，而它们是「会话内容面」
    与「细边」两个既有角色 ⇒ 换成语义 token，值逐值相同（#FFFFFF / #EBEEF5），
-   像素零变化。深色那条的 12% 白描边**不动**：它不等于 `--cc-border-lighter`
+   像素零变化。深色那条的 12% 白描边**不动**：它不等于 `--lewis-border-lighter`
    深色值 #2D3133（实色），换过去会有可见变化，非本轮范围。 */
 
 :root[data-theme="light"] .preview-pane-toolbar {
-  background: var(--cc-bg-conversation, #ffffff);
-  border-bottom-color: var(--cc-border-lighter, #ebeef5);
+  background: var(--lewis-bg-conversation, #ffffff);
+  border-bottom-color: var(--lewis-border-lighter, #ebeef5);
 }
 :root[data-theme="dark"] .preview-pane-toolbar {
   background: transparent;
@@ -2062,7 +1996,7 @@
   .preview-pane-url {
   background: transparent;
   /* 0904 字重分组②：面板标题（计划/文件/差异/终端/预览）用户点名降 500 */
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 
 /* ═══ 0917 评论（文件面板 toolbar）：路径字号 12 → 14px ═══
@@ -2077,28 +2011,28 @@
 }
 
 /* 同一条评论的 host 角标（「本地」）：11px / vscode 徽章底 #0069CC / r3 →
-   桌面辅助档 12/20 + r4 + --cc-fill 面 + --cc-text-regular 字。
-   （不用 --cc-text-secondary：浅色 #6C7076 压在 #F0F2F5 上是 4.44:1，12px 文字
-   差一点不到 AA 4.5；--cc-text-regular #565A60 → 6.08:1、深色 8.63:1。） */
+   桌面辅助档 12/20 + r4 + --lewis-fill 面 + --lewis-text-regular 字。
+   （不用 --lewis-text-secondary：浅色 #6C7076 压在 #F0F2F5 上是 4.44:1，12px 文字
+   差一点不到 AA 4.5；--lewis-text-regular #565A60 → 6.08:1、深色 8.63:1。） */
 /* ═══ 文件面板底色：绑定「右 pane 内容面」角色，浅色取纯白 ═══
    设计师 1028 评论（div.file-pane-scroll，「当前对话的文件 …」列表）：「浅色模式
    这里和树 都用纯白背景，要按照设计规范绑定变量」。
    原值来自 `.preview-pane`（DesktopApp.css:1176）的
-   `--lewis-sideBar-background` = `--cc-bg-navigation`（浅 #F7F8FB 导航/侧栏面）——
+   `--lewis-bg-navigation` = `--lewis-bg-navigation`（浅 #F7F8FB 导航/侧栏面）——
    那是**导航面**，套在右 pane 上就把整块（树列 + 正文列，两列都是透明）读成侧栏灰。
-   改为内容面角色 `--cc-bg-inspector`（host-desktop.css:32 / :149「右 pane 内容面」：
+   改为内容面角色 `--lewis-bg-inspector`（host-desktop.css:32 / :149「右 pane 内容面」：
    浅 #FFFFFF、深 #181A1B）；深色与现值同值 ⇒ 深色零视觉变化，浅色 #F7F8FB → #FFFFFF。
    只圈 `.file-pane`：差异 / 终端 / 预览三个 pane 的底色不变（是否一起改待她裁决）。
    子元素不需要各写一遍 —— 树列、正文列、列表卡片、toast 之外的一切都透明，
    只这一层会被画出来。 */
 :root .preview-pane.file-pane {
-  background: var(--cc-bg-inspector, var(--lewis-panel-background));
+  background: var(--lewis-bg-inspector, var(--lewis-bg-conversation));
 }
 
 /* ═══ 文件面板：目录树 / 面板内文件标签 / 查找条（spec desktop-file-panel.md
    「文件面板工作区目录树」「文件面板已打开文件的标签」「文件面板内查找与跳行」）═══
    base（FilePane.css）是通用文件树形制；桌面端按面板自己的语言对齐：选中/hover 用
-   `--cc-fill` 系面而不是蓝色高亮块，圆角 6px，行高 24px（树）与 26px（标签），
+   `--lewis-fill` 系面而不是蓝色高亮块，圆角 6px，行高 24px（树）与 26px（标签），
    输入框沿用「字段行」形制（无内描边、焦点色落自身边框）。 */
 :root .file-pane-layout {
   /* 树与正文左右对调（设计师 1028 评论：「整个树 包括搜索放在预览区域右侧」）：
@@ -2110,7 +2044,7 @@
 :root .file-pane-tree-col {
   /* 分界线跟着换边：原来在树列的右边框，现在树在最右，改成左边框。 */
   border-right: 0;
-  border-left: 1px solid var(--cc-border, #ebeef5);
+  border-left: 1px solid var(--lewis-border, #ebeef5);
 }
 /* 树列 / 正文之间的拖拽条（设计师 1028 评论：「优化这里拖动的样式，参考」
    `.panel-slot-drag-handle`）—— 与面板分隔条、页签行分隔条同一档的族级配方：
@@ -2119,8 +2053,8 @@
    #1F2329，比参考的次级灰重一档）。4px 命中区、flex 位置与拖拽几何一律不动。 */
 :root .file-pane-tree-splitter {
   --pane-drag-line: var(
-    --cc-text-secondary,
-    var(--lewis-focusBorder, #007fd4)
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
   );
   position: relative;
 }
@@ -2161,16 +2095,16 @@
    2026-11-17 评论（她点 `input.file-tree-filter`）：「按输入框规范优化这里的样式，
    这里可以不用加搜索按钮，需要支持清空，参考 `div.desktop-sidebar-search-field`（已删）
    这里」⇒ 外框从 input 移到外面包的 `.file-tree-filter-field`，按桌面表单字段族
-   （`--cc-field-*`）重做，与侧栏「搜索会话」字段 / 设置页插件市场搜索框同一套。
+   （`--lewis-field-*`）重做，与侧栏「搜索会话」字段 / 设置页插件市场搜索框同一套。
    改前实测（188×28 盒，树列 201）：
-     · 底 `--cc-fill` 浅 #F0F2F5 / 深 #25292B —— 那是「用户气泡」档，比画布还灰
+     · 底 `--lewis-fill` 浅 #F0F2F5 / 深 #25292B —— 那是「用户气泡」档，比画布还灰
        （参照物是白 / #1B1D1E）
      · 描边 1px transparent，浅深都一样 ⇒ 没有边界，hover 也没有任何反馈
-     · 聚焦描边 `--cc-border-focus` 浅 #1F2329（近黑）
+     · 聚焦描边 `--lewis-border-focus` 浅 #1F2329（近黑）
      · 圆角 6、占位 #8B8F95 / #858B8F、无放大镜、无清空键
-   改后与参照物逐值相等：30 高 / r8 / `--cc-field-bg` / 1px `--cc-field-border` /
-   hover 只换描边 `--cc-field-border-hover` / 聚焦 `--cc-field-border-focus`（1px 就地，
-   不外扩环）/ 占位 `--cc-field-placeholder` / 0 8 内衬 / gap 6。字号保持 14（1029 已定，
+   改后与参照物逐值相等：30 高 / r8 / `--lewis-field-bg` / 1px `--lewis-field-border` /
+   hover 只换描边 `--lewis-field-border-hover` / 聚焦 `--lewis-field-border-focus`（1px 就地，
+   不外扩环）/ 占位 `--lewis-field-placeholder` / 0 8 内衬 / gap 6。字号保持 14（1029 已定，
    参照物同档），不复位。**放大镜没要**（她：「放大镜可以拿掉」）—— 这颗框就在目录树
    正上方、placeholder 也写着「筛选文件…」，不需要再花 16px 说明它是筛选框；参照物
    有放大镜、本处按她的裁定不跟。
@@ -2182,20 +2116,20 @@
   height: 30px;
   padding: 0 8px;
   box-sizing: border-box;
-  border: 1px solid var(--cc-field-border, #c5c9ce);
-  border-radius: var(--cc-radius-md, 8px);
-  background: var(--cc-field-bg);
+  border: 1px solid var(--lewis-field-border, #c5c9ce);
+  border-radius: var(--lewis-radius-md, 8px);
+  background: var(--lewis-field-bg);
 }
 
 /* hover 只换描边、不动底色（契约明写）；`:not(:focus-within)` 让聚焦优先，
    否则「鼠标压在已聚焦的框上」会掉回 hover 色。 */
 :root .file-tree-filter-field:hover:not(:focus-within) {
-  border-color: var(--cc-field-border-hover, #6c7076);
+  border-color: var(--lewis-field-border-hover, #6c7076);
 }
 
 /* 聚焦：就地 1px 变色（与既有边对齐），不外扩环、不位移 */
 :root .file-tree-filter-field:focus-within {
-  border-color: var(--cc-field-border-focus, #565a60);
+  border-color: var(--lewis-field-border-focus, #565a60);
 }
 
 /* 盒里只剩输入区：把 input 自带的外框 / 内衬收回，字色与占位接桌面字段映射。
@@ -2208,11 +2142,11 @@
   border: none;
   outline: none;
   background: transparent;
-  color: var(--cc-field-text);
+  color: var(--lewis-field-text);
   font-size: 14px;
 }
 :root .file-tree-filter::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 /* 清空键：形态同设置页插件搜索框那一颗（旧侧栏那颗 .desktop-sidebar-search-clear 已删）——
@@ -2229,16 +2163,16 @@
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   cursor: pointer;
 }
 :root .file-tree-filter-clear:hover {
-  color: var(--cc-text-primary, #1f2329);
-  background: var(--cc-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary, #1f2329);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
-/* 键盘焦点：外移 1px 环、走 `--cc-border-focus`（同一行其它控件的既有语言） */
+/* 键盘焦点：外移 1px 环、走 `--lewis-border-focus`（同一行其它控件的既有语言） */
 :root .file-tree-filter-clear:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  outline: 2px solid var(--lewis-border-focus, #005fb8);
   outline-offset: 1px;
 }
 /* 字号 12 → 14（1029 第五轮，设计师评论「这里也改14」指着目录树那一列）：
@@ -2251,7 +2185,7 @@
 :root .file-tree-row {
   height: 28px;
   border-radius: 6px;
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
   font-size: 14px;
 }
 /* hover / 选中（1029 第十四轮，设计师评论「选项的hover选中色和以下保持一致」，
@@ -2259,8 +2193,8 @@
    `DesktopApp.css` + 本文件 757-788 的会话行**同值**——
      hover  浅 #eef0f3        深 rgba(255,255,255,.08)
      选中   浅 #ebedf0        深 rgba(255,255,255,.12)（选中行 hover 保持选中底）
-   改前树行吃的是 token：hover `--cc-fill-hover`（浅 #eef0f3 = 本来一致 / 深 #303436）、
-   选中 `--cc-fill-pressed`（浅 #e7e9ed / 深 #393e41）——浅色 hover 无差异，其余三档
+   改前树行吃的是 token：hover `--lewis-fill-hover`（浅 #eef0f3 = 本来一致 / 深 #303436）、
+   选中 `--lewis-fill-pressed`（浅 #e7e9ed / 深 #393e41）——浅色 hover 无差异，其余三档
    都比会话行深一档（浅色选中差 4/4/3，深色 hover 合成后差约 5-7）。
    ⚠️ 两侧底不同：侧栏 `#F7F8FB`、文件面板 `#FFFFFF`（1028 改纯白），所以同一个
    hover 值在树上的台阶更强（浅色 Δ9 vs Δ17）。要「看起来一样」得给浅色一档补偿，
@@ -2274,23 +2208,23 @@
 :root[data-theme="light"] .file-tree-row--active,
 :root[data-theme="light"] .file-tree-row--active:hover {
   background: #ebedf0;
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 :root[data-theme="dark"] .file-tree-row--active,
 :root[data-theme="dark"] .file-tree-row--active:hover {
   background: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 /* 「在文件树中显示」的那一次高亮（spec「文件面板工作区目录树」场景 8）：桌面端的
-   `--lewis-focusBorder` 是用户拍过板的灰环（去蓝），落在本来就是灰底的选中行上
+   `--lewis-border-focus` 是用户拍过板的灰环（去蓝），落在本来就是灰底的选中行上
    几乎看不出来；这一次性提示改用产品自己的链接蓝 token（浅/深各有一档，
-   `--cc-text-link`），1.2s 后由组件摘掉，不构成新的稳态选中色。 */
+   `--lewis-text-link`），1.2s 后由组件摘掉，不构成新的稳态选中色。 */
 :root .file-tree-row--revealed {
-  outline-color: var(--cc-text-link, #2f5edb);
+  outline-color: var(--lewis-text-link, #2f5edb);
 }
 :root .file-tree-icon,
 :root .file-tree-caret {
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 /* 文件夹 / 文件图标：FolderIcon 与 FileTypeIcon 统一改用 `@vscode/codicons` 字形
    （FolderIcon 走 codicon-folder / codicon-folder-opened，文件行仍由 FileTypeIcon
@@ -2309,35 +2243,35 @@
    灰色说明（「还有 N 项未显示」/「正在搜索…」/「未找到匹配的文件」/读目录失败）
    提到契约辅助档 12px（11px 本不在档位里）。内衬 2 8、字色、行位置都不动。 */
 :root .file-tree-note {
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
   font-size: 12px;
 }
 :root .file-tree-result {
   min-height: 32px;
   align-items: center;
   border-radius: 6px;
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
   font-size: 14px;
 }
 :root .file-tree-result:hover {
-  background: var(--cc-fill-hover);
+  background: var(--lewis-fill-hover);
 }
 :root .file-tree-result--selected,
 :root .file-tree-result--selected:hover {
-  background: var(--cc-fill-pressed);
-  color: var(--cc-text-primary);
+  background: var(--lewis-fill-pressed);
+  color: var(--lewis-text-primary);
 }
 :root .file-tree-result-dir {
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 :root .file-tree-result--selected .file-tree-result-dir {
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
   opacity: 1;
 }
 /* 重名后缀比名字小一档（14 → 12），且激活态也保持次要色：它只是脚注。 */
 :root .file-tab-name-suffix {
   font-size: 12px;
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 /* ═══ 1030 第七轮：文件标签的右键菜单按「Menus」契约收口（仅桌面端）═══
    评论：`div.file-tab-more-menu`「big.log / guide.md」「检查是否符合下拉菜单规范，并优化」。
@@ -2357,10 +2291,10 @@
      不一致；钉死后长名一律在项内尾部省略（项宽 182 = 200 − 16 内衬 − 2 边框）。 */
   max-width: 200px;
   padding: 8px;
-  border: 1px solid var(--cc-border-lighter, #ebeef5);
+  border: 1px solid var(--lewis-border-lighter, #ebeef5);
   border-radius: 12px;
-  background: var(--cc-bg-overlay);
-  box-shadow: var(--cc-shadow-popover);
+  background: var(--lewis-bg-overlay);
+  box-shadow: var(--lewis-shadow-popover);
 }
 /* 项：桌面单行 28 高。这里**不能用 flex 居中** —— 项里是裸文本（没有内层 span），
    flex 会把文本包成匿名 flex 项，容器上的 `text-overflow: ellipsis` 就不再作用于它，
@@ -2370,24 +2304,24 @@
   min-height: 28px;
   padding: 3px 8px;
   border-radius: 6px;
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
   font-size: 14px;
   line-height: 22px;
   font-weight: 400;
 }
 :root .file-tab-menu-item:hover {
-  background: var(--cc-fill-hover);
-  color: var(--cc-text-primary);
+  background: var(--lewis-fill-hover);
+  color: var(--lewis-text-primary);
 }
 /* 键盘焦点：与设置页 listbox 选项同一套（2px 内收环，避免被 12px 容器圆角切角） */
 :root .file-tab-menu-item:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #a0a5a8);
+  outline: 2px solid var(--lewis-border-focus, #a0a5a8);
   outline-offset: -2px;
 }
 :root .file-pane-find {
   gap: 6px;
   padding: 8px;
-  border-bottom-color: var(--cc-border, #ebeef5);
+  border-bottom-color: var(--lewis-border, #ebeef5);
   background: transparent;
 }
 /* 字号 13 → 14（同一轮）。查找 / 跳转输入框与树的「筛选文件…」同规格：
@@ -2398,33 +2332,33 @@
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--cc-fill);
-  color: var(--cc-text-primary);
+  background: var(--lewis-fill);
+  color: var(--lewis-text-primary);
   font-size: 14px;
 }
 :root .file-pane-find-input::placeholder,
 :root .file-pane-goto-input::placeholder {
-  color: var(--cc-text-placeholder, #a0a5a8);
+  color: var(--lewis-text-placeholder, #a0a5a8);
 }
 :root .file-pane-find-input:focus,
 :root .file-pane-goto-input:focus {
-  border-color: var(--cc-border-focus, #a0a5a8);
+  border-color: var(--lewis-border-focus, #a0a5a8);
 }
 :root .file-pane-find-btn {
   height: 26px;
   min-width: 26px;
   border-radius: 6px;
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
   font-size: 12px;
 }
 :root .file-pane-find-btn:hover {
-  background: var(--cc-fill-hover);
+  background: var(--lewis-fill-hover);
 }
 :root .file-pane-find-btn.active,
 :root .file-pane-find-btn.active:hover {
-  background: var(--cc-fill-pressed);
+  background: var(--lewis-fill-pressed);
   border-color: transparent;
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 :root[data-theme="light"] .preview-tab-new,
 :root[data-theme="light"] .desktop-panel-placeholder,
@@ -2433,23 +2367,23 @@
 :root[data-theme="light"] .file-pane-status--error,
 :root[data-theme="light"] .file-pane-status--failed,
 :root[data-theme="light"] .file-pane-status--loading {
-  --lewis-descriptionForeground: var(--cc-text-secondary);
+  --lewis-text-description: var(--lewis-text-secondary);
 }
 
 :root .file-pane-find-count,
 :root .file-pane-find-note,
 :root .file-pane-goto-sep {
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 :root .file-pane-find-count--error,
 :root .file-pane-find-note {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 
 /* 1030 评论（点 `span.file-pane-host`「本地」）：「标签样式参考规范」。
-   她裁决的方向 = **描边标签**（不是填充块）：透明底 + 1px `--cc-border-light`
-   + `--cc-text-secondary` 字。0917 那版按「中性计数徽标」做成填充块
-   （`--cc-fill` 底 + `--cc-text-regular` 字）——那个配方是给**带数字的计数**用的，
+   她裁决的方向 = **描边标签**（不是填充块）：透明底 + 1px `--lewis-border-light`
+   + `--lewis-text-secondary` 字。0917 那版按「中性计数徽标」做成填充块
+   （`--lewis-fill` 底 + `--lewis-text-regular` 字）——那个配方是给**带数字的计数**用的，
    这颗是主体标签（本地 / 宿主名），描边档更轻、也不抢右侧路径的注意力。
    对比度：浅色 #6C7076 压工具栏白底 **4.98:1**、深色 #A0A5A8 压 #181A1B 约 5.4:1
    （12px 文字都过 AA 4.5；0917 当时否掉 secondary 是因为那时底色是 #F0F2F5，
@@ -2472,10 +2406,10 @@
   line-height: 16px;
   padding: 0 5px;
   margin-right: 0;
-  border: 1px solid var(--cc-border-light);
+  border: 1px solid var(--lewis-border-light);
   border-radius: 8px;
   background: transparent;
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
   box-sizing: border-box;
   height: 18px;
 }
@@ -2506,9 +2440,9 @@
 }
 /* 路径行字色：原为 11px + `opacity: .8`（合成浅色 3.94:1、深色 4.48:1，都不到 AA）。
    skill design-system.md:87 明确「同角色描述用同一语义色，不叠加 text/ancestor
-   opacity 来弱化」，且要求按真实承载面验对比度 —— 故取 `--cc-text-regular`：
+   opacity 来弱化」，且要求按真实承载面验对比度 —— 故取 `--lewis-text-regular`：
    浅色 6.94（白底）/ 6.08（hover 面 #EEF0F3）/ 5.71（选中面 #E7E9ED），
-   深色 8.64 / 7.40 / 6.44 三态全过；`--cc-text-secondary` 在 hover 面只有 4.36，
+   深色 8.64 / 7.40 / 6.44 三态全过；`--lewis-text-secondary` 在 hover 面只有 4.36，
    按这条规则不能用。名称行不动（宿主 foreground ≈ 一级），与路径行保持
    「一级 + 次级」两层，也与快捷指令弹层的 name/description 分工一致。
    ═══════════════════════════════════════════════════════════════════════════
@@ -2526,14 +2460,14 @@
 :root .file-suggestion-dropdown .suggestion-path {
   font-size: 12px;
   opacity: 1;
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 
 /* ═══ 第二十九轮：会话行更多按钮 + 菜单图标（用户评论「检查更多操作按钮尺寸，
    及更多按钮点开下拉菜单内部样式是否正确，包括图标，和下拉菜单规范」）═══
    对齐 desktop TaskSidebar.vue + global.css：
    ① 按钮 18×18 → 24×24（task-row-more-btn），图标 16×16（MoreIcon codicon-ellipsis）；
-   ② hover 背景 vscode 蓝灰 → --cc-fill-pressed #E7E9ED（深 12% 白）；
+   ② hover 背景 vscode 蓝灰 → --lewis-fill-pressed #E7E9ED（深 12% 白）；
    ③ 菜单项图标统一走 codicon（SplitIcon = split-horizontal / QueueTrashIcon = trash，
       对齐菜单族图标尺寸与色值）；
    菜单面板/项尺寸第十三轮已统一（白底 r12 柔影 / 32px / 14px / 500 / gap 8）。 */
@@ -2553,7 +2487,7 @@
      与前者同色（ΔE 0，按钮面直接看不见）、比后者浅一档（ΔE 2.2，反常识）。
      ⇒ 取一档比两种行面都深的灰：对行 hover 面 ΔE 6.7、对行选中面 ΔE 4.4，两个语境
      下都读得出「指着这颗按钮」。 */
-  background: var(--cc-fill-strong, #d3d7de);
+  background: var(--lewis-fill-strong, #d3d7de);
 }
 :root[data-theme="dark"] .desktop-session-more-btn:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -2581,11 +2515,11 @@
    （24×24 @DesktopPanelTabs.css:120，同属 Figma「功能」icon-button）＋ 错误态
    文字按钮（重新加载 / 重启终端 / 重试，同一 class，`width:auto`）。
    改前两档并存（图标按钮 base 4px / 「＋」6px），与同条 tab 的页签 8px、
-   工具行控件 8px（0916 第 3 轮）不同族 → 统一走 --cc-radius-md。
+   工具行控件 8px（0916 第 3 轮）不同族 → 统一走 --lewis-radius-md。
    只改圆角：尺寸 24×24、图标 16px、配色、间距、hover/active 态均不动。 */
 :root .preview-pane-button,
 :root .desktop-panel-tabs-add {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 
 :root[data-theme="light"] .preview-pane-button {
@@ -2611,8 +2545,8 @@
    的 32 高 / 14px 22px / 500 描边次键差一整档（1030 按钮一致性体检 F1）。
    这里整颗换成「关闭标签」的实测档位（契约 §Buttons 的 Secondary outlined）：
      32 高 / r8 / 左右 12 / 14px 22px / 500 / 透明底
-     + `--cc-border-light` 描边 + `--cc-text-primary` 字，
-     hover `--cc-fill-hover`、按下 `--cc-fill-pressed`。
+     + `--lewis-border-light` 描边 + `--lewis-text-primary` 字，
+     hover `--lewis-fill-hover`、按下 `--lewis-fill-pressed`。
    ⚠ 连带（不连带就会贴住文案）：终端「已退出」与远程转发失败两块容器改前都是
    `column` + **gap 8**（`TerminalPane.css:33` / `ChatApp.css:175`），而按钮一长到
    32 高，8px 的间距就和「关闭标签」那块（gap 12）不在一个档 → 一并把 gap 收到
@@ -2626,10 +2560,10 @@
 :root .preview-pane-forward-error .preview-pane-button {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--cc-border-light, #e4e7ed);
-  border-radius: var(--cc-radius-md, 8px);
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+  border-radius: var(--lewis-radius-md, 8px);
   background: transparent;
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
@@ -2638,13 +2572,13 @@
 :root .preview-pane-error .preview-pane-button:hover,
 :root .terminal-pane-exited .preview-pane-button:hover,
 :root .preview-pane-forward-error .preview-pane-button:hover {
-  background: var(--cc-fill-hover, #eef0f3);
-  color: var(--cc-text-primary, #1f2329);
+  background: var(--lewis-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary, #1f2329);
 }
 :root .preview-pane-error .preview-pane-button:active,
 :root .terminal-pane-exited .preview-pane-button:active,
 :root .preview-pane-forward-error .preview-pane-button:active {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 
 /* 按钮↔文案间距：两块容器改前 gap 8 → 12，与「关闭标签」那块（gap 12）同档。
@@ -2656,31 +2590,31 @@
 /* 选中态改蓝（1029 第十四轮，设计师三条评论）：
    - `button.preview-pane-button.active`「这里的选中状态改为蓝色，背景是浅蓝」
    - `span.write-tool-path`「色值参考这里」⇒ 蓝字直接绑同一个 token
-     `--cc-text-link`（Figma 链接蓝：浅 #2F5EDB / 深 #4DAAFC，与 `.write-tool-path`
+     `--lewis-text-link`（Figma 链接蓝：浅 #2F5EDB / 深 #4DAAFC，与 `.write-tool-path`
      的 color 逐值相同；写死会在换主题时漂）
    - `button.desktop-sidebar-more-btn`「背景的实现参考这里」⇒ 抄它的做法：
      浅色实底淡色块、深色同色 18% 半透明（DesktopApp.css:159/166 的品牌红版）
-   改前：浅 #E7E9ED 底 + #1F2329 字（= `--cc-fill-pressed` 灰选中）；
+   改前：浅 #E7E9ED 底 + #1F2329 字（= `--lewis-fill-pressed` 灰选中）；
         深 rgba(255,255,255,.12) 白 12% 底 + #FFF 字。
    只动这两条：按钮 24×24 / 圆角 8 / 图标盒 16 / hover 态（灰）不动。 */
 :root[data-theme="light"] .preview-pane-button.active {
-  background: color-mix(in srgb, var(--cc-text-link, #2f5edb) 10%, #fff);
-  color: var(--cc-text-link, #2f5edb);
+  background: color-mix(in srgb, var(--lewis-text-link, #2f5edb) 10%, #fff);
+  color: var(--lewis-text-link, #2f5edb);
 }
 :root[data-theme="dark"] .preview-pane-button.active {
-  background: color-mix(in srgb, var(--cc-text-link, #4daafc) 18%, transparent);
-  color: var(--cc-text-link, #4daafc);
+  background: color-mix(in srgb, var(--lewis-text-link, #4daafc) 18%, transparent);
+  color: var(--lewis-text-link, #4daafc);
 }
 
 /* ═══ 第十九轮：侧边栏收起态 header leading（对齐原型 WorkspaceHeader）═══
    参考 desktop WorkspaceHeader.vue 收起分支：sidebar-expand（外框+右箭头）
-   + new-chat-header 按钮 + workspace-header-divider（1px×16px，--cc-border
+   + new-chat-header 按钮 + workspace-header-divider（1px×16px，--lewis-border
    #DCDEE6）/ 标题。展开按钮图标/新对话按钮/分割线 DOM 在 ChatApp 构造，
    此处只覆盖分割线颜色（浅 #DCDEE6，深 12% 白沿用 lewis 边框约定）。
 
    第二十四轮：按钮尺寸 22→24×24（desktop figma-icon-button）、按钮间距
    8px（ChatHeader.css .header-collapsed-leading gap 8）、hover 背景
-   --cc-fill-hover（浅 #EEF0F3 / 深 8% 白）。 */
+   --lewis-fill-hover（浅 #EEF0F3 / 深 8% 白）。 */
 
 :root[data-theme="light"] .header-collapsed-divider {
   background-color: #dcdfe6;
@@ -2689,17 +2623,17 @@
   background-color: rgba(255, 255, 255, 0.12);
 }
 
-/* 收起态按钮：对齐 desktop .figma-icon-button（24×24，hover --cc-fill-hover；
+/* 收起态按钮：对齐 desktop .figma-icon-button（24×24，hover --lewis-fill-hover；
    圆角随「操作按钮统一 8px」见下方 0916 第 5 轮） */
 :root .header-collapsed-leading .header-button {
   width: 24px;
   height: 24px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 :root .header-collapsed-leading .header-button:hover {
   /* 1126 评论（点 `svg.header-icon`）：「带背景色的 hover 色都要改成这个颜色」。
      收起态头部的图标按钮同样落在导航灰底上，跟侧栏 hover 同档。 */
-  background-color: var(--cc-fill-pressed, #e7e9ed);
+  background-color: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root[data-theme="dark"]
   .header-collapsed-leading
@@ -2708,7 +2642,7 @@
 }
 :root .desktop-sidebar-more-btn,
 :root .header-button {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 
 /* 顶栏图标按钮组的盒尺寸统一 24×24（`common-components.md`「Desktop icon-only and
@@ -2716,7 +2650,7 @@
    size separate from the hit target.」）。改前同一组里面板开关 24×24、其余 22×22，
    两颗图标的墨迹间距随盒宽浮动（24 与 22 的内衬差 1px），点「展开面板」/「隐藏
    对话信息栏」两处时读起来不齐。统一盒宽后 hover 面与图标间距都恒定，图标尺寸
-   （16 / 面板开关 24 画板）与组内 4px 间距（--cc-space-1）均不动。 */
+   （16 / 面板开关 24 画板）与组内 4px 间距（--lewis-space-1）均不动。 */
 :root .header-buttons .header-button {
   width: 24px;
   height: 24px;
@@ -2727,7 +2661,7 @@
 :root .desktop-pane-close,
 :root .toast-close,
 :root .confirmation-close-btn {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 :root .toast-close {
   width: 20px;
@@ -2749,7 +2683,7 @@
 }
 
 /* ═══ 第十三轮：下拉菜单/弹层统一（对齐 desktop 菜单规格）═══════
-   参考 desktop-ui：面板白底 + #EBEEF5 边框 + r12 + --cc-shadow-popover
+   参考 desktop-ui：面板白底 + #EBEEF5 边框 + r12 + --lewis-shadow-popover
    (0 0 12px / 12%) + pad 8；菜单项 32px 高 / 14px / 500 / r6 / hover
    #EEF0F3 / 选中 #E7E9ED / 危险 #D92D20 + hover #FFF0EF。
    统一对象：账户更多、面板开关、会话项更多、工作目录/主机/分支、
@@ -2780,8 +2714,8 @@
    1109 评论（`div旧账户卡控件`「卡片要符合下拉菜单的样式规范，比如颜色、
    阴影、圆角等」）：账户卡用量浮层是 2026-11 改版新做的面（旧名
    `旧账户卡控件` 已无组件使用），当时没接进这一族，皮肤停在 base 的
-   vscode token —— 底色 `--lewis-menu-background`（浅 #FAFAFD / 深 #1F1F1F）、
-   边框 `--lewis-widget-border`、r8、`0 2px 8px / 36%` 深影、内衬 10px。
+   vscode token —— 底色 `--lewis-menu-bg`（浅 #FAFAFD / 深 #1F1F1F）、
+   边框 `--lewis-border-light`、r8、`0 2px 8px / 36%` 深影、内衬 10px。
    现按同一份菜单皮肤收口（底色 / 边框 / 圆角 / 阴影见上一条，内衬见本条）；
    浮层自有的 `overflow-y: auto`、定位与内容排版不动。
    内衬 10 → 8：内容宽 213 → 217，到期日原本就单行（变宽只会更宽松），
@@ -2888,12 +2822,12 @@
 /* 危险项（2026-10-14 起消费契约 token，不再用字面量；见文件末 1014 收口块） */
 :root .more-menu-item--danger,
 :root .desktop-session-menu-item--danger {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root .more-menu-item--danger:hover,
 :root .desktop-session-menu-item--danger:hover {
-  background: var(--cc-color-danger-soft);
-  color: var(--cc-color-danger);
+  background: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger);
 }
 
 /* 分隔线：desktop divided → #EBEEF5 */
@@ -2945,7 +2879,7 @@
   border-bottom-color: #ebeef5;
 }
 
-/* 弹层主文字 13→14px（desktop --cc-font-size-md）；次级信息保持小号 */
+/* 弹层主文字 13→14px（desktop --lewis-font-size-md）；次级信息保持小号 */
 :root .rewind-popup-item,
 :root .model-popup-item,
 :root .history-item-prompt,
@@ -2966,7 +2900,7 @@
 :root[data-theme="dark"] .model-popup,
 :root[data-theme="dark"] .btw-panel,
 :root[data-theme="dark"] .history-search-popup{
-  background-color: var(--cc-bg-overlay);
+  background-color: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   color: #9a9ea5;
   box-shadow: 0 0 12px rgb(0 0 0 / 40%);
@@ -2974,12 +2908,12 @@
 /* 账户卡用量浮层只接菜单的**皮肤**，不接容器字色（1109）。
    族规则给菜单项定的 #565A60 / #9A9EA5 会顺着继承改掉浮层里没自带颜色的文字：
    API 维度的金额 `旧账户卡控件` 就是靠继承取色，改前与同行
-   「已用 / 剩余」标签同为 `--lewis-foreground`（浅 #202020 / 深 #E5E7E8）。
+   「已用 / 剩余」标签同为 `--lewis-text-default`（浅 #202020 / 深 #E5E7E8）。
    这里把容器字色还原成那个 token —— 浮层内 8 处带文字的节点前后逐值不变。
    特异性需同时盖过浅色 (0,2,0) 与深色 (0,3,0) 两条族规则，且在文件里位于其后。 */
 
 /* 深色下菜单项基础文字：覆盖浅色的 #565A60（含此前已统一的 permission/plus）。
-   2026-11-16「3 也改」：常态字由 #9A9EA5 抬到 `--cc-text-regular`（深 #C4C7C9）——
+   2026-11-16「3 也改」：常态字由 #9A9EA5 抬到 `--lewis-text-regular`（深 #C4C7C9）——
    菜单底 #232526 上 5.72:1 → 9.06:1，与浅色档（#565A60 on #FFFFFF 6.94:1）的轻重
    对齐；这与创作集「视图」下拉 1113 那条是同一个裁定（那条当时是逐选择器绕开族规则，
    现在族规则本身到位，它变冗余但无害）。 */
@@ -2989,7 +2923,7 @@
 :root[data-theme="dark"] .panel-toggle-menu-item,
 :root[data-theme="dark"] .desktop-session-menu-item,
 :root[data-theme="dark"] .desktop-workdir-menu-item {
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 /* 上面那条容器规则（14 个选择器共用一句 `color: #9a9ea5`）里混着「菜单」和
    「非菜单面」：`.btw-panel`（对话面板）、`旧账户卡控件`（用量浮层）、
@@ -3006,7 +2940,7 @@
 :root[data-theme="dark"] .rewind-popup,
 :root[data-theme="dark"] .model-popup,
 :root[data-theme="dark"] .history-search-popup {
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 :root[data-theme="dark"] .desktop-workdir-menu-label {
   color: #9a9ea5;
@@ -3025,7 +2959,7 @@
   /* 深色 hover 字接 1 级 token（#E5E7E8），原来是字面量 #FFFFFF —— 比 primary
      高半档，浅色档 hover 恰好就是 primary（#1F2329），两侧轻重才对得齐
      （design-system.md `## Menus`：hover = fill-hover + text-primary）。 */
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 /* 主机下拉的禁用条目（如「Ubuntu 18.04 (WSL) · WSL 1 不支持」）：2026-11-17 评论
    （她点 `div.desktop-workdir-menu-item-disabled`）「禁用不应该有 hover 背景色，
@@ -3036,7 +2970,7 @@
    而且字色被抬到 hover 档（浅色 #1F2329 / 深色 #E5E7E8），比静止态还深。
    这里用双类名 + 排在两条 hover 规则之后接管，深浅两档都不再变色。
    ② 指针 = not-allowed（禁用）。
-   ③ 字色接语义 token `--cc-text-disabled`（浅 #BEC1C6 / 深 #62686B），替掉原先
+   ③ 字色接语义 token `--lewis-text-disabled`（浅 #BEC1C6 / 深 #62686B），替掉原先
    「常规字色 + opacity .45」的混色写法（实测混出 #B3B5B7 / #6A6C6E，两端都不落在
    任何一档上）；opacity 归 1，避免再叠一层。11px 的原因文案继承同色、保留 .8。 */
 :root
@@ -3046,7 +2980,7 @@
 :root[data-theme="dark"]
   .desktop-workdir-menu-item.desktop-workdir-menu-item-disabled:hover {
   background: transparent;
-  color: var(--cc-text-disabled);
+  color: var(--lewis-text-disabled);
   opacity: 1;
   cursor: not-allowed;
 }
@@ -3059,23 +2993,23 @@
 :root[data-theme="dark"] .history-search-item.selected {
   background-color: rgba(255, 255, 255, 0.12);
   /* 选中同理：契约 selection = fill-pressed + 1 级字色（字重不变）。 */
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 /* 面板切换菜单选中态深色（12% 白底 + 1 级字） */
 :root[data-theme="dark"] .panel-toggle-menu-item--active,
 :root[data-theme="dark"] .panel-toggle-menu-item--active:hover {
   background-color: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 :root[data-theme="dark"] .more-menu-item--danger,
 :root[data-theme="dark"] .desktop-session-menu-item--danger {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 :root[data-theme="dark"] .more-menu-item--danger:hover,
 :root[data-theme="dark"]
   .desktop-session-menu-item--danger:hover {
-  background: var(--cc-color-danger-soft);
-  color: var(--cc-color-danger);
+  background: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger);
 }
 :root[data-theme="dark"] .more-menu-separator {
   background-color: rgba(255, 255, 255, 0.12);
@@ -3084,7 +3018,7 @@
 :root[data-theme="dark"] .model-popup-header,
 :root[data-theme="dark"] .btw-panel-header,
 :root[data-theme="dark"] .history-search-header {
-  background-color: var(--cc-bg-overlay);
+  background-color: var(--lewis-bg-overlay);
   border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 :root .history-search-popup {
@@ -3110,16 +3044,16 @@
 }
 /* 头部图标：HistoryIcon（codicon-history，16×16），
    颜色按 2026-11-13 评论「颜色可以浅一些作为提示用的」落到提示档
-   --cc-text-placeholder（浅 #8B8F95 / 深 #858B8F，原为次级信息档 #6C7076 / #A0A5A8）。 */
+   --lewis-text-placeholder（浅 #8B8F95 / 深 #858B8F，原为次级信息档 #6C7076 / #A0A5A8）。 */
 :root
   .history-search-header
   i.codicon.history-search-icon {
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
 }
 
 /* 搜索框：菜单族紧凑字段档 28px / r6 / 14·22（原 24 / r2 / 12）。描边与底走
-   `--cc-field-*`（与「添加主机」inline 行、设置页字段同一份映射）：原来浅色吃
-   --lewis-input-border → --cc-border #DCDFE6 尚可、深色吃出来是 #A0A5A8 发亮；
+   `--lewis-field-*`（与「添加主机」inline 行、设置页字段同一份映射）：原来浅色吃
+   --lewis-border → --lewis-border #DCDFE6 尚可、深色吃出来是 #A0A5A8 发亮；
    底色深色原 #313131 比浮层面 #232526 还亮一档。 */
 :root .history-search-input {
   box-sizing: border-box;
@@ -3128,23 +3062,23 @@
   font-size: 14px;
   line-height: 22px;
   border-radius: 6px;
-  background: var(--cc-field-bg);
-  border-color: var(--cc-field-border);
-  color: var(--cc-field-text);
+  background: var(--lewis-field-bg);
+  border-color: var(--lewis-field-border);
+  color: var(--lewis-field-text);
 }
 :root .history-search-input::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 :root .history-search-input:hover:not(:focus) {
-  border-color: var(--cc-field-border-hover);
+  border-color: var(--lewis-field-border-hover);
 }
 :root .history-search-input:focus {
-  border-color: var(--cc-field-border-focus);
+  border-color: var(--lewis-field-border-focus);
   outline: none;
 }
 
-/* 列表底色随浮层（base 是 --lewis-dropdown-background：深色 #313131，在 #232526
+/* 列表底色随浮层（base 是 --lewis-dropdown-bg：深色 #313131，在 #232526
    的浮层里亮出一块）。
    滚动条位置照任务列队（`.queued-items`）的做法：滚动容器负边距抵掉浮层 8px
    内衬，让滚动条贴到浮层内缘（实测距外缘 1px = 边框宽），内容再用 4px 右内衬
@@ -3168,12 +3102,12 @@
   gap: 0;
 }
 
-/* ④ 主行 14/22；时间戳 12/20 + --cc-text-placeholder（比次级信息再弱一档，
+/* ④ 主行 14/22；时间戳 12/20 + --lewis-text-placeholder（比次级信息再弱一档，
    原 11px + 继承色 → 12/20 + text-secondary → 现在 placeholder）。
    2026-11-13 评论「深色模式默认状态（没 hover 的时候），时间字体颜色也要弱化」：
    浅色 placeholder #8B8F95 on #FFFFFF = 3.25:1，深色 placeholder #858B8F on #232526
    却是 4.46:1 —— 同一个 token 在深底上明显更「实」，默认行看着比 hover 行重。
-   深色单独降一档到 #727577（3.32:1），对齐浅色那档的观感；未用 --cc-text-disabled
+   深色单独降一档到 #727577（3.32:1），对齐浅色那档的观感；未用 --lewis-text-disabled
    #62686B（2.72:1 更低，且语义是「禁用」）。选择器前缀多加一层 .history-search-item，
    压过 base 里 `.selected .history-item-time{color:inherit}`。 */
 :root .history-item-prompt {
@@ -3182,7 +3116,7 @@
 :root .history-search-item .history-item-time {
   font-size: 12px;
   line-height: 20px;
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
 }
 :root[data-theme="dark"]
   .history-search-item
@@ -3195,7 +3129,7 @@
 :root .history-search-loading {
   font-size: 12px;
   line-height: 20px;
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 
 /* ⑤ hover / 选中分档（2026-11-13 评论「hover 色也要按照规范，现在太接近选中色」）
@@ -3204,31 +3138,31 @@
    选中面（light 两态实测同为 rgb(231,233,237) / 文字同为主色，视觉上无法区分）。
    按 common-components「hover uses fill-hover and selected uses fill-pressed with
    primary text, without increased weight」+ design-system「Hover uses fill-hover
-   and text-primary」落地：hover = --cc-fill-hover，未悬停的选中行 = --cc-fill-pressed。
+   and text-primary」落地：hover = --lewis-fill-hover，未悬停的选中行 = --lewis-fill-pressed。
    深色沿用站内现档（8% / 12% 白，合成 #2A2B2C / #3A3C3D），与族规则同源。 */
 :root .history-search-item:hover {
-  background-color: var(--cc-fill-hover);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-hover);
+  color: var(--lewis-text-primary);
 }
 :root .history-search-item.selected:not(:hover) {
-  background-color: var(--cc-fill-pressed);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-pressed);
+  color: var(--lewis-text-primary);
 }
 :root[data-theme="dark"] .history-search-item:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 :root[data-theme="dark"]
   .history-search-item.selected:not(:hover) {
   background-color: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 /* 时间戳在交互态不再继承成主文字色（原 `.selected .history-item-time{color:inherit;
    opacity:.8}` 会让日期忽然加深、整行一起变实），三态都保持弱化档 —— 深色跟 ④ 里
    那一档 #727577 走，避免悬停时颜色回弹变亮。 */
 :root .history-search-item:hover .history-item-time,
 :root .history-search-item.selected .history-item-time {
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
   opacity: 1;
 }
 :root[data-theme="dark"]
@@ -3242,8 +3176,8 @@
 
 /* ── 第十五轮：确认弹窗对齐 desktop approval 浮层 ────────────────── */
 
-/* 卡片：desktop approval-dialog —— padding 16 / 边框 --cc-border-light #e4e7ed /
-   radius 12 / 阴影 --cc-shadow-approval 0 18px 48px rgb(31 35 41 / 18%)；
+/* 卡片：desktop approval-dialog —— padding 16 / 边框 --lewis-border-light #e4e7ed /
+   radius 12 / 阴影 --lewis-shadow-approval 0 18px 48px rgb(31 35 41 / 18%)；
    宽度跟消息列走、不再单独封顶（desktop 那条 768 现在与列内容宽相等，留着
    只会在更宽的窗口里让卡面比消息窄 12px，见 ConfirmationDialog.css 同名注释）；
    深色沿用第十三轮面板族 #27292B + 12% 白边框 + 40% 柔影。 */
@@ -3254,20 +3188,20 @@
   padding: 16px;
 }
 :root[data-theme="dark"] .confirmation-dialog-inner {
-  background-color: var(--cc-bg-overlay);
+  background-color: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 18px 48px rgb(0 0 0 / 40%);
   padding: 16px;
 }
 
-/* 标题：desktop approval-header h2 16px（--cc-font-size-lg）/ lh 32 */
+/* 标题：desktop approval-header h2 16px（--lewis-font-size-lg）/ lh 32 */
 :root .confirmation-title {
   font-size: 16px;
   line-height: 32px;
 }
 
 /* command / mcp 参数块：desktop approval-command —— padding 12 /
-   r8（--cc-radius-md）/ bg --cc-bg-code #f7f8fa / 边框 #ebEEF5 */
+   r8（--lewis-radius-md）/ bg --lewis-bg-code #f7f8fa / 边框 #ebEEF5 */
 :root[data-theme="light"] .confirmation-command,
 :root[data-theme="light"] .confirmation-mcp-params {
   background-color: #f7f8fa;
@@ -3277,13 +3211,13 @@
 }
 :root[data-theme="dark"] .confirmation-command,
 :root[data-theme="dark"] .confirmation-mcp-params {
-  background-color: var(--cc-bg-code);
+  background-color: var(--lewis-bg-code);
   border-color: rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   padding: 12px;
 }
 
-/* 动作按钮：desktop approval-actions —— 32px 高 / r6（--cc-radius-sm） */
+/* 动作按钮：desktop approval-actions —— 32px 高 / r6（--lewis-radius-sm） */
 :root .confirmation-btn {
   border-radius: 6px;
 }
@@ -3327,22 +3261,22 @@
    （desktop 次级按钮 = 透明底 + 描边）；`.confirmation-btn-reject` 维持填充档。 */
 :root[data-theme="light"] .confirmation-btn-auto {
   background-color: transparent;
-  border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--lewis-foreground);
+  border-color: var(--lewis-border-light, #e4e7ed);
+  color: var(--lewis-text-default);
 }
 :root[data-theme="light"] .confirmation-btn-auto:hover {
   background-color: #eef0f3;
 }
 :root[data-theme="dark"] .confirmation-btn-auto {
   background-color: transparent;
-  border-color: var(--cc-border-light, #34393c);
-  color: var(--lewis-foreground);
+  border-color: var(--lewis-border-light, #34393c);
+  color: var(--lewis-text-default);
 }
 :root[data-theme="dark"] .confirmation-btn-auto:hover {
   background-color: rgb(255 255 255 / 8%);
 }
-/* secondary 填充档（本轮未点名，留给 .confirmation-btn-reject）：--cc-fill #f0f2f5 底 +
-   --cc-border-lighter #ebeef5 边 + --cc-text-primary 字（desktop approval-secondary） */
+/* secondary 填充档（本轮未点名，留给 .confirmation-btn-reject）：--lewis-fill #f0f2f5 底 +
+   --lewis-border-lighter #ebeef5 边 + --lewis-text-primary 字（desktop approval-secondary） */
 :root[data-theme="light"] .confirmation-btn-reject {
   background-color: #f0f2f5;
   border-color: #ebeef5;
@@ -3366,18 +3300,18 @@
 :root .confirmation-btn-reject:focus-visible,
 :root .confirmation-btn-secondary:focus-visible {
   outline: none;
-  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  border-color: var(--lewis-border-focus, #005fb8);
 }
 :root .confirmation-btn-apply:focus-visible,
 :root .confirmation-btn-feedback:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  outline: 2px solid var(--lewis-border-focus, #005fb8);
   outline-offset: 2px;
 }
 
-/* 反馈输入框未点名，保持原档（`--cc-border-focus` 落自身描边）。 */
+/* 反馈输入框未点名，保持原档（`--lewis-border-focus` 落自身描边）。 */
 :root .feedback-textarea:focus {
   outline: none;
-  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  border-color: var(--lewis-border-focus, #005fb8);
 }
 
 /* ghost（提供反馈）：透明底 + 1 级字色（desktop approval-ghost）。 */
@@ -3432,28 +3366,28 @@
    只给键盘这三条契约口径不变。 */
 :root .option-item:focus-visible {
   outline: 2px solid
-    var(--cc-action-primary, var(--lewis-focusBorder, #1f2329));
+    var(--lewis-action-primary, var(--lewis-border-focus, #1f2329));
   outline-offset: -2px;
 }
 :root[data-theme="light"] .confirmation-btn-secondary {
   background-color: transparent;
-  border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--lewis-foreground);
+  border-color: var(--lewis-border-light, #e4e7ed);
+  color: var(--lewis-text-default);
 }
 :root[data-theme="light"] .confirmation-btn-secondary:hover {
   background-color: #eef0f3;
 }
 :root[data-theme="dark"] .confirmation-btn-secondary {
   background-color: transparent;
-  border-color: var(--cc-border-light, #34393c);
-  color: var(--lewis-foreground);
+  border-color: var(--lewis-border-light, #34393c);
+  color: var(--lewis-text-default);
 }
 :root[data-theme="dark"] .confirmation-btn-secondary:hover {
   background-color: rgb(255 255 255 / 8%);
 }
 
 /* 焦点环：修第四轮引入的回归。上面这两条 `border-color` 的特异性 (0,3,0) 与 :2443 那条
-   `.confirmation-btn-secondary:focus-visible { border-color: --cc-border-focus }` 相同，但排在
+   `.confirmation-btn-secondary:focus-visible { border-color: --lewis-border-focus }` 相同，但排在
    它之后 ⇒ 把焦点色整个盖掉；第四轮又把描边改成透明，于是**键盘聚焦时看不到任何焦点指示**
    （实测 `:focus-visible` = true 时边框仍 transparent / outline none，走查图 focus 与静止态
    逐像素相同）。此处以 (0,4,0) 复写：焦点色落在**已有的 1px 描边**上（与参照按钮
@@ -3463,7 +3397,7 @@
 :root[data-theme="dark"]
   .confirmation-btn-secondary:focus-visible {
   outline: none;
-  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
+  border-color: var(--lewis-border-focus, #005fb8);
 }
 
 /* ③ 关闭按钮对齐：标题 16px/lh32 + 卡片 pad 16 → 标题行中心 = 32px，
@@ -3475,7 +3409,7 @@
   right: 16px;
 }
 :root .confirmation-close-btn {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 :root[data-theme="light"] .confirmation-close-btn:hover {
   background-color: #eef0f3;
@@ -3509,28 +3443,28 @@
    同理，竖直方向写 border-right 对水平滚动条无效（那 2px 会削在拇指右端而不是厚度上）
    —— 所以按 :vertical / :horizontal 分两条写。
    三态（变量驱动，index.tsx 的 mousemove 委托 + CSS :active 共同切换）：
-   - 默认 8%（--cc-fill-scrollbar，最浅）
-   - 鼠标在滚动区域内 24%（--cc-fill-scrollbar-container-hover，中间）
-   - 鼠标在轨道上 / 操作滚动条 50%（--cc-fill-scrollbar-hover，最深）
+   - 默认 8%（--lewis-fill-scrollbar，最浅）
+   - 鼠标在滚动区域内 24%（--lewis-fill-scrollbar-container-hover，中间）
+   - 鼠标在轨道上 / 操作滚动条 50%（--lewis-fill-scrollbar-hover，最深）
    Chrome 不响应 scrollbar 伪元素的 :hover，容器/轨道态由 JS 在滚动容器上设
-   inline --cc-fill-scrollbar-active（desktop main.ts 同款委托），拖动兜底 :active。
+   inline --lewis-fill-scrollbar-active（desktop main.ts 同款委托），拖动兜底 :active。
    深色用等比例白（lewis 深色映射惯例）。覆盖 globals.css 的 vscode-scrollbarSlider
    三态（light 75% / dark 40% 灰太深）与 DiffViewer.css 特化（10px 轨道/阴影 track）。 */
 :root {
-  --cc-fill-scrollbar: rgb(0 0 0 / 8%);
-  --cc-fill-scrollbar-container-hover: rgb(0 0 0 / 24%);
-  --cc-fill-scrollbar-hover: rgb(0 0 0 / 50%);
+  --lewis-fill-scrollbar: rgb(0 0 0 / 8%);
+  --lewis-fill-scrollbar-container-hover: rgb(0 0 0 / 24%);
+  --lewis-fill-scrollbar-hover: rgb(0 0 0 / 50%);
 }
 :root[data-theme="dark"] {
-  --cc-fill-scrollbar: rgb(255 255 255 / 8%);
-  --cc-fill-scrollbar-container-hover: rgb(255 255 255 / 24%);
-  --cc-fill-scrollbar-hover: rgb(255 255 255 / 50%);
+  --lewis-fill-scrollbar: rgb(255 255 255 / 8%);
+  --lewis-fill-scrollbar-container-hover: rgb(255 255 255 / 24%);
+  --lewis-fill-scrollbar-hover: rgb(255 255 255 / 50%);
 }
 /* 每个元素自身声明默认态变量（var 惰性解析，深色下自动取白百分比）：
    阻断 JS inline 变量沿祖先链继承 —— 否则鼠标在某个滚动容器（如全局滚动层）
    时，其子孙滚动容器的 thumb 会被迫跟着变深。inline 优先级最高仍可覆盖。 */
 :root * {
-  --cc-fill-scrollbar-active: var(--cc-fill-scrollbar);
+  --lewis-fill-scrollbar-active: var(--lewis-fill-scrollbar);
 }
 :root ::-webkit-scrollbar {
   width: 8px;
@@ -3540,7 +3474,7 @@
   background: transparent;
 }
 :root ::-webkit-scrollbar-thumb {
-  background-color: var(--cc-fill-scrollbar-active);
+  background-color: var(--lewis-fill-scrollbar-active);
   background-clip: padding-box;
   /* 四边显式归零（base globals.css 是 4px，见上方注释），再按方向留出 2px */
   border: 0 solid transparent;
@@ -3571,21 +3505,21 @@
 }
 /* 拖动滚动条（操作中）—— 最深态；JS 委托在轨道区已设 50%，此规则为兜底 */
 :root ::-webkit-scrollbar-thumb:active {
-  background-color: var(--cc-fill-scrollbar-hover);
+  background-color: var(--lewis-fill-scrollbar-hover);
 }
 /* DiffViewer.css 有一整套 ::-webkit-scrollbar 特化（10px 宽 / 轨道 var(--lewis-scrollbar-shadow)
-   / thumb var(--lewis-scrollbarSlider-background) 的静态灰 / 5px 圆角 / 还有一条 :hover）。它的
+   / thumb var(--lewis-scrollbar-thumb) 的静态灰 / 5px 圆角 / 还有一条 :hover）。它的
    特异性 (0,1,1) 与本文件设计层 (0,1,1) 相同、但加载在之后，所以一直压着设计层：
-     · 浅色：diff 视图一直是「10px 深灰方块」（--lewis-scrollbarSlider-background 浅色 75% 灰 =
+     · 浅色：diff 视图一直是「10px 深灰方块」（--lewis-scrollbar-thumb 浅色 75% 灰 =
        rgb(139,139,139)），而且它不读三态变量 → 鼠标移进去也不变色（设计师 0917 报
        「浅色 diff 中的滚动条颜色很奇怪而且也不会变色」）；
      · 深色：以前被 theme 里那条 scrollbar-color 压着看不出来，0917 删掉后立刻复活成 10px 纯黑轨道。
    这里按设计层的三个值显式压回去（(0,2,1) 稳定胜过它），深浅两色共用 —— 颜色随
-   --cc-fill-scrollbar-active（8% / 24% / 50% 三态）走，该变量由 index.tsx 的 mousemove 委托写到
+   --lewis-fill-scrollbar-active（8% / 24% / 50% 三态）走，该变量由 index.tsx 的 mousemove 委托写到
    滚动容器上。
    :hover / :active 两态也必须一起压（设计师 0917 报「拖拽滚动条时会变很粗」）：Chromium **确实**会
    命中滚动条伪元素的 :hover（实测悬停即命中，不需要按下），DiffViewer 那条
-   `-thumb:hover { background: var(--lewis-scrollbarSlider-hoverBackground) }` (0,2,1) 与下面 base 规则
+   `-thumb:hover { background: var(--lewis-scrollbar-thumb-hover) }` (0,2,1) 与下面 base 规则
    同分但加载在后 → 命中时它生效；而 `background` 简写会把 background-clip 重置回 border-box，
    于是本规则那 4px 透明边被涂满 → 8px 胶囊瞬间鼓成 16px 实心条（浅色实测 8px rgb(235,235,235)
    → 16px rgb(128,128,128)）。下面把两态按设计层重新声明一遍（(0,3,1) 稳定胜出），颜色仍只认三态变量。
@@ -3598,7 +3532,7 @@
   background: transparent;
 }
 :root .diff-viewer-content::-webkit-scrollbar-thumb {
-  background-color: var(--cc-fill-scrollbar-active);
+  background-color: var(--lewis-fill-scrollbar-active);
   background-clip: padding-box;
   /* 同上：四边显式归零，再按方向留 2px（水平滚动条在下边）+ 圆角按方向补偿 */
   border: 0 solid transparent;
@@ -3614,7 +3548,7 @@
 }
 :root .diff-viewer-content::-webkit-scrollbar-thumb:hover,
 :root .diff-viewer-content::-webkit-scrollbar-thumb:active {
-  background-color: var(--cc-fill-scrollbar-active);
+  background-color: var(--lewis-fill-scrollbar-active);
   background-clip: padding-box;
 }
 
@@ -3674,11 +3608,11 @@
    实测：文字墨迹内衬 左 10→12、上 7.5→10.5（= padding 8 + 半行距 2.5），
    与未悬浮气泡逐值相同；卡片 552.5×72 → 552.5×82（含 ④ 行高 +6px）。
    ⑤ 圆角（0918 追加授权「悬浮态圆角也用 8px」）：base 6px → 与未悬浮气泡
-   `.user-text-block` 同取 `--cc-radius-md`（8px）。
+   `.user-text-block` 同取 `--lewis-radius-md`（8px）。
    只改 CSS，`.sticky-user-message` 上的 onClick（点击滚回该条消息）不动。 */
 :root .sticky-user-message {
   padding: 8px 12px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 :root .settings-nav-item i.codicon {
   color: #565a60;
@@ -3686,7 +3620,7 @@
 :root[data-theme="dark"] .settings-nav-item i.codicon {
   color: #9a9ea5;
 }
-/* 选中态：图标跟随选中文字。两档文字与图标**统一接 `--cc-text-primary`**
+/* 选中态：图标跟随选中文字。两档文字与图标**统一接 `--lewis-text-primary`**
    （浅 #1F2329 / 深 #E5E7E8），由变量保证浅深一致（设计师 0917 裁定：
    「浅色也根据全局变量来和深色保持一致」）。取两条（0,3,1）+（0,4,1）而非单条，
    是为了让深色档不受上方静止态那条 (0,3,1) 的同分顺序影响。 */
@@ -3694,32 +3628,32 @@
 :root[data-theme="dark"]
   .settings-nav-item.is-active
   i.codicon {
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 
-/* 交互底/文字对齐 desktop settings.css（--cc-text-primary #1F2329 选中文字）；
-   base 用 `--lewis-*` token（hover 半透明黑、选中蓝）在桌面端违和。
+/* 交互底/文字对齐 desktop settings.css（--lewis-text-primary #1F2329 选中文字）；
+   base 用旧版主题 token（hover 半透明黑、选中蓝）在桌面端违和。
    1126 评论（点 `nav.settings-navigation`「这里」+ `button.settings-back`「返回」）：
-   「带背景色的 hover 统一」—— 设置左栏在导航面（--cc-bg-navigation #F7F8FB）上，
-   原 hover #EEF0F3 对底 ΔE76 只有 2.9、几乎看不出，提到 --cc-fill-pressed #E7E9ED
+   「带背景色的 hover 统一」—— 设置左栏在导航面（--lewis-bg-navigation #F7F8FB）上，
+   原 hover #EEF0F3 对底 ΔE76 只有 2.9、几乎看不出，提到 --lewis-fill-pressed #E7E9ED
    （对底 5.3），与侧栏会话行/入口/顶栏按钮同档。
    ⚠️ 选中态必须同步提档：原选中 #E7E9ED 与新 hover 同值，hover 会完全消失，
-   故选中提到新立的 --cc-fill-nav-selected #E0E3E8（对底 7.5，与 hover 差 2.2）。 */
+   故选中提到新立的 --lewis-fill-nav-selected #E0E3E8（对底 7.5，与 hover 差 2.2）。 */
 :root .settings-nav-item:hover,
 :root .settings-back:hover {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root .settings-nav-item.is-active {
-  color: var(--cc-text-primary);
-  background: var(--cc-fill-nav-selected, #e0e3e8);
+  color: var(--lewis-text-primary);
+  background: var(--lewis-fill-nav-selected, #e0e3e8);
 }
 :root[data-theme="dark"] .settings-nav-item:hover,
 :root[data-theme="dark"] .settings-back:hover {
   background: rgba(255, 255, 255, 0.08);
 }
-/* 深色档只留底：字色同浅色档那条的 `var(--cc-text-primary)`，由 token 在深色
+/* 深色档只留底：字色同浅色档那条的 `var(--lewis-text-primary)`，由 token 在深色
    解析成 #E5E7E8（原字面量 #FFFFFF；设计师 0917 裁定两档统一走变量后随之下调
-   一档，与同栏 `.settings-back` 的 `--lewis-foreground` 深色值同源）。 */
+   一档，与同栏 `.settings-back` 的 `--lewis-text-default` 深色值同源）。 */
 :root[data-theme="dark"] .settings-nav-item.is-active {
   background: rgba(255, 255, 255, 0.12);
 }
@@ -3744,29 +3678,29 @@
   border-radius: 8px;
 }
 :root .settings-back {
-  color: var(--lewis-foreground);
-  font-weight: var(--cc-font-weight-medium, 500);
+  color: var(--lewis-text-default);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 :root .settings-back i.codicon,
 :root[data-theme="dark"] .settings-back i.codicon {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 :root .desktop-page-back {
   height: 30px;
-  color: var(--lewis-foreground);
-  font-weight: var(--cc-font-weight-medium, 500);
+  color: var(--lewis-text-default);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 :root .desktop-page-back:hover {
   /* 1126 评论（点 `button.desktop-page-back`「返回当前会话」）：「这里」= 带背景的 hover
      统一。原值 #EEF0F3 是 0923「与设置页返回键对齐」时定的；1126 她把这批 hover 统一
-     提到 --cc-fill-pressed（设置页那颗同步改了，见下方 settings 那组），两颗仍逐值相同。 */
-  background: var(--cc-fill-pressed, #e7e9ed);
+     提到 --lewis-fill-pressed（设置页那颗同步改了，见下方 settings 那组），两颗仍逐值相同。 */
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 
 /* 同一工具条上的「功能」图标键（base #F0F2F5）：与返回键并列、同一底面，1126 一并收口，
    否则同一行里两颗按钮 hover 深浅不一。 */
 :root[data-theme="light"] .desktop-page-icon-btn:hover {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 /* 图标（codicon 左箭头）单列：globals.css:35 的 `.codicon { color:
    var(--lewis-icon-foreground) }` 是**直接声明**，会盖掉从按钮继承来的颜色，
@@ -3774,7 +3708,7 @@
    与上一条 `.settings-back i.codicon` 同形（两档选择器一组，避免深色档被同分顺序影响）。 */
 :root .desktop-page-back i.codicon,
 :root[data-theme="dark"] .desktop-page-back i.codicon {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 :root .settings-select-trigger,
 :root .settings-number-input,
@@ -3782,7 +3716,7 @@
 :root .settings-textarea,
 :root .settings-save-btn,
 :root .settings-modal-close {
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 
 /* 桌面端其余控件图标统一 #565A60（同一图标规范；base 各按钮继承
@@ -3831,7 +3765,7 @@
   color: #1f2329;
 }
 :root[data-theme="light"] .desktop-sidebar-new-chat.is-active {
-  background-color: var(--cc-fill-nav-selected, #e0e3e8);
+  background-color: var(--lewis-fill-nav-selected, #e0e3e8);
 }
 :root[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
   color: #ffffff;
@@ -3843,11 +3777,11 @@
    浅 #1F2329 / 深 #E6E6E6，与同栏会话行标题（`.desktop-session-item` @DesktopApp.css
    浅 :299 / 深 :427）逐值相同，也和 desktop 参考实现同构（`TaskSidebar.vue` 的
    `.sidebar-tool-button` 只给图片上灰色 #4E5969，文字继承 `body` 的
-   `--cc-text-primary`）。
+   `--lewis-text-primary`）。
    **只改文案**：图标仍按第三十八轮图标规范留在 #565A60 / #9A9EA5（不随文字变深）；
    字号 14 / 字重 400 / 盒 30px / r8 / hover 底色 / 禁用态 opacity 均未动。
-   浅色档值 = `--cc-text-primary`（#1f2329）；深色档随侧栏导航面色系取 #E6E6E6
-   （token `--cc-text-primary` 深色档为 #E5E7E8，与同栏其余 1 级文字差 1~2 通道，
+   浅色档值 = `--lewis-text-primary`（#1f2329）；深色档随侧栏导航面色系取 #E6E6E6
+   （token `--lewis-text-primary` 深色档为 #E5E7E8，与同栏其余 1 级文字差 1~2 通道，
    此处对齐同一面板内的既有值）。 */
 :root .desktop-sidebar-new-chat span {
   color: #1f2329;
@@ -3882,18 +3816,18 @@
 }
 
 /* 卡面语义化（用户 0904 拍板「这里面板的颜色重新计算」→ bg-panel 面板面）：
-   base 用 --lewis-menu-background（dark #1f1f1f 插件浮层灰，未入语义层），
+   base 用 --lewis-menu-bg（dark #1f1f1f 插件浮层灰，未入语义层），
    与下方 composer 卡的画布色层级不匹配。对齐 desktop composer-task-list
-   = --cc-bg-panel（light #fff / dark #181a1b = navigation 同级，比画布亮一档）
-   + 强边框 --cc-border（light #dcdfe6 / dark #414649）。 */
+   = --lewis-bg-panel（light #fff / dark #181a1b = navigation 同级，比画布亮一档）
+   + 强边框 --lewis-border（light #dcdfe6 / dark #414649）。 */
 :root .task-list-inline,
 :root .queued-message-list-container {
-  background-color: var(--cc-bg-panel, #ffffff);
-  border-color: var(--cc-border, #dcdfe6);
+  background-color: var(--lewis-bg-panel, #ffffff);
+  border-color: var(--lewis-border, #dcdfe6);
 }
 :root[data-theme="dark"] .task-list-inline,
 :root[data-theme="dark"] .queued-message-list-container {
-  border-color: var(--cc-border, #414649);
+  border-color: var(--lewis-border, #414649);
 }
 
 /* 队列卡展开渐隐 scrim 终点色随卡面走（base 渐变到 menu-background 旧灰） */
@@ -3901,7 +3835,7 @@
   background: linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0),
-    var(--cc-bg-panel, #ffffff)
+    var(--lewis-bg-panel, #ffffff)
   );
 }
 :root .task-list-inline:has(+ .queued-message-list-container) {
@@ -3916,7 +3850,7 @@
 
 /* 字号：主体文字 12 → 14（标题/任务行/队列标题/队列条目），行高同步 16 → 20。
    注意：统计文字「已完成 3」等为次级信息，保持 desktop 层级弱化
-   （--cc-text-secondary #6C7076 + --cc-font-size-xs 12px），不并入 14px 组。 */
+   （--lewis-text-secondary #6C7076 + --lewis-font-size-xs 12px），不并入 14px 组。 */
 :root .task-list-title,
 :root .task-title,
 :root .queued-message-list-title,
@@ -3941,9 +3875,9 @@
    `white-space: nowrap`，永远是单行）。`flex-shrink: 0` 让展开态（`.queued-items.expanded`
    受 max-height:180px 约束、列向 flex）也守 28px：改前行被压到 22~24px，展开 7 条还会溢出让列表滚动。
    hover / 选中（编辑中）底色与圆角一律接规范 token（skill tokens.css + desktop-ui：
-   `.task-list-item` 圆角 `--cc-radius-sm` 6px、`.task-row.is-active` 选中 `--cc-fill-pressed`）：
-   圆角 r-sm 6px；hover `--cc-fill-hover`（浅 #EEF0F3 / 深 #303436）；编辑态
-   `--cc-fill-pressed`（浅 #E7E9ED / 深 #393E41）。
+   `.task-list-item` 圆角 `--lewis-radius-sm` 6px、`.task-row.is-active` 选中 `--lewis-fill-pressed`）：
+   圆角 r-sm 6px；hover `--lewis-fill-hover`（浅 #EEF0F3 / 深 #303436）；编辑态
+   `--lewis-fill-pressed`（浅 #E7E9ED / 深 #393E41）。
    设计师 0917 评论「检查修复这里 hover、选中色圆角，使其符合规范」——修前两处不符：
    ①深色 hover 写成手写 8% 白（合成 #2A2B2C，比 token #303436 暗一档）；
    ②桌面档没有选中态规则，编辑行在指针仍停在行内时被上面那条 hover 规则盖掉
@@ -3951,14 +3885,14 @@
 :root .queued-item {
   height: 28px;
   flex-shrink: 0;
-  border-radius: var(--cc-radius-sm, 6px);
+  border-radius: var(--lewis-radius-sm, 6px);
 }
 :root .queued-item:hover {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 :root .queued-item.editing,
 :root .queued-item.editing:hover {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 
 /* 卡片组合与下方输入框间距 8px（用户评论「整体卡片和下方对话框要有间距8px」；
@@ -3986,8 +3920,8 @@
 
 /* ═══ 0902 新基线第 2 轮 · 颜色合规：任务/队列状态色对齐 desktop state tokens ═══
    用户评论「检查任务列表、消息列表中的颜色，看看是否符合规范」。
-   权威值：desktop tokens.css --cc-state-succeeded #16a34a / --cc-state-running
-   #2f5edb / --cc-state-idle #98a2b3（TaskList.vue 的 dot 与行 icon 共用这三色）；
+   权威值：desktop tokens.css --lewis-state-succeeded #16a34a / --lewis-state-running
+   #2f5edb / --lewis-state-idle #98a2b3（TaskList.vue 的 dot 与行 icon 共用这三色）；
    lewis 内部同色系先例：时间线节点 #16a34a、桌面链接 #2f5edb/#4daafc。
    base 违规点：① TaskList.tsx stats 内联色用 vscode token（完成 #73c991、
    运行中 #75beff、待执行 #606060/#ccc，与 desktop 不同）；② 行 icon
@@ -3996,17 +3930,17 @@
    修复：TaskList.tsx 为 dot 与行容器补 is-succeeded/is-running/is-pending
    状态类（对齐 desktop task-stat-dot / task-list-item-icon 命名），此处按类
    覆盖。dot 为组件内联 style，需 !important；codicon 图标色用 color 规则覆盖。
-   F-08（2026-09-10）：三色改为消费 --cc-state-* 语义 token —— 浅色档值不变，
+   F-08（2026-09-10）：三色改为消费 --lewis-state-* 语义 token —— 浅色档值不变，
    深色档由 token 层给出 dark 值（原「深色沿用浅色值」的说法随 token 接入取消）。 */
 
 :root .task-list-stat-dot.is-succeeded {
-  background-color: var(--cc-state-succeeded, #16a34a) !important;
+  background-color: var(--lewis-state-succeeded, #16a34a) !important;
 }
 :root .task-list-stat-dot.is-running {
-  background-color: var(--cc-state-running, #2f5edb) !important;
+  background-color: var(--lewis-state-running, #2f5edb) !important;
 }
 :root .task-list-stat-dot.is-pending {
-  background-color: var(--cc-state-idle, #98a2b3) !important;
+  background-color: var(--lewis-state-idle, #98a2b3) !important;
 }
 
 /* 行内状态图标与 dot 同色（desktop task-list-item-icon 三状态同 token）：
@@ -4014,18 +3948,18 @@
 :root
   .task-row:has(.task-title.completed)
   .task-status-svg {
-  color: var(--cc-state-succeeded, #16a34a);
+  color: var(--lewis-state-succeeded, #16a34a);
 }
 :root
   .task-row:has(.task-title.in_progress)
   .task-status-svg {
-  color: var(--cc-state-running, #2f5edb);
+  color: var(--lewis-state-running, #2f5edb);
 }
 :root .task-row:has(.task-title.pending) .task-status-svg {
-  color: var(--cc-state-idle, #98a2b3);
+  color: var(--lewis-state-idle, #98a2b3);
 }
 
-/* 依赖行「依赖 #x」：桌面链接蓝（base var(--lewis-textLink-foreground)
+/* 依赖行「依赖 #x」：桌面链接蓝（base var(--lewis-link-fg)
    light #0069cc 偏深蓝，不符合桌面链接规范；dark #4daafc 已对） */
 :root .task-dep {
   color: #2f5edb;
@@ -4035,7 +3969,7 @@
 }
 
 /* 队列卡其余控件颜色：① 两卡 header 展开 chevron 加入「控件图标统一灰」
-   （base var(--lewis-foreground) 黑 → #565a60，同第 38 轮 sidebar 分组
+   （base var(--lewis-text-default) 黑 → #565a60，同第 38 轮 sidebar 分组
    chevron / header 图标清单）；② queued-action-button（hover 编辑图标等）
    常态色 base icon-foreground #606060 → 图标灰 #565a60；hover 底色对齐
    行内操作按钮先例（session-more-btn hover：#e7e9ed 在浅灰行上仍可辨，
@@ -4064,7 +3998,7 @@
   width: 24px;
   height: 24px;
   box-sizing: border-box;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
 }
 :root .queued-action-button i.codicon {
   display: flex;
@@ -4197,7 +4131,7 @@
 
 /* ── 0903 新基线第 2 轮：AskUserQuestion 模块字号对齐 desktop Question dialog
    （用户评论「AskUserQuestion 模块字号比其他模块小」）：主文字 12/13px →
-   14px（--cc-font-size-md）、字重 500（--cc-font-weight-medium）、行高 22；
+   14px（--lewis-font-size-md）、字重 500（--lewis-font-weight-medium）、行高 22；
    辅助描述按 desktop question-option-desc 保持 xs 12px 但行高对齐 20；
    自定义输入 other-text-input 12px → 14px/22（question-custom-input）。 ── */
 :root .question-header-chip,
@@ -4228,69 +4162,69 @@
    「参考表单规范优化这里的样式」。契约：`desktop-skill`
    `references/common-components.md` §Input fields / 同节「Desktop form field colors
    and focus」（与设置页字段、行内评论框同一份口径）。
-   改前实测（浅 / 深，1440×960）：r4；描边跟着 `--lewis-input-border`
-   （浅 #DCDFE6 / 深 #414649）；面跟 `--lewis-input-background`（浅 #FFF / 深 #313131，
-   比对话框底 #232526 还亮 ⇒ 凸出）；聚焦时描边整条染成 `--cc-border-focus`
-   （浅近黑 #1F2329，比卡片描边重一档）；占位符吃 `--lewis-input-placeholderForeground`
+   改前实测（浅 / 深，1440×960）：r4；描边跟着 `--lewis-border`
+   （浅 #DCDFE6 / 深 #414649）；面跟 `--lewis-input-bg`（浅 #FFF / 深 #313131，
+   比对话框底 #232526 还亮 ⇒ 凸出）；聚焦时描边整条染成 `--lewis-border-focus`
+   （浅近黑 #1F2329，比卡片描边重一档）；占位符吃 `--lewis-input-placeholder`
    #757575。
    改后：r8（与卡片 r12、按钮 r8、设置页字段 r8 同族）；面 / 描边 / 字 / 占位四件套
-   走 `--cc-field-*`；补 hover（只换描边、不动底）；聚焦改为字段档
-   `--cc-field-border-focus`（浅 #565A60 / 深 #A0A5A8），仍是 1px 沿边、无外扩环、零位移。
+   走 `--lewis-field-*`；补 hover（只换描边、不动底）；聚焦改为字段档
+   `--lewis-field-border-focus`（浅 #565A60 / 深 #A0A5A8），仍是 1px 沿边、无外扩环、零位移。
    几何一格未动（内衬 4×8、min-height 26、max-height 160、`field-sizing: content`
    自动长高）：契约原话是「Keep single-line and multiline geometry distinct /
    较大的既有控件可保留自己的尺寸档」，这个框是卡片内的行内紧凑档，不并到设置页
    多行域的 120 高。 */
 :root .other-text-input {
-  border-radius: var(--cc-radius-md, 8px);
-  background-color: var(--cc-field-bg);
-  border-color: var(--cc-field-border);
-  color: var(--cc-field-text);
+  border-radius: var(--lewis-radius-md, 8px);
+  background-color: var(--lewis-field-bg);
+  border-color: var(--lewis-field-border);
+  color: var(--lewis-field-text);
 }
 /* hover：只换描边、不动底色（契约原句 hover changes only border color） */
 :root .other-text-input:hover:not(:disabled) {
-  border-color: var(--cc-field-border-hover);
+  border-color: var(--lewis-field-border-hover);
 }
 /* 聚焦排在 hover 之后：两者同时成立时焦点优先；`outline: none` 保留原来那条
    「不外加环」的口径，只把颜色换成字段档 */
 :root .other-text-input:focus:not(:disabled) {
   outline: none;
-  border-color: var(--cc-field-border-focus);
+  border-color: var(--lewis-field-border-focus);
 }
 /* 占位符：独立占位色 + 显式 opacity 1（避免浏览器再压一层） */
 :root .other-text-input::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 /* 停用：专用「面 / 字 / 边」三色，不再靠整块降透明度 */
 :root .other-text-input:disabled {
-  background-color: var(--cc-field-bg-disabled);
-  border-color: var(--cc-field-border-disabled);
-  color: var(--cc-field-text-disabled);
+  background-color: var(--lewis-field-bg-disabled);
+  border-color: var(--lewis-field-border-disabled);
+  color: var(--lewis-field-text-disabled);
   opacity: 1;
   cursor: not-allowed;
 }
 
-/* 未选中描边：浅 --cc-text-secondary #6C7076 / 深 --cc-text-placeholder #858B8F */
+/* 未选中描边：浅 --lewis-text-secondary #6C7076 / 深 --lewis-text-placeholder #858B8F */
 :root .option-indicator-icon .choice-outline {
-  stroke: var(--cc-text-secondary, #6c7076);
+  stroke: var(--lewis-text-secondary, #6c7076);
 }
 :root[data-theme="dark"]
   .option-indicator-icon
   .choice-outline {
-  stroke: var(--cc-text-placeholder, #858b8f);
+  stroke: var(--lewis-text-placeholder, #858b8f);
 }
 
 /* 选中面 + 标记：实心面 = action-primary，标记 = action-primary-text */
 :root .option-indicator-icon .choice-surface {
-  fill: var(--cc-action-primary, #1f2329);
-  stroke: var(--cc-action-primary, #1f2329);
+  fill: var(--lewis-action-primary, #1f2329);
+  stroke: var(--lewis-action-primary, #1f2329);
 }
 :root .option-indicator-icon .choice-dot {
-  fill: var(--cc-action-primary-text, #ffffff);
+  fill: var(--lewis-action-primary-text, #ffffff);
 }
 :root .option-indicator-icon .choice-mark {
   fill: none;
-  stroke: var(--cc-action-primary-text, #ffffff);
+  stroke: var(--lewis-action-primary-text, #ffffff);
   stroke-width: 1.7;
 }
 /* 深色档：对勾加粗到 2.1、圆点直径 6→7（半径 3→3.5） */
@@ -4305,7 +4239,7 @@
 :root .option-item {
   gap: 0;
   border-radius: 12px;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
   background-color: transparent;
 }
 :root .option-row {
@@ -4314,24 +4248,24 @@
 /* 描述与标题同左缘（16 指示器 + 8 间距），且不因选中变字色 */
 :root .option-description {
   padding-left: 24px;
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 :root .option-item.selected .option-description {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
-/* 标题 = text-primary（契约口径）。浅色档宿主注入的 --lewis-foreground 是
-   #202020，与 --cc-text-primary #1F2329 不是同一值；选中项沿用同色，
+/* 标题 = text-primary（契约口径）。浅色档宿主注入的 --lewis-text-default 是
+   #202020，与 --lewis-text-primary #1F2329 不是同一值；选中项沿用同色，
    不因选中加深（契约「selection changes only the indicator」）。 */
 :root .option-label,
 :root .option-item.selected .option-label {
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
 }
 
 /* 选中：只换指示器 —— 透明底 + 与默认同一条描边（不加强、不填充） */
 :root .option-item.selected {
   background-color: transparent;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
 }
 
 /* hover / 选中-hover：底保持透明，只把卡片描边加深一档 */
@@ -4377,8 +4311,8 @@
    颜色等检查是否符合规范」，锚点 .desktop-panel-empty-grid 五个空态入口）。
    Figma 无空态帧权威（spec-first 自研），经用户走查确认：圆角 base r6 偏小，
    与第 3 轮「其他模块圆角统一 12px」口径一致改 12px；border panel-border
-   （light #E4E7ED 已由 --lewis-panel-border 映射一致）保持；hover/focus-
-   visible 底色从 base spec-first 的 --lewis-toolbar-hoverBackground 蓝灰
+   （light #E4E7ED 已由 --lewis-border-light 映射一致）保持；hover/focus-
+   visible 底色从 base spec-first 的 --lewis-toolbar-hover-bg 蓝灰
    统一为 fill-hover #EEF0F3 / dark 8% 白——与 tab/add/全屏/close 等 0903
    控件一致。 */
 :root .desktop-panel-empty-item {
@@ -4396,7 +4330,7 @@
 /* ── 1030 评论（她点 `span.desktop-panel-empty-item-label`「预览」，参照物 =
    输入框左侧主机键 `span.desktop-host-name`「本地」）：「默认的图标和文本颜色
    要和这里保持一致，hover 时才变色」。
-   空态五个入口原先吃 base 的 `--lewis-foreground`（light #202020 / dark
+   空态五个入口原先吃 base 的 `--lewis-text-default`（light #202020 / dark
    #E5E7E8 = 1 级），且 hover 只换底色、字色不动。现改为：常态取主机键常态那档
    2 级灰（#565a60 / #9a9ea5），hover 才抬到 1 级（#1f2329 / #ffffff，与
    .desktop-host-trigger:hover 同值）。图标是 currentColor、快捷键跟着
@@ -4415,14 +4349,14 @@
   color: #ffffff;
 }
 :root:root {
-  --cc-font-weight-regular: 400;
-  --cc-font-weight-medium: 500;
-  --cc-font-weight-semibold: 600;
+  --lewis-font-weight-regular: 400;
+  --lewis-font-weight-medium: 500;
+  --lewis-font-weight-semibold: 600;
 }
 
 /* ═══ 1109 评论：字号 / 行高刻度落到主题入口 ═══
    设计师点产物卡文案：「参考对话流的文案规范检查这里的字体字号是否绑定变量」。
-   审计发现：全仓 20 处 `var(--cc-font-size-md, 14px)` 这类引用，`--cc-font-size-*`
+   审计发现：全仓 20 处 `var(--lewis-font-size-md, 14px)` 这类引用，`--lewis-font-size-*`
    **一个都没有定义** ⇒ 实际渲染全靠 fallback 里的字面值，「绑了变量」只是写法，
    刻度没有出处可改；行高连引用都没有。
    契约 conversation-typography.md「实现边界」允许「缺失的角色在实际主题入口建立
@@ -4431,27 +4365,27 @@
      · md 14px / 22px —— 阅读正文、表格单元格、工具名/卡片标题
      · lg 16px / 24px —— H3 级小节标题
    数值与此前 20 处 fallback 逐字相同（lg 16 / md 14 / sm 12）⇒ 对既有引用零视觉
-   变化，只是让它们真的从一处取值。字重 token 同族，见上一块 `--cc-font-weight-*`。 */
+   变化，只是让它们真的从一处取值。字重 token 同族，见上一块 `--lewis-font-weight-*`。 */
 :root:root {
-  --cc-font-size-sm: 12px;
-  --cc-font-size-md: 14px;
-  --cc-font-size-lg: 16px;
-  --cc-line-height-sm: 20px;
-  --cc-line-height-md: 22px;
-  --cc-line-height-lg: 24px;
+  --lewis-font-size-sm: 12px;
+  --lewis-font-size-md: 14px;
+  --lewis-font-size-lg: 16px;
+  --lewis-line-height-sm: 20px;
+  --lewis-line-height-md: 22px;
+  --lewis-line-height-lg: 24px;
 }
 :root .tool-block,
 :root .write-tool-label,
 :root .reasoning-title {
-  font-size: var(--cc-font-size-md, 14px);
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-size: var(--lewis-font-size-md, 14px);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 
 /* ③ 角标/状态 chip 类 → medium 500：头像首字母、mermaid zoom chip、
    远程浏览器搜索命中 mark（700→500） */
 
 :root .zoom-info{
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 
 /* ④ markdown / 内容语义粗体（strong / h5-6 / 表头）：600（kb 建议名原在此组，
@@ -4461,7 +4395,7 @@
 :root .markdown-content h5,
 :root .markdown-content h6,
 :root .markdown-content th {
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 
 /* ⑤ 原 bold 700 → 600：diff 行列符、badge/type 角标、命中高亮、
@@ -4475,13 +4409,13 @@
 :root .btw-panel-prefix,
 :root .close-btn,
 :root .file-pane .hljs-strong {
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 
 /* 权限模式按钮「跳过权限确认」：仅红色警示、不加粗（用户 0904 走查：
    选择完成后文案不要加粗 → regular；其余模式按钮 base 本无字重）。 */
 :root .permission-mode-select.mode-bypassPermissions {
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 
 /* ② 界面标题类（用户 2026-09-04 逐项点名 → medium 500）：顶栏会话标题
@@ -4492,7 +4426,7 @@
    600/400 提到 500（视觉相应变化）。 */
 :root .desktop-session-group-name,
 :root .user-content {
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 
 /* ⑧ 0916 第 2 轮（用户走查：左侧导航 / 下拉菜单 / 右侧面板 tab 的选中态字重
@@ -4507,7 +4441,7 @@
 :root .slash-command-name,
 :root .session-list-item-title,
 :root .desktop-branch-active .desktop-workdir-menu-name {
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 
 /* 正文 regular（normal 重置并入，值不变）：显式 reset 为 400 的字面语义
@@ -4519,7 +4453,7 @@
 :root .lsp-output,
 :root .tool-result-inline,
 :root .codicon {
-  font-weight: var(--cc-font-weight-regular, 400);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 
 /* ═══ 0909 第 4/5 轮：应用级 toast 顶部居中 codex 形制 + 语义三色 ═══
@@ -4531,8 +4465,8 @@
    ToastStack.css 的右下角通知形态**，2026-10-15 她看过两栈同屏 mock 后
    裁定「样式需要保持一致」⇒ 皮肤（底/描边/圆角/内衬/字号/行高/阴影/动作按钮/
    关闭钮）已向本段看齐，见下方「1015 追加」段；位置与动效仍分家。
-   语义色**只有设置页结果型提示**标注：success → --cc-color-success(+soft)、
-   error → --cc-color-danger(+soft)、info → --cc-color-info(+soft)；**缺省
+   语义色**只有设置页结果型提示**标注：success → --lewis-color-success(+soft)、
+   error → --lewis-color-danger(+soft)、info → --lewis-color-info(+soft)；**缺省
    （无 type）= 中性**——不套语义类、不渲染图标，用默认浮层底色 + 常规前景
    （缺省不得回退为某个彩色语义）。
    深色值取 feat/approved-dark-theme-contract（build_desktop_dark.py 值）。
@@ -4582,13 +4516,13 @@
   padding: 9px 8px 9px 12px;
   border-radius: 10px;
   /* 中性默认面（无 type 时）：默认浮层底 + 常规前景，不给任何彩色语义。
-     2026-10-15 她裁定「提示的背景应该是纯白色」⇒ 底改浮层族 token --cc-bg-overlay
+     2026-10-15 她裁定「提示的背景应该是纯白色」⇒ 底改浮层族 token --lewis-bg-overlay
      （浅 #FFFFFF 纯白 / 深 #232526，与 Tooltip、菜单、确认卡同族；改前浅 #FAFAFD
-     来自 base --lewis-menu-background，深 #1F1F1F）。语义色 toast--success/error/
+     来自 base --lewis-menu-bg，深 #1F1F1F）。语义色 toast--success/error/
      info 仍走各自 soft 底，不受影响。 */
-  color: var(--lewis-foreground);
-  background: var(--cc-bg-overlay, var(--lewis-menu-background));
-  border: 1px solid var(--lewis-widget-border);
+  color: var(--lewis-text-default);
+  background: var(--lewis-bg-overlay, var(--lewis-menu-bg));
+  border: 1px solid var(--lewis-border-light);
   font-size: 14px;
   line-height: 1.45;
   box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
@@ -4597,18 +4531,18 @@
 
 /* 语义色只覆盖设置了 type 的结果型提示（描边随 currentColor） */
 :root .toast-stack--top .toast--success {
-  color: var(--cc-color-success);
-  background: var(--cc-color-success-soft);
+  color: var(--lewis-color-success);
+  background: var(--lewis-color-success-soft);
   border-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 :root .toast-stack--top .toast--error {
-  color: var(--cc-color-danger);
-  background: var(--cc-color-danger-soft);
+  color: var(--lewis-color-danger);
+  background: var(--lewis-color-danger-soft);
   border-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 :root .toast-stack--top .toast--info {
-  color: var(--cc-color-info);
-  background: var(--cc-color-info-soft);
+  color: var(--lewis-color-info);
+  background: var(--lewis-color-info-soft);
   border-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 
@@ -4636,25 +4570,25 @@
 :root .toast-stack--top .toast-action {
   height: 28px;
   padding: 0 10px;
-  border-radius: var(--cc-radius-md, 8px);
-  font-size: var(--cc-font-size-md, 14px);
+  border-radius: var(--lewis-radius-md, 8px);
+  font-size: var(--lewis-font-size-md, 14px);
   font-weight: 400;
   font-family: inherit;
   background: transparent;
-  border: 1px solid var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--lewis-foreground));
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+  color: var(--lewis-text-primary, var(--lewis-text-default));
 }
 :root .toast-stack--top .toast-action:hover {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 :root[data-theme="dark"] .toast-stack--top .toast-action {
-  border-color: var(--cc-border-light, #34393c);
+  border-color: var(--lewis-border-light, #34393c);
 }
 :root[data-theme="dark"] .toast-stack--top .toast-action:hover {
   background: rgb(255 255 255 / 8%);
 }
 :root .toast-stack--top .toast-action:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 2px;
 }
 
@@ -4666,7 +4600,7 @@
    只在有语义图标时才成立）——单列一条 :is(...) 规则接回 inherit。
    hover（2026-10-15 她「hover图标应该变深，现在没有效果」）：0909 原为「hover 仅
    加深背景、色不变」，实测 hover 时只有 14% 派生底、图标色逐值不变 ⇒ 补**中性档
-   的 hover 图标色**，接 1 级色 `--cc-text-primary`（浅 #1F2329 = 比图标灰更深 /
+   的 hover 图标色**，接 1 级色 `--lewis-text-primary`（浅 #1F2329 = 比图标灰更深 /
    深 #E5E7E8 = 比图标灰更亮，与图标族 0917「hover 提亮」同口径、与确认弹层关闭钮
    hover 的浅色 #1f2329 同值）。**语义档 × 的 hover 仍不变色**，故用 :not() 链把
    中性档单列（:is() 那条语义 inherit 与本规则同特异性，必须靠 :not 而非顺序取胜）。 */
@@ -4696,7 +4630,7 @@
   .toast-stack--top
   .toast:not(.toast--success):not(.toast--error):not(.toast--info)
   .toast-close:hover {
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
 }
 :root .toast-stack--top .toast-message {
   flex: 0 1 auto;
@@ -4707,9 +4641,9 @@
   box-sizing: border-box;
   padding: 9px 8px 9px 12px;
   border-radius: 10px;
-  color: var(--lewis-foreground);
-  background: var(--cc-bg-overlay, var(--lewis-menu-background));
-  border: 1px solid var(--lewis-widget-border);
+  color: var(--lewis-text-default);
+  background: var(--lewis-bg-overlay, var(--lewis-menu-bg));
+  border: 1px solid var(--lewis-border-light);
   font-size: 14px;
   line-height: 1.45;
   box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
@@ -4717,21 +4651,21 @@
 :root .toast-stack--bottomRight .toast-action {
   height: 28px;
   padding: 0 10px;
-  border-radius: var(--cc-radius-md, 8px);
-  font-size: var(--cc-font-size-md, 14px);
+  border-radius: var(--lewis-radius-md, 8px);
+  font-size: var(--lewis-font-size-md, 14px);
   font-weight: 400;
   font-family: inherit;
   background: transparent;
-  border: 1px solid var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--lewis-foreground));
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+  color: var(--lewis-text-primary, var(--lewis-text-default));
 }
 :root .toast-stack--bottomRight .toast-action:hover {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 :root[data-theme="dark"]
   .toast-stack--bottomRight
   .toast-action {
-  border-color: var(--cc-border-light, #34393c);
+  border-color: var(--lewis-border-light, #34393c);
 }
 :root[data-theme="dark"]
   .toast-stack--bottomRight
@@ -4739,7 +4673,7 @@
   background: rgb(255 255 255 / 8%);
 }
 :root .toast-stack--bottomRight .toast-action:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 2px;
 }
 /* × 默认色不再跟文字（她 2026-10-15：「关闭默认色值不对，参考 svg.header-icon」）
@@ -4758,20 +4692,20 @@
   .toast-stack--bottomRight
   .toast-close:hover {
   background: color-mix(in srgb, currentColor 14%, transparent);
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
 }
 
 /* F-10（axe scrollable-region-focusable serious）：可滚动区域需能键盘聚焦并有
    可见焦点。三个滚动区的 overflow 语义不变，只补聚焦环 + 键盘滚动提示。
-   焦点环＝2px var(--cc-border-focus)（user-approved 焦点环 #a0a5a8，深浅同值；
-   宽度对齐 skill theme/desktop-colors.css --cc-focus-ring 的 2px）。offset 取 1px
+   焦点环＝2px var(--lewis-border-focus)（user-approved 焦点环 #a0a5a8，深浅同值；
+   宽度对齐 skill theme/desktop-colors.css --lewis-focus-ring 的 2px）。offset 取 1px
    使环画在盒外，不遮挡 pre / 输出的首行文字。 */
 :root .markdown-content pre:focus-visible,
 :root .bash-command-output:focus-visible,
 :root .write-preview-scroll:focus-visible,
 :root .md-table-scroll:focus-visible,
 :root .reasoning-header:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #a0a5a8);
+  outline: 2px solid var(--lewis-border-focus, #a0a5a8);
   outline-offset: 1px;
   border-radius: 4px;
 }
@@ -4809,13 +4743,13 @@
 
 /* 1130 评论（点 `svg.toolbar-icon-32` 的「+」）：「浅色模式图标的 hover 色参考」，
    定为「保持 #565A60、只换底色」——所以浅色这一族清单里不放 `.toolbar-icon-button`：
-   它的 hover 只走 `--cc-composer-icon-hover` 的底，墨色仍是静止档的 #565A60。
+   它的 hover 只走 `--lewis-composer-icon-hover` 的底，墨色仍是静止档的 #565A60。
    深色侧不受影响（仍按原清单提到 #FFFFFF）。 */
 
 /* 分组头文字跟着同一族一起提亮（2026-12-09 预览评论，点 span.desktop-session-group-name
    「CC02」：「hover 后文字也变 1 级字体颜色」）。上面那两族提亮只管「控件自身」与它
    里面的 i.codicon —— 分组头的文字吃不到：.desktop-session-group-header 自己有一条
-   color 声明（4 级字色 --cc-text-placeholder，见上方「分组头文字色」那对规则），直接声明
+   color 声明（4 级字色 --lewis-text-placeholder，见上方「分组头文字色」那对规则），直接声明
    永远压过父级 titlebar 继承下来的色。实测 hover 时箭头已到 rgb(31,35,41) / rgb(255,255,255)，
    项目名却钉在 rgb(139,143,149) / rgb(133,139,143)。
    ⇒ 把组头文字显式并进同一档（浅 #1f2329 / 深 #ffffff，与箭头、行尾加号同时变）。
@@ -4840,20 +4774,20 @@
 
    ① 默认色：侧栏收起态的 `.header-collapsed-leading .header-button`
    （展开侧边栏，24×24 @1793）**不在**第三十八轮「控件图标统一灰」清单里
-   （2427/2440 只列了 `.header-panel-toggle`），回落 base `--lewis-foreground`
+   （2427/2440 只列了 `.header-panel-toggle`），回落 base `--lewis-text-default`
    = 浅 #202020 / 深 #E5E7E8 —— 深色档确实过亮（实测相对亮度 0.796，同排面板
    开关 #9A9EA5 仅 0.34）。此处把整个 `.header-button` 族（含面板开关、收起态
    展开按钮，以及桌面端隐藏的 新建对话 / 历史 / 更多）统一到第三十八轮图标灰：
    浅 #565A60 / 深 #9A9EA5（= 同排 `.desktop-pane-close`、刷新按钮的静止色）。
-   `.header-button.active`（base 取 --lewis-foreground，见 228 行）特异性更高，
+   `.header-button.active`（base 取 --lewis-text-default，见 228 行）特异性更高，
    不受影响。
 
    ② hover 底：`.header-button:hover`（ChatHeader.css:78）与 `.desktop-pane-close:hover`
-   （DesktopApp.css:1436）取的都是 `--lewis-toolbar-hoverBackground`
+   （DesktopApp.css:1436）取的都是 `--lewis-toolbar-hover-bg`
    （工具栏 token：浅 rgba(0,0,0,.12)、深 rgba(90,93,94,.31)），
    不是桌面 fill 角色；刷新按钮（`.preview-pane-button:hover` @1697-1710）用
-   浅 #EEF0F3（--cc-fill-hover）/ 深 8% 白。此处按刷新按钮逐值对齐，
-   浅色档改成绑定 `--cc-fill-hover`。
+   浅 #EEF0F3（--lewis-fill-hover）/ 深 8% 白。此处按刷新按钮逐值对齐，
+   浅色档改成绑定 `--lewis-fill-hover`。
 
    ③ 第三条评论（点 `svg.header-icon` @
    `#root > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div
@@ -4878,10 +4812,10 @@
 :root .desktop-pane-close:hover,
 :root .desktop-sidebar-more-btn:not(.is-active):hover {
   /* 1126 评论（点 `svg.header-icon` 与 `div.desktop-sidebar-actions`「活动 / 收起侧边栏」）：
-     「带背景色的 hover 色都要改成这个颜色」= 与侧栏 hover 同档 --cc-fill-pressed。
-     这里三颗是同一族（顶栏 / 面板头 / 品牌行图标按钮），此前共用 --cc-fill-hover，
+     「带背景色的 hover 色都要改成这个颜色」= 与侧栏 hover 同档 --lewis-fill-pressed。
+     这里三颗是同一族（顶栏 / 面板头 / 品牌行图标按钮），此前共用 --lewis-fill-hover，
      拆分会让同族读数分岔，故整条一起提档。 */
-  background-color: var(--cc-fill-pressed, #e7e9ed);
+  background-color: var(--lewis-fill-pressed, #e7e9ed);
 }
 :root[data-theme="dark"] .header-button:hover,
 :root[data-theme="dark"] .desktop-pane-close:hover,
@@ -4923,64 +4857,64 @@
    「selected uses fill-pressed with primary text, without increased weight」，
    所以这里从写死的 #e7e9ed / #1f2329 改成 token 对（浅色逐值不变，深色跟着 token 走）。
    深色那支原来写的是 12% 白 + #ffffff（合成面 ≈#3D3E3F、字纯白），与创作集视图下拉
-   （`.desktop-session-menu-item[aria-checked=true]` = `--cc-fill-pressed` + 1 级字）
+   （`.desktop-session-menu-item[aria-checked=true]` = `--lewis-fill-pressed` + 1 级字）
    不是一套；本轮把两支收到同一个 token 对，四处下拉的选中项自此逐值相同。 */
 :root .settings-select-option.is-selected,
 :root .settings-select-option.is-selected:hover {
-  background: var(--cc-fill-pressed, #e7e9ed);
-  color: var(--cc-text-primary, #1f2329);
+  background: var(--lewis-fill-pressed, #e7e9ed);
+  color: var(--lewis-text-primary, #1f2329);
 }
 
 /* 键盘焦点：roving tabindex 会把真实焦点放到选项上（鼠标点击不亮）。
    环内收 2px，避免被弹层圆角切掉一角。 */
 :root .settings-select-option:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #a0a5a8);
+  outline: 2px solid var(--lewis-border-focus, #a0a5a8);
   outline-offset: -2px;
 }
 
 :root[data-theme="dark"] .settings-select-menu {
-  background: var(--cc-bg-overlay);
+  background: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 0 12px rgb(0 0 0 / 40%);
   /* 菜单常态字接 1 级常规 token（深色 #C4C7C9），与菜单族同步抬一档 */
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 
 :root[data-theme="dark"] .settings-select-option {
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
 }
 
 :root[data-theme="dark"] .settings-select-option:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 :root[data-theme="dark"] .settings-select-option.is-selected,
 :root[data-theme="dark"]
   .settings-select-option.is-selected:hover {
-  /* 同一对 token（深色 `--cc-fill-pressed` #393E41 / `--cc-text-primary` #E5E7E8）——
+  /* 同一对 token（深色 `--lewis-fill-pressed` #393E41 / `--lewis-text-primary` #E5E7E8）——
      保留这条只是为了特异性：上面那条 (0,2,0) 压不过本文件的深色常态档 (0,3,0)。 */
-  background: var(--cc-fill-pressed, #393e41);
-  color: var(--cc-text-primary, #e5e7e8);
+  background: var(--lewis-fill-pressed, #393e41);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 /* 0922 评论：插件市场行（.settings-plugin-row）hover 与左侧导航同档。
-   浅色档 base 走 `--lewis-list-hoverBackground` = `--cc-fill-hover` #eef0f3，
+   浅色档 base 走 `--lewis-fill-hover` = `--lewis-fill-hover` #eef0f3，
    与会话行 / 入口 / 分组标题的侧导航 hover 逐值相同（实测合成 #EEF0F3），无需覆盖。
-   深色档 `--cc-fill-hover` 是实色 #303436，在「插件市场」近黑底（#111314）上比
+   深色档 `--lewis-fill-hover` 是实色 #303436，在「插件市场」近黑底（#111314）上比
    侧导航那层 8% 白重一档（8% 白合成 ≈ #242627），故按侧导航取值收淡。 */
 :root[data-theme="dark"] .settings-plugin-row:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 :root .tooltip-box {
-  background-color: var(--cc-bg-overlay);
-  color: var(--cc-text-primary);
-  border-color: var(--cc-border);
-  border-radius: var(--cc-radius-md, 8px);
+  background-color: var(--lewis-bg-overlay);
+  color: var(--lewis-text-primary);
+  border-color: var(--lewis-border);
+  border-radius: var(--lewis-radius-md, 8px);
   padding: 4px 12px;
   font-size: 12px;
   line-height: 20px;
-  box-shadow: var(--cc-shadow-popover);
+  box-shadow: var(--lewis-shadow-popover);
 }
 :root .tooltip-box::after {
   display: none;
@@ -5011,7 +4945,7 @@
 
 :root .settings-scope-option:not(:disabled) {
   background: transparent;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
 }
 
 :root[data-theme="light"]
@@ -5029,7 +4963,7 @@
 :root .settings-scope-option:disabled,
 :root .settings-scope-option:disabled:hover {
   background: transparent;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -5042,25 +4976,25 @@
 :root .settings-scope-option {
   gap: 8px;
   padding: 8px 12px;
-  border-radius: var(--cc-radius-lg, 12px);
+  border-radius: var(--lewis-radius-lg, 12px);
 }
 
 /* 文本：标题 14/22 · 500；标题后的 `（user）` 12/20 · 500；描述 12/20 · 400。
    「Selection changes only the indicator」⇒ 选中态不换字色（base 的
-   `.is-selected … { color: --cc-text-regular }` 两条被这里压掉）。 */
+   `.is-selected … { color: --lewis-text-regular }` 两条被这里压掉）。 */
 :root .settings-scope-option-body {
   gap: 0;
 }
 
 :root .settings-scope-option-title {
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
   font-size: 14px;
   font-weight: 500;
   line-height: 22px;
 }
 
 :root .settings-scope-option-title em {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   font-size: 12px;
   font-weight: 500;
   line-height: 20px;
@@ -5070,13 +5004,13 @@
 :root
   .settings-scope-option.is-selected
   .settings-scope-option-desc {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 :root
   .settings-scope-option.is-selected
   .settings-scope-option-title
   em {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 :root .settings-scope-option-project,
@@ -5084,17 +5018,17 @@
 :root
   .settings-scope-option.is-selected
   .settings-scope-option-project {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 
 :root .settings-scope-option-project-name,
 :root
   .settings-scope-option.is-selected
   .settings-scope-option-project-name {
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
 }
 
-/* 单选指示 16×16：1px 圆环（base 1.5px + `--cc-settings-border`）。
+/* 单选指示 16×16：1px 圆环（base 1.5px + `--lewis-settings-border`）。
    `margin-top: 3px` = 与标题 22px 行盒居中对齐（(22 − 16) / 2），契约要求
    「Align the indicator with the first 22px title line box」。 */
 :root .settings-scope-radio {
@@ -5103,19 +5037,19 @@
   height: 16px;
   margin-top: 3px;
   border-width: 1px;
-  border-color: var(--cc-text-secondary, #6c7076);
+  border-color: var(--lewis-text-secondary, #6c7076);
   background: transparent;
 }
 
 :root[data-theme="dark"] .settings-scope-radio {
-  border-color: var(--cc-text-placeholder, #858b8f);
+  border-color: var(--lewis-text-placeholder, #858b8f);
 }
 
 /* 选中：实心 action-primary 面（不再走 focusBorder 空心环）+ action-primary-text 圆点。
    圆点直径 浅 6px / 深 7px = 契约表。 */
 :root .settings-scope-option.is-selected .settings-scope-radio {
-  border-color: var(--cc-action-primary, #1f2329);
-  background: var(--cc-action-primary, #1f2329);
+  border-color: var(--lewis-action-primary, #1f2329);
+  background: var(--lewis-action-primary, #1f2329);
 }
 
 :root
@@ -5123,7 +5057,7 @@
   .settings-scope-radio::after {
   width: 6px;
   height: 6px;
-  background: var(--cc-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary-text, #ffffff);
 }
 
 :root[data-theme="dark"]
@@ -5138,9 +5072,9 @@
    （(0,3,0)）里写的是 `outline: none` + 边框变色；这里 (0,4,0) 压过它，
    并把边框还原成卡片描边（焦点只画外圈，不改卡片边界）。 */
 :root .settings-scope-option:not(:disabled):focus-visible {
-  outline: 2px solid var(--cc-action-primary, #1f2329);
+  outline: 2px solid var(--lewis-action-primary, #1f2329);
   outline-offset: 2px;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
 }
 :root .mcp-server-name {
   font-size: 14px;
@@ -5157,37 +5091,37 @@
 }
 
 :root .mcp-server-meta {
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 :root .mcp-status-connected {
-  color: var(--cc-state-succeeded, #16a34a);
+  color: var(--lewis-state-succeeded, #16a34a);
 }
 
 :root .mcp-status-connecting,
 :root .mcp-status-reconnecting {
-  color: var(--cc-state-waiting, #e6a23c);
+  color: var(--lewis-state-waiting, #e6a23c);
 }
 
 :root .mcp-status-error {
-  color: var(--cc-state-failed, #d92d20);
+  color: var(--lewis-state-failed, #d92d20);
 }
 
 /* 「需要授权」是「等一等、点一下」而不是失败，桌面端沿用 waiting 语义色。 */
 :root .mcp-status-auth {
-  color: var(--cc-state-waiting, #e6a23c);
+  color: var(--lewis-state-waiting, #e6a23c);
 }
 
 :root .mcp-status-disconnected {
-  color: var(--cc-state-idle, var(--lewis-descriptionForeground));
+  color: var(--lewis-state-idle, var(--lewis-text-description));
 }
 
 :root .mcp-tool-count {
-  background-color: var(--cc-fill);
-  color: var(--cc-text-regular);
+  background-color: var(--lewis-fill);
+  color: var(--lewis-text-regular);
 }
 
 :root .mcp-server-item {
-  background: var(--cc-settings-surface, var(--cc-bg-panel));
+  background: var(--lewis-settings-surface, var(--lewis-bg-panel));
 }
 :root .mcp-server-item {
   border-radius: 12px;
@@ -5206,15 +5140,15 @@
   height: 28px;
   padding: 0 10px;
   background: none;
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   font-size: 12px;
 }
 
 :root .mcp-connect-btn:hover,
 :root .mcp-disconnect-btn:hover {
   background: var(
-    --cc-fill-hover,
-    var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+    --lewis-fill-hover,
+    var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15))
   );
 }
 
@@ -5222,31 +5156,31 @@
   padding: 12px;
 }
 :root .settings-row-btn-danger {
-  color: var(--cc-color-danger);
-  border-color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
+  border-color: var(--lewis-color-danger);
 }
 
 :root .settings-row-btn-danger:not(:disabled):hover {
-  background: var(--cc-color-danger-soft);
+  background: var(--lewis-color-danger-soft);
 }
 
 :root .settings-page .settings-row-btn-danger:focus-visible,
 :root
   .plugin-market-page
   .settings-row-btn-danger:focus-visible {
-  border-color: var(--cc-color-danger);
-  outline: 2px solid var(--cc-color-danger);
+  border-color: var(--lewis-color-danger);
+  outline: 2px solid var(--lewis-color-danger);
   outline-offset: 0;
 }
 
 :root[data-theme="dark"] .settings-row-btn-danger {
-  color: var(--cc-color-danger);
-  border-color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
+  border-color: var(--lewis-color-danger);
 }
 
 :root[data-theme="dark"]
   .settings-row-btn-danger:not(:disabled):hover {
-  background: var(--cc-color-danger-soft);
+  background: var(--lewis-color-danger-soft);
 }
 
 :root[data-theme="dark"]
@@ -5255,8 +5189,8 @@
 :root[data-theme="dark"]
   .plugin-market-page
   .settings-row-btn-danger:focus-visible {
-  border-color: var(--cc-color-danger);
-  outline: 2px solid var(--cc-color-danger);
+  border-color: var(--lewis-color-danger);
+  outline: 2px solid var(--lewis-color-danger);
   outline-offset: 0;
 }
 
@@ -5292,7 +5226,7 @@
 
 /* `<p>` 的 UA 外边距（1em）会把 20 / 8 两个间距啃掉（删除分类那一轮踩过） */
 
-/* 字段标签：12/descriptionForeground + 6px → 14/22 `--cc-text-regular` + 8px */
+/* 字段标签：12/descriptionForeground + 6px → 14/22 `--lewis-text-regular` + 8px */
 
 /* 字段组之间 16px（:99）；分享弹窗的「分享给」一组到成员选择器同值 */
 
@@ -5309,27 +5243,27 @@
    （1014 同款：24 图标在 20 盒里靠 flex 居中溢出，不能让它被压小） */
 
 :root {
-  --cc-field-bg: #ffffff;
-  --cc-field-border: #c5c9ce;
-  --cc-field-border-hover: #6c7076;
-  --cc-field-border-focus: #565a60;
-  --cc-field-text: var(--cc-text-primary, #1f2329);
-  --cc-field-placeholder: #979ca2;
-  --cc-field-bg-disabled: #f7f8fa;
-  --cc-field-text-disabled: #a8abb2;
-  --cc-field-border-disabled: #e4e7ed;
+  --lewis-field-bg: #ffffff;
+  --lewis-field-border: #c5c9ce;
+  --lewis-field-border-hover: #6c7076;
+  --lewis-field-border-focus: #565a60;
+  --lewis-field-text: var(--lewis-text-primary, #1f2329);
+  --lewis-field-placeholder: #979ca2;
+  --lewis-field-bg-disabled: #f7f8fa;
+  --lewis-field-text-disabled: #a8abb2;
+  --lewis-field-border-disabled: #e4e7ed;
 }
 
 :root[data-theme="dark"] {
-  --cc-field-bg: #1b1d1e;
-  --cc-field-border: #414649;
-  --cc-field-border-hover: #858b8f;
-  --cc-field-border-focus: #a0a5a8;
-  --cc-field-text: var(--cc-text-primary, #e5e7e8);
-  --cc-field-placeholder: #6e757a;
-  --cc-field-bg-disabled: #181a1b;
-  --cc-field-text-disabled: #62686b;
-  --cc-field-border-disabled: #34393c;
+  --lewis-field-bg: #1b1d1e;
+  --lewis-field-border: #414649;
+  --lewis-field-border-hover: #858b8f;
+  --lewis-field-border-focus: #a0a5a8;
+  --lewis-field-text: var(--lewis-text-primary, #e5e7e8);
+  --lewis-field-placeholder: #6e757a;
+  --lewis-field-bg-disabled: #181a1b;
+  --lewis-field-text-disabled: #62686b;
+  --lewis-field-border-disabled: #34393c;
 }
 
 /* 静止：底 / 边 / 字三件套。输入值用一级字色，
@@ -5342,9 +5276,9 @@
     .settings-textarea,
     .settings-select-trigger
   ) {
-  background: var(--cc-field-bg);
-  border-color: var(--cc-field-border);
-  color: var(--cc-field-text);
+  background: var(--lewis-field-bg);
+  border-color: var(--lewis-field-border);
+  color: var(--lewis-field-text);
 }
 
 /* hover：只换描边、不动底色（契约原句 hover changes only border color） */
@@ -5356,7 +5290,7 @@
     .settings-textarea,
     .settings-select-trigger
   ):hover:not(:disabled) {
-  border-color: var(--cc-field-border-hover);
+  border-color: var(--lewis-field-border-hover);
 }
 
 /* focus：1px 边框就地变色（对齐原边，不外加环、不位移）；
@@ -5372,7 +5306,7 @@
 :root
   .settings-page
   .settings-select-trigger[aria-expanded="true"]:not(:disabled) {
-  border-color: var(--cc-field-border-focus);
+  border-color: var(--lewis-field-border-focus);
   outline: none;
 }
 :root .settings-select-trigger[aria-expanded="true"]::after {
@@ -5387,7 +5321,7 @@
     .settings-number-input,
     .settings-textarea
   )::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 
@@ -5401,22 +5335,22 @@
     .settings-textarea,
     .settings-select-trigger
   ):disabled {
-  background: var(--cc-field-bg-disabled);
-  border-color: var(--cc-field-border-disabled);
-  color: var(--cc-field-text-disabled);
+  background: var(--lewis-field-bg-disabled);
+  border-color: var(--lewis-field-border-disabled);
+  color: var(--lewis-field-text-disabled);
   opacity: 1;
   cursor: not-allowed;
 }
 
 /* 停用下拉的三角跟着字色走（三角不在 select 内，不会自动追随） */
 :root .settings-page .settings-select-trigger:disabled::after {
-  background: var(--cc-field-text-disabled);
+  background: var(--lewis-field-text-disabled);
   opacity: 1;
 }
 
 /* 行内说明文字：契约要求 supporting description = text-secondary 12/20 */
 :root .settings-page .settings-row-copy .settings-row-hint {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
 }
 :root .file-pane-body .desktop-panel-placeholder {
   font-size: 14px;
@@ -5424,25 +5358,25 @@
 :root .line-comment-box {
   padding: 8px;
   gap: 8px;
-  border-radius: var(--cc-radius-md, 8px);
-  border: 1px solid var(--cc-field-border);
-  background: var(--cc-field-bg);
-  color: var(--cc-field-text);
+  border-radius: var(--lewis-radius-md, 8px);
+  border: 1px solid var(--lewis-field-border);
+  background: var(--lewis-field-bg);
+  color: var(--lewis-field-text);
 }
 /* hover 只换描边、不动底；focus 放在它后面：两者同时成立时焦点优先 */
 :root .line-comment-box:hover {
-  border-color: var(--cc-field-border-hover);
+  border-color: var(--lewis-field-border-hover);
 }
 :root .line-comment-box:focus-within {
-  border-color: var(--cc-field-border-focus);
+  border-color: var(--lewis-field-border-focus);
 }
 :root .line-comment-input {
   font-size: 14px;
   line-height: 22px;
-  color: var(--cc-field-text);
+  color: var(--lewis-field-text);
 }
 :root .line-comment-input::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 :root .line-comment-box-footer {
@@ -5450,7 +5384,7 @@
 }
 /* 路径是技术值，保留等宽族；但它是说明文字，走 12/20 + 2 级字色，不再是蓝色链接 */
 :root .line-comment-box-tag {
-  color: var(--cc-text-secondary, #6c7076);
+  color: var(--lewis-text-secondary, #6c7076);
   font-size: 12px;
   line-height: 20px;
 }
@@ -5458,42 +5392,42 @@
 :root .line-comment-box-send {
   height: 28px;
   padding: 0 12px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 /* 取消 = 描边次级（transparent + 1 级字色 + border-light） */
 :root .line-comment-box-cancel {
   background: transparent;
-  color: var(--cc-text-primary);
-  border: 1px solid var(--cc-border-light);
+  color: var(--lewis-text-primary);
+  border: 1px solid var(--lewis-border-light);
 }
 :root .line-comment-box-cancel:hover {
-  background: var(--cc-fill-hover);
+  background: var(--lewis-fill-hover);
 }
 :root .line-comment-box-cancel:active {
-  background: var(--cc-fill-pressed);
+  background: var(--lewis-fill-pressed);
 }
 /* 添加 = 普通确认的主按钮（非危险、非品牌红） */
 :root .line-comment-box-send:not(:disabled) {
-  background: var(--cc-action-primary);
-  color: var(--cc-action-primary-text);
+  background: var(--lewis-action-primary);
+  color: var(--lewis-action-primary-text);
   border: 1px solid transparent;
 }
 :root .line-comment-box-send:not(:disabled):hover {
-  background: var(--cc-action-primary-hover);
+  background: var(--lewis-action-primary-hover);
 }
 :root .line-comment-box-send:not(:disabled):active {
-  background: var(--cc-action-primary-active, #111318);
+  background: var(--lewis-action-primary-active, #111318);
 }
-/* 禁用：与发消息键同一套（浅 --cc-fill + 禁用字色；深 8% 白 + 45% 白），
+/* 禁用：与发消息键同一套（浅 --lewis-fill + 禁用字色；深 8% 白 + 45% 白），
    hover 与静止同色，并把 base 的 opacity .4 收掉（否则字色不可读） */
 :root .line-comment-box-send:disabled,
 :root .line-comment-box-send:disabled:hover {
-  background: var(--cc-fill, #f0f2f5);
-  color: var(--cc-text-disabled, #bec1c6);
+  background: var(--lewis-fill, #f0f2f5);
+  color: var(--lewis-text-disabled, #bec1c6);
   border: 1px solid transparent;
   opacity: 1;
 }
@@ -5524,24 +5458,24 @@
 
 /* 图标 24px + 恢复它本该有的危险红。改前实测是 浅 #606060 / 深 #CCCCCC 的
    16px —— base 的 `.file-pane-status-icon`（FilePane.css:254）早写了 18px +
-   `--lewis-errorForeground`，但 `.codicon`（globals.css:64-72）同样声明了
+   `--lewis-color-danger`，但 `.codicon`（globals.css:64-72）同样声明了
    `font-size: 16px` 与 `color: var(--lewis-icon-foreground)`，两条选择器同
    特异性 (0,1,0) 且 globals.css 后加载 ⇒ 字号和颜色都被盖掉。这里用 (0,3,0)
-   把两者一起拿回来；`--cc-color-danger` 即桌面端 danger 档（浅 #DC2626 /
+   把两者一起拿回来；`--lewis-color-danger` 即桌面端 danger 档（浅 #DC2626 /
    深 #FC4E52，2026-10-14「统一到 danger 档」，见本文件 111 / 230 行）。
    参照件的图标是 0.4 透明度压淡的，按「不用灰色」不套那层透明度。 */
 :root .file-pane-status--deleted .file-pane-status-icon {
   font-size: 24px;
-  color: var(--cc-color-danger, #dc2626);
+  color: var(--lewis-color-danger, #dc2626);
 }
 
 :root .file-pane-status--deleted .file-pane-banner-action {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--cc-border-light, #e4e7ed);
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
   border-radius: 8px;
   background: transparent;
-  color: var(--cc-text-primary, #1f2329);
+  color: var(--lewis-text-primary, #1f2329);
   font-size: 14px;
   line-height: 22px;
   font-weight: 500;
@@ -5550,12 +5484,12 @@
 :root
   .file-pane-status--deleted
   .file-pane-banner-action:hover {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 :root
   .file-pane-status--deleted
   .file-pane-banner-action:active {
-  background: var(--cc-fill-pressed, #e7e9ed);
+  background: var(--lewis-fill-pressed, #e7e9ed);
 }
 
 /* ═══ 1030 第三轮：同族另外两处 `.file-pane-status`（错误 / 编辑器加载、失败）═══
@@ -5563,7 +5497,7 @@
    FileEditor 的 loading / failed 两块仍是横排靠左、12px、16px 灰图标。
 
    口径与「已不存在」空态对齐（同一档，不是另立一套）：竖排、组居中、gap 12、
-   文案 14px、错误图标 24px + `--cc-color-danger`；`min-height:100%` +
+   文案 14px、错误图标 24px + `--lewis-color-danger`；`min-height:100%` +
    `box-sizing:border-box` 的理由同第一轮（父级 `.file-pane-scroll` 是 block 流；
    FileEditor 的父级 `.file-pane-editor` 是 flex column，100% 高会把同样 `flex:1`
    的空 host 挤成 0，所以两种父级都能真的居中）。
@@ -5590,7 +5524,7 @@
 :root .file-pane-status--error .file-pane-status-icon,
 :root .file-pane-status--failed .file-pane-status-icon {
   font-size: 24px;
-  color: var(--cc-color-danger, #dc2626);
+  color: var(--lewis-color-danger, #dc2626);
 }
 
 /* 编辑态的父级是 block 流里的 `.file-pane-editor-wrap`（自身 `flex:1` 但在 block
@@ -5615,8 +5549,8 @@
 }
 :root .chat-header {
   background-color: var(
-    --lewis-sideBar-background,
-    var(--lewis-panel-background)
+    --lewis-bg-navigation,
+    var(--lewis-bg-conversation)
   );
 }
 
@@ -5624,7 +5558,7 @@
 :root[data-theme="dark"] aside.preview-pane,
 :root[data-theme="light"] .desktop-panel-tabs,
 :root[data-theme="dark"] .desktop-panel-tabs {
-  background: var(--lewis-panel-background);
+  background: var(--lewis-bg-conversation);
 }
 
 /* ═══ 1030 第六轮：预览空态块也取会话内容面 ═══
@@ -5633,29 +5567,29 @@
    + `div#messagesContainer`「重构 user 模块的接口错误处理…」「这里」。
    `.preview-tab-new` 是浏览器预览 pane 的空态占位，`position: absolute; inset: 0`
    铺满 pane 正文；base（DesktopApp.css:1517-1528）给它 `background:
-   var(--lewis-editor-background)` = 深色 #181A1B ⇒ 上一轮把 pane 底改成 #111314
+   var(--lewis-bg-inspector)` = 深色 #181A1B ⇒ 上一轮把 pane 底改成 #111314
    之后，这块空态反而比底更亮，成了「黑底上一块稍亮的板」。
    改前实测：浅 #FFFFFF / 深 #181A1B；会话内容面 浅 #FFFFFF / 深 #111314。
-   ⇒ 绑 `--lewis-panel-background`，与 `#messagesContainer` 同源。浅色两版同值
+   ⇒ 绑 `--lewis-bg-conversation`，与 `#messagesContainer` 同源。浅色两版同值
    ⇒ 浅色零变化（截图逐像素 0 差异）。文案色 / 图标 / 间距 / 字号一律不动。仅桌面端。 */
 :root .preview-tab-new {
-  background: var(--lewis-panel-background);
+  background: var(--lewis-bg-conversation);
 }
 
 /* SendUserFile 交付清单（桌面端）：圆角 12；描边三态恒等，hover / 按下只换面；
    focus-visible 2px 焦点环；不可点档（--plain）保持静止。 */
 :root .delivered-file {
   border-radius: 12px;
-  border-color: var(--cc-border, #dcdfe6);
+  border-color: var(--lewis-border, #dcdfe6);
 }
 
 :root .delivered-file:hover,
 :root .delivered-file:active {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
   /* 显式钉住 rest 值：base（Message.css:1547）那条 `:hover` 把描边换成
-     `--lewis-focusBorder`（浅 #1F2329 / 深 #A0A5A8），删掉提档后它会露出来，
-     hover 就又亮一道边——三态恒等的写法必须把这一档按回 `--cc-border`。 */
-  border-color: var(--cc-border, #dcdfe6);
+     `--lewis-border-focus`（浅 #1F2329 / 深 #A0A5A8），删掉提档后它会露出来，
+     hover 就又亮一道边——三态恒等的写法必须把这一档按回 `--lewis-border`。 */
+  border-color: var(--lewis-border, #dcdfe6);
 }
 
 /* 深色底色与侧栏「导航面」hover 同一配方（8% 白）。`:not(--plain)` 是为了不
@@ -5668,15 +5602,15 @@
 }
 
 :root .delivered-file:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 2px;
 }
 
 :root .delivered-file--plain,
 :root .delivered-file--plain:hover,
 :root .delivered-file--plain:active {
-  border-color: var(--cc-border, #dcdfe6);
-  background: var(--lewis-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+  border-color: var(--lewis-border, #dcdfe6);
+  background: var(--lewis-bg-code, rgba(128, 128, 128, 0.1));
   cursor: default;
 }
 
@@ -5684,7 +5618,7 @@
    设计师点 `div.delivered-file`「index.html」：「这里能打开的，右侧 hover 后显示
    打开文案，失焦后消失」。
    · 只给能点开的那档（`--plain` 不可点的行没有这个盒子，组件里按 `onClick` 渲染）；
-   · 文案尺寸走辅助档 12/20，色取 `--cc-text-regular`（浅 #565A60 / 深 #C4C7C9）：
+   · 文案尺寸走辅助档 12/20，色取 `--lewis-text-regular`（浅 #565A60 / 深 #C4C7C9）：
      它是这一行的普通标签（design-system.md 的角色表「Ordinary labels and options」），
      不是 metadata；而 2 级 #6C7076 压在这块 hover 面上只有 4.36:1，12px 正文档
      要求 4.5:1 ⇒ 取 regular（hover 面 6.08:1 / 7.92:1，深色按 8% 白合成）。
@@ -5700,7 +5634,7 @@
   padding-left: 8px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--cc-text-regular, #565a60);
+  color: var(--lewis-text-regular, #565a60);
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -5726,7 +5660,7 @@
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   background: transparent;
 }
 
@@ -5759,7 +5693,7 @@
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   background: transparent;
 }
 
@@ -5781,7 +5715,7 @@
   padding: 0;
   background: transparent;
   border: none;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   box-shadow: none;
 }
 :root .mermaid-actions .action-button {
@@ -5789,7 +5723,7 @@
   height: 24px;
   padding: 0;
   border: none;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   background: transparent;
   display: flex;
   align-items: center;
@@ -5842,8 +5776,8 @@
      名字行高补到 22 后，28 = 3 + 22 + 3，与族内 `.file-tab-menu-item` 同一配平方式。
    · 水平内衬由 12 → 8，文字距面板内缘 20 → 16（= 容器 8 + 行 8），与族内菜单项一致；
      分组标题同步收到 8，保持「标题左缘 = 选项文字左缘」。
-   组标题字色另有一条：base 吃 `--lewis-descriptionForeground`，而浅色档**没有**把这枚
-   变量桥到 `--cc-text-secondary`（原因见 1030 空态那条注释：全局桥会有 3 处控件掉到
+   组标题字色另有一条：base 吃 `--lewis-text-description`，而浅色档**没有**把这枚
+   变量桥到 `--lewis-text-secondary`（原因见 1030 空态那条注释：全局桥会有 3 处控件掉到
    4.44:1），于是浅色落在宿主注入的 #606060、深色才是 #A0A5A8 —— 同一组件两档不同源。
    这里按菜单族显式绑 token：浅 #6C7076 / 深 #A0A5A8，压在白面 / #232526 上是
    4.98:1 与 6.19:1，12px 小字仍过 AA 4.5:1。
@@ -5874,9 +5808,9 @@
 :root .slash-command-name {
   line-height: 22px;
   /* 2026-11-18 评论（`div.slash-commands-popup`「按规范优化这个下拉菜单选项默认字体
-     颜色和 hover、选中时的字体颜色」）：这枚名字自己写 `--lewis-foreground`，把容器
+     颜色和 hover、选中时的字体颜色」）：这枚名字自己写 `--lewis-text-default`，把容器
      的字色盖住了 —— 浅色档该变量没桥到 token（落到宿主注入的 #202020，比容器
-     --cc-text-regular #565A60 深一档）、深色档桥到 primary #E5E7E8（比容器 #C4C7C9
+     --lewis-text-regular #565A60 深一档）、深色档桥到 primary #E5E7E8（比容器 #C4C7C9
      亮一档）；两种情形下「常态」都等于「hover / 选中」的字色，三态只剩底色在变。
      改成 inherit：常态吃容器（= text-regular），hover / 选中吃 item 上的
      text-primary（`## Menus`：hover/selection 都用 text-primary），与族内其它
@@ -5884,7 +5818,7 @@
   color: inherit;
 }
 /* base（SlashCommandsPopup.css 的 `.slash-command-item.selected .slash-command-name`）
-   给选中项的名字单独取 `--lewis-list-activeSelectionForeground`：桌面端浅色解析成
+   给选中项的名字单独取 `--lewis-list-selection-fg`：桌面端浅色解析成
    #202020，与 item 的 #1F2329 差两个通道值。统一回继承，两主题都吃 item 的 1 级字。 */
 :root .slash-command-item.selected .slash-command-name {
   color: inherit;
@@ -5892,11 +5826,11 @@
 /* 浅色档的 hover 只写了底色、没写字色（深色档在下面的家族块里带了 text-primary），
    于是 hover 时名字不变色。补一档，三态阶梯才算完整。 */
 :root[data-theme="light"] .slash-command-item:hover {
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 :root .slash-group-title {
   padding: 0 8px;
-  color: var(--cc-text-secondary);
+  color: var(--lewis-text-secondary);
 }
 
 /* ═══ 1112 · `/btw` 侧聊面板按设计规范收口（桌面端）═══
@@ -5910,7 +5844,7 @@
        宽表就地横向滚动
      · references/common-components.md:25 图标键 r8（含紧凑 22–24 档）、:31 桌面
        文本域 r8、:46-53 表单字段映射、:58 禁用态专用配色且不整组压暗
-     · references/design-system.md:95 产品链接 `--cc-text-link`、:154 浮层皮肤
+     · references/design-system.md:95 产品链接 `--lewis-text-link`、:154 浮层皮肤
    做法：答案块改吃共用层 `.markdown-content`（结构件见 BtwPanel.tsx），本层只
    补桌面档的差异与「面板自有部件」（头部 / 气泡 / 输入行 / 图标键 / 失败态）。
    不动的几何：面板圆角 12、`max-height: min(420px, 60vh)`、头部与输入行内衬
@@ -5935,36 +5869,36 @@
 }
 
 /* ② 皮肤接 token（浅色四值与族规则逐值相同 → 零像素变化；深色阴影按 BTW-09
-   换成浮层档 `--cc-shadow-popover` = 0 12px 30px / 40%，原为 0 0 12px / 40%）。
-   深色容器字色 #9A9EA5 → `--cc-text-secondary` #A0A5A8（DES-20）。
+   换成浮层档 `--lewis-shadow-popover` = 0 12px 30px / 40%，原为 0 0 12px / 40%）。
+   深色容器字色 #9A9EA5 → `--lewis-text-secondary` #A0A5A8（DES-20）。
    ⚠️ 底面取哪一档，设计师改了两轮（两轮都是她的原话，逐字记下）：
-   ① 「背景色特别是深色主题也和任务列表一致」→ 取 `--cc-bg-conversation`
+   ① 「背景色特别是深色主题也和任务列表一致」→ 取 `--lewis-bg-conversation`
       （浅 #FFFFFF / 深 #111314 = 画布 / 任务列表面）。
    ② 「深色版，颜色可以统一用发送那里的背景色」→ 上一档作废，改取面板自己的
       **发送行**（`.btw-panel-input-row`）那一档。为什么这条只在深色说得通：
       实测浅色下发送行底 = #FFFFFF，与面板底逐值相同（没有可「统一」的差异）；
       深色下发送行底 = rgb(24,26,27) = #181A1B，面板底 rgb(17,19,20) = #111314
       ⇒ 面板下半截突然亮一档，正是她看到的那道「两种颜色」。
-      #181A1B 就是 `--cc-bg-panel`（浅 #FFFFFF / 深 #181A1B），故底面改用这枚
+      #181A1B 就是 `--lewis-bg-panel`（浅 #FFFFFF / 深 #181A1B），故底面改用这枚
       token：浅色仍 #FFFFFF（零变化），深色 #111314 → #181A1B 与发送行同色。
    配套：发送行自身改 `transparent`（见下一条）——两段真的同属一块面，不靠
    「两个恰好同值的底色」凑。 */
 :root .btw-panel {
-  background-color: var(--cc-bg-panel);
-  border-color: var(--cc-border-lighter);
-  box-shadow: var(--cc-shadow-popover);
-  color: var(--cc-text-regular);
+  background-color: var(--lewis-bg-panel);
+  border-color: var(--lewis-border-lighter);
+  box-shadow: var(--lewis-shadow-popover);
+  color: var(--lewis-text-regular);
 }
 :root[data-theme="dark"] .btw-panel {
-  background-color: var(--cc-bg-panel);
-  box-shadow: var(--cc-shadow-popover);
-  color: var(--cc-text-secondary);
+  background-color: var(--lewis-bg-panel);
+  box-shadow: var(--lewis-shadow-popover);
+  color: var(--lewis-text-secondary);
 }
 
 /* 发送行跟着面板同面（她的第 2 条「颜色可以统一用发送那里的背景色」的另一半）：
-   这一行 base 吃 `--lewis-editor-background`（深色 #181A1B），是面板里唯一一块
+   这一行 base 吃 `--lewis-bg-inspector`（深色 #181A1B），是面板里唯一一块
    自己上色的分区，也就成了深色下「上半截 #111314、下半截 #181A1B」的来源。
-   底面已换成 #181A1B（= `--cc-bg-panel`），这里把发送行改成 transparent，
+   底面已换成 #181A1B（= `--lewis-bg-panel`），这里把发送行改成 transparent，
    两段因此是同**一块**面（不是两块同值的面）；浅色原本就同值，零变化。 */
 :root .btw-panel-input-row {
   background-color: transparent;
@@ -5982,29 +5916,29 @@
 /* ③ 头部 = 面板标题角色 14/22 600 一级字色（2026-11-12 评论「标题的文本也要
    符合规范，现在偏小」）。改前整行 12/20 按「辅助信息」处理是错的：这一行是面板
    的标题，同族是 `.desktop-panel-toolbar-title`（文件 / 计划 / 差异面板工具栏标题，
-   14px + 600 + `--lewis-foreground`，那是 2026-09 她本人点名过的口径：
+   14px + 600 + `--lewis-text-default`，那是 2026-09 她本人点名过的口径：
    「这里标题区域字号应该是 14px」「这个位置的标题都加粗」）。
    契约 conversation-typography.md:36「工具名称、任务标题、状态标题 14 / 22」。
    在途不是标题，仍是辅助信息 12/20（BTW-11）；空态见 ③-2。 */
 :root .btw-panel-header {
-  font-size: var(--cc-font-size-md, 14px);
-  line-height: var(--cc-line-height-md, 22px);
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: var(--lewis-line-height-md, 22px);
 }
 /* ③-1 标题里的「问题文本」弱化到 2 级、字重回 400（2026-11-12 评论「这个文本
    可以弱化一些，不要加粗，2 级文本我看看效果」）。
    一行两个角色：`/btw` 前缀 = 面板标识（600 + 一级字色，别动），后面那句问题
-   = 标题的正文，落 2 级 `--cc-text-regular`（浅 #565A60 / 深 #C4C7C9）+ 400。
+   = 标题的正文，落 2 级 `--lewis-text-regular`（浅 #565A60 / 深 #C4C7C9）+ 400。
    字号仍是上一轮定的 14/22 —— 这一轮只动字重与字色，不动大小。 */
 :root .btw-panel-question {
-  color: var(--cc-text-regular);
-  font-weight: var(--cc-font-weight-regular, 400);
+  color: var(--lewis-text-regular);
+  font-weight: var(--lewis-font-weight-regular, 400);
 }
 :root .btw-panel-loading,
 :root .btw-loading-text,
 :root .btw-loading-tail {
-  color: var(--cc-text-secondary);
-  font-size: var(--cc-font-size-sm, 12px);
-  line-height: var(--cc-line-height-sm, 20px);
+  color: var(--lewis-text-secondary);
+  font-size: var(--lewis-font-size-sm, 12px);
+  line-height: var(--lewis-line-height-sm, 20px);
 }
 
 /* ③-2 空态提示「用法：/btw <你的问题>」= 14/22（2026-11-12 评论「提示的文本
@@ -6015,12 +5949,12 @@
    字色不动，仍是次要色（同一批口径：「字色不动，仍是 descriptionForeground」）。
    在途那三行不是空态（是状态行 + 尾部），这一轮不在点名范围，仍是 12/20。 */
 :root .btw-panel-empty {
-  color: var(--cc-text-secondary);
-  font-size: var(--cc-font-size-md, 14px);
-  line-height: var(--cc-line-height-md, 22px);
+  color: var(--lewis-text-secondary);
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: var(--lewis-line-height-md, 22px);
 }
 
-/* ④ 图标键 24×24 / r8 / hover `--cc-fill-hover`，字形 hover 升 1 级字色
+/* ④ 图标键 24×24 / r8 / hover `--lewis-fill-hover`，字形 hover 升 1 级字色
    （BTW-08；原 18/20 见方、r3、hover 吃宿主 toolbar 色 → axe target-size 2 处）。
    字形统一 16：两键原来一个 14（清空）一个 16（关闭），并排看着不一样大。 */
 :root .btw-panel-icon-btn,
@@ -6030,13 +5964,13 @@
   padding: 0;
   align-items: center;
   justify-content: center;
-  border-radius: var(--cc-radius-md, 8px);
-  color: var(--cc-text-regular);
+  border-radius: var(--lewis-radius-md, 8px);
+  color: var(--lewis-text-regular);
 }
 :root .btw-panel-icon-btn:hover,
 :root .btw-panel-close:hover {
-  background-color: var(--cc-fill-hover);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-hover);
+  color: var(--lewis-text-primary);
 }
 :root .btw-panel-icon,
 :root .btw-panel-close-icon {
@@ -6060,7 +5994,7 @@
 }
 
 /* ⑥ 问题气泡（BTW-13）：r8 + 8·12 内衬，底色取主对话用户气泡同一 token
-   `--lewis-chat-requestBubbleBackground`（浅 #F0F2F5 / 深 #25292B）。
+   `--lewis-fill`（浅 #F0F2F5 / 深 #25292B）。
    1112 第二轮（她的第 2 条「对话流的展示规范参考正式对话」）：这一枚对齐正式
    对话的用户消息 —— 实测 `.user-text-block` = r8 / 内衬 8·12 / 字重 **500** /
    无描边 / `width:fit-content; max-width:100%`。原面板是 400 + 1px 描边 +
@@ -6073,44 +6007,44 @@
 :root .btw-turn-question {
   padding: 8px 12px;
   border: none;
-  border-radius: var(--cc-radius-md, 8px);
-  background-color: var(--lewis-chat-requestBubbleBackground);
-  font-weight: var(--cc-font-weight-medium, 500);
+  border-radius: var(--lewis-radius-md, 8px);
+  background-color: var(--lewis-fill);
+  font-weight: var(--lewis-font-weight-medium, 500);
   max-width: 100%;
 }
 
-/* ⑦ 失败轮（BTW-14）：错误文案走正文角色，只换成危险语义色（`--cc-color-danger`
+/* ⑦ 失败轮（BTW-14）：错误文案走正文角色，只换成危险语义色（`--lewis-color-danger`
    浅 #DC2626 / 深 #FC4E52；浅色对白底 4.83:1）。不新增「重试」按钮 —— 那是新
    交互，不在这一批。 */
 :root .btw-panel-answer--failed {
-  color: var(--cc-color-danger);
+  color: var(--lewis-color-danger);
 }
 
 /* ⑧ 输入框（BTW-07）：0923 契约「桌面文本域 r8」+ 1023 的字段映射
-   `--cc-field-*`（与设置页、侧栏搜索、主机地址行、行内评论框同一份）：
+   `--lewis-field-*`（与设置页、侧栏搜索、主机地址行、行内评论框同一份）：
    静止 / hover 只换描边 / focus 1px 沿边零位移 / 占位专用色 / 停用三色。
    停用态不再整块 opacity .6（契约 :58 不要把整组字段压暗）。 */
 :root .btw-panel-input {
-  border-radius: var(--cc-radius-md, 8px);
-  background: var(--cc-field-bg);
-  border-color: var(--cc-field-border);
-  color: var(--cc-field-text);
+  border-radius: var(--lewis-radius-md, 8px);
+  background: var(--lewis-field-bg);
+  border-color: var(--lewis-field-border);
+  color: var(--lewis-field-text);
 }
 :root .btw-panel-input::placeholder {
-  color: var(--cc-field-placeholder);
+  color: var(--lewis-field-placeholder);
   opacity: 1;
 }
 :root .btw-panel-input:hover:not(:disabled) {
-  border-color: var(--cc-field-border-hover);
+  border-color: var(--lewis-field-border-hover);
 }
 :root .btw-panel-input:focus:not(:disabled) {
-  border-color: var(--cc-field-border-focus);
+  border-color: var(--lewis-field-border-focus);
   outline: none;
 }
 :root .btw-panel-input:disabled {
-  background: var(--cc-field-bg-disabled);
-  border-color: var(--cc-field-border-disabled);
-  color: var(--cc-field-text-disabled);
+  background: var(--lewis-field-bg-disabled);
+  border-color: var(--lewis-field-border-disabled);
+  color: var(--lewis-field-text-disabled);
   opacity: 1;
   cursor: not-allowed;
 }
@@ -6122,29 +6056,29 @@
 :root .markdown-content h1 {
   font-size: 20px;
   line-height: 28px;
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 :root .markdown-content h2 {
   font-size: 18px;
   line-height: 26px;
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 :root .markdown-content h3 {
   font-size: 16px;
   line-height: 24px;
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 :root .markdown-content h4,
 :root .markdown-content h5,
 :root .markdown-content h6 {
   font-size: 14px;
   line-height: 22px;
-  font-weight: var(--cc-font-weight-semibold, 600);
+  font-weight: var(--lewis-font-weight-semibold, 600);
 }
 
 /* ⑩ 答案正文接正式对话的字色（她的第 2 条「对话流的展示规范参考正式对话」，
    也是报告里 BTW-12 那枚待裁点的裁定）。
-   改前：面板容器把字色压到 `--cc-text-regular`（浅 #565A60）/ `--cc-text-secondary`
+   改前：面板容器把字色压到 `--lewis-text-regular`（浅 #565A60）/ `--lewis-text-secondary`
    （深 #A0A5A8），答案正文、列表、表头、单元格全部继承这一档 ⇒ 同一段话在面板里
    是「次要信息」的灰，在正式对话里是 1 级字色（实测 `.markdown-content` 正文
    浅 rgb(32,32,32) / 深 rgb(229,231,232) = `--lewis-editor-foreground`）。
@@ -6152,7 +6086,7 @@
    两处逐值相等（浅 #202020 / 深 #E5E7E8），不是抄一个近似的十六进制。
    只管「对话内容」这一层：面板自己的部件（头部提问、在途、空态、占位符）仍走
    辅助信息色 12/20，不去动它们。
-   排除失败轮：⑦ 的 `--cc-color-danger` 与这条同特异性 (0,2,1)，放在后面才轮到它
+   排除失败轮：⑦ 的 `--lewis-color-danger` 与这条同特异性 (0,2,1)，放在后面才轮到它
    胜出；这里显式排除，免得以后调整顺序把错误色吃掉。 */
 :root .btw-panel-answer:not(.btw-panel-answer--failed) {
   color: var(--lewis-editor-foreground);
@@ -6167,48 +6101,48 @@
   height: 28px;
   padding: 0 12px;
   margin-left: 0;
-  border: 1px solid var(--cc-border-light);
-  border-radius: var(--cc-radius-md, 8px);
+  border: 1px solid var(--lewis-border-light);
+  border-radius: var(--lewis-radius-md, 8px);
   background: transparent;
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
-  font-weight: var(--cc-font-weight-medium, 500);
+  font-weight: var(--lewis-font-weight-medium, 500);
 }
 :root .file-pane-edit-action:hover:not(:disabled) {
-  background: var(--cc-fill-hover);
+  background: var(--lewis-fill-hover);
 }
 :root .file-pane-edit-action:active:not(:disabled) {
-  background: var(--cc-fill-pressed);
+  background: var(--lewis-fill-pressed);
 }
 /* 禁用：换 token 而不是整颗 opacity（base 的 .6 会把字色一起糊掉），
    hover 与静止逐值相同（契约「禁用态 rest 与 hover 必须一致」）。 */
 :root .file-pane-edit-action:disabled,
 :root .file-pane-edit-action:disabled:hover {
   background: transparent;
-  color: var(--cc-text-disabled);
-  border-color: var(--cc-border-lighter);
+  color: var(--lewis-text-disabled);
+  border-color: var(--lewis-border-lighter);
   opacity: 1;
   cursor: default;
 }
 :root .file-pane-edit-action--primary {
-  background: var(--cc-action-primary);
-  color: var(--cc-action-primary-text);
+  background: var(--lewis-action-primary);
+  color: var(--lewis-action-primary-text);
   border-color: transparent;
 }
 :root .file-pane-edit-action--primary:hover:not(:disabled) {
-  background: var(--cc-action-primary-hover);
+  background: var(--lewis-action-primary-hover);
 }
 :root .file-pane-edit-action--primary:active:not(:disabled) {
-  background: var(--cc-action-primary-active, #111318);
+  background: var(--lewis-action-primary-active, #111318);
 }
 /* 保存中（`disabled`）＝ 与行评论框「添加」键同一套禁用底：
-   浅 --cc-fill + 禁用字色；深 8% 白 + 45% 白。 */
+   浅 --lewis-fill + 禁用字色；深 8% 白 + 45% 白。 */
 :root .file-pane-edit-action--primary:disabled,
 :root .file-pane-edit-action--primary:disabled:hover {
-  background: var(--cc-fill, #f0f2f5);
-  color: var(--cc-text-disabled, #bec1c6);
+  background: var(--lewis-fill, #f0f2f5);
+  color: var(--lewis-text-disabled, #bec1c6);
   border-color: transparent;
   opacity: 1;
 }
@@ -6227,14 +6161,14 @@
 :root .file-pane-edit-action:focus-visible,
 :root .line-comment-box-cancel:focus-visible,
 :root .line-comment-box-send:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 0;
   box-shadow: none;
 }
 :root[data-theme] .preview-pane-button:disabled,
 :root[data-theme] .preview-pane-button:disabled:hover {
   background: transparent;
-  color: var(--cc-text-disabled, #bec1c6);
+  color: var(--lewis-text-disabled, #bec1c6);
   opacity: 1;
   cursor: not-allowed;
 }

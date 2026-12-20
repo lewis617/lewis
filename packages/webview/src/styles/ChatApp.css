@@ -10,7 +10,7 @@
        column match the message list. Hosts set body to editor-background
        (the editor-area chrome), which would otherwise bleed through the
        transparent wrappers around .messages-container. */
-  background-color: var(--lewis-panel-background);
+  background-color: var(--lewis-bg-conversation);
 }
 
 /* Welcome page (desktop, new empty conversation): the brand mark and the
@@ -88,19 +88,19 @@
   gap: 6px;
   background-color: color-mix(
     in srgb,
-    var(--lewis-editor-background) 55%,
+    var(--lewis-bg-inspector) 55%,
     transparent
   );
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
-  border: 1.5px solid var(--lewis-focusBorder, #0078d4);
+  border: 1.5px solid var(--lewis-border-focus, #0078d4);
   border-radius: 4px;
   pointer-events: none;
 }
 
 .chat-drag-overlay .codicon {
   font-size: 36px;
-  color: var(--lewis-focusBorder, #0078d4);
+  color: var(--lewis-border-focus, #0078d4);
   margin-bottom: 6px;
 }
 
@@ -119,18 +119,18 @@
 .chat-drag-overlay-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--lewis-focusBorder, #0078d4);
+  color: var(--lewis-border-focus, #0078d4);
   /* Halo in the theme background color keeps the hint readable even where
      it overlaps leftover message content beneath the frosted veil. */
   text-shadow:
-    0 0 4px var(--lewis-editor-background),
-    0 0 10px var(--lewis-editor-background);
+    0 0 4px var(--lewis-bg-inspector),
+    0 0 10px var(--lewis-bg-inspector);
 }
 
 .chat-drag-overlay-sub {
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #6b6b6b);
-  text-shadow: 0 0 4px var(--lewis-editor-background);
+  color: var(--lewis-text-description, #6b6b6b);
+  text-shadow: 0 0 4px var(--lewis-bg-inspector);
 }
 
 /* Empty preview: hosts the blank-tab PreviewPane (address bar + "+" tab) and,
@@ -152,13 +152,13 @@
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #9d9d9d);
-  background-color: var(--lewis-editor-background, #1f1f1f);
+  color: var(--lewis-text-description, #9d9d9d);
+  background-color: var(--lewis-bg-inspector, #1f1f1f);
 }
 
 .input-area-container {
   position: relative;
-  background-color: var(--lewis-panel-background);
+  background-color: var(--lewis-bg-conversation);
   display: flex;
   flex-direction: column;
 }
@@ -170,9 +170,9 @@
   gap: 8px;
   padding: 6px 12px;
   font-size: 12px;
-  background-color: var(--lewis-inputValidation-warningBackground);
-  border: 1px solid var(--lewis-inputValidation-warningBorder);
-  color: var(--lewis-foreground);
+  background-color: var(--lewis-validation-warning-bg);
+  border: 1px solid var(--lewis-validation-warning-border);
+  color: var(--lewis-text-default);
 }
 
 .queue-edit-warning-text {
@@ -193,7 +193,7 @@
 }
 
 .queue-edit-warning-close:hover {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 /* 保活结束提示条（spec desktop-keep-awake.md 故事 4）：与队列改写提示同一条
@@ -218,13 +218,9 @@
   gap: 8px;
   padding: 6px 12px;
   font-size: 12px;
-  background-color: var(
-    --lewis-inputValidation-infoBackground,
-    var(--lewis-editorInfo-background)
-  );
-  border: 1px solid
-    var(--lewis-inputValidation-infoBorder, var(--lewis-editorInfo-border));
-  color: var(--lewis-foreground);
+  background-color: var(--lewis-validation-info-bg);
+  border: 1px solid var(--lewis-validation-info-border);
+  color: var(--lewis-text-default);
 }
 
 .keep-awake-banner-text {
@@ -247,12 +243,12 @@
   font-size: 12px;
   line-height: 1.4;
   cursor: pointer;
-  color: var(--lewis-textLink-foreground);
+  color: var(--lewis-link-fg);
   white-space: nowrap;
 }
 
 .keep-awake-banner-action:hover {
-  background-color: var(--lewis-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hover-bg);
 }
 
 .keep-awake-banner-close {
@@ -268,5 +264,5 @@
 }
 
 .keep-awake-banner-close:hover {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }

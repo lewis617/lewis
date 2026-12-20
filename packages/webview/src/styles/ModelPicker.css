@@ -18,12 +18,12 @@
 }
 
 .model-picker-trigger:hover {
-  background-color: var(--lewis-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hover-bg);
 }
 
 .model-picker-trigger:focus {
-  background-color: var(--lewis-toolbar-hoverBackground);
-  color: var(--lewis-foreground);
+  background-color: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
 }
 
 .model-picker-trigger:disabled {
@@ -61,7 +61,7 @@ i.codicon.model-picker-icon {
   justify-content: center;
   font-size: 16px;
   line-height: 1;
-  color: var(--cc-composer-icon, var(--lewis-icon-foreground));
+  color: var(--lewis-composer-icon, var(--lewis-icon-foreground));
 }
 .input-buttons-row.is-compact .model-picker-name,
 .input-buttons-row.is-compact .model-picker-caret {
@@ -73,15 +73,15 @@ i.codicon.model-picker-icon {
 .input-buttons-row.is-compact .model-picker-trigger,
 .input-buttons-row.is-compact .permission-mode-select {
   border-color: transparent;
-  border-radius: var(--cc-composer-icon-radius, 4px);
+  border-radius: var(--lewis-composer-icon-radius, 4px);
 }
 .input-buttons-row.is-compact .model-picker-trigger:hover,
 .input-buttons-row.is-compact .model-picker-trigger:focus,
 .input-buttons-row.is-compact .permission-mode-select:hover,
 .input-buttons-row.is-compact .permission-mode-select:focus {
   background-color: var(
-    --cc-composer-icon-hover,
-    var(--lewis-toolbar-hoverBackground)
+    --lewis-composer-icon-hover,
+    var(--lewis-toolbar-hover-bg)
   );
   border-color: transparent;
 }
@@ -134,7 +134,7 @@ i.codicon.model-picker-check {
   max-width: 220px;
   min-height: 32px;
   padding: 0 8px;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   font-size: 14px;
   color: #565a60;
 }
@@ -212,7 +212,7 @@ i.codicon.model-picker-check {
   background: rgba(255, 255, 255, 0.08);
   /* 深色 hover 字接 1 级 token（#E5E7E8），原来写死 #FFFFFF —— 比 primary 高
      半档；浅色档 hover 就是 primary（#1F2329），两侧轻重才对得齐 */
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 :root[data-theme="dark"] .model-picker-trigger:focus {
@@ -220,11 +220,11 @@ i.codicon.model-picker-check {
 }
 
 :root[data-theme="dark"] .model-picker-menu {
-  background: var(--cc-bg-overlay);
+  background: var(--lewis-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   /* 菜单常态字接 1 级常规 token（深色 #C4C7C9）；菜单项靠 `.model-picker-item`
      的 inherit 跟着取这个值，所以只改壳这一处就够 */
-  color: var(--cc-text-regular);
+  color: var(--lewis-text-regular);
   box-shadow: 0 0 12px rgb(0 0 0 / 40%);
 }
 
@@ -233,12 +233,12 @@ i.codicon.model-picker-check {
    把选中项压回 8%，两态又变成一样。 */
 :root[data-theme="dark"] .model-picker-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 :root[data-theme="dark"] .model-picker-item.selected {
   background: rgba(255, 255, 255, 0.12);
-  color: var(--cc-text-primary, #e5e7e8);
+  color: var(--lewis-text-primary, #e5e7e8);
 }
 
 :root[data-theme="dark"] .model-picker-vision {

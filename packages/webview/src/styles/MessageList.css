@@ -12,7 +12,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   width: 100%;
-  background-color: var(--lewis-panel-background);
+  background-color: var(--lewis-bg-conversation);
   position: relative;
   /* The virtualizer compensates for every geometry change itself (prepended
      page, streaming growth, width change, restored position). Chromium's own
@@ -97,10 +97,10 @@
   /* Opaque panel-background base so the card fully masks scrolling content
        behind it, with the (translucent) request-bubble tint layered on top to
        match the normal user message bubble color. */
-  background-color: var(--lewis-panel-background);
+  background-color: var(--lewis-bg-conversation);
   background-image: linear-gradient(
-    var(--lewis-chat-requestBubbleBackground),
-    var(--lewis-chat-requestBubbleBackground)
+    var(--lewis-fill),
+    var(--lewis-fill)
   );
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -116,18 +116,18 @@
   margin-top: -10px;
   height: 16px;
   margin-bottom: -6px;
-  background-color: var(--lewis-panel-background);
+  background-color: var(--lewis-bg-conversation);
 }
 
 .sticky-user-message:hover {
   background-image: linear-gradient(
-    var(--lewis-chat-requestBubbleHoverBackground),
-    var(--lewis-chat-requestBubbleHoverBackground)
+    var(--lewis-fill-pressed),
+    var(--lewis-fill-pressed)
   );
 }
 
 .sticky-user-content {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -156,8 +156,8 @@
   height: 40px;
   background: linear-gradient(
     to bottom,
-    var(--lewis-panel-background) 0%,
-    var(--lewis-panel-background) 20%,
+    var(--lewis-bg-conversation) 0%,
+    var(--lewis-bg-conversation) 20%,
     transparent 100%
   );
   pointer-events: none;
@@ -232,7 +232,7 @@
   padding: 8px 0;
   font-size: 12px;
   line-height: 14px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   overflow-wrap: break-word;
 }
 
@@ -255,9 +255,9 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  /* The prototype's connector is a faint hairline (--cc-border-subtle on
+  /* The prototype's connector is a faint hairline (--lewis-border-subtle on
      white); fade the widget border so it reads as light as that. */
-  background: var(--lewis-widget-border);
+  background: var(--lewis-border-light);
   opacity: 0.5;
   z-index: 0;
 }
@@ -361,7 +361,7 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    var(--lewis-panel-background)
+    var(--lewis-bg-conversation)
   );
 }
 
@@ -376,14 +376,14 @@
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid var(--lewis-widget-border);
+  border: 1px solid var(--lewis-border-light);
   border-radius: 50%;
   background-color: var(
-    --lewis-editorWidget-background,
-    var(--lewis-panel-background)
+    --lewis-editor-widget-bg,
+    var(--lewis-bg-conversation)
   );
-  color: var(--lewis-foreground);
-  box-shadow: var(--cc-shadow-popover, 0 2px 10px rgba(0, 0, 0, 0.35));
+  color: var(--lewis-text-default);
+  box-shadow: var(--lewis-shadow-popover, 0 2px 10px rgba(0, 0, 0, 0.35));
   cursor: pointer;
   pointer-events: none;
 }
@@ -393,7 +393,7 @@
 }
 
 .jump-to-bottom-button:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder);
+  outline: 1px solid var(--lewis-border-focus);
   outline-offset: 2px;
 }
 
@@ -413,23 +413,23 @@
   display: none;
 }
 :root .jump-to-bottom-button:hover {
-  background-color: var(--cc-fill-hover);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-hover);
+  color: var(--lewis-text-primary);
 }
 
 :root .jump-to-bottom-button:hover .codicon,
 :root .jump-to-bottom-button:hover .jump-to-bottom-icon {
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 
 :root .jump-to-bottom-button:active {
-  background-color: var(--cc-fill-pressed);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-pressed);
+  color: var(--lewis-text-primary);
 }
 
 :root .jump-to-bottom-button:active .codicon,
 :root .jump-to-bottom-button:active .jump-to-bottom-icon {
-  color: var(--cc-text-primary);
+  color: var(--lewis-text-primary);
 }
 
 /* ── 「回到最新」按钮：AI 还在输出时的三点 loading（设计师 2026-11-10 点

@@ -1,7 +1,7 @@
 /* Todo List Component Styles */
 .todo-list {
   margin-top: 4px;
-  border: 1px solid var(--lewis-textBlockQuote-border);
+  border: 1px solid var(--lewis-blockquote-border);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -10,10 +10,10 @@
   display: flex;
   align-items: flex-start;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--lewis-textBlockQuote-border);
+  border-bottom: 1px solid var(--lewis-blockquote-border);
   font-size: 12px;
   line-height: 1.2;
-  background-color: var(--lewis-textCodeBlock-background);
+  background-color: var(--lewis-bg-code);
 }
 
 .todo-item:last-child {
@@ -36,7 +36,7 @@
 
 /* Todo status specific styles */
 .todo-completed .todo-status-icon {
-  color: var(--lewis-gitDecoration-addedResourceForeground, #73c991);
+  color: var(--lewis-git-added, #73c991);
 }
 
 .todo-completed .todo-content {
@@ -45,7 +45,7 @@
 }
 
 .todo-in_progress .todo-status-icon {
-  color: var(--lewis-button-background);
+  color: var(--lewis-action-primary);
 }
 
 .todo-in_progress .todo-content {
@@ -53,5 +53,5 @@
 }
 
 .todo-pending .todo-status-icon {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }

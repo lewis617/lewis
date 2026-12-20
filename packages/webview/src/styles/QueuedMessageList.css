@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 12px 12px;
-  border: 1px solid var(--lewis-widget-border);
+  border: 1px solid var(--lewis-border-light);
   box-sizing: border-box;
   margin: 0 auto;
   width: 100%;
@@ -36,7 +36,7 @@
 
 .queued-message-list-title {
   font-weight: 500;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .queued-items {
@@ -72,11 +72,11 @@
 }
 
 .queued-item:hover {
-  background-color: var(--lewis-list-hoverBackground);
+  background-color: var(--lewis-fill-hover);
 }
 
 .queued-item.editing {
-  background-color: var(--lewis-list-activeSelectionBackground);
+  background-color: var(--lewis-fill-pressed);
 }
 
 .queued-item-text {
@@ -112,8 +112,8 @@
 }
 
 .queued-action-button:hover {
-  background-color: var(--lewis-toolbar-hoverBackground);
-  color: var(--lewis-foreground);
+  background-color: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
 }
 
 .queued-items-scrim {

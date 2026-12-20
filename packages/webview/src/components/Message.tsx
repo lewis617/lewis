@@ -298,7 +298,7 @@ const stripCellHtml = (cellHtml: string): string =>
 
 // 表头是否「全空」（用户 2026-11-12 反馈）：markdown 写成 `| | |` 的键值对表格
 // （两列、不要列名）是合法 GFM，marked 照样输出 `<thead><tr><th></th><th></th>`。
-// 桌面端 th 带 `--cc-fill` 底色 + 8/12 内衬，于是表格顶部多出一条空的高亮带
+// 桌面端 th 带 `--lewis-fill` 底色 + 8/12 内衬，于是表格顶部多出一条空的高亮带
 // （实测浅色 #F0F2F5 / 深色 #25292B，高 17px = 上下 8px 内衬 + 1px 描边，空单元格
 // 没有行盒；整表因此比无表头版本高 17px）。这类表头没有任何可读内容，保留它只会
 // 多一条脏底色和几个空列头（读屏念「表头」后无名称）。
@@ -2093,7 +2093,7 @@ export const Message: React.FC<MessageProps> = React.memo(
           rendered = renderCompactBlock(block, index);
           wrap = true;
           dotColor =
-            "var(--lewis-textLink-foreground, var(--lewis-descriptionForeground))";
+            "var(--lewis-link-fg, var(--lewis-text-description))";
           break;
         case "text": {
           const content = block.content || "";

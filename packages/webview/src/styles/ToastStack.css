@@ -17,8 +17,8 @@
   border-radius: 6px;
   border: 1px solid
     var(--lewis-notifications-border, rgba(128, 128, 128, 0.35));
-  background: var(--lewis-notifications-background, #252526);
-  color: var(--lewis-notifications-foreground, #cccccc);
+  background: var(--lewis-notifications-bg, #252526);
+  color: var(--lewis-notifications-fg, #cccccc);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   animation: toast-slide-in 0.15s ease-out;
   font-size: 13px;
@@ -73,14 +73,14 @@ i.codicon.toast-kind-icon {
   padding: 3px 10px;
   border: 1px solid var(--lewis-button-border, transparent);
   border-radius: 4px;
-  background: var(--lewis-button-secondaryBackground, #5f6a79);
-  color: var(--lewis-button-secondaryForeground, #ffffff);
+  background: var(--lewis-action-secondary, #5f6a79);
+  color: var(--lewis-text-primary, #ffffff);
   font-size: 13px;
   cursor: pointer;
 }
 
 .toast-action:hover {
-  background: var(--lewis-button-secondaryHoverBackground, #4c5765);
+  background: var(--lewis-button-secondary-hover-bg, #4c5765);
 }
 
 .toast-close {
@@ -96,5 +96,5 @@ i.codicon.toast-kind-icon {
 
 .toast-close:hover {
   opacity: 1;
-  background: var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.2));
 }

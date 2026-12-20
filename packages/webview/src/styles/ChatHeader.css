@@ -1,9 +1,9 @@
 /* Header */
 .chat-header {
-  /* Prototype workspace-header height (tokens --cc-topbar-height: 44px). */
+  /* Prototype workspace-header height (tokens --lewis-topbar-height: 44px). */
   height: 44px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--lewis-widget-border);
+  border-bottom: 1px solid var(--lewis-border-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -18,7 +18,7 @@
   flex: 0 1 auto;
   margin-right: auto;
   min-width: 0;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -33,7 +33,7 @@
 }
 
 .header-title-editable:hover {
-  background-color: var(--lewis-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hover-bg);
 }
 
 .header-title-input {
@@ -43,10 +43,10 @@
   box-sizing: border-box;
   flex: 1 1 auto;
   padding: 0 4px;
-  border: 1px solid var(--lewis-focusBorder, #007fd4);
+  border: 1px solid var(--lewis-border-focus, #007fd4);
   border-radius: 4px;
-  background-color: var(--lewis-input-background);
-  color: var(--lewis-input-foreground);
+  background-color: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
   font-family: inherit;
   outline: none;
 }
@@ -58,7 +58,7 @@
   margin-left: 8px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -81,7 +81,7 @@
      对齐 desktop workspace-header-start 的 gap 8。 */
   margin-right: 8px;
   flex-shrink: 0;
-  background-color: var(--lewis-widget-border, rgba(128, 128, 128, 0.4));
+  background-color: var(--lewis-border-light, rgba(128, 128, 128, 0.4));
 }
 
 .header-button {
@@ -107,15 +107,15 @@
 }
 
 .header-button.active {
-  background-color: var(--lewis-toolbar-activeBackground);
+  background-color: var(--lewis-toolbar-active-bg);
 }
 
 .button-badge {
   position: absolute;
   top: -2px;
   right: -2px;
-  background-color: var(--lewis-badge-background);
-  color: var(--lewis-badge-foreground);
+  background-color: var(--lewis-badge-bg);
+  color: var(--lewis-badge-fg);
   font-size: 9px;
   min-width: 12px;
   height: 12px;

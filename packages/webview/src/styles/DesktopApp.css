@@ -25,8 +25,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
-  background: var(--lewis-sideBar-background, var(--lewis-panel-background));
+  border-right: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
   overflow: hidden;
   /* Anchor the more menu (absolute, top/right matches the chat header values). */
   position: relative;
@@ -179,7 +179,7 @@
   height: 24px;
   padding: 0;
   background-color: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   border: none;
   cursor: pointer;
   display: flex;
@@ -188,7 +188,7 @@
 }
 
 .desktop-sidebar-more-btn:hover {
-  background-color: var(--lewis-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hover-bg);
 }
 
 .desktop-sidebar-new-chat {
@@ -209,7 +209,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
   text-align: left;
 }
@@ -242,7 +242,7 @@
   font-family: inherit;
   font-size: 12px;
   line-height: 1;
-  color: var(--cc-text-placeholder);
+  color: var(--lewis-text-placeholder);
   opacity: 0;
   transition: opacity 0.1s ease;
 }
@@ -254,7 +254,7 @@
    （活动按钮的 .is-active 与 :hover 同权重、靠先后顺序取胜，此处 :hover 权重
    更高，故显式排除）。 */
 .desktop-sidebar-new-chat:hover:not(.is-active):not(:disabled) {
-  background: var(--lewis-toolbar-hoverBackground);
+  background: var(--lewis-toolbar-hover-bg);
 }
 
 .desktop-sidebar-new-chat:disabled {
@@ -357,7 +357,7 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
      #34393C，浅色再覆盖到 #EBEEF5（那两条也是这么分两档写的，见 host-desktop.css
      「侧栏右边框」「账户区分隔线」两处）。实测两档都逐值相同：
      浅 rgb(235,238,245) / 深 rgb(52,57,60)。 */
-  background: var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-border-light, rgba(128, 128, 128, 0.2));
 }
 
 :root[data-theme="light"] .desktop-session-tree-divider {
@@ -607,8 +607,8 @@ i.codicon.desktop-session-group-chevron {
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
-  color: var(--cc-color-danger, #dc2626);
-  background-color: var(--cc-color-danger-soft, rgba(220, 38, 38, 0.1));
+  color: var(--lewis-color-danger, #dc2626);
+  background-color: var(--lewis-color-danger-soft, rgba(220, 38, 38, 0.1));
 }
 
 /* 缀标 ↔ 行右端图标（状态槽 / hover 出的「⋯」）留 4px：两者同为 right:8 / 24 宽，
@@ -754,7 +754,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
    under the row's 更多 button — fixed so it escapes .desktop-sidebar's
    overflow:hidden. */
 .desktop-session-menu {
-  background: var(--lewis-dropdown-background);
+  background: var(--lewis-dropdown-bg);
   border: 1px solid var(--lewis-dropdown-border);
   z-index: 10000;
   font-size: 12px;
@@ -778,7 +778,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
   padding: 2px 8px 6px;
   font-size: 12px;
   line-height: 16px;
-  color: var(--cc-text-secondary, var(--lewis-descriptionForeground, #8c8f94));
+  color: var(--lewis-text-secondary, var(--lewis-text-description, #8c8f94));
   white-space: nowrap;
 }
 
@@ -788,8 +788,8 @@ html[data-theme="dark"] .desktop-session-status-slot {
   height: 1px;
   margin: 4px 0;
   background: var(
-    --lewis-menu-separatorBackground,
-    var(--cc-border, rgba(128, 128, 128, 0.3))
+    --lewis-menu-separator,
+    var(--lewis-border, rgba(128, 128, 128, 0.3))
   );
 }
 
@@ -900,13 +900,13 @@ html[data-theme="dark"] .desktop-session-status-slot {
 }
 
 .desktop-worktree-checkbox input[type="checkbox"] {
-  accent-color: var(--lewis-button-background);
+  accent-color: var(--lewis-action-primary);
 }
 
 .desktop-worktree-creating {
   font-size: 12px;
   font-style: italic;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   opacity: 0.8;
   white-space: nowrap;
 }
@@ -930,7 +930,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
 .desktop-worktree-hint {
   font-size: 12px;
   font-style: italic;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   opacity: 0.8;
   white-space: nowrap;
   border-radius: 2px;
@@ -938,7 +938,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
 
 /* 键盘聚焦要看得见（气泡就是从焦点出来的）。 */
 .desktop-worktree-hint:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder);
+  outline: 1px solid var(--lewis-border-focus);
   outline-offset: 1px;
 }
 
@@ -958,7 +958,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
   min-height: 32px;
   font-size: 12px;
   font-style: italic;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   opacity: 0.8;
   white-space: nowrap;
 }
@@ -1008,16 +1008,16 @@ i.codicon.desktop-branch-icon {
    文件夹才能提问（输入框此刻是禁用的）。气泡浮在选择器上方、箭头指向它，同时给
    触发器加描边呼吸高亮；选到目录后由 ChatApp 收回（effectiveWorkdir 非空）。
    浮层语言 2026-10-15 起对齐桌面端 hover 提示（Tooltip）规范（她预览评论裁定）：
-   底/边/阴影 = --cc-bg-overlay / --cc-border / --cc-shadow-popover（与 Tooltip 同源），
+   底/边/阴影 = --lewis-bg-overlay / --lewis-border / --lewis-shadow-popover（与 Tooltip 同源），
    圆角 8px、提示文字 14/22；下方三角与气泡背景同色（Tooltip 角标同款手法），
    不再用主色（避免「三角像按钮」的误读）。 */
 
 .desktop-workdir-trigger--guide {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
   /* 呼吸描边用主色（focusBorder 在桌面档是中性焦点环，深色底下与气泡面太近、
      读不出「指这里」）。气泡内的动作按钮 2026-10-15 起改为取消键同款透明档，
      不再与此描边同色（她裁定按钮参考 confirm-dialog-btn-cancel）。 */
-  outline: 1px solid var(--lewis-button-background, #007acc);
+  outline: 1px solid var(--lewis-action-primary, #007acc);
   outline-offset: -1px;
   animation: desktop-workdir-guide-pulse 2.4s ease-in-out infinite;
 }
@@ -1025,7 +1025,7 @@ i.codicon.desktop-branch-icon {
 @keyframes desktop-workdir-guide-pulse {
   0%,
   100% {
-    outline-color: var(--lewis-button-background, #007acc);
+    outline-color: var(--lewis-action-primary, #007acc);
   }
   50% {
     outline-color: transparent;
@@ -1049,11 +1049,11 @@ i.codicon.desktop-branch-icon {
   text-align: left;
   font-size: 14px;
   line-height: 22px;
-  background: var(--cc-bg-overlay, var(--lewis-editorWidget-background));
-  color: var(--cc-text-primary, var(--lewis-editorWidget-foreground));
-  border: 1px solid var(--cc-border, var(--lewis-widget-border));
-  border-radius: var(--cc-radius-md, 8px);
-  box-shadow: var(--cc-shadow-popover, 0 6px 16px rgba(0, 0, 0, 0.4));
+  background: var(--lewis-bg-overlay, var(--lewis-editor-widget-bg));
+  color: var(--lewis-text-primary, var(--lewis-editor-widget-fg));
+  border: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-radius: var(--lewis-radius-md, 8px);
+  box-shadow: var(--lewis-shadow-popover, 0 6px 16px rgba(0, 0, 0, 0.4));
 }
 
 .desktop-workdir-guide-row {
@@ -1112,15 +1112,15 @@ i.codicon.desktop-workdir-guide-close-icon {
   line-height: 22px;
   font-weight: 500;
   font-family: inherit;
-  border-radius: var(--cc-radius-md, 8px);
+  border-radius: var(--lewis-radius-md, 8px);
   cursor: pointer;
-  color: var(--cc-text-primary, var(--lewis-foreground));
+  color: var(--lewis-text-primary, var(--lewis-text-default));
   background: transparent;
-  border: 1px solid var(--cc-border-light, #e4e7ed);
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
 }
 
 .desktop-workdir-guide-action:hover {
-  background: var(--cc-fill-hover, #eef0f3);
+  background: var(--lewis-fill-hover, #eef0f3);
 }
 
 [data-theme="dark"] .desktop-workdir-guide-action:hover {
@@ -1128,13 +1128,13 @@ i.codicon.desktop-workdir-guide-close-icon {
 }
 
 .desktop-workdir-guide-action:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 2px;
 }
 
 /* 箭头指向下方的选择器触发器（设计师 2026-10-15 两轮裁定：①「三角和背景色要保持
    一致」②「三角没有描边，底部没有圆角」）：10×10 方块 rotate(45°) 成菱形 ——
-   底/右两条边带 1px 描边（= 气泡边框 --cc-border），底角 r2 圆角尖端；底色 =
+   底/右两条边带 1px 描边（= 气泡边框 --lewis-border），底角 r2 圆角尖端；底色 =
    气泡背景并盖住气泡底边那段描边（中心压在气泡底缘，外露 ~7px 与旧三角一致）。 */
 .desktop-workdir-guide-arrow {
   position: absolute;
@@ -1144,9 +1144,9 @@ i.codicon.desktop-workdir-guide-close-icon {
   height: 10px;
   margin-top: -5px;
   transform: rotate(45deg);
-  background: var(--cc-bg-overlay, var(--lewis-editorWidget-background));
-  border-right: 1px solid var(--cc-border, var(--lewis-widget-border));
-  border-bottom: 1px solid var(--cc-border, var(--lewis-widget-border));
+  background: var(--lewis-bg-overlay, var(--lewis-editor-widget-bg));
+  border-right: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-bottom: 1px solid var(--lewis-border, var(--lewis-border-light));
   border-bottom-right-radius: 2px;
   z-index: -1;
 }
@@ -1161,7 +1161,7 @@ i.codicon.desktop-workdir-guide-close-icon {
      居中，触发键上方只剩半个窗口，固定 340 在小窗口里仍会顶出窗口。 */
   max-height: min(340px, 40vh);
   overflow-y: auto;
-  background: var(--lewis-dropdown-background);
+  background: var(--lewis-dropdown-bg);
   border: 1px solid var(--lewis-dropdown-border);
   z-index: 10000;
   font-size: 12px;
@@ -1226,7 +1226,7 @@ i.codicon.desktop-workdir-guide-close-icon {
   border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   opacity: 0;
   padding: 2px;
   display: flex;
@@ -1301,8 +1301,8 @@ i.codicon.desktop-workdir-guide-close-icon {
 .preview-pane {
   position: relative;
   flex-shrink: 0;
-  border-left: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
-  background: var(--lewis-sideBar-background, var(--lewis-panel-background));
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
   overflow: visible;
 }
 
@@ -1313,8 +1313,8 @@ i.codicon.desktop-workdir-guide-close-icon {
    区域未覆盖标签区域 → top:0 from the slot top keeps the strip draggable). */
 .panel-slot-drag-handle {
   --panel-drag-line: var(
-    --cc-text-secondary,
-    var(--lewis-focusBorder, #007fd4)
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
   );
   position: absolute;
   left: -3px;
@@ -1384,7 +1384,7 @@ body.is-panel-resizing webview {
   height: 44px;
   gap: 8px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   flex-shrink: 0;
 }
 
@@ -1400,15 +1400,15 @@ body.is-panel-resizing webview {
   white-space: nowrap;
   font-size: 14px; /* 面板标题 14px（评论 2026-09：这里标题区域字号应该是 14px，差异等其他界面也是） */
   font-weight: 600; /* 面板名标题加粗（评论 2026-09：这个位置的标题都加粗） */
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   user-select: text;
 }
 
 .preview-pane-hint {
   padding: 4px 10px;
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #999);
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  color: var(--lewis-text-description, #999);
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   flex-shrink: 0;
 }
 
@@ -1421,7 +1421,7 @@ body.is-panel-resizing webview {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
   opacity: 0.6;
   flex-shrink: 0;
@@ -1429,7 +1429,7 @@ body.is-panel-resizing webview {
 
 .preview-tab-close:hover {
   opacity: 1;
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .preview-tab-close i.codicon {
@@ -1454,13 +1454,13 @@ body.is-panel-resizing webview {
   padding: 0 8px;
   border: none;
   border-radius: 8px;
-  background: var(--lewis-input-background);
-  color: var(--lewis-input-foreground);
+  background: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
   outline: none;
 }
 
 .preview-pane-address:focus {
-  border-color: var(--lewis-focusBorder);
+  border-color: var(--lewis-border-focus);
 }
 
 /* Blank-tab placeholder over the webview body (spec scenario 5).
@@ -1481,7 +1481,7 @@ body.is-panel-resizing webview {
   box-sizing: border-box;
   overflow-y: auto;
   font-size: 14px;
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }
 
 /* 图标不再压 0.4 透明度（设计师 2026-10-30 空态体检报告第 1 条：全仓唯一挂
@@ -1510,14 +1510,14 @@ body.is-panel-resizing webview {
   line-height: 22px;
   border: 1px solid transparent;
   border-radius: 8px;
-  background: var(--lewis-input-background);
-  color: var(--lewis-input-foreground);
+  background: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
   cursor: text;
   user-select: text;
 }
 
 .preview-pane-url:hover {
-  border-color: var(--lewis-input-border, rgba(128, 128, 128, 0.4));
+  border-color: var(--lewis-border, rgba(128, 128, 128, 0.4));
 }
 
 .preview-pane-url-text {
@@ -1536,13 +1536,13 @@ body.is-panel-resizing webview {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .preview-pane-button:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 /* 禁用态（预览面板的「后退 / 前进」）：灰显 + 默认光标，且 hover 不给底色 ——
@@ -1604,8 +1604,8 @@ i.codicon.desktop-workdir-menu-remove-icon {
 }
 
 .preview-pane-button.active {
-  background: var(--lewis-list-activeSelectionBackground);
-  color: var(--lewis-list-activeSelectionForeground);
+  background: var(--lewis-fill-pressed);
+  color: var(--lewis-list-selection-fg);
 }
 
 /* 工具条上的**文字**按钮（预览面板的「查看源码 / 预览」）：同族气泡按钮只有
@@ -1633,7 +1633,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--lewis-editor-background);
+  background: var(--lewis-bg-inspector);
 }
 
 /* 截断提示条（文件太大只显示开头）：它是**宿主**判的（2MB / 2000 行），跟文件
@@ -1642,8 +1642,8 @@ i.codicon.desktop-workdir-menu-remove-icon {
   flex-shrink: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #999);
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  color: var(--lewis-text-description, #999);
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
 }
 
 .preview-pane-body {
@@ -1659,7 +1659,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
 /* 底色跟面板同源（设计师 1110 评论，深色档）：「深色模式在预览网址输入后…这里会闪一下
    白屏，很突兀，希望加载和背景色一致」。
    改前写死 `#ffffff`：它压在当前轮换下来的空态 `.preview-tab-new` 之上，而空态上一轮
-   已经绑到 `--lewis-panel-background`（浅 #FFFFFF / 深 #111314）⇒ 输入网址那一刻元素
+   已经绑到 `--lewis-bg-conversation`（浅 #FFFFFF / 深 #111314）⇒ 输入网址那一刻元素
    自己先刷一层白，深色档等于黑面板上一道白闪。这里换成同一枚 token：浅色取值与原来的
    #FFFFFF 相同（零变化），深色由 #FFFFFF → #111314，与空态、pane 底一致。
    真机里访客页首帧之前画的是 Electron guest 自己的默认白底（属另一层合成，CSS 盖不住）；
@@ -1671,7 +1671,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   flex: 1 1 auto;
   min-height: 0;
   border: none;
-  background: var(--lewis-panel-background);
+  background: var(--lewis-bg-conversation);
 }
 
 .preview-pane-error {
@@ -1685,14 +1685,13 @@ i.codicon.desktop-workdir-menu-remove-icon {
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  background: var(--lewis-editor-background);
-  color: var(--lewis-foreground);
+  background: var(--lewis-bg-inspector);
+  color: var(--lewis-text-default);
 }
 
 /* 面板错误/退出态的文本恢复按钮（preview error「重新加载」、terminal exited
    「重启终端」、remote forward error「重试」）：非 24×24 图标钮，走实底主按
-   钮（desktop 下 vscode-button token 桥接 --cc-action-primary 炭黑底白字 /
-   dark 浅灰底深字） */
+   钮（desktop 下取 --lewis-action-primary：炭黑底白字 / dark 浅灰底深字） */
 .preview-pane-error .preview-pane-button,
 .terminal-pane-exited .preview-pane-button,
 .preview-pane-forward-error .preview-pane-button {
@@ -1733,14 +1732,14 @@ i.codicon.desktop-workdir-menu-remove-icon {
    的 5px 命中区减 2×2px 负边距后的那 1px 空隙，什么也没画。
    线画在 ::after 上而不是给 pane 补 border-top：separator 的负边距让它正好压住那
    1px 缝，加边框会多吃 1px、把两排的 50/50 比例推歪。
-   颜色与 pane 竖线同源（--lewis-panel-border），不是另调一档灰。
+   颜色与 pane 竖线同源（--lewis-border-light），不是另调一档灰。
    hover / 拖动时才换成 0916 评论③定下的 2px 渐变高亮（与 .panel-slot-drag-handle
-   同一档：中间深两端浅 8% 淡出、核心走 --cc-text-secondary）；5px 命中区整条保留，
+   同一档：中间深两端浅 8% 淡出、核心走 --lewis-text-secondary）；5px 命中区整条保留，
    拖拽手感与逻辑零改动。 */
 .desktop-row-separator {
   --pane-drag-line: var(
-    --cc-text-secondary,
-    var(--lewis-focusBorder, #007fd4)
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
   );
   position: relative;
   z-index: 6;
@@ -1758,7 +1757,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   height: 1px;
   margin-top: -0.5px;
   pointer-events: none;
-  background: var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   transition:
     height 120ms ease,
     margin-top 120ms ease,
@@ -1787,8 +1786,8 @@ i.codicon.desktop-workdir-menu-remove-icon {
   height: 50%;
   z-index: 7;
   pointer-events: none;
-  background: var(--lewis-editorGroup-dropBackground, rgba(0, 122, 204, 0.18));
-  border: 1px dashed var(--lewis-focusBorder, #007fd4);
+  background: var(--lewis-editor-group-drop-bg, rgba(0, 122, 204, 0.18));
+  border: 1px dashed var(--lewis-border-focus, #007fd4);
 }
 
 .desktop-pane-dropzone--above {
@@ -1804,8 +1803,8 @@ i.codicon.desktop-workdir-menu-remove-icon {
    原样保留 —— 拖动几何、MIN_PANE_WIDTH 守卫、col-resize 逻辑均未改动。 */
 .desktop-pane-separator {
   --pane-drag-line: var(
-    --cc-text-secondary,
-    var(--lewis-focusBorder, #007fd4)
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
   );
   position: relative;
   z-index: 6;
@@ -1846,7 +1845,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   bottom: 0;
   width: 2px;
   z-index: 7;
-  background: var(--lewis-focusBorder, #007fd4);
+  background: var(--lewis-border-focus, #007fd4);
   pointer-events: none;
 }
 
@@ -1856,7 +1855,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-right: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
 }
 
 /* The pane fills the chat-container's parent; chat-container is flex:1 already,
@@ -2086,13 +2085,13 @@ i.codicon.desktop-workdir-menu-remove-icon {
   height: 59px;
   padding: 0 26px;
   background: var(
-    --lewis-editorWidget-background,
-    var(--lewis-panel-background)
+    --lewis-editor-widget-bg,
+    var(--lewis-bg-conversation)
   );
-  border: 2px solid var(--lewis-widget-border, rgba(16, 24, 40, 0.12));
+  border: 2px solid var(--lewis-border-light, rgba(16, 24, 40, 0.12));
   border-radius: 30px;
   box-shadow: 0 8px 22px var(--lewis-widget-shadow, rgba(16, 24, 40, 0.07));
-  color: var(--lewis-descriptionForeground, #8a8d93);
+  color: var(--lewis-text-description, #8a8d93);
 }
 
 .preview-floating-working-dots {
@@ -2165,7 +2164,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }
 
 /* Panel empty state (spec「面板空态」): shown when the panel is expanded but no
@@ -2185,7 +2184,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
      槽宽落在 340~355px 时空态入口会从单列变双列（见下方 @container）。 */
   padding: 24px 16px;
   overflow-y: auto;
-  border-left: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   /* Narrow-slot empty state: entry buttons collapse to a single column
      (spec「面板空态」场景 10). Container query on the empty panel's own
      content width — the slot width is drag-controlled, so the panel flexes
@@ -2196,12 +2195,12 @@ i.codicon.desktop-workdir-menu-remove-icon {
 .desktop-panel-empty-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .desktop-panel-empty-sub {
   font-size: 13px;
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
   margin-bottom: 10px;
 }
 
@@ -2230,7 +2229,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
   background: transparent;
   font-size: 14px;
   cursor: pointer;
@@ -2238,7 +2237,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
 }
 
 .desktop-panel-empty-item:hover:not(:disabled) {
-  background: var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15));
 }
 
 .desktop-panel-empty-item:disabled {

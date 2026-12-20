@@ -4,8 +4,8 @@
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
-  background-color: var(--lewis-editor-inactiveSelectionBackground);
-  color: var(--lewis-foreground);
+  background-color: var(--lewis-editor-inactive-selection-bg);
+  color: var(--lewis-text-default);
   margin: 2px;
   user-select: none;
   max-width: 200px;
@@ -28,8 +28,8 @@
 
 .context-tag.clickable:hover,
 .context-tag.clickable:focus-visible {
-  background-color: var(--lewis-editor-selectionBackground);
-  color: var(--lewis-button-foreground);
+  background-color: var(--lewis-editor-selection-bg);
+  color: var(--lewis-action-primary-text);
   text-decoration: none;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }

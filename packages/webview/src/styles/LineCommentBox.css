@@ -27,8 +27,8 @@
   padding: 0;
   border: none;
   border-radius: 4px;
-  background: var(--cc-text-link, var(--lewis-textLink-foreground, #3794ff));
-  color: var(--lewis-editor-background, #1e1e1e);
+  background: var(--lewis-text-link, var(--lewis-link-fg, #3794ff));
+  color: var(--lewis-bg-inspector, #1e1e1e);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -41,7 +41,7 @@
 }
 
 .line-comment-add:hover {
-  background: var(--cc-text-link, var(--lewis-textLink-foreground, #3794ff));
+  background: var(--lewis-text-link, var(--lewis-link-fg, #3794ff));
   filter: brightness(1.15);
 }
 
@@ -73,17 +73,17 @@
   height: 20px;
   margin: 2px 0 0 4px;
   padding: 0;
-  border: 1px solid var(--lewis-textLink-foreground, #3794ff);
+  border: 1px solid var(--lewis-link-fg, #3794ff);
   border-radius: 4px;
-  background: var(--lewis-editor-background, #1e1e1e);
-  color: var(--lewis-textLink-foreground, #3794ff);
+  background: var(--lewis-bg-inspector, #1e1e1e);
+  color: var(--lewis-link-fg, #3794ff);
   cursor: pointer;
   line-height: 1;
 }
 
 .code-comment-chip:hover {
-  background: var(--lewis-textLink-foreground, #3794ff);
-  color: var(--lewis-editor-background, #1e1e1e);
+  background: var(--lewis-link-fg, #3794ff);
+  color: var(--lewis-bg-inspector, #1e1e1e);
 }
 
 i.codicon.code-comment-chip-icon {
@@ -111,7 +111,7 @@ i.codicon.code-comment-chip-icon {
   padding: 4px;
   border: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.4));
   border-radius: 4px;
-  background: var(--lewis-dropdown-background, #252526);
+  background: var(--lewis-dropdown-bg, #252526);
   box-shadow: 0 2px 8px var(--lewis-widget-shadow, rgba(0, 0, 0, 0.4));
 }
 
@@ -126,12 +126,12 @@ i.codicon.code-comment-chip-icon {
   font-size: 12px;
   text-align: left;
   white-space: nowrap;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
 }
 
 .code-comment-menu-item:hover {
-  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.15));
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.15));
 }
 
 /* Inline comment box rendered under the commented line. */
@@ -161,7 +161,7 @@ i.codicon.code-comment-chip-icon {
 .line-comment-box-tag {
   flex: 1;
   font-family: var(
-    --lewis-editor-font-family,
+    --lewis-font-mono,
     "Consolas",
     "Monaco",
     monospace
@@ -177,14 +177,14 @@ i.codicon.code-comment-chip-icon {
 
 .line-comment-box-send {
   background: transparent;
-  color: var(--lewis-textLink-foreground, var(--lewis-foreground));
-  border: 1px solid var(--lewis-panel-border);
+  color: var(--lewis-link-fg, var(--lewis-text-default));
+  border: 1px solid var(--lewis-border-light);
   cursor: pointer;
 }
 
 .line-comment-box-send:hover:not(:disabled) {
-  background: var(--lewis-list-hoverBackground);
-  border-color: var(--lewis-focusBorder);
+  background: var(--lewis-fill-hover);
+  border-color: var(--lewis-border-focus);
 }
 
 .line-comment-box-send:disabled {

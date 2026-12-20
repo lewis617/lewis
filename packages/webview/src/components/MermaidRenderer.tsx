@@ -25,7 +25,7 @@ const initMermaidForTheme = () => {
       theme,
       securityLevel: "strict",
       htmlLabels: false,
-      fontFamily: "var(--lewis-font-family, monospace)",
+      fontFamily: "var(--lewis-font-sans, monospace)",
       deterministicIds: true,
       deterministicIDSeed: "lewis-vscode",
       flowchart: {

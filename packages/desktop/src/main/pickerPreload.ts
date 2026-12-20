@@ -319,8 +319,8 @@ function showCard(el: Element): void {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     /* 评论卡片按 skill 表单规范重做（1029 评论「根据表单规范优化这个弹窗」）：
-       三层 —— 浮层容器（r12 / --cc-bg-overlay / --cc-border-lighter / --cc-shadow-popover
-       / 8 内衬）、字段盒（r8 / --cc-field-*，hover 只换描边、focus 1px 沿边无外扩环、
+       三层 —— 浮层容器（r12 / --lewis-bg-overlay / --lewis-border-lighter / --lewis-shadow-popover
+       / 8 内衬）、字段盒（r8 / --lewis-field-*，hover 只换描边、focus 1px 沿边无外扩环、
        占位符 opacity 1）、操作行（tag 12/20 说明文字 + 「添加」紧凑主按钮 28 高 /
        14px-500 / r8 / 0·12 内衬）。改前是 r6 + 内衬 6 的一只「盒子套盒子」，按钮在
        字段盒里、11px 蓝字细边，禁用靠整颗 opacity .4。

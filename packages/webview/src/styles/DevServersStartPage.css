@@ -1,7 +1,7 @@
 /* 预览面板空页里的「发现区」（spec desktop/desktop-dev-servers.md 场景 19-23）。
    它落在空页那块居中提示下面，所以自己是标题左对齐的局部区域，不参与空页的
    垂直居中 —— 发现结果可能有好几行，居中会让它随行数上下跳。
-   颜色沿用面板既有令牌（--lewis-* 为底，桌面端 --cc-* 覆盖），不引入新色系。 */
+   颜色沿用面板既有令牌（--lewis-* 语义 token），不引入新色系。 */
 
 .dev-servers-start {
   display: flex;
@@ -12,7 +12,7 @@
   box-sizing: border-box;
   /* 顶部一条分隔线：把「空页提示」与「发现结果」分开，否则两段文字会读成一段。 */
   padding-top: 12px;
-  border-top: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-top: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   text-align: left;
 }
 
@@ -28,7 +28,7 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 /* 进行态压在标题右侧同一行：它只在识别的那几十毫秒里存在，占独立一行会让整块
@@ -38,7 +38,7 @@
   overflow: hidden;
   font-size: 12px;
   line-height: 20px;
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -57,12 +57,9 @@
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   border-radius: 8px;
-  background: var(
-    --cc-bg-code,
-    var(--lewis-textCodeBlock-background, transparent)
-  );
+  background: var(--lewis-bg-code, transparent);
 }
 
 .dev-servers-start-row-main {
@@ -78,7 +75,7 @@
   overflow: hidden;
   font-size: 13px;
   line-height: 20px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -90,7 +87,7 @@
 /* 框架与端口是补充信息，压到次要色：三段的层级靠浓度差，不靠字号差 —— 13px 再
    拆一档就太小了（面板正文最小 12，再往下读不清）。 */
 .dev-servers-start-row-meta {
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
 }
 
 /* 将执行的命令：等宽、单行省略。命令可能很长（npm run dev -- --port 5173 …），
@@ -98,10 +95,10 @@
 .dev-servers-start-row-command {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--lewis-editor-font-family, monospace);
-  font-size: var(--lewis-editor-font-size, 12px);
+  font-family: var(--lewis-font-mono, monospace);
+  font-size: var(--lewis-font-size-code, 12px);
   line-height: 18px;
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -111,7 +108,7 @@
 .dev-servers-start-row-blocked {
   font-size: 12px;
   line-height: 18px;
-  color: var(--cc-state-failed, var(--lewis-errorForeground, #d92d20));
+  color: var(--lewis-state-failed, var(--lewis-color-danger, #d92d20));
 }
 .dev-servers-start-use,
 .dev-servers-start-run {
@@ -120,14 +117,8 @@
   padding: 0 12px;
   border: none;
   border-radius: 6px;
-  background: var(
-    --cc-action-primary,
-    var(--lewis-button-background, #0e639c)
-  );
-  color: var(
-    --cc-action-primary-text,
-    var(--lewis-button-foreground, #ffffff)
-  );
+  background: var(--lewis-action-primary, #0e639c);
+  color: var(--lewis-action-primary-text, #ffffff);
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
@@ -142,20 +133,14 @@
 
 .dev-servers-start-use:hover,
 .dev-servers-start-run:hover:not(:disabled) {
-  background: var(
-    --cc-action-primary-hover,
-    var(
-      --lewis-button-hoverBackground,
-      var(--lewis-button-background, #0e639c)
-    )
-  );
+  background: var(--lewis-action-primary-hover, var(--lewis-action-primary, #0e639c));
 }
 
 .dev-servers-start-use:focus-visible,
 .dev-servers-start-run:focus-visible,
 .dev-servers-start-open:focus-visible,
 .dev-servers-start-ask-ai:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-border-focus, #007fd4);
   outline-offset: 2px;
 }
 
@@ -178,7 +163,7 @@
   min-width: 0;
   font-size: 13px;
   line-height: 20px;
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
 }
 
 .dev-servers-start-ask-ai,
@@ -188,12 +173,12 @@
   padding: 0 10px;
   border: 1px solid
     var(
-      --cc-border-light,
+      --lewis-border-light,
       var(--lewis-button-border, rgba(128, 128, 128, 0.4))
     );
   border-radius: 6px;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
@@ -202,12 +187,12 @@
 
 .dev-servers-start-ask-ai:hover,
 .dev-servers-start-open:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 /* 坏条目计数：纯灰字、无边框 —— 它是脚注，不是告警（场景 4 的口径）。 */
 .dev-servers-start-unavailable {
   font-size: 12px;
   line-height: 18px;
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
 }

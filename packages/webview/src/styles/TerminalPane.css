@@ -17,8 +17,8 @@
    opaque (scrollbar rendering) but matched to the terminal theme background. */
 .terminal-pane-body .xterm .xterm-viewport {
   background-color: var(
-    --lewis-panel-background,
-    var(--lewis-editor-background)
+    --lewis-bg-conversation,
+    var(--lewis-bg-inspector)
   );
 }
 
@@ -26,7 +26,7 @@
 .terminal-pane-body > .desktop-panel-placeholder {
   position: absolute;
   inset: 0;
-  background: var(--lewis-panel-background, var(--lewis-editor-background));
+  background: var(--lewis-bg-conversation, var(--lewis-bg-inspector));
   z-index: 1;
 }
 

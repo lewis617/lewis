@@ -28,9 +28,9 @@
   /* 左分隔线覆盖标签条段：tab 化后标签条在 pane 上方、与 pane 同宽同左缘，
      这里补上与 .preview-pane border-left 同色的 1px 线，两条线首尾相接成
      贯穿整列（标签条 + 面板体）的连续分割线（评论：分割线未覆盖到标签区域）。 */
-  border-left: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
-  background: var(--lewis-sideBar-background, var(--lewis-panel-background));
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
 }
 
 .desktop-panel-tabs-strip {
@@ -64,7 +64,7 @@
   border-radius: 8px;
   font-size: 14px;
   line-height: 22px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   background: transparent;
   cursor: pointer;
   user-select: none;
@@ -97,11 +97,11 @@
 }
 
 .desktop-panel-tab:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .desktop-panel-tab.active {
-  background: color-mix(in srgb, var(--lewis-foreground) 10%, transparent);
+  background: color-mix(in srgb, var(--lewis-text-default) 10%, transparent);
 }
 
 /* 选中页签文案不加粗（0916 第 2 轮：选中态字重与未选中一致 400，选中只靠
@@ -160,7 +160,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
   flex-shrink: 0;
   /* "＋" 双位置：tabs 放得下时它是 strip 的末位 flex child，紧跟最后 tab；
@@ -169,7 +169,7 @@
 }
 
 .desktop-panel-tabs-add:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 /* 图标走 codicon 字形，在 flex 按钮中居中并消除基线空隙 */

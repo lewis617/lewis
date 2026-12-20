@@ -10,8 +10,8 @@
   flex-direction: column;
   min-height: 0;
   box-sizing: border-box;
-  border-top: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
-  background: var(--lewis-panel-background, var(--lewis-editor-background));
+  border-top: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-conversation, var(--lewis-bg-inspector));
 }
 
 /* 顶部 8px 拖拽条：命中区 8px，可见的只有中间那条 1px 线（hover / 拖拽时显形）。
@@ -34,13 +34,13 @@
   top: 50%;
   height: 1px;
   margin-top: -0.5px;
-  background: var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   transition: background-color 120ms ease;
 }
 
 .dev-server-logs-resizer:hover::after,
 body.is-dev-server-logs-resizing .dev-server-logs-resizer::after {
-  background: var(--lewis-focusBorder, #007fd4);
+  background: var(--lewis-border-focus, #007fd4);
 }
 
 /* 拖拽期间全局锁定光标：指针划过日志正文时不能变成 text 光标，否则用户以为
@@ -59,7 +59,7 @@ body.is-dev-server-logs-resizing * {
   padding: 0 6px 0 12px;
   box-sizing: border-box;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
 }
 
 /* 标题：「<服务名> · localhost:<端口>」，单行省略 —— 服务名可能很长，不该把
@@ -71,7 +71,7 @@ body.is-dev-server-logs-resizing * {
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -88,16 +88,16 @@ body.is-dev-server-logs-resizing * {
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   cursor: pointer;
 }
 
 .dev-server-logs-close:hover {
-  background: var(--lewis-list-hoverBackground);
+  background: var(--lewis-fill-hover);
 }
 
 .dev-server-logs-close:focus-visible {
-  outline: 1px solid var(--lewis-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-border-focus, #007fd4);
   outline-offset: -1px;
 }
 
@@ -121,12 +121,9 @@ i.codicon.dev-server-logs-close-icon {
   box-sizing: border-box;
   overflow-x: hidden;
   overflow-y: auto;
-  background: var(
-    --cc-bg-code,
-    var(--lewis-textCodeBlock-background, transparent)
-  );
-  font-family: var(--lewis-editor-font-family, monospace);
-  font-size: var(--lewis-editor-font-size, 12px);
+  background: var(--lewis-bg-code, transparent);
+  font-family: var(--lewis-font-mono, monospace);
+  font-size: var(--lewis-font-size-code, 12px);
 }
 
 /* 一行一条：pre-wrap 保留原始缩进与空格（构建输出对齐全靠它），同时**仍然折行**
@@ -139,24 +136,24 @@ i.codicon.dev-server-logs-close-icon {
   overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 18px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 /* stderr 只是「走的哪个出口」，不代表内容出错（很多构建工具的进度条就写在
    stderr）。所以它不染色，只在左侧加一道极淡的竖线做区分 —— 染成红/黄会让
    正常输出看着像报错，而按行染红的活儿交给下面的 ERROR/WARN 档。 */
 .dev-server-logs-line--stderr {
-  border-left: 2px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
+  border-left: 2px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
   padding-left: 10px;
 }
 .dev-server-logs-line--error {
-  color: var(--cc-state-failed, var(--lewis-errorForeground, #d92d20));
+  color: var(--lewis-state-failed, var(--lewis-color-danger, #d92d20));
 }
 
 /* 警告行（含 WARN）。用 editorWarning 而不是 errorForeground 的某个变体：
    它本来就是「黄色警告」这一档，与任务列表里的规模预警同源。 */
 .dev-server-logs-line--warn {
-  color: var(--lewis-editorWarning-foreground, #cca700);
+  color: var(--lewis-editor-warning, #cca700);
 }
 
 /* 空态（场景 17）：占满正文区居中一句，不留一块空白。 */
@@ -167,5 +164,5 @@ i.codicon.dev-server-logs-close-icon {
   height: 100%;
   font-family: inherit;
   font-size: 12px;
-  color: var(--lewis-descriptionForeground, #8b8b8b);
+  color: var(--lewis-text-description, #8b8b8b);
 }

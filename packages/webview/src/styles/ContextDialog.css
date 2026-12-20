@@ -10,20 +10,20 @@
   box-sizing: border-box;
   max-width: calc(100vw - 16px);
   padding: 10px 12px 12px;
-  border: 1px solid var(--cc-border-lighter, var(--lewis-panel-border));
+  border: 1px solid var(--lewis-border-lighter, var(--lewis-border-light));
   background-color: var(
-    --cc-bg-overlay,
-    var(--lewis-editorWidget-background, var(--lewis-editor-background))
+    --lewis-bg-overlay,
+    var(--lewis-editor-widget-bg, var(--lewis-bg-inspector))
   );
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 :root .context-popover {
-  border-radius: var(--cc-radius-lg, 12px);
+  border-radius: var(--lewis-radius-lg, 12px);
 }
 
 /* 深色档的菜单描边跟族内现状走 12% 白（`.plus-menu` / `.permission-mode-menu` /
-   `.settings-select-menu` 三处都是这么写的），`--cc-border-lighter` 的深色档
+   `.settings-select-menu` 三处都是这么写的），`--lewis-border-lighter` 的深色档
    #2D3133 比它深 16/255 —— 同屏两个菜单并排时能看出两条线不一样重。浅色档没有这
    层分歧（token = #EBEEF5，与「+」菜单逐值相等），所以只在深色覆盖。
    token 与族现状不一致这件事本身归 skill 侧收口，见报告待裁。 */
@@ -60,23 +60,23 @@
 }
 
 /* 桌面端按「关闭族」收口（`.confirm-dialog-close` /
-   `.confirmation-close-btn` 同一套）：20×20 盒、8px 圆角、`--cc-text-regular`
-   字形、hover 出 `--cc-fill-hover` 面并把字形抬到 primary、focus-visible 走 2px
+   `.confirmation-close-btn` 同一套）：20×20 盒、8px 圆角、`--lewis-text-regular`
+   字形、hover 出 `--lewis-fill-hover` 面并把字形抬到 primary、focus-visible 走 2px
    中性焦点环。改前这里只有字色一条 hover —— 鼠标移上去除了字变深没有任何可点
    区域提示，而族内另外三处都已经有底色面。 */
 :root .context-popover-close {
-  border-radius: var(--cc-radius-md, 8px);
-  color: var(--cc-text-regular);
+  border-radius: var(--lewis-radius-md, 8px);
+  color: var(--lewis-text-regular);
 }
 :root .context-popover-close:hover {
-  background-color: var(--cc-fill-hover, #eef0f3);
-  color: var(--cc-text-primary);
+  background-color: var(--lewis-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary);
 }
 :root[data-theme="dark"] .context-popover-close:hover {
   background-color: rgb(255 255 255 / 8%);
 }
 :root .context-popover-close:focus-visible {
-  outline: 2px solid var(--cc-border-focus, #2f5edb);
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
   outline-offset: 2px;
 }
 /* 24 的图标盒在 20 的按钮里会被 flex 压小（0916 踩过：字形被压到 0.83 倍） */
@@ -98,7 +98,7 @@ i.codicon.context-popover-close-icon {
   flex-direction: column;
   gap: 12px;
   font-size: 12px;
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
 }
 
 .context-placeholder {
@@ -107,16 +107,16 @@ i.codicon.context-popover-close-icon {
   gap: 12px;
   align-items: flex-start;
   padding: 24px 4px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .context-error {
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
 }
 
 .context-retry {
   background: none;
-  border: 1px solid var(--lewis-panel-border);
+  border: 1px solid var(--lewis-border-light);
   border-radius: 3px;
   color: inherit;
   cursor: pointer;
@@ -138,7 +138,7 @@ i.codicon.context-popover-close-icon {
    都显式给了 `min-width: 0` —— flex / grid 子项的自动最小尺寸是内容宽，不给
    0 的话 `text-overflow: ellipsis` 根本不会生效（子项被内容顶住不缩）。 */
 .context-model {
-  font-family: var(--lewis-editor-font-family, monospace);
+  font-family: var(--lewis-font-mono, monospace);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -147,7 +147,7 @@ i.codicon.context-popover-close-icon {
 
 .context-totals {
   flex-shrink: 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -160,7 +160,7 @@ i.codicon.context-popover-close-icon {
   width: 100%;
   border-radius: 3px;
   overflow: hidden;
-  background-color: var(--lewis-panel-border);
+  background-color: var(--lewis-border-light);
 }
 
 .context-meter-segment {
@@ -207,7 +207,7 @@ i.codicon.context-popover-close-icon {
 
 .context-legend-tokens,
 .context-legend-percent {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -218,7 +218,7 @@ i.codicon.context-popover-close-icon {
 }
 
 .context-threshold {
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-size: 11px;
 }
 
@@ -226,7 +226,7 @@ i.codicon.context-popover-close-icon {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-top: 1px solid var(--lewis-panel-border);
+  border-top: 1px solid var(--lewis-border-light);
   padding-top: 8px;
 }
 
@@ -246,7 +246,7 @@ i.codicon.context-popover-close-icon {
 
 .context-detail-caret {
   width: 10px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .context-detail-name {
@@ -259,7 +259,7 @@ i.codicon.context-popover-close-icon {
 
 .context-detail-meta {
   flex-shrink: 0;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -275,7 +275,7 @@ i.codicon.context-popover-close-icon {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: var(--lewis-descriptionForeground);
+  color: var(--lewis-text-description);
 }
 
 .context-detail-row-name {
@@ -284,7 +284,7 @@ i.codicon.context-popover-close-icon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--lewis-editor-font-family, monospace);
+  font-family: var(--lewis-font-mono, monospace);
 }
 
 .context-detail-row-tokens {
@@ -294,9 +294,9 @@ i.codicon.context-popover-close-icon {
 }
 
 .context-errors {
-  border-top: 1px solid var(--lewis-panel-border);
+  border-top: 1px solid var(--lewis-border-light);
   padding-top: 8px;
-  color: var(--lewis-errorForeground, #f14c4c);
+  color: var(--lewis-color-danger, #f14c4c);
   display: flex;
   flex-direction: column;
   gap: 2px;

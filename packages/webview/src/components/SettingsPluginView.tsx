@@ -804,7 +804,7 @@ const SettingsPluginView: React.FC<SettingsPluginViewProps> = ({ vscode }) => {
                 再点 `div.desktop-sidebar-search-field`「这里保持一致」；该 class 已随
                 侧栏搜索框删除，形制以本类为准）再包一层：左侧放大镜（同一颗 `SearchIcon`）
                 + 有内容时的清空键，
-                盒高 / 圆角 / 描边 / 底色 / hover 与聚焦全部走同一套 `--cc-field-*`。
+                盒高 / 圆角 / 描边 / 底色 / hover 与聚焦全部走同一套 `--lewis-field-*`。
                 这套结构只在桌面端渲染。 */}
             {isDesktopHost() ? (
               <div className="settings-plugin-search-field">

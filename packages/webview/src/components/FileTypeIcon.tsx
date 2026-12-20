@@ -18,7 +18,7 @@ import "../styles/FileTypeIcon.css";
  *   内联 CSS 变量交给样式表，`<html data-theme>` 一变就换色——不需要 React 重渲染
  *  （宿主切主题只改 DOM 属性，不触发重渲染，见 ChatApp 的 `desktopThemeChange`）。
  * - 数据集里没有配色的几颗（`font` / `stylelint` / `nextjs`）不写变量，回落到
- *   `currentColor`，也就是原来那层 `--cc-text-secondary`。
+ *   `currentColor`，也就是原来那层 `--lewis-text-secondary`。
  * - `nextjs` 的斜线面是渐变（数据集里唯一的 `<linearGradient>`）：渐变 id 由
  *   `useId` 按实例生成，同一屏多颗 nextjs 图标不会撞 id。
  */

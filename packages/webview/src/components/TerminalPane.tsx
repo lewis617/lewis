@@ -54,15 +54,15 @@ export function prefetchTerminalLib(): void {
 /** Terminal colors follow the app theme via --lewis-* variables. */
 const readTerminalTheme = () => {
   const background =
-    readRootCssVar("--lewis-panel-background") ||
-    readRootCssVar("--lewis-editor-background", "#1e1e1e");
-  const foreground = readRootCssVar("--lewis-foreground", "#cccccc");
+    readRootCssVar("--lewis-bg-conversation") ||
+    readRootCssVar("--lewis-bg-inspector", "#1e1e1e");
+  const foreground = readRootCssVar("--lewis-text-default", "#cccccc");
   return {
     background,
     foreground,
-    cursor: readRootCssVar("--lewis-editorCursor-foreground", foreground),
+    cursor: readRootCssVar("--lewis-editor-cursor", foreground),
     selectionBackground: readRootCssVar(
-      "--lewis-editor-selectionBackground",
+      "--lewis-editor-selection-bg",
       "rgba(255, 255, 255, 0.25)",
     ),
   };
@@ -196,7 +196,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
         if (disposed || !containerRef.current) return;
         const term = new lib.Terminal({
           fontFamily: readRootCssVar(
-            "--lewis-editor-font-family",
+            "--lewis-font-mono",
             'Menlo, Monaco, "Courier New", monospace',
           ),
           fontSize: 12,

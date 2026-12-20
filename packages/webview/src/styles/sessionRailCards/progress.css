@@ -14,7 +14,7 @@
 /* 已完成：勾 + 次要色 + 删除线（与对话流清单块的已完成行同一口径）。 */
 .session-rail-progress-row--completed .session-rail-progress-mark,
 .session-rail-progress-row--completed .session-rail-row-primary {
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }
 
 .session-rail-progress-row--completed .session-rail-row-primary {
@@ -24,15 +24,15 @@
 /* 进行中：只用主题 accent 上色，不加动画 —— 这一行随每轮刷新重绘，动的东西在这
    么窄的一列里读起来像卡顿。 */
 .session-rail-progress-row--in_progress .session-rail-progress-mark {
-  color: var(--lewis-button-background, var(--lewis-focusBorder, #0e639c));
+  color: var(--lewis-action-primary, var(--lewis-border-focus, #0e639c));
 }
 
 .session-rail-progress-row--in_progress .session-rail-row-primary {
-  color: var(--lewis-foreground);
+  color: var(--lewis-text-default);
   font-weight: 500;
 }
 
 /* 待办：只让字形退成灰色，正文与其余行同色。 */
 .session-rail-progress-row--pending .session-rail-progress-mark {
-  color: var(--lewis-descriptionForeground, #999);
+  color: var(--lewis-text-description, #999);
 }

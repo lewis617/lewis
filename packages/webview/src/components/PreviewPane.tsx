@@ -126,96 +126,93 @@ const clampFitZoom = (z: number): number =>
 
 /** Colors the guest picker can't read cross-origin — sampled from the host theme. */
 const readPalette = (): Record<string, string> => {
-  // 评论卡片的禁用键沿用输入区发送键那套配方：浅色 `--cc-fill` + 禁用字色，
+  // 评论卡片的禁用键沿用输入区发送键那套配方：浅色 `--lewis-fill` + 禁用字色，
   // 深色 8% 白底 + 45% 白字（`host-desktop.css` 的 `.ai-send-btn` 同源同值）。
-  // 深色不能直接用 `--cc-text-disabled`：卡片面是 `--cc-bg-overlay`（#232526），
-  // 与 `--cc-fill`（#25292B）几乎同色，禁用键会看不出边界。
+  // 深色不能直接用 `--lewis-text-disabled`：卡片面是 `--lewis-bg-overlay`（#232526），
+  // 与 `--lewis-fill`（#25292B）几乎同色，禁用键会看不出边界。
   const dark = document.documentElement.dataset.theme === "dark";
   return {
-    accent: readRootCssVar("--lewis-button-background", "#0e639c"),
-    accentForeground: readRootCssVar("--lewis-button-foreground", "#ffffff"),
-    // 元素高亮框用链接蓝：取 --cc-text-link（Figma cc 蓝 #2f5edb/#4daafc），
-    // 缺失时回退 --lewis-textLink-foreground。
+    accent: readRootCssVar("--lewis-action-primary", "#0e639c"),
+    accentForeground: readRootCssVar("--lewis-action-primary-text", "#ffffff"),
+    // 元素高亮框用链接蓝：取 --lewis-text-link（Figma cc 蓝 #2f5edb/#4daafc），
+    // 缺失时回退 --lewis-link-fg。
     // 桌面主按钮已被中性化成炭黑，若沿用 accent（button-background）
-    // 选取框会变黑（评论跟进：不用 vscode focusBorder 色、与 link 一致）。
+    // 选取框会变黑（评论跟进：不用旧 focusBorder 色、与 link 一致）。
     accentOutline:
-      readRootCssVar("--cc-text-link") ||
-      readRootCssVar("--lewis-textLink-foreground", "#0069cc"),
-    foreground: readRootCssVar("--lewis-foreground", "#cccccc"),
+      readRootCssVar("--lewis-text-link") ||
+      readRootCssVar("--lewis-link-fg", "#0069cc"),
+    foreground: readRootCssVar("--lewis-text-default", "#cccccc"),
     background:
-      readRootCssVar("--lewis-panel-background") ||
-      readRootCssVar("--lewis-editor-background", "#1e1e1e"),
+      readRootCssVar("--lewis-bg-conversation") ||
+      readRootCssVar("--lewis-bg-inspector", "#1e1e1e"),
     border: readRootCssVar(
-      "--lewis-panel-border",
+      "--lewis-border-light",
       "rgba(128, 128, 128, 0.35)",
     ),
-    inputBackground: readRootCssVar("--lewis-input-background", "#3c3c3c"),
-    inputForeground: readRootCssVar("--lewis-input-foreground", "#cccccc"),
+    inputBackground: readRootCssVar("--lewis-input-bg", "#3c3c3c"),
+    inputForeground: readRootCssVar("--lewis-text-primary", "#cccccc"),
     // ── 表单规范那一组（1029 评论「根据表单规范优化这个弹窗」）─────────────
-    // 卡片 = 浮层面，字段与按钮各走 skill 的 `--cc-field-*` / 主按钮档；
-    // 没有 `--cc-*` 时回落到 `--lewis-*`，行为与改动前一致。
+    // 卡片 = 浮层面，字段与按钮各走 skill 的 `--lewis-field-*` / 主按钮档；
+    // 字段 token 缺失时回落到基础主题的 `--lewis-*` 对应项，行为与改动前一致。
     cardBg:
-      readRootCssVar("--cc-bg-overlay") ||
-      readRootCssVar("--lewis-editorWidget-background", "#252526"),
+      readRootCssVar("--lewis-bg-overlay") ||
+      readRootCssVar("--lewis-editor-widget-bg", "#252526"),
     cardBorder:
-      readRootCssVar("--cc-border-lighter") ||
-      readRootCssVar("--lewis-panel-border", "rgba(128, 128, 128, 0.35)"),
+      readRootCssVar("--lewis-border-lighter") ||
+      readRootCssVar("--lewis-border-light", "rgba(128, 128, 128, 0.35)"),
     cardShadow:
-      readRootCssVar("--cc-shadow-popover") ||
+      readRootCssVar("--lewis-shadow-popover") ||
       readRootCssVar("--lewis-widget-shadow", "0 4px 16px rgba(0, 0, 0, 0.4)"),
     fieldBg:
-      readRootCssVar("--cc-field-bg") ||
-      readRootCssVar("--lewis-input-background", "#3c3c3c"),
+      readRootCssVar("--lewis-field-bg") ||
+      readRootCssVar("--lewis-input-bg", "#3c3c3c"),
     fieldBorder:
-      readRootCssVar("--cc-field-border") ||
-      readRootCssVar("--lewis-input-border") ||
-      readRootCssVar("--lewis-widget-border", "rgba(128, 128, 128, 0.35)"),
+      readRootCssVar("--lewis-field-border") ||
+      readRootCssVar("--lewis-border") ||
+      readRootCssVar("--lewis-border-light", "rgba(128, 128, 128, 0.35)"),
     fieldBorderHover:
-      readRootCssVar("--cc-field-border-hover") ||
-      readRootCssVar("--lewis-input-border") ||
-      readRootCssVar("--lewis-focusBorder", "#007fd4"),
+      readRootCssVar("--lewis-field-border-hover") ||
+      readRootCssVar("--lewis-border") ||
+      readRootCssVar("--lewis-border-focus", "#007fd4"),
     fieldBorderFocus:
-      readRootCssVar("--cc-field-border-focus") ||
-      readRootCssVar("--lewis-focusBorder", "#007fd4"),
+      readRootCssVar("--lewis-field-border-focus") ||
+      readRootCssVar("--lewis-border-focus", "#007fd4"),
     fieldText:
-      readRootCssVar("--cc-field-text") ||
-      readRootCssVar("--lewis-input-foreground", "#cccccc"),
+      readRootCssVar("--lewis-field-text") ||
+      readRootCssVar("--lewis-text-primary", "#cccccc"),
     fieldPlaceholder:
-      readRootCssVar("--cc-field-placeholder") ||
-      readRootCssVar("--lewis-input-placeholderForeground", "#a6a6a6"),
+      readRootCssVar("--lewis-field-placeholder") ||
+      readRootCssVar("--lewis-input-placeholder", "#a6a6a6"),
     tagText:
-      readRootCssVar("--cc-text-secondary") ||
-      readRootCssVar("--lewis-descriptionForeground", "#8b8b8b"),
+      readRootCssVar("--lewis-text-secondary") ||
+      readRootCssVar("--lewis-text-description", "#8b8b8b"),
     actionBg:
-      readRootCssVar("--cc-action-primary") ||
-      readRootCssVar("--lewis-button-background", "#0e639c"),
+      readRootCssVar("--lewis-action-primary", "#0e639c"),
     actionBgHover:
-      readRootCssVar("--cc-action-primary-hover") ||
-      readRootCssVar("--lewis-button-hoverBackground", "#1177bb"),
+      readRootCssVar("--lewis-action-primary-hover", "#1177bb"),
     actionBgActive:
-      readRootCssVar("--cc-action-primary-active") ||
-      readRootCssVar("--lewis-button-background", "#0e639c"),
+      readRootCssVar("--lewis-action-primary-active") ||
+      readRootCssVar("--lewis-action-primary", "#0e639c"),
     actionText:
-      readRootCssVar("--cc-action-primary-text") ||
-      readRootCssVar("--lewis-button-foreground", "#ffffff"),
+      readRootCssVar("--lewis-action-primary-text", "#ffffff"),
     disabledBg: dark
       ? "rgba(255, 255, 255, 0.08)"
-      : readRootCssVar("--cc-fill") ||
-        readRootCssVar("--lewis-button-secondaryBackground", "transparent"),
+      : readRootCssVar("--lewis-fill") ||
+        readRootCssVar("--lewis-action-secondary", "transparent"),
     disabledText: dark
       ? "rgba(255, 255, 255, 0.45)"
-      : readRootCssVar("--cc-text-disabled") ||
-        readRootCssVar("--lewis-disabledForeground", "#8b8b8b"),
+      : readRootCssVar("--lewis-text-disabled") ||
+        readRootCssVar("--lewis-disabled-foreground", "#8b8b8b"),
     // ── 卡片里多行输入框的滚动条（1123）──
     // 卡片在访客页的 shadow DOM 里，访客页自己的滚动条规则会渗进来（带底、
     // 粗细不对）；宿主把设计层的两档填充值发过去，让卡片按 8px lane / 透明
-    // track / 6px 胶囊重画。深色回退白百分比，与 `--cc-fill-scrollbar` 同源。
+    // track / 6px 胶囊重画。深色回退白百分比，与 `--lewis-fill-scrollbar` 同源。
     scrollbarThumb: readRootCssVar(
-      "--cc-fill-scrollbar",
+      "--lewis-fill-scrollbar",
       dark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)",
     ),
     scrollbarThumbHover: readRootCssVar(
-      "--cc-fill-scrollbar-hover",
+      "--lewis-fill-scrollbar-hover",
       dark ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.5)",
     ),
     // 卡片右下角手柄的斜线（1123）：浅色深灰、深色浅灰，两主题反白。
