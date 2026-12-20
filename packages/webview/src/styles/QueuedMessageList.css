@@ -22,14 +22,19 @@
   user-select: none;
 }
 
-.queued-message-list-header .queued-chevron {
+.queued-message-list-header i.codicon.queued-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-foreground);
   transition: transform 0.15s ease;
 }
 
-.queued-message-list-header .queued-chevron.expanded {
+.queued-message-list-header i.codicon.queued-chevron.expanded {
   transform: rotate(90deg);
 }
 
@@ -122,9 +127,15 @@
   color: var(--vscode-foreground);
 }
 
-.queued-action-button svg {
+.queued-action-button i.codicon {
   width: 14px;
   height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
 }
 
 .queued-items-scrim {

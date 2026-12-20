@@ -59,7 +59,7 @@
   font-weight: 600;
 }
 
-/* 关闭键：字形从文本「×」换成关闭族的官方矢量后，原来那套「字符盒」参数
+/* 关闭键：字形从文本「×」换成关闭族的 codicon-close 后，原来那套「字符盒」参数
    （font-size 14 / line-height 1 / padding 2·4）就失去意义了 —— 24 的图标盒塞进
    带内衬的字符盒会被撑成 32×28。这里换成图标按钮的盒子：20×20 居中。
    圆角各宿主不同（插件端 4px、桌面 8px，见下方覆盖）。 */
@@ -109,7 +109,15 @@
 /* 24 的图标盒在 20 的按钮里会被 flex 压成 20×24（0916 踩过：字形被压到 0.83
    倍）。这条必须留在 base —— 插件端 / 远控页用的是同一个 20 盒，只有桌面端挂
    shrink 的话那两个宿主的关闭图标会横向被压扁。 */
-.context-popover-close-icon {
+i.codicon.context-popover-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
   flex-shrink: 0;
 }
 

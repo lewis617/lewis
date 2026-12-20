@@ -154,6 +154,18 @@
   margin-bottom: 6px;
 }
 
+.queue-edit-warning-close i.codicon,
+.keep-awake-banner-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
 .chat-drag-overlay-title {
   font-size: 14px;
   font-weight: 600;

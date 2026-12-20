@@ -222,10 +222,16 @@
 /* Icon left edge + size match the session-tree group chevron below it
    (both 16px: the codicons.css baseline `.codicon[class*="codicon-"]`
    beats the 12px local rule at equal specificity — see DiffPane.css). */
-.desktop-sidebar-new-chat svg {
+.desktop-sidebar-new-chat i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 行右端的快捷键（spec desktop-sessions.md 场景 25，形态对齐 CC 桌面端
@@ -263,7 +269,7 @@
 
 /* 定时任务入口的状态点：贴着行尾，不挤文字。运行中 = 加载环，等你处理 = 琥珀点，
    上次失败 = 红点（同一条规格「侧栏导航项要能带出这三档」）。.desktop-sidebar-new-chat
-   下的 svg 统一 16px，环与点同尺寸。 */
+   下的 codicon 统一 16px，环与点同尺寸。 */
 .desktop-scheduled-tasks-badge {
   margin-left: auto;
   display: flex;
@@ -441,9 +447,15 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
   opacity: 0;
   transition: opacity 0.1s ease;
 }
-.desktop-session-group-new svg {
+.desktop-session-group-new i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 .desktop-session-group-titlebar:hover .desktop-session-group-new,
 .desktop-session-group-new:focus-visible,
@@ -451,12 +463,19 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
   opacity: 1;
 }
 
-/* 组头 chevron（Figma 13561:39969 up/right 官方矢量，展开=「^」收起=「>」）
+/* 组头 chevron（codicon-chevron-down，展开=「v」收起=「>」）
    1029 评论（第二批）：「后面的三角仅仅鼠标 hover 时显示」⇒ 常态 opacity 0，
    组头 hover / 键盘聚焦时淡入。用 opacity 而不用 display/visibility：盒子仍在流里，
    项目名可用的宽度与省略号位置不随 hover 变化（零回流）。状态本身由组头按钮的
    aria-expanded 暴露给读屏，chevron 早已 aria-hidden，因此不靠它传达展开与否。 */
-.desktop-session-group-chevron {
+i.codicon.desktop-session-group-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: #565a60;
   opacity: 0;
   transition: opacity 0.1s ease;
@@ -679,6 +698,33 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
   color: inherit;
 }
 
+i.codicon.desktop-session-more-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-sidebar-more-btn-icon,
+.desktop-sidebar-more-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.desktop-panel-placeholder i.codicon {
+  color: inherit;
+}
+
 /* 行右端状态槽（waiting 琥珀点 / running loading 环 / background 蓝点 /
    completed 绿点）。前三个是状态事实，每条会话都渲染，含当前激活/分屏可见的
    会话（running 自 2026-09-09、waiting 与 background 自 2026-12-16）；只有
@@ -706,25 +752,7 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
 }
 
 /* 共享 loading 环（HeaderIcons.LoadingRingIcon）：侧栏会话状态位专用，颜色由消费方
-   覆盖 --loading-ring-track/head。 */
-.loading-ring {
-  animation: cc-loading-spin 1s linear infinite;
-}
-
-/* 16px 渐变弧（HeaderIcons.LoadingArcIcon，设计师给的 loading.svg）：账户卡「更新」
-   按钮 S3 用；同一条旋转动画（作用在 svg 元素上，默认 transform-origin = 盒中心）。 */
-.loading-arc {
-  animation: cc-loading-spin 1s linear infinite;
-}
-
-@keyframes cc-loading-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
+   覆盖 --loading-ring-track/head；旋转动画由 codicon-modifier-spin 提供。 */
 
 /* Dark theme（Figma 无深色帧，与全桌面端同体系：hover/选中 = 半透明白，文字 #E6E6E6、
    次级图标 #9A9EA5） */
@@ -737,7 +765,7 @@ html[data-theme="dark"] .desktop-session-group-titlebar:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
-html[data-theme="dark"] .desktop-session-group-chevron {
+html[data-theme="dark"] i.codicon.desktop-session-group-chevron {
   color: #9a9ea5;
 }
 
@@ -798,8 +826,16 @@ html[data-theme="dark"] .desktop-session-status-slot {
   background: var(--vscode-list-hoverBackground);
 }
 
-.desktop-session-menu-item .codicon {
+.desktop-session-menu-item i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
   font-size: 14px;
+  line-height: 1;
+  color: inherit;
   opacity: 0.8;
 }
 
@@ -1045,26 +1081,35 @@ html[data-theme="dark"] .desktop-session-status-slot {
   white-space: nowrap;
 }
 
-/* 基准分支 / 分支列表的图标：2026-11-17 起换成一份自绘矢量（现为
-   `components/GitBranchIcon.tsx` —— 当时取的是空态「Git 工作流」那颗分类图标的
-   几何，2026-12-02 空态取消分类后它独立成件），原来是 codicon 字体字形
-   `codicon-git-branch`（设计师评论：点触发器前的
-   `span.codicon.codicon-git-branch`「这里的图标和」+ 点快捷方式那颗分类图标
-   「这个 保持一致」，后者已随 12 张分类图标一起退休）。
+/* 基准分支 / 分支列表的图标：`components/GitBranchIcon.tsx` 渲染
+   `codicon-git-branch` 字形，颜色跟随 currentColor / 按钮前景。
    盒仍是 16×16 —— 与 `.codicon[class*='codicon-']` 的 `font: 16px/1` 同栅格 ——
    所以触发器（左内衬 6 / 图标→名称 6）与菜单项（图标→名称 8）的排布一格不动；
    取色沿用字形原来那一档 `--vscode-icon-foreground`（浅 #606060 / 深 #CCCCCC），
    换件不改颜色（桌面端触发器另有指定，见 host-desktop.css 的图标色组）。
    `flex: none`：字体字形在 flex 行里默认可压，矢量按 16px 固定，窄窗口不再缩。 */
-.desktop-branch-icon {
-  display: block;
+i.codicon.desktop-branch-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   flex: none;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-icon-foreground);
 }
 
-.desktop-workdir-caret {
+i.codicon.desktop-workdir-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
   opacity: 0.6;
   font-size: 12px;
+  line-height: 1;
+  color: inherit;
   flex-shrink: 0;
 }
 
@@ -1149,8 +1194,15 @@ html[data-theme="dark"] .desktop-session-status-slot {
   opacity: 1;
 }
 
-.desktop-workdir-guide-close-icon {
-  font-size: 12px;
+i.codicon.desktop-workdir-guide-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .desktop-workdir-guide-actions {
@@ -1520,6 +1572,18 @@ body.is-panel-resizing webview {
   background: var(--vscode-list-hoverBackground);
 }
 
+.preview-tab-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+}
+
 .preview-pane-address {
   flex: 1;
   min-width: 0;
@@ -1565,6 +1629,9 @@ body.is-panel-resizing webview {
    透明度的空态图标，有效色 #BFBFBF 只有 1.83:1 / 深 2.20:1，而同族三块是
    6.29 / 7.49）。去掉后图标与文案同色，四块浓度一致。
    —— 类名保留：TSX 上仍挂着 `preview-tab-new-icon`，作为该图标的落点标识。 */
+.preview-tab-new i.codicon {
+  color: inherit;
+}
 
 /* 显示态地址栏：与编辑态 input 同几何的纯文字胶囊（Figma 13438:7439 地址
    胶囊 26 高 / r8 / pad 0 8 / 14px·22，无前置图标），一眼可辨是可点击编辑的
@@ -1633,8 +1700,42 @@ body.is-panel-resizing webview {
   background: transparent;
 }
 
-/* 刷新中旋转（diff 等 pane 的 RefreshIcon svg；原 codicon-modifier-spin 只
-   作用于字体图标，svg 需自带动画） */
+/* 面板工具条图标（除宿主定例外统一 codicon 字形 16px 居中，颜色随按钮） */
+i.codicon.preview-pane-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-panel-toolbar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-workdir-menu-remove-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* 刷新中旋转（codicon-modifier-spin 或 .is-spinning 自带动画） */
 .preview-pane-icon.is-spinning {
   animation: pane-icon-spin 0.8s linear infinite;
 }
@@ -1964,6 +2065,17 @@ body.is-panel-resizing webview {
 
 .desktop-pane-close:hover {
   background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.desktop-pane-close i.header-icon.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* ---- Conversation-level panel group: message column + side panels ----
@@ -2297,8 +2409,16 @@ body.is-panel-resizing webview {
   cursor: default;
 }
 
-.desktop-panel-empty-item .desktop-panel-empty-item-icon {
+i.codicon.desktop-panel-empty-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .desktop-panel-empty-shortcut {

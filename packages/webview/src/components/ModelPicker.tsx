@@ -3,7 +3,6 @@ import type { ConfiguredModel } from "../types";
 import { useRovingMenu } from "../utils/useRovingMenu";
 import { ModelBrainIcon, PermCaretIcon } from "./HeaderIcons";
 import { Tooltip } from "./Tooltip";
-import { isDesktopHost } from "../utils/platform";
 import "../styles/ModelPicker.css";
 
 export interface ModelPickerProps {
@@ -22,43 +21,11 @@ export interface ModelPickerProps {
   onSelect: (model: string) => void;
 }
 
-/** 插件端沿用的细描边 chevron（与改动前逐字一致；桌面端改用共享的 PermCaretIcon）。 */
-const ChevronIcon: React.FC = () => (
-  <svg
-    className="model-picker-caret"
-    width="8"
-    height="5"
-    viewBox="0 0 8 5"
-    fill="none"
-    aria-hidden="true"
-  >
-    <path
-      d="M1 1l3 3 3-3"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 const CheckIcon: React.FC = () => (
-  <svg
-    className="model-picker-check"
-    width="12"
-    height="12"
-    viewBox="0 0 16 16"
-    fill="none"
+  <i
+    className="codicon codicon-check model-picker-check"
     aria-hidden="true"
-  >
-    <path
-      d="M3 8.5l3.2 3L13 4.5"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
+  />
 );
 
 /**
@@ -129,11 +96,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
       <span className="model-picker-name" title={label}>
         {label}
       </span>
-      {isDesktopHost() ? (
-        <PermCaretIcon className="model-picker-caret" />
-      ) : (
-        <ChevronIcon />
-      )}
+      <PermCaretIcon className="model-picker-caret" />
     </button>
   );
 

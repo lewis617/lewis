@@ -144,8 +144,14 @@
   background: var(--vscode-list-hoverBackground);
 }
 
-.diff-tree-dir .codicon {
+.diff-tree-dir i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
   font-size: 12px;
+  line-height: 1;
   flex-shrink: 0;
 }
 
@@ -225,15 +231,17 @@
   color: var(--cc-text-primary, #1f2329);
 }
 /* 箭头 / 图标：与文件树同色（--cc-text-secondary）同盒（16×16） */
-[data-host="desktop"] .diff-tree-caret,
-[data-host="desktop"] .diff-tree-icon {
+[data-host="desktop"] i.codicon.diff-tree-caret,
+[data-host="desktop"] i.codicon.diff-tree-icon {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--cc-text-secondary, #6c7076);
-}
-[data-host="desktop"] .diff-tree-icon {
-  display: block;
 }
 
 /* ═══ 差异面板的文件树挪到正文右侧（1029 评论第七批）═══════════════════════
@@ -293,11 +301,9 @@
 [data-host="desktop"] .diff-toolbar-actions {
   margin-left: auto;
 }
-/* 「选中变蓝」不需要额外规则：树开关已换成文件面板同一颗官方矢量（1029 第九批），
+/* 「选中变蓝」不需要额外规则：树开关用文件面板同一颗 codicon（list-tree），
    `currentColor` 会继承按钮前景 ⇒ 活动态自然落到 `--cc-text-link`
-   （浅 #2F5EDB / 深 #4DAAFC），与文件面板那颗逐值相同。
-   （原来那颗 codicon 自带 `.codicon { color: var(--vscode-icon-foreground) }`
-   的浅色 #606060，会盖掉蓝，换矢量后这层冲突随之消失。） */
+   （浅 #2F5EDB / 深 #4DAAFC），与文件面板那颗逐值相同。 */
 
 /* Toolbar: read-only range on the left, controls on the right. */
 .diff-pane .desktop-panel-toolbar-title {
@@ -529,12 +535,20 @@
   outline-offset: -1px;
 }
 
-.diff-file-open .codicon {
+.diff-file-open i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
+  line-height: 1;
 }
 
-.diff-file-header .codicon {
+.diff-file-header i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
+  line-height: 1;
   flex-shrink: 0;
 }
 

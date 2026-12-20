@@ -1,55 +1,27 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import type { ToastKind, UpdateToast } from "../types";
-import { CloseIcon, ConversationCloseIcon } from "./HeaderIcons";
-import { isDesktopHost } from "../utils/platform";
+import { CloseIcon } from "./HeaderIcons";
 import "../styles/ToastStack.css";
 
 /**
- * 语义图标（**仅顶部位置的 app 级 toast 渲染**）：16px 描边圆 + 内部笔画，
- * stroke 1.4 与 lewis 官方工具图标同规格。成功=对勾 / 失败=× / 信息=i（对齐
- * codex toast 的描边圆勾样式）。**无类型（中性）不渲染图标**——没有成功/失败
- * 语义时圆勾/叉都不合适，只出文字。图标仅 toast 使用，按 skill icon policy
- * 「单次用途 keep local」内嵌本组件。
+ * 语义图标（**仅顶部位置的 app 级 toast 渲染**）：codicon 字形，成功=pass /
+ * 失败=error / 信息=info（16px，颜色跟随 toast 语义前景）。**无类型（中性）不渲染
+ * 图标**——没有成功/失败语义时圆勾/叉都不合适，只出文字。
  *
  * 2026-10-23 起导出给创作集页（`desktop page.tsx`）复用：那边的「链接已复制」
- * 是页面内自渲染的轻提示，外观要与本栈一致，矢量不应存两份。
+ * 是页面内自渲染的轻提示，外观要与本栈一致。
  */
+const TOAST_GLYPH: Record<ToastKind, string> = {
+  success: "pass",
+  error: "error",
+  info: "info",
+};
+
 export const ToastGlyph: React.FC<{ kind: ToastKind }> = ({ kind }) => (
-  <svg
-    width={16}
-    height={16}
-    viewBox="0 0 16 16"
-    fill="none"
-    className="toast-kind-icon"
+  <i
+    className={`codicon codicon-${TOAST_GLYPH[kind]} toast-kind-icon`}
     aria-hidden="true"
-  >
-    <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.4" />
-    {kind === "success" && (
-      <path
-        d="M5 8.35 7.05 10.4 11 5.9"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    )}
-    {kind === "error" && (
-      <path
-        d="M5.9 5.9 10.1 10.1M10.1 5.9 5.9 10.1"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    )}
-    {kind === "info" && (
-      <path
-        d="M8 7.1V10.4M8 5.25V5.45"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    )}
-  </svg>
+  />
 );
 
 interface ToastStackProps {
@@ -103,24 +75,10 @@ const Toast: React.FC<{
       data-testid="toast"
     >
       {toast.loading ? (
-        /* loading 环与语义图标同规格：16 容器 / 墨迹 13.8（circle r=6.2 + stroke
-           1.4 的一半）/ 圆头端点。1126 她两轮口径：「尺寸应该是 16px」「收到 1.4，
-           边缘圆角」—— 所以这里不能再用 CSS border 画（border 的缺口是方头直角），
-           改成与 `ToastGlyph` 同一套 circle 参数的 SVG，肉眼与圆勾/叉/ⓘ 同重。
-           缺口用 dasharray 留 90°（周长 2πr ≈ 38.96，可见 29.22 + 空 9.74）。 */
-        <span className="toast-spinner" aria-hidden="true">
-          <svg width={16} height={16} viewBox="0 0 16 16" fill="none">
-            <circle
-              cx="8"
-              cy="8"
-              r="6.2"
-              stroke="currentColor"
-              strokeWidth={1.4}
-              strokeLinecap="round"
-              strokeDasharray="29.22 9.74"
-            />
-          </svg>
-        </span>
+        <i
+          className="codicon codicon-loading codicon-modifier-spin toast-spinner"
+          aria-hidden="true"
+        />
       ) : isTop && toast.type ? (
         <ToastGlyph kind={toast.type} />
       ) : null}
@@ -135,14 +93,7 @@ const Toast: React.FC<{
         onClick={() => onDismiss(toast.id)}
         aria-label="关闭"
       >
-        {/* 桌面端用与 pane 头部关闭同一官方矢量（用户 0916：「toast 关闭 /
-            确认弹层关闭应该是和 pane 头部关闭用同一个图标」）；插件端保持
-            原 CloseIcon 不变 */}
-        {isDesktopHost() ? (
-          <ConversationCloseIcon className="toast-close-icon" />
-        ) : (
-          <CloseIcon className="toast-close-icon" />
-        )}
+        <CloseIcon className="toast-close-icon" />
       </button>
     </div>
   );

@@ -60,6 +60,18 @@
   color: var(--vscode-foreground);
 }
 
+.btw-panel-close i.codicon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
 .btw-panel-loading {
   padding: 12px;
   display: flex;

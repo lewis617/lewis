@@ -64,9 +64,14 @@
   white-space: nowrap;
 }
 
-.task-list-chevron {
+i.codicon.task-list-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-foreground);
   transition: transform 0.15s ease;
 }
@@ -101,15 +106,20 @@
   overflow: hidden;
 }
 
-.task-status-svg {
-  display: block;
+i.codicon.task-status-svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 14px;
   height: 14px;
   margin-top: 2px;
+  font-size: 14px;
+  line-height: 1;
+  color: #cccccc;
 }
 
-.task-status-spin {
-  animation: spin 2s linear infinite;
+i.codicon.task-status-svg.task-status-success {
+  color: #89d185;
 }
 
 .task-content {
@@ -145,11 +155,3 @@
   color: var(--vscode-textLink-foreground, #48a0c7);
 }
 
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}

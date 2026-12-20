@@ -71,7 +71,7 @@ function clampMenuPosition(
 /** 面板类型图标统一走 PanelKindIcon（Figma Component 12 · 13561:39702）。 */
 
 /** 「×」字形已提到 `CloseTabIcon`（1029 评论第五批要求各处关闭图标的字形一致
- *  ⇒ 同一份官方矢量共用，本处渲染结果逐像素不变）。 */
+ *  ⇒ 同一枚 codicon 字形共用）。 */
 
 /** Short per-instance tab label: the guest page title for preview (regular
  *  browser semantics — the tab shows what the page is called, not its URL),

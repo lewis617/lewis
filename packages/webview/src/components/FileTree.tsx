@@ -343,20 +343,11 @@ export const FileTree: React.FC<FileTreeProps> = ({
                   filterInputRef.current?.focus();
                 }}
               >
-                <svg
-                  width={12}
-                  height={12}
-                  viewBox="0 0 12 12"
+                <i
+                  className="codicon codicon-close"
                   aria-hidden="true"
-                >
-                  <path
-                    d="M2.6 2.6 L9.4 9.4 M9.4 2.6 L2.6 9.4"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </svg>
+                  style={{ fontSize: 12 }}
+                />
               </button>
             )}
           </div>
@@ -445,10 +436,8 @@ export const FileTree: React.FC<FileTreeProps> = ({
                   onFocus={() => setFocusedPath(row.path)}
                 >
                   {row.type === "dir" ? (
-                    // 桌面端用官方 Figma chevron 矢量（ChevronIcon）——与侧栏会话分组头
-                    // 是**同一个字形**，墨迹同宽（1029 第七轮「和图标保持一致」→ 第八轮
-                    // 「比那边大了一点」，改用同源矢量后两处逐像素一致）；插件端保留
-                    // 原来的「▸」文字三角，样式见 FilePane.css 的 .file-tree-caret。
+                    // 桌面端用 codicon chevron（ChevronIcon）；插件端保留原来的「▸」
+                    // 文字三角，样式见 FilePane.css 的 .file-tree-caret。
                     isDesktopHost() ? (
                       <ChevronIcon
                         expanded={row.expanded}
@@ -465,13 +454,9 @@ export const FileTree: React.FC<FileTreeProps> = ({
                   ) : (
                     <span className="file-tree-caret" aria-hidden="true" />
                   )}
-                  {/* 文件夹 / 文件图标（1029 第十三轮）：桌面端换成产品里已在用的两颗
-                      官方矢量 —— 目录 = FolderIcon（与工作目录下拉同一颗，
-                      展开 / 收起就是文件夹开合），文件 = 按文件类型解析的 FileTypeIcon
-                      （spec「文件行按类型显示图标」；数据来自 @pierre/trees 的图标集，
-                      与 Claude 桌面端文件树同一套图形/配色）。codicon 是字体字形：笔画由字体
-                      决定（约 1.0px），与这两处的 1.4 描边不是一套，颜色也吃
-                      `--vscode-icon-foreground` 比文字浅一档。插件端保留 codicon。 */}
+                  {/* 文件夹 / 文件图标：桌面端目录 = FolderIcon（codicon folder），
+                      文件 = 按文件类型解析的 FileTypeIcon（spec「文件行按类型显示图标」；
+                      数据来自 @pierre/trees 的图标集）；插件端保留 codicon。 */}
                   {isDesktopHost() ? (
                     row.type === "dir" ? (
                       <FolderIcon

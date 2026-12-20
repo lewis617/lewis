@@ -138,9 +138,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 16px;
   line-height: 1;
   opacity: 1;
   font-size: 16px;
+  color: inherit;
 }
 
 .send-button:hover,
@@ -192,11 +195,16 @@
   background: var(--vscode-button-background);
 }
 
-.ai-send-icon,
-.ai-send-btn svg {
+i.codicon.ai-send-icon,
+.ai-send-btn i.codicon {
   width: 16px;
   height: 16px;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .abort-glyph {
@@ -286,16 +294,28 @@
     color 0.2s ease;
 }
 
-.permission-mode-icon {
+i.codicon.permission-mode-icon {
   width: 16px;
   height: 16px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
-.permission-mode-caret {
+i.codicon.permission-mode-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
   font-size: 12px;
+  line-height: 1;
   opacity: 0.8;
+  color: inherit;
 }
 
 .permission-mode-select:hover,
@@ -459,10 +479,15 @@
   flex-shrink: 0;
 }
 
-.toolbar-icon {
+i.codicon.toolbar-icon {
   width: 16px;
   height: 16px;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .toolbar-icon-button:hover {

@@ -101,9 +101,15 @@ body.is-dev-server-logs-resizing * {
   outline-offset: -1px;
 }
 
-.dev-server-logs-close-icon {
+i.codicon.dev-server-logs-close-icon {
   width: 14px;
   height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 日志正文：唯一可滚动的一段（min-height: 0 是 flex 子项能滚的前提）。

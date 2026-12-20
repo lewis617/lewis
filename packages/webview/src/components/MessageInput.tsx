@@ -52,8 +52,6 @@ import {
 import {
   PlusIcon,
   SlashBoxIcon,
-  DesktopComposerPlusIcon,
-  DesktopComposerSlashIcon,
   SendArrowIcon,
 } from "./HeaderIcons";
 import { ContextUsage } from "./ContextUsage";
@@ -1497,7 +1495,7 @@ export const MessageInput = forwardRef<
     const closeBtn = document.createElement("div");
     closeBtn.className = "image-preview-close";
     closeBtn.innerHTML =
-      '<svg width="24" height="24" viewBox="0 0 17 17" fill="none"><path d="M8.51 2.5 L9.19 3.17 V7.84 H13.84 L14.51 8.51 H13.84 V9.19 H9.19 V13.83 L8.51 14.5 V13.83 H7.84 V9.19 H3.17 L2.5 8.51 H3.17 V7.84 H7.84 V3.17 Z" fill="currentColor" transform="rotate(45 8.5 8.5)"/></svg>';
+      '<i class="codicon codicon-close" style="font-size:24px;line-height:1"></i>';
 
     modal.appendChild(img);
     modal.appendChild(closeBtn);
@@ -2504,14 +2502,13 @@ export const MessageInput = forwardRef<
                       }
                     }}
                   >
-                    {/* 桌面端换设计师给的 32 画板矢量（DesktopComposerPlusIcon），
-                        画板按 32 css px 显示 ⇒ 图标盒 32 盖满按钮、墨迹仍是 11px；
-                        插件端保持旧 PlusIcon。按钮盒与 Tooltip 都不变。 */}
-                    {isDesktopHost() ? (
-                      <DesktopComposerPlusIcon className="toolbar-icon toolbar-icon-32" />
-                    ) : (
-                      <PlusIcon className="toolbar-icon" />
-                    )}
+                    <PlusIcon
+                      className={
+                        isDesktopHost()
+                          ? "toolbar-icon toolbar-icon-32"
+                          : "toolbar-icon"
+                      }
+                    />
                   </button>
                 </Tooltip>
                 {plusMenu.open && (
@@ -2539,11 +2536,13 @@ export const MessageInput = forwardRef<
                   disabled={disabled}
                   onClick={handleSlashButtonClick}
                 >
-                  {isDesktopHost() ? (
-                    <DesktopComposerSlashIcon className="toolbar-icon toolbar-icon-32" />
-                  ) : (
-                    <SlashBoxIcon className="toolbar-icon" />
-                  )}
+                  <SlashBoxIcon
+                    className={
+                      isDesktopHost()
+                        ? "toolbar-icon toolbar-icon-32"
+                        : "toolbar-icon"
+                    }
+                  />
                 </button>
               </Tooltip>
             </div>

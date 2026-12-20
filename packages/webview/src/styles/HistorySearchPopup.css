@@ -24,10 +24,18 @@
   background-color: var(--vscode-editor-background);
 }
 
-/* 头部图标：官方矢量（HistoryIcon，16×16）替掉原 codicon 字形；
+/* 头部图标：codicon 字形（HistoryIcon，16×16）；
    间距 8px 与配色沿用原来那条规则，非桌面宿主观感不变。 */
-.history-search-header .history-search-icon {
+.history-search-header i.codicon.history-search-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   margin-right: 8px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-descriptionForeground);
 }
 

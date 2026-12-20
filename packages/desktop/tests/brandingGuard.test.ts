@@ -78,8 +78,13 @@ describe("Lewis desktop branding and packaging guard", () => {
       productName: string;
       protocols: Array<{ name: string; schemes: string[]; role?: string }>;
       files: string[];
-      mac: { identity: unknown; hardenedRuntime: unknown; notarize: unknown };
-      win: { target: unknown };
+      mac: {
+        identity: unknown;
+        hardenedRuntime: unknown;
+        notarize: unknown;
+        icon: string;
+      };
+      win: { target: unknown; icon: string };
       asar?: boolean;
     };
   };
@@ -97,6 +102,9 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(pkg.build.mac.hardenedRuntime).toBe(false);
     expect(pkg.build.mac.notarize).toBe(false);
     expect(pkg.build.files).not.toContain("resources/wave-cli");
+    expect(pkg.build.files).toContain("assets/icon.png");
+    expect(pkg.build.mac.icon).toBe("assets/icon.png");
+    expect(pkg.build.win.icon).toBe("assets/icon.png");
     expect(JSON.stringify(pkg.build)).not.toMatch(/electron-updater|autoUpdate/i);
   });
 
@@ -141,6 +149,92 @@ describe("Lewis desktop branding and packaging guard", () => {
       prerun: "node scripts/prerun.mjs",
       run: "pnpm run compile && node scripts/dev.mjs",
     });
+  });
+
+  it("ships a Lewis codicon app icon and matching native icon references", () => {
+    const svg = readFile("assets/icon.svg");
+    expect(svg).toContain('width="1024"');
+    expect(svg).toContain('height="1024"');
+    expect(svg).toContain('viewBox="0 0 1024 1024"');
+    // macOS rounded-square grid: 824x824 centered on the 1024 canvas.
+    expect(svg).toContain('x="100"');
+    expect(svg).toContain('y="100"');
+    expect(svg).toContain('width="824"');
+    expect(svg).toContain('height="824"');
+    expect(svg).toContain('rx="185"');
+    // Lewis glyph comes from the @vscode/codicons "chat-sparkle" path.
+    expect(svg).toContain("@vscode/codicons");
+    expect(svg).toContain("chat-sparkle");
+    expect(svg).toContain('transform="translate(256 256) scale(32)"');
+    expect(svg).not.toMatch(
+      /codechat|codewave|@wave\/|wave-agent-sdk|wave-webview|~\/\.wave/i,
+    );
+
+    const png = fs.readFileSync(path.join(packageRoot, "assets", "icon.png"));
+    expect(png.length).toBeGreaterThan(1024);
+    expect(png.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+    expect(png.readUInt32BE(16)).toBe(1024);
+    expect(png.readUInt32BE(20)).toBe(1024);
+    expect(png[24]).toBe(8);
+    expect(png[25]).toBe(6);
+
+    expect(readFile("src/main/tray.ts")).toContain(
+      'TRAY_ICON_PATH = "../../assets/icon.png"',
+    );
+    expect(readFile("src/main/notificationService.ts")).toContain(
+      'NOTIFICATION_ICON_PATH = "../../assets/icon.png"',
+    );
+    const index = readFile("src/main/index.ts");
+    expect(index).toContain("app.dock?.setIcon");
+    expect(index).toContain('"../../assets/icon.png"');
+  });
+
+  it("webview sources and generated host page embed codicon fonts under CSP", () => {
+    const webviewSource = path.join(workspaceRoot, "packages", "webview", "src");
+    const indexTsx = fs.readFileSync(path.join(webviewSource, "index.tsx"), "utf8");
+    expect(indexTsx).toContain("@vscode/codicons/dist/codicon.css");
+    expect(
+      fs.existsSync(path.join(webviewSource, "components", "CommentChipIcon.tsx")),
+    ).toBe(false);
+    const headerIcons = fs.readFileSync(
+      path.join(webviewSource, "components", "HeaderIcons.tsx"),
+      "utf8",
+    );
+    expect(headerIcons).toContain("codicon codicon-");
+    expect(headerIcons).not.toContain("<svg");
+
+    const sync = readFile("scripts/syncWebview.mjs");
+    expect(sync).toContain('"font-src \'self\' data:"');
+    expect(sync).toContain("const chatCss = fs.readFileSync");
+    expect(sync).toContain("${chatCss}");
+
+    const distCssPath = path.join(
+      workspaceRoot,
+      "packages",
+      "webview",
+      "dist",
+      "chat.css",
+    );
+    if (fs.existsSync(distCssPath)) {
+      const css = fs.readFileSync(distCssPath, "utf8");
+      expect(css).toContain("font-family:codicon");
+      expect(css).toContain("data:font/ttf;base64,");
+      expect(css).not.toMatch(/codechat|codewave|@wave\//i);
+    }
+
+    const hostHtmlPath = path.join(packageRoot, "webview", "index.html");
+    if (fs.existsSync(hostHtmlPath)) {
+      const html = fs.readFileSync(hostHtmlPath, "utf8");
+      expect(html).toContain("font-src 'self' data:");
+      expect(html).toContain("font-family:codicon");
+      expect(html).toContain("data:font/ttf;base64,");
+      expect(html).toContain(".codicon[class*=");
+      expect(html).not.toMatch(
+        /codechat|codewave|@wave\/|wave-agent-sdk|wave-webview/i,
+      );
+    }
   });
 
   it("syncWebview copies the sibling webview bundle and generates the Lewis host page", () => {

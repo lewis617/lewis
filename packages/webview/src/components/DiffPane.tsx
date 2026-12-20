@@ -677,7 +677,7 @@ export const DiffPane: React.FC<DiffPaneProps> = ({
                 onClick={() => onTreeVisibleChange(!treeVisible)}
               >
                 {/* 1029 评论（第九批）「换成和文件面板一样的，仅桌面端」⇒ 桌面端
-                    用文件面板同一颗官方矢量（显示 / 隐藏文件树），插件端保留
+                    用文件面板同一颗 codicon（显示 / 隐藏文件树），插件端保留
                     原 codicon。与 FilePane.tsx 的树开关同一处分叉口径。 */}
                 {isDesktopHost() ? (
                   <TreeToggleIcon className="preview-pane-icon" />

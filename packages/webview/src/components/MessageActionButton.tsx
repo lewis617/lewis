@@ -18,11 +18,6 @@ import "../styles/Message.css";
 export const MessageActionButton: React.FC<{
   /** codicon 名，不含 `codicon-` 前缀（如 `history`、`tasklist`）。 */
   icon: string;
-  /**
-   * 自绘矢量：给了就用它顶掉 codicon 字体字形。三端共用这一颗按钮，盒各随自己的
-   * CSS —— 桌面端 24×24·r8、插件端与远控页仍是 base 的 26×22·r4。
-   */
-  iconSvg?: React.ReactNode;
   /** 唯一的可读文案：既是 tooltip，也是无障碍名称。 */
   label: string;
   onClick: () => void;
@@ -30,7 +25,7 @@ export const MessageActionButton: React.FC<{
   disabled?: boolean;
   /** 供测试定位；同一个页面上可能不止一颗。 */
   testId?: string;
-}> = ({ icon, iconSvg, label, onClick, disabled, testId }) => (
+}> = ({ icon, label, onClick, disabled, testId }) => (
   <Tooltip text={label} position="bottom">
     <button
       className="message-action-btn"
@@ -39,7 +34,7 @@ export const MessageActionButton: React.FC<{
       disabled={disabled}
       onClick={onClick}
     >
-      {iconSvg ?? <i className={`codicon codicon-${icon}`}></i>}
+      <i className={`codicon codicon-${icon}`} aria-hidden="true" />
     </button>
   </Tooltip>
 );

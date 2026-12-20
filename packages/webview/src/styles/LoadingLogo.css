@@ -1,6 +1,6 @@
 /* Loading logo with light-sweep animation.
-   Two stacked copies of the standalone W mark; the top copy has a
-   clip-path light band that sweeps across, using brightness + screen blend. */
+   Two stacked copies of the codicon mark; the top copy has a clip-path
+   light band that sweeps across, using brightness + screen blend. */
 
 .loading-logo-container {
   flex: 1;
@@ -59,13 +59,13 @@
   inset: 0;
 }
 
-.loading-logo-base path {
-  fill: var(--vscode-foreground, #cccccc);
+.loading-logo-base .codicon {
+  color: var(--vscode-foreground, #cccccc);
   opacity: 0.25;
 }
 
-.loading-logo-light path {
-  fill: var(--vscode-foreground, #cccccc);
+.loading-logo-light .codicon {
+  color: var(--vscode-foreground, #cccccc);
 }
 
 .loading-logo-light {

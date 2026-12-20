@@ -159,6 +159,10 @@
 /* 矢量本身在 16 的 viewBox 里居中（墨迹从第 4 格起），放大到 20 时盒内左右各
    留 5px 空白 —— 往左补回这 5px，箭头的**墨迹**左缘才与刻度左缘对齐（设计师
    1110：「左侧对齐」）。 */
+.outline-scroll-btn i.codicon {
+  color: inherit;
+}
+
 .outline-scroll-btn-icon {
   margin-left: -5px;
 }

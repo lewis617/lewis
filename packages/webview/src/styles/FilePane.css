@@ -54,7 +54,7 @@
 }
 
 /* 文件 pane 空态（评论 2026-09：图标在上、文案在下，图标 24px）：
-   图标为 PanelKindIcon file（svg 固定 24px），竖排居中，提示文案 14px。
+   图标为 PanelKindIcon file（codicon 固定 24px），竖排居中，提示文案 14px。
    「正在读取文件…」loading 态共用 .desktop-panel-placeholder，保持横排。 */
 .file-pane-body .file-pane-placeholder-empty {
   flex-direction: column;
@@ -159,8 +159,12 @@
   color: var(--vscode-descriptionForeground, #999);
 }
 
-.file-pane-status-icon {
+i.codicon.file-pane-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 18px;
+  line-height: 1;
   color: var(--vscode-errorForeground, #f14c4c);
 }
 
@@ -432,6 +436,11 @@
   transition: transform 0.1s ease;
 }
 
+i.codicon.file-tree-caret {
+  color: var(--vscode-descriptionForeground, #999);
+  transition: transform 0.1s ease;
+}
+
 .file-tree-caret--open {
   transform: rotate(90deg);
 }
@@ -439,6 +448,10 @@
 .file-tree-icon {
   flex: none;
   font-size: 13px;
+  color: var(--vscode-descriptionForeground, #999);
+}
+
+i.codicon.file-tree-icon {
   color: var(--vscode-descriptionForeground, #999);
 }
 

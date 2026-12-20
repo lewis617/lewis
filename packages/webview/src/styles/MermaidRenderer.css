@@ -96,7 +96,14 @@
 }
 
 .action-button i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   font-size: 14px;
+  line-height: 1;
+  color: inherit;
 }
 
 .action-button:active {

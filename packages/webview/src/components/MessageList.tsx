@@ -1970,7 +1970,7 @@ export const MessageList = forwardRef<
                 onClick={jumpToBottom}
               >
                 {/* 桌面端用与 composer 发送箭头同几何的下箭头（设计师 2026-11-10：
-                「图标的大小粗细可以参考」`svg.ai-send-icon`）；插件端保留原
+                「图标的大小粗细可以参考」`i.codicon.ai-send-icon`）；插件端保留原
                 codicon 字形，与本轮其它改动一样不动宿主端。
 
                 流式中（`data-streaming="true"`）额外挂一层三点：这一轮还在输出，

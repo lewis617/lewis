@@ -829,20 +829,11 @@ const SettingsPluginView: React.FC<SettingsPluginViewProps> = ({ vscode }) => {
                       searchInputRef.current?.focus();
                     }}
                   >
-                    <svg
-                      width={12}
-                      height={12}
-                      viewBox="0 0 12 12"
+                    <i
+                      className="codicon codicon-close"
                       aria-hidden="true"
-                    >
-                      <path
-                        d="M2.6 2.6 L9.4 9.4 M9.4 2.6 L2.6 9.4"
-                        stroke="currentColor"
-                        strokeWidth={1.5}
-                        strokeLinecap="round"
-                        fill="none"
-                      />
-                    </svg>
+                      style={{ fontSize: 12 }}
+                    />
                   </button>
                 )}
               </div>

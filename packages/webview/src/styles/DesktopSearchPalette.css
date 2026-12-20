@@ -48,8 +48,15 @@ html[data-theme="dark"] .desktop-search-palette-layer {
   border-bottom: 1px solid var(--cc-border-lighter, #ebeef5);
 }
 
-.desktop-search-palette-field-icon {
+i.codicon.desktop-search-palette-field-icon {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--cc-text-secondary, #6c7076);
 }
 
@@ -115,12 +122,16 @@ html[data-theme="dark"] .desktop-search-palette-row.is-selected {
   background: var(--cc-fill-hover, #303436);
 }
 
-.desktop-search-palette-icon {
+i.codicon.desktop-search-palette-icon {
   flex: none;
-  /* 行首图标一律 16px：设置类与导航类的矢量都是 16 画板，只有输入框那颗
-     （`SlashBoxIcon`）自带 20 —— 在这里统一量尺，不另开特例。 */
+  /* 行首图标统一 16px codicon 字形（图标类按 16 栅格居中）。 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--cc-text-secondary, #6c7076);
 }
 

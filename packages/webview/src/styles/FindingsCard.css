@@ -176,9 +176,14 @@ button.findings-group-file:hover {
 
 /* 与 .reasoning-chevron / .focus-fold-chevron 同一套规则：16px 盒、本体朝右，
    展开 rotate(90deg) 朝下。颜色跟行文字走。 */
-.finding-row-chevron {
+i.codicon.finding-row-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   flex: none;
   color: var(--vscode-descriptionForeground);
   transition: transform 0.15s ease;

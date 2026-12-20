@@ -1231,16 +1231,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                   onTreeVisibleChange(!treeVisible);
                 }}
               >
-                {isDesktopHost() ? (
-                  // 1029 第十三轮：桌面端用官方矢量（显示/隐藏文件树，源图标
-                  // 「显示隐藏文件树.svg」）；插件端保留 codicon。
-                  <TreeToggleIcon className="preview-pane-icon" />
-                ) : (
-                  <i
-                    className="codicon codicon-files preview-pane-icon"
-                    aria-hidden="true"
-                  />
-                )}
+                <TreeToggleIcon className="preview-pane-icon" />
               </button>
             </Tooltip>
           )}
@@ -1259,16 +1250,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                   revealActiveInTree();
                 }}
               >
-                {isDesktopHost() ? (
-                  // 1029 第十三轮：桌面端用官方矢量（在文件树中显示）；
-                  // 插件端保留 codicon。
-                  <RevealInTreeIcon className="preview-pane-icon" />
-                ) : (
-                  <i
-                    className="codicon codicon-list-selection preview-pane-icon"
-                    aria-hidden="true"
-                  />
-                )}
+                <RevealInTreeIcon className="preview-pane-icon" />
               </button>
             </Tooltip>
           )}
@@ -1298,21 +1280,10 @@ export const FilePane: React.FC<FilePaneProps> = ({
                     onMarkdownViewChange(markdownSource ? "preview" : "source");
                   }}
                 >
-                  {isDesktopHost() ? (
-                    // 与同排其余按钮同一处分叉：桌面端走官方矢量（图标自己不携带
-                    // 颜色，三态由按钮统一控制），插件端保留 codicon。
-                    markdownSource ? (
-                      <EyeIcon className="preview-pane-icon" />
-                    ) : (
-                      <CodeIcon className="preview-pane-icon" />
-                    )
+                  {markdownSource ? (
+                    <EyeIcon className="preview-pane-icon" />
                   ) : (
-                    <i
-                      className={`codicon ${
-                        markdownSource ? "codicon-eye" : "codicon-code"
-                      } preview-pane-icon`}
-                      aria-hidden="true"
-                    />
+                    <CodeIcon className="preview-pane-icon" />
                   )}
                 </button>
               </Tooltip>
@@ -1361,15 +1332,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                     if (commentAnchor) openComment(commentAnchor);
                   }}
                 >
-                  {isDesktopHost() ? (
-                    // 1029 第十三轮：桌面端用官方矢量（评论）；插件端保留 codicon。
-                    <CommentIcon className="preview-pane-icon" />
-                  ) : (
-                    <i
-                      className="codicon codicon-comment preview-pane-icon"
-                      aria-hidden="true"
-                    />
-                  )}
+                  <CommentIcon className="preview-pane-icon" />
                 </button>
               </Tooltip>
             )}
@@ -1387,14 +1350,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                   void handleCopyContent();
                 }}
               >
-                {isDesktopHost() ? (
-                  <CopyContentIcon className="preview-pane-icon" />
-                ) : (
-                  <i
-                    className="codicon codicon-clippy preview-pane-icon"
-                    aria-hidden="true"
-                  />
-                )}
+                <CopyContentIcon className="preview-pane-icon" />
               </button>
             </Tooltip>
           )}
@@ -1411,16 +1367,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                   void handleCopyPath();
                 }}
               >
-                {isDesktopHost() ? (
-                  // 1029 第十三轮：桌面端用官方矢量（复制路径）；插件端保留
-                  // codicon。
-                  <CopyPathIcon className="preview-pane-icon" />
-                ) : (
-                  <i
-                    className="codicon codicon-copy preview-pane-icon"
-                    aria-hidden="true"
-                  />
-                )}
+                <CopyPathIcon className="preview-pane-icon" />
               </button>
             </Tooltip>
           )}

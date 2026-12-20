@@ -40,16 +40,12 @@ export interface BackgroundTasksCardProps extends SessionRailCardSlots {
   maxRows?: number;
 }
 
-/** 行尾那颗「停止」的图标：实心圆角方块（面板那颗是文字按钮，同一件事）。 */
+/** 行尾那颗「停止」的图标（实心方块语义）。 */
 const StopTaskIcon: React.FC = () => (
-  <svg
-    className="session-rail-task-icon"
-    viewBox="0 0 12 12"
+  <i
+    className="codicon codicon-debug-stop session-rail-task-icon"
     aria-hidden="true"
-    focusable="false"
-  >
-    <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" fill="currentColor" />
-  </svg>
+  />
 );
 
 const DEFAULT_MAX_ROWS = 4;
@@ -197,9 +193,10 @@ export const BackgroundTasksCard: React.FC<BackgroundTasksCardProps> = ({
                   }}
                 >
                   {stoppingId === task.id ? (
-                    <span
-                      className="session-rail-task-spinner"
+                    <i
+                      className="codicon codicon-loading codicon-modifier-spin session-rail-task-spinner"
                       data-testid="session-rail-background-task-stop-spinner"
+                      aria-hidden="true"
                     />
                   ) : (
                     <StopTaskIcon />

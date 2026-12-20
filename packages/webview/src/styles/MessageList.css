@@ -447,15 +447,16 @@
   outline-offset: 2px;
 }
 
-.jump-to-bottom-button .codicon {
-  font-size: 16px;
-}
-
-/* 桌面端那颗下箭头（`ScrollToBottomArrowIcon`，几何照 composer 发送箭头）。
-   静止色沿用原来 codicon 拿到的 `--vscode-icon-foreground`，观感不变；悬停与
+/* 回到最新：箭头是 codicon 字形；静止色沿用 `--vscode-icon-foreground`，悬停与
    按下两档在下方桌面块里跟按钮正文一起提到一级字色。 */
-.jump-to-bottom-icon {
-  display: block;
+.jump-to-bottom-button i.codicon.jump-to-bottom-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-icon-foreground);
 }
 
@@ -570,7 +571,7 @@
 [data-host="desktop"]
   .jump-to-bottom-button[data-streaming="true"]:focus-visible
   .jump-to-bottom-icon {
-  display: block;
+  display: flex;
 }
 
 [data-host="desktop"]

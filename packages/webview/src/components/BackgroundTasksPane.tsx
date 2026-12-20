@@ -380,7 +380,7 @@ export const BackgroundTasksPane: React.FC<BackgroundTasksPaneProps> = ({
               data-testid="tasks-pane-back"
               onClick={backToList}
             >
-              {/* 与文件面板「返回文件列表」同一枚官方矢量，两处手感一致。 */}
+              {/* 与文件面板「返回文件列表」同一枚 codicon，两处手感一致。 */}
               <SettingsBackIcon className="background-tasks-back-icon" />
               后台任务
             </button>

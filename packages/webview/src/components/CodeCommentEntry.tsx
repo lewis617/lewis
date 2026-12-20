@@ -2,7 +2,6 @@ import React, { useRef } from "react";
 import type { CommentEntryAnchor } from "../utils/useCodeCommentEntry";
 import type { CommentUnitRange } from "../utils/commentUnits";
 import { isDesktopHost } from "../utils/platform";
-import { CommentChipIcon } from "./CommentChipIcon";
 import { Tooltip } from "./Tooltip";
 
 export interface CodeCommentEntryProps {
@@ -59,18 +58,7 @@ export const CodeCommentEntry: React.FC<CodeCommentEntryProps> = ({
       }}
       onClick={() => onOpen({ from: anchor.from, to: anchor.to })}
     >
-      {/* 1029 评论（第十二批）：「这个图标的样式我放在桌面的icon文件夹里面了」
-          ⇒ 桌面端换成设计源的两态气泡（评论normal / 评论hover），插件端
-          宿主保留原 codicon。两态同时渲染、由 CSS `:hover` 切换显隐，hover
-          不触发组件重渲染（与文件面板工具条那套「一态一份矢量」同口径）。 */}
-      {desktop ? (
-        <>
-          <CommentChipIcon className="code-comment-chip-icon is-normal" />
-          <CommentChipIcon hover className="code-comment-chip-icon is-hover" />
-        </>
-      ) : (
-        <i className="codicon codicon-comment" aria-hidden="true" />
-      )}
+      <i className="codicon codicon-comment code-comment-chip-icon" aria-hidden="true" />
     </button>
   );
 

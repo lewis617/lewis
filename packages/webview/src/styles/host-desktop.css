@@ -746,30 +746,41 @@
   color: #565a60;
   gap: 6px;
 }
-[data-host="desktop"] .desktop-host-icon,
-[data-host="desktop"] .desktop-workdir-icon {
+[data-host="desktop"] i.codicon.desktop-host-icon,
+[data-host="desktop"] i.codicon.desktop-workdir-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
-[data-host="desktop"] .desktop-host-caret,
-[data-host="desktop"] .desktop-workdir-caret {
+[data-host="desktop"] i.codicon.desktop-host-caret,
+[data-host="desktop"] i.codicon.desktop-workdir-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 8px;
-  height: 5px;
+  height: 8px;
   opacity: 1;
-  font-size: 0;
-  /* desktop picker-chevron：收起时 rotate(180deg)（箭头朝下 ⌄），
-     展开时还原（朝上 ⌃）；第十七轮对齐 —— 此前未旋转方向与 Figma 相反 */
-  transform: rotate(180deg);
+  font-size: 12px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+  /* codicon-chevron-down：收起时朝下（不旋转），展开时 rotate(180deg) 朝上 */
+  transform: none;
   transition: transform 0.15s ease;
 }
 [data-host="desktop"]
   .desktop-host-trigger[aria-expanded="true"]
-  .desktop-host-caret,
+  i.codicon.desktop-host-caret,
 [data-host="desktop"]
   .desktop-workdir-trigger[aria-expanded="true"]
-  .desktop-workdir-caret {
-  transform: none;
+  i.codicon.desktop-workdir-caret {
+  transform: rotate(180deg);
 }
 
 /* worktree 复选框：参考同灰条选项（context-picker 规格）延展 —— 32px 高、
@@ -837,20 +848,15 @@
   background: transparent;
   color: var(--cc-action-primary-text, #ffffff);
 }
-[data-host="desktop"] .desktop-worktree-check svg {
+[data-host="desktop"] .desktop-worktree-check .codicon {
   display: block;
-  width: 16px;
-  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
   opacity: 0;
-}
-[data-host="desktop"] .desktop-worktree-check svg path {
-  stroke-width: 1.7;
 }
 [data-host="desktop"][data-theme="dark"] .desktop-worktree-check {
   border-color: var(--cc-text-placeholder, #858b8f);
-}
-[data-host="desktop"][data-theme="dark"] .desktop-worktree-check svg path {
-  stroke-width: 2.1;
 }
 [data-host="desktop"]
   .desktop-worktree-checkbox
@@ -863,7 +869,7 @@
   .desktop-worktree-checkbox
   input[type="checkbox"]:checked
   + .desktop-worktree-check
-  svg {
+  .codicon {
   opacity: 1;
 }
 [data-host="desktop"]
@@ -2406,14 +2412,10 @@
 [data-host="desktop"] .file-tree-caret {
   color: var(--cc-text-secondary);
 }
-/* 文件夹 / 文件图标（1029 第十三轮）：原先和箭头一样是 codicon 字体字形，
-   设计师评论「展开收起文件夹和以下保持一致」「文件图标和以下保持一致」——分别指
-   侧栏会话分组头的 FolderIcon 与文件标签页的 PanelKindIcon kind="file"（分组头那颗
-   已在 2026-12-14 随「组头对齐 CC」移除，本文件树的两颗仍是同一套矢量）。现在两处
-   直接用那两颗官方矢量（同一个组件、同一份设计源路径、同一 1.4 描边）。
-   几何零变化：改前 codicon 的被 globals.css 的 `.codicon{font-size:16px}` 覆盖
-   （FilePane.css 的 13px 实际没生效），盒本来就是 16×16 —— 实测名字 x 与行高逐值
-   不变，故这里只补 display/size 兜底（避免行内 SVG 的基线间隙），不引入新盒尺寸。 */
+/* 文件夹 / 文件图标：FolderIcon 与 FileTypeIcon 统一改用 `@vscode/codicons` 字形
+   （FolderIcon 走 codicon-folder / codicon-folder-opened，文件行仍由 FileTypeIcon
+   按类型出 glyph）。盒保持 16×16，与 globals.css 的 `.codicon{font-size:16px}` 同栅格；
+   这里只补 display/size 兜底，不引入新盒尺寸。 */
 [data-host="desktop"] .file-tree-icon {
   display: block;
   width: 16px;
@@ -2680,10 +2682,10 @@
 /* ═══ 第二十九轮：会话行更多按钮 + 菜单图标（用户评论「检查更多操作按钮尺寸，
    及更多按钮点开下拉菜单内部样式是否正确，包括图标，和下拉菜单规范」）═══
    对齐 desktop TaskSidebar.vue + global.css：
-   ① 按钮 18×18 → 24×24（task-row-more-btn），图标 16×16（more.svg）；
+   ① 按钮 18×18 → 24×24（task-row-more-btn），图标 16×16（MoreIcon codicon-ellipsis）；
    ② hover 背景 vscode 蓝灰 → --cc-fill-pressed #E7E9ED（深 12% 白）；
-   ③ 菜单项图标 codicon 字体 → SVG（SplitIcon = lucide columns-2 15px /
-      QueueTrashIcon = Figma trash 15px，对齐 el-dropdown-menu__item svg）；
+   ③ 菜单项图标统一走 codicon（SplitIcon = split-horizontal / QueueTrashIcon = trash，
+      对齐菜单族图标尺寸与色值）；
    菜单面板/项尺寸第十三轮已统一（白底 r12 柔影 / 32px / 14px / 500 / gap 8）。 */
 
 [data-host="desktop"] .desktop-session-more-btn {
@@ -2710,10 +2712,16 @@
    为了迁就当时那颗 24 网格的 lucide 原稿，三颗图标都被压在 15 上；原稿已按 16
    网格重画（HeaderIcons.tsx 的 SplitIcon），槽位随之回到 skill 的 utility 默认
    16px，与行上「⋯」按钮的 16px 图标（上一条规则）同档。 */
-[data-host="desktop"] .desktop-session-menu-item svg {
+[data-host="desktop"] .desktop-session-menu-item i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 面板操作按钮圆角统一 8px（用户 0916 评论 `button.preview-pane-button`
@@ -2886,10 +2894,9 @@
 /* 关闭按钮族（用户 0916 两条指示）：
    ①「pane 头部关闭也一起」→ `.desktop-pane-close`（24×24，改前 4px）纳上一族。
    ②「toast 关闭 / 确认弹层关闭应该是和 pane 头部关闭用同一个图标，同样的圆角」
-      → 圆角同档（两者 20×20，改前 4px）；**图标同一官方矢量** = 与
-      `.desktop-pane-close` 相同的 `ConversationCloseIcon`（Figma 关闭 13440:12465，
-      24 artboard，path 墨迹 8.5×8.5），改由组件层按宿主选择（见 ToastStack /
-      ConfirmationDialog），插件端 保持原 `CloseIcon` 不变。
+      → 圆角同档（两者 20×20，改前 4px）；**图标同一枚 codicon** = 与
+      `.desktop-pane-close` 相同的 `codicon-close`（ConversationCloseIcon / CloseIcon
+      都映射到这颗字形），组件层统一渲染，插件端与桌面端一致。
       按钮盒仍是 20×20（`.toast-close` 的 2px 内衬归零以维持原 20×20 外廓，
       避免 toast 宽度变化），24 的图标盒在 20 的按钮内居中、透明溢出不影响布局。
    ③「页签关闭仅图标变色，不要背景色也不用圆角了」→ `.preview-tab-close`
@@ -3294,10 +3301,12 @@
   padding: 0 0 8px;
   border-bottom: none;
 }
-/* 头部图标：换成设计交付的官方矢量（HistoryIcon，16×16，原来是 codicon 字形），
+/* 头部图标：HistoryIcon（codicon-history，16×16），
    颜色按 2026-11-13 评论「颜色可以浅一些作为提示用的」落到提示档
    --cc-text-placeholder（浅 #8B8F95 / 深 #858B8F，原为次级信息档 #6C7076 / #A0A5A8）。 */
-[data-host="desktop"] .history-search-header .history-search-icon {
+[data-host="desktop"]
+  .history-search-header
+  i.codicon.history-search-icon {
   color: var(--cc-text-placeholder);
 }
 
@@ -3891,17 +3900,17 @@
 /* ═══ 第三十八轮：设置界面图标对齐 Figma 13383:4078 图标规范 ═══
    规范（功能图标集 dump）：normal 与 hover 图标色均 #565A60（24×24 画布，
    16px glyph 同值；仅「活动器 hover」#C1292E）；hover 变化的是按钮底
-   #EEF0F3，图标色保持不变。设置页 7 导航 + 返回按钮已由 codicon 字体
-   替换为 Figma 导出 SVG（HeaderIcons Settings*Icon），此处统一图标色：
+   #EEF0F3，图标色保持不变。设置页 7 导航 + 返回按钮均使用 codicon
+   （HeaderIcons Settings*Icon），此处统一图标色：
    light #565A60 / dark #9A9EA5（lewis 深色惯例）。
-   ⚠️ `.settings-back svg` 已于 0916 按设计师指示（「返回图标也提亮」）从本组
+   ⚠️ `.settings-back i.codicon` 已于 0916 按设计师指示（「返回图标也提亮」）从本组
    摘出，改由下方「返回」块提到 1 级色；本组只剩导航项图标（**静止态**）。
 
    ⚠️ 0917 修正本组原结论「选中项保持同色」—— 该结论只对 desktop 成立：
    desktop 的导航图标是 `<img :src="item.icon">`（SettingsNavigation.vue:18），
-   图片化的 SVG 改不了色，所以它选中时确实只有文字与底变；lewis 用的是内联
-   SVG 组件（`stroke="currentColor"`，HeaderIcons.tsx Settings*Icon），
-   base `.settings-nav-item.is-active svg`（SettingsPage.css:215）本就跟着
+   图片化的图标改不了色，所以它选中时确实只有文字与底变；lewis 用的是 codicon
+   字形（`color: currentColor`，HeaderIcons.tsx Settings*Icon），
+   base `.settings-nav-item.is-active i.codicon`（SettingsPage.css）本就跟着
    选中文字一起提亮。此前本组只写了静止态两条，深色档那条
    `[data-host][data-theme="dark"]`（0,3,1）特异性高于 base 的 is-active
    （0,2,1）→ 深色选中项图标被钉回 #9A9EA5（与未选中项同值），浅色档则是
@@ -3912,18 +3921,20 @@
    浅色模式保持一致」→ 补齐选中态，两档图标与选中文字逐值一致，且两者**统一接
    `--cc-text-primary`**（浅 #1F2329 / 深 #E5E7E8，见下方 is-active 规则），
    语义同 base（选中文字与图标同一档色）。 */
-[data-host="desktop"] .settings-nav-item svg {
+[data-host="desktop"] .settings-nav-item i.codicon {
   color: #565a60;
 }
-[data-host="desktop"][data-theme="dark"] .settings-nav-item svg {
+[data-host="desktop"][data-theme="dark"] .settings-nav-item i.codicon {
   color: #9a9ea5;
 }
 /* 选中态：图标跟随选中文字。两档文字与图标**统一接 `--cc-text-primary`**
    （浅 #1F2329 / 深 #E5E7E8），由变量保证浅深一致（设计师 0917 裁定：
    「浅色也根据全局变量来和深色保持一致」）。取两条（0,3,1）+（0,4,1）而非单条，
    是为了让深色档不受上方静止态那条 (0,3,1) 的同分顺序影响。 */
-[data-host="desktop"] .settings-nav-item.is-active svg,
-[data-host="desktop"][data-theme="dark"] .settings-nav-item.is-active svg {
+[data-host="desktop"] .settings-nav-item.is-active i.codicon,
+[data-host="desktop"][data-theme="dark"]
+  .settings-nav-item.is-active
+  i.codicon {
   color: var(--cc-text-primary);
 }
 
@@ -3993,8 +4004,8 @@
   color: var(--vscode-foreground);
   font-weight: var(--cc-font-weight-medium, 500);
 }
-[data-host="desktop"] .settings-back svg,
-[data-host="desktop"][data-theme="dark"] .settings-back svg {
+[data-host="desktop"] .settings-back i.codicon,
+[data-host="desktop"][data-theme="dark"] .settings-back i.codicon {
   color: var(--vscode-foreground);
 }
 
@@ -4036,9 +4047,9 @@
 /* 图标（codicon 左箭头）单列：globals.css:35 的 `.codicon { color:
    var(--vscode-icon-foreground) }` 是**直接声明**，会盖掉从按钮继承来的颜色，
    实测改前图标停在宿主图标色（浅 #606060 / 深 #CCCCCC）不随文字档位走。
-   与上一条 `.settings-back svg` 同形（两档选择器一组，避免深色档被同分顺序影响）。 */
-[data-host="desktop"] .desktop-page-back .codicon,
-[data-host="desktop"][data-theme="dark"] .desktop-page-back .codicon {
+   与上一条 `.settings-back i.codicon` 同形（两档选择器一组，避免深色档被同分顺序影响）。 */
+[data-host="desktop"] .desktop-page-back i.codicon,
+[data-host="desktop"][data-theme="dark"] .desktop-page-back i.codicon {
   color: var(--vscode-foreground);
 }
 
@@ -4288,13 +4299,12 @@
    #2f5edb / --cc-state-idle #98a2b3（TaskList.vue 的 dot 与行 icon 共用这三色）；
    lewis 内部同色系先例：时间线节点 #16a34a、桌面链接 #2f5edb/#4daafc。
    base 违规点：① TaskList.tsx stats 内联色用 vscode token（完成 #73c991、
-   运行中 #75beff、待执行 #606060/#ccc，与 desktop 不同）；② 行 icon svg
-   fill 硬编码 PassIcon #89D185、Loading/Pending #cccccc，与 dot 同状态不同色。
+   运行中 #75beff、待执行 #606060/#ccc，与 desktop 不同）；② 行 icon
+   自带颜色 #89D185/#cccccc，与 dot 同状态不同色。
 
    修复：TaskList.tsx 为 dot 与行容器补 is-succeeded/is-running/is-pending
    状态类（对齐 desktop task-stat-dot / task-list-item-icon 命名），此处按类
-   覆盖。dot 为组件内联 style，需 !important；svg fill 为 presentation
-   attribute，普通 fill 规则即可覆盖（无需 important）。
+   覆盖。dot 为组件内联 style，需 !important；codicon 图标色用 color 规则覆盖。
    F-08（2026-09-10）：三色改为消费 --cc-state-* 语义 token —— 浅色档值不变，
    深色档由 token 层给出 dark 值（原「深色沿用浅色值」的说法随 token 接入取消）。 */
 
@@ -4312,18 +4322,16 @@
    行容器 .task-status 无状态类，用行内标题状态 class 反推（:has） */
 [data-host="desktop"]
   .task-row:has(.task-title.completed)
-  .task-status-svg
-  path {
-  fill: var(--cc-state-succeeded, #16a34a);
+  .task-status-svg {
+  color: var(--cc-state-succeeded, #16a34a);
 }
 [data-host="desktop"]
   .task-row:has(.task-title.in_progress)
-  .task-status-svg
-  path {
-  fill: var(--cc-state-running, #2f5edb);
+  .task-status-svg {
+  color: var(--cc-state-running, #2f5edb);
 }
-[data-host="desktop"] .task-row:has(.task-title.pending) .task-status-svg path {
-  fill: var(--cc-state-idle, #98a2b3);
+[data-host="desktop"] .task-row:has(.task-title.pending) .task-status-svg {
+  color: var(--cc-state-idle, #98a2b3);
 }
 
 /* 依赖行「依赖 #x」：桌面链接蓝（base var(--vscode-textLink-foreground)
@@ -4342,12 +4350,14 @@
    行内操作按钮先例（session-more-btn hover：#e7e9ed 在浅灰行上仍可辨，
    深色 12% 白），hover 文字加深为 #1f2329/#ffffff。 */
 [data-host="desktop"] .task-list-chevron,
-[data-host="desktop"] .queued-chevron,
+[data-host="desktop"] .queued-message-list-header i.codicon.queued-chevron,
 [data-host="desktop"] .queued-action-button {
   color: #565a60;
 }
 [data-host="desktop"][data-theme="dark"] .task-list-chevron,
-[data-host="desktop"][data-theme="dark"] .queued-chevron,
+[data-host="desktop"][data-theme="dark"]
+  .queued-message-list-header
+  i.codicon.queued-chevron,
 [data-host="desktop"][data-theme="dark"] .queued-action-button {
   color: #9a9ea5;
 }
@@ -4375,9 +4385,15 @@
   box-sizing: border-box;
   border-radius: var(--cc-radius-md, 8px);
 }
-[data-host="desktop"] .queued-action-button svg {
+[data-host="desktop"] .queued-action-button i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 [data-host="desktop"] .queued-item-actions {
   /* 0923 评论：三颗操作按钮之间的间距 8px → 4px（设计师「拿掉这三个按钮之间的间距我看下
@@ -4472,8 +4488,8 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* ＋/× 图标 =「功能」icon-button 官方矢量（13383:21135 添加 / 13440:12468
-   关闭），currentColor 着色：常态组件图标灰，hover 随容器加深（同 queued
+/* ＋/× 图标 =「功能」icon-button 的 codicon 字形（codicon-add / codicon-close），
+   currentColor 着色：常态组件图标灰，hover 随容器加深（同 queued
    action-button 先例，设计稿 hover variant 亦深色 icon） */
 [data-host="desktop"][data-theme="light"] .desktop-panel-tabs-add,
 [data-host="desktop"][data-theme="light"]
@@ -4952,7 +4968,15 @@
 }
 
 [data-host="desktop"] .toast-stack--top .toast-kind-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 动作按钮（如「查看更新」）样式参考确认弹窗「取消」键（她 2026-10-15：
@@ -5161,7 +5185,7 @@
      设置页「返回」`.settings-back`）。
 
    只改颜色：盒尺寸、圆角、字号、间距、hover 底色、`opacity`、图标几何一律不动。
-   选择器同时命中「控件自身」与「控件内的 svg/.codicon」——后者用于修掉那些给图标写了
+   选择器同时命中「控件自身」与「控件内的 i.codicon」——后者用于修掉那些给图标写了
    独立 color 的元素（如 `.desktop-session-group-header .codicon`）。 */
 
 /* 1130 评论（点 `svg.toolbar-icon-32` 的「+」）：「浅色模式图标的 hover 色参考」，
@@ -5174,7 +5198,7 @@
 
 /* 分组头文字跟着同一族一起提亮（2026-12-09 预览评论，点 span.desktop-session-group-name
    「CC02」：「hover 后文字也变 1 级字体颜色」）。上面那两族提亮只管「控件自身」与它
-   里面的 svg / .codicon —— 分组头的文字吃不到：.desktop-session-group-header 自己有一条
+   里面的 i.codicon —— 分组头的文字吃不到：.desktop-session-group-header 自己有一条
    color 声明（4 级字色 --cc-text-placeholder，见上方「分组头文字色」那对规则），直接声明
    永远压过父级 titlebar 继承下来的色。实测 hover 时箭头已到 rgb(31,35,41) / rgb(255,255,255)，
    项目名却钉在 rgb(139,143,149) / rgb(133,139,143)。
@@ -5373,7 +5397,7 @@
    与样式表加载顺序无关。
 
    只改字体族：字号 / 字重 / 盒尺寸 / 圆角 / 间距 / 颜色一律不动（宽度收窄见
-   `SettingsPage.css` 的 0922 评论：胶囊与行按钮 88 → 68px）。`.codicon` 与 svg 有各自
+   `SettingsPage.css` 的 0922 评论：胶囊与行按钮 88 → 68px）。`.codicon` 有各自
    规则，不受本条的 `inherit` 影响（实测按钮内 `<i class="codicon">` 仍为 codicon 字体）。 */
 
 
@@ -6583,26 +6607,15 @@
   color: #ffffff;
 }
 
-/* 图标（设计师 2026-11-10：「就是图标要改掉，统一一下复制图标，不光是交互样式」）：
-   桌面端从 codicon 字体字形换成官方矢量——`Message.tsx` 的 `mdCodeCopyIcon` 把
-   「复制」（= 官方「复制.svg」那两张纸，与文件面板 `CopyPathIcon` 同一份
-   `COPY_PATH_ICON_PATHS`；不是「复制文件内容」那枚剪贴板）与「已复制」
-   对勾两枚 `<svg>` 一起注入，这里只负责换显隐：默认显示复制、`.is-copied` 时换成
-   对勾。于是 `copyCodeBlockText` 那套改 DOM 换图标类的逻辑在桌面端什么都不做，
-   插件端仍走 codicon（`codicon-copy` ↔ `codicon-check`），两边互不影响。
-   颜色不写死：`stroke="currentColor"` 跟着按钮的图标灰走，hover 到 1 级色。 */
-[data-host="desktop"] .md-code-copy-icon {
-  display: block;
+[data-host="desktop"] .md-code-copy i.codicon,
+[data-host="desktop"] .md-code-copy span.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
   flex-shrink: 0;
-}
-[data-host="desktop"] .md-code-copy-icon--check {
-  display: none;
-}
-[data-host="desktop"] .md-code-copy.is-copied .md-code-copy-icon--copy {
-  display: none;
-}
-[data-host="desktop"] .md-code-copy.is-copied .md-code-copy-icon--check {
-  display: block;
 }
 
 /* ═══ 1110 评论：Write 预览「打开预览」键交互样式参照代码块复制键 ═══
@@ -6682,10 +6695,15 @@
 [data-host="desktop"] .mermaid-actions .action-button:active {
   transform: none;
 }
-[data-host="desktop"] .mermaid-actions .action-button svg {
+[data-host="desktop"] .mermaid-actions .action-button i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
-  display: block;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 [data-host="desktop"][data-theme="light"] .mermaid-actions .action-button {
   color: #565a60;
@@ -6921,9 +6939,14 @@
 }
 [data-host="desktop"] .btw-panel-icon,
 [data-host="desktop"] .btw-panel-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
 }
 
 /* ⑤ 轮次间距（BTW-17）：轮内「问题 → 答案」8（契约 :43 相邻块 8），轮与轮之间

@@ -213,14 +213,7 @@ export const DesktopWorktreeControls: React.FC<
           <span className="desktop-worktree-check-wrap">
             {checkbox}
             <span className="desktop-worktree-check" aria-hidden="true">
-              <svg viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M4 8 L6.75 10.75 L12 5.5"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <i className="codicon codicon-check" aria-hidden="true" />
             </span>
           </span>
         ) : (

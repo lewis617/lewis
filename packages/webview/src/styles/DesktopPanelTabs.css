@@ -83,12 +83,17 @@
   content: "";
 }
 
-.desktop-panel-tab .desktop-panel-tab-icon {
-  /* 面板类型图标 = Figma Component 12 完整 16px grid（Figma tab 内 16×16 实例） */
+.desktop-panel-tab i.codicon.desktop-panel-tab-icon {
+  /* 面板类型图标走 codicon 字形，16px grid；颜色继承页签文字 */
   font-size: 16px;
+  line-height: 1;
   width: 16px;
   height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  color: inherit;
 }
 
 .desktop-panel-tab:hover {
@@ -171,11 +176,17 @@
   background: var(--vscode-list-hoverBackground);
 }
 
-/* 官方矢量 svg（AddTabGlyph / CloseTabGlyph）在 flex 按钮中 block 化，
-   消除 inline 基线空隙导致的 1-2px 视觉偏移 */
-.desktop-panel-tabs-add svg,
-.desktop-panel-tab .preview-tab-close svg {
-  display: block;
+/* 图标走 codicon 字形，在 flex 按钮中居中并消除基线空隙 */
+.desktop-panel-tabs-add i.codicon,
+.desktop-panel-tab .preview-tab-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .desktop-panel-tabs-actions {
@@ -185,11 +196,16 @@
   flex-shrink: 0;
 }
 
-/* 全屏按钮使用 lucide svg（Figma icon_line/maximize），16px glyph 居中 24 框 */
-.desktop-panel-tabs-action-icon {
+/* 全屏按钮走 codicon 字形，16px glyph 居中 24 框 */
+i.codicon.desktop-panel-tabs-action-icon {
   width: 16px;
   height: 16px;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* "＋" menu anchored right under the + button (left is set dynamically by

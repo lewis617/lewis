@@ -64,9 +64,16 @@
   cursor: pointer;
 }
 
-.desktop-page-back .codicon {
+.desktop-page-back i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
   font-size: 16px;
   line-height: 1;
+  color: inherit;
 }
 
 .desktop-page-back:hover {
@@ -90,10 +97,15 @@
   flex-shrink: 0;
 }
 
-.desktop-page-icon-btn svg {
-  display: block;
+.desktop-page-icon-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .desktop-page-icon-btn:hover {

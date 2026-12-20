@@ -88,8 +88,16 @@
   color: var(--vscode-errorForeground, #f14c4c);
 }
 
-.more-menu-item-icon {
+i.codicon.more-menu-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 说明行：不是动作、不占方向键的游标位，仅用于补充说明。 */

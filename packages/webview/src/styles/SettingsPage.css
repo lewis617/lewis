@@ -162,10 +162,16 @@
   background: var(--vscode-list-hoverBackground);
 }
 
-.settings-back svg {
+.settings-back i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .settings-navigation {
@@ -218,10 +224,15 @@
   cursor: pointer;
 }
 
-.settings-nav-item svg {
+.settings-nav-item i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-icon-foreground);
 }
 
@@ -235,7 +246,7 @@
   background: var(--cc-settings-selected-bg);
 }
 
-.settings-nav-item.is-active svg {
+.settings-nav-item.is-active i.codicon {
   color: var(--cc-settings-selected-text);
 }
 
@@ -868,8 +879,14 @@
   font-size: 14px;
 }
 
-.settings-placeholder .codicon {
+.settings-placeholder i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   font-size: 32px;
+  line-height: 1;
   color: var(--vscode-icon-foreground);
 }
 
@@ -1215,6 +1232,17 @@
   );
 }
 
+.settings-plugin-icon-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
 /* 筛选（全部/已安装/未安装，各带计数）+ 当前市场内搜索 */
 .settings-plugin-toolbar {
   display: flex;
@@ -1361,6 +1389,25 @@
 [data-host="desktop"] .settings-plugin-search-icon {
   display: flex;
   flex: none;
+}
+
+.settings-plugin-search-icon i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+[data-host="desktop"] .settings-plugin-search-clear i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: inherit;
 }
 
 /* 盒里只剩输入区：把 `.settings-text-input` 自带的外框 / 内衬 / 32 最小高全部收回，
@@ -1554,8 +1601,12 @@
    codicons.css 的 `.codicon[class*="codicon-"]` (0,2,0) 会把图标钉在 16px
    （同档先例见 DiffPane.css:166）。 */
 .settings-plugin-upgrade .settings-plugin-upgrade-arrow.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--cc-text-regular, var(--vscode-descriptionForeground));
   font-size: 12px;
+  line-height: 1;
 }
 
 /* 「可更新」徽标（spec 场景 10）：橙底 + 配对前景。用 VS Code 自带配对的
@@ -1836,6 +1887,17 @@
   color: var(--vscode-foreground);
   /* 0915-T-01：普通 hover 面 → --cc-fill-hover（插件宿主回落宿主 token） */
   background: var(--cc-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+
+.settings-modal-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 
 .settings-modal-seg {

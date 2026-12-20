@@ -196,10 +196,16 @@
    跟着挪一点，与 CC 桌面端同款行为。
    不单设 color：图标 path 是 fill="currentColor"，跟着卡头文字一起走常态浅 /
    hover 正文色（2026-11-27 定档）。 */
-.focus-fold-chevron {
+i.codicon.focus-fold-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   flex: none;
+  color: inherit;
   transition: transform 0.15s ease;
 }
 

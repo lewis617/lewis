@@ -283,9 +283,15 @@
   cursor: pointer;
 }
 
-.session-rail-card-more-icon {
+i.codicon.session-rail-card-more-icon {
   width: 14px;
   height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
 }
 
 .session-rail-card-more:focus-visible {

@@ -32,9 +32,14 @@
   align-items: flex-start;
 }
 
-.confirm-dialog-icon {
+i.codicon.confirm-dialog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   font-size: 16px;
-  line-height: 16px;
+  line-height: 1;
   color: #ffcc00;
   flex-shrink: 0;
 }
@@ -142,7 +147,7 @@
   box-shadow: var(--cc-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
 }
 
-/* 右上角关闭控件：与 pane 头部 / toast / 确认弹层同一官方矢量与同一族 8px 圆角 */
+/* 右上角关闭控件：与 pane 头部 / toast / 确认弹层同一枚 codicon-close 与同一族 8px 圆角 */
 [data-host="desktop"] .confirm-dialog-close {
   position: absolute;
   top: var(--cc-space-6, 24px);
@@ -166,9 +171,16 @@
 [data-host="desktop"][data-theme="dark"] .confirm-dialog-close:hover {
   background-color: rgba(255, 255, 255, 0.08);
 }
-/* 24 的图标盒在 20 的按钮里会被 flex 压小（0916 踩过：computed 20×24、字形被
-   压到 0.83 倍）→ flex-shrink: 0 保持 24×24 居中溢出，字形与 pane 头部关闭同尺寸 */
-[data-host="desktop"] .confirm-dialog-close-icon {
+/* 关闭图标走 codicon 字形，16×16 居中在 20×20 按钮里，颜色继承按钮的 hover 态 */
+[data-host="desktop"] i.codicon.confirm-dialog-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
   flex-shrink: 0;
 }
 

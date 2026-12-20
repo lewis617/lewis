@@ -255,11 +255,11 @@
    我觉得应该跟时间保持一样的颜色」）。右上角那组不动，仍是
    `--vscode-icon-foreground` —— 它压在正文上面、带实底与描边，本来就要比正文
    亮一档才分得开。
-   必须连 `svg` 与 `.codicon` 一起点名：两者各自有直接声明（`globals.css` 的
-   `.codicon`、下面那条 `.message-action-btn svg`），只给按钮设 `color` 传不下去。
-   桌面端悬停那条提亮规则（`host-desktop.css` 的 `[data-theme] … :hover
-   :is(svg, .codicon)`）特异性更高，悬停仍回亮档 —— 这里只改静止态。 */
-.message-reply-actions .message-action-btn :is(svg, .codicon) {
+   必须直接点名 `i.codicon`：`globals.css` 的 `.codicon` 有直接 color 声明，
+   只给按钮设 `color` 传不下去。桌面端悬停那条提亮规则（`host-desktop.css`
+   的 `[data-theme] … :hover :is(svg, .codicon)`）特异性更高，悬停仍回亮档 ——
+   这里只改静止态。 */
+.message-reply-actions .message-action-btn i.codicon {
   color: var(--vscode-descriptionForeground);
 }
 
@@ -271,12 +271,8 @@
    补在时间这一侧（它右边没有东西、撑宽不会挤到谁），两侧刻意只按同一份公式算，
    不写死 6px：换盒档或换字形时跟着 `--message-action-btn-inset` 走。
 
-   2026-12-09 换字形后又量了一次：复制那颗从 codicon 字形换成官方矢量（墨迹 11 →
-   14，右侧留白 3.25 → 1.82），左边那份缺口自己补上了，原先那 `+2px` 反而把右侧
-   撑宽成 16.75 vs 15。所以只留按钮内衬这一份、把 `+2px` 去掉。
-   同日第二轮 Fork 那颗也换成矢量（墨迹 12.25，盒内左 1.75 / 右 2.25，比 codicon
-   的左右各 2.0 略窄一档右侧），两侧净空因此收成 14.75 / 14.75 —— 仍然等宽，公式不
-   再动。判据始终是这两条净空相等，换字形时照着重测一次再决定要不要补。 */
+   两颗图标都回到 codicon 字形后，盒内留白以实测为准：判据始终是两侧净空相等，
+   换字形时照着重测一次再决定要不要补。 */
 .message-reply-time {
   margin-left: var(--message-action-btn-inset, 5px);
   font-size: 11px;
@@ -292,17 +288,20 @@
    视觉变淡，箭头指针会让人以为还能点，点下去却毫无反应，比不提示更糟。这也是本仓
    禁用态的主力口径——头部按钮 / 弹窗按钮 / 设置页 / 输入框那十来处 :disabled 都写
    not-allowed（.background-task-stop:disabled 与这里原来的 default 是仅有的两处例外）。
-   指针可继承，按钮里的 svg 不用再单独写。 */
+   指针可继承，按钮里的图标不用再单独写。 */
 .message-action-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* 两颗消息动作键换成自绘矢量后，颜色仍跟原来的字体字形走：`.codicon` 自带
-   `--vscode-icon-foreground`（globals.css），内联 svg 默认继承按钮的文字色，
-   会亮一档 —— 这条把两者拉回同一个值。三端共用（桌面端 / 插件端 / 远控页），
-   所以不带 host 前缀。 */
-.message-action-btn svg {
+.message-action-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
   color: var(--vscode-icon-foreground);
   flex-shrink: 0;
 }
@@ -609,9 +608,14 @@ button.reasoning-header {
   color: var(--vscode-descriptionForeground);
 }
 
-.reasoning-chevron {
+i.codicon.reasoning-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
   flex-shrink: 0;
   color: var(--vscode-descriptionForeground);
   transition: transform 0.15s ease;
@@ -732,9 +736,15 @@ button.reasoning-header {
   opacity: 1;
 }
 
-.write-preview-open-icon {
+i.codicon.write-preview-open-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
 }
 .image-block {
   margin: 8px 0;
@@ -1308,8 +1318,14 @@ button.reasoning-header {
   transition: opacity 120ms ease-in;
 }
 
-.md-code-copy .codicon {
+.md-code-copy i.codicon,
+.md-code-copy span.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
+  line-height: 1;
+  color: inherit;
 }
 
 .md-code-copy:hover {

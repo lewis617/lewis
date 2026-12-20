@@ -104,6 +104,18 @@
   color: var(--vscode-foreground);
 }
 
+.confirmation-close-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+}
+
 .confirmation-command {
   background-color: var(--vscode-textCodeBlock-background);
   padding: 6px 10px;
