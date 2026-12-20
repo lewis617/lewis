@@ -16,6 +16,7 @@ interface SetupOverrides {
   livenessProbeTimeoutMs?: number;
   livenessProbeMaxFailures?: number;
   mcpServersForChat?: ChatBridgeOptions["mcpServersForChat"];
+  send?: (chatId: string, text: string) => Promise<void>;
 }
 
 function setup(overrides: SetupOverrides = {}) {
@@ -33,9 +34,11 @@ function setup(overrides: SetupOverrides = {}) {
     }
     return list;
   };
-  const send = async (chatId: string, text: string): Promise<void> => {
-    messagesOf(chatId).push(text);
-  };
+  const send =
+    overrides.send ??
+    (async (chatId: string, text: string): Promise<void> => {
+      messagesOf(chatId).push(text);
+    });
   const options: ChatBridgeOptions = {
     daemon,
     sessions,
@@ -292,11 +295,12 @@ describe("ChatBridge", () => {
     noGetMessages(daemon);
   });
 
-  it("turns error notices into ❌ and ignores abort artifacts", async () => {
+  it("forwards every notice level in real time, including abort notices", async () => {
     const { bridge, daemon, messagesOf } = setup();
 
     bridge.handleIncomingText("chat-1", "run");
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.pushNotice("sess-1", { level: "info", content: "just info" });
     daemon.pushNotice("sess-1", { level: "warning", content: "just a warning" });
     daemon.pushNotice("sess-1", {
       level: "error",
@@ -307,13 +311,130 @@ describe("ChatBridge", () => {
       content: "Request was aborted",
     });
     daemon.pushNotice("sess-1", { level: "error", content: "  Something   broke " });
-    await delay(20);
-    expect(messagesOf()).toEqual([]);
+
+    // Emitted immediately, without waiting for the turn to finish.
+    await waitForSends(messagesOf(), 5);
+    expect(messagesOf()).toEqual([
+      "just info",
+      "just a warning",
+      "Error: Operation cancelled by user",
+      "Error: Request was aborted",
+      "Error: Something broke",
+    ]);
 
     daemon.completeTurn("sess-1");
+    await delay(20);
+    expect(messagesOf()).toHaveLength(5);
+    noGetMessages(daemon);
+  });
 
+  it("forwards repeated notice content every time it is pushed", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "run");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.pushNotice("sess-1", { level: "error", content: "rate limited" });
+    daemon.pushNotice("sess-1", { level: "error", content: "rate limited" });
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual([
+      "Error: rate limited",
+      "Error: rate limited",
+    ]);
+
+    daemon.completeTurn("sess-1");
+    await delay(20);
+    expect(messagesOf()).toEqual([
+      "Error: rate limited",
+      "Error: rate limited",
+    ]);
+
+    bridge.handleIncomingText("chat-1", "run again");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    daemon.pushNotice("sess-1", { level: "error", content: "rate limited" });
+    await waitForSends(messagesOf(), 3);
+    expect(messagesOf()).toEqual([
+      "Error: rate limited",
+      "Error: rate limited",
+      "Error: rate limited",
+    ]);
+    daemon.completeTurn("sess-1");
+  });
+
+  it("delivers an abort notice that lands after a timeout already ended the turn", async () => {
+    const { bridge, daemon, messagesOf } = setup({ turnTimeoutMs: 60 });
+
+    bridge.handleIncomingText("chat-1", "slow");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    await waitForSends(messagesOf(), 1, 1_000);
+    expect(messagesOf()[0]).toContain("超时");
+    expect(bridge.isBusy("chat-1")).toBe(false);
+
+    // The daemon's abort notices arrive after endTurn finished the turn; each
+    // push is delivered (no dedupe).
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Operation cancelled by user",
+    });
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Operation cancelled by user",
+    });
+    await waitForSends(messagesOf(), 3);
+    await delay(20);
+    expect(messagesOf()).toEqual([
+      messagesOf()[0],
+      "Error: Operation cancelled by user",
+      "Error: Operation cancelled by user",
+    ]);
+  });
+
+  it("delivers abort notices after a latest-wins abort without suppressing them", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "first");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    bridge.handleIncomingText("chat-1", "second");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Operation cancelled by user",
+    });
     await waitForSends(messagesOf(), 1);
-    expect(messagesOf()).toEqual(["❌ Something broke"]);
+    expect(messagesOf()).toEqual(["Error: Operation cancelled by user"]);
+
+    daemon.streamText("sess-1", "answer two");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual([
+      "Error: Operation cancelled by user",
+      "answer two",
+    ]);
+  });
+
+  it("does not suppress a queued notice when the turn is aborted", async () => {
+    const gates: Array<() => void> = [];
+    const delivered: string[] = [];
+    const { bridge, daemon } = setup({
+      send: async (_chatId, text) => {
+        await new Promise<void>((resolve) => gates.push(resolve));
+        delivered.push(text);
+      },
+    });
+
+    bridge.handleIncomingText("chat-1", "run");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.pushNotice("sess-1", {
+      level: "error",
+      content: "Operation cancelled by user",
+    });
+    // Abort (latest-wins) before the queued notice send resolves.
+    bridge.handleIncomingText("chat-1", "next");
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    expect(gates).toHaveLength(1);
+    gates[0]?.();
+    await waitForSends(delivered, 1);
+    expect(delivered).toEqual(["Error: Operation cancelled by user"]);
   });
 
   it("forwards compaction state changes as simple chat messages", async () => {

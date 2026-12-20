@@ -99,7 +99,7 @@ describe("TurnRenderer", () => {
     expect(renderer.finish()).toEqual(["round two"]);
   });
 
-  it("collects error notices as a single ❌ message and ignores abort artifacts", () => {
+  it("emits every notice level immediately, keeps abort artifacts, and does not dedupe", () => {
     const renderer = new TurnRenderer();
     const message = assistant("a1", [
       { type: "notice", level: "info", content: "info text" },
@@ -108,29 +108,43 @@ describe("TurnRenderer", () => {
       { type: "notice", level: "error", content: "Operation cancelled by user" },
       { type: "notice", level: "error", content: "  Something   broke\n" },
     ]);
-    expect(renderer.apply([message])).toEqual([]);
-    expect(renderer.apply([message])).toEqual([]);
-    expect(renderer.finish()).toEqual(["❌ Something broke"]);
+    const expected = [
+      "info text",
+      "warning text",
+      "Error: Request was aborted",
+      "Error: Operation cancelled by user",
+      "Error: Something broke",
+    ];
+    expect(renderer.apply([message])).toEqual(expected);
+    // No dedupe: re-applying the same snapshot emits every notice again.
+    expect(renderer.apply([message])).toEqual(expected);
+    expect(renderer.finish()).toEqual([]);
   });
 
-  it("returns buffered text before ❌ when both exist", () => {
+  it("flushes buffered text ahead of a notice in the same message", () => {
     const renderer = new TurnRenderer();
     const message = assistant("a1", [
       { type: "text", content: "partial answer", stage: "streaming" },
       { type: "notice", level: "error", content: "Web content processing request was aborted" },
       { type: "notice", level: "error", content: "rate limited" },
     ]);
-    expect(renderer.apply([message])).toEqual([]);
-    expect(renderer.finish()).toEqual(["partial answer", "❌ rate limited"]);
+    expect(renderer.apply([message])).toEqual([
+      "partial answer\n\nError: Web content processing request was aborted",
+      "Error: rate limited",
+    ]);
+    expect(renderer.finish()).toEqual([]);
   });
 
-  it("drops buffered text and notices when finished aborted", () => {
+  it("drops buffered text but keeps already-emitted notices when finished aborted", () => {
     const renderer = new TurnRenderer();
-    const message = assistant("a1", [
-      { type: "text", content: "half", stage: "streaming" },
-      { type: "notice", level: "error", content: "boom" },
+    expect(renderer.onNoticeAdded({ level: "error", content: "boom" })).toEqual([
+      "Error: boom",
     ]);
-    renderer.apply([message]);
+    renderer.onAssistantContentUpdated({
+      messageId: "a1",
+      chunk: "half",
+      stage: "streaming",
+    });
     expect(renderer.finish({ aborted: true })).toEqual([]);
     expect(renderer.finish()).toEqual([]);
   });
@@ -239,7 +253,7 @@ describe("TurnRenderer", () => {
     expect(renderer.finish()).toEqual([]);
   });
 
-  it("collects incremental error notices and dedupes them", () => {
+  it("emits incremental notices of every level in real time without dedupe", () => {
     const renderer = new TurnRenderer();
     renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
     renderer.onAssistantContentUpdated({
@@ -247,18 +261,52 @@ describe("TurnRenderer", () => {
       chunk: "partial answer",
       stage: "streaming",
     });
-    renderer.onNoticeAdded({ level: "warning", content: "warning" });
-    renderer.onNoticeAdded({
-      level: "error",
-      content: "Web content processing request was aborted",
-    });
-    renderer.onNoticeAdded({ level: "error", content: "  rate   limited " });
-    renderer.onNoticeAdded({ level: "error", content: "rate limited" });
-    expect(renderer.finish()).toEqual(["partial answer", "❌ rate limited"]);
+    // Emitted right away (no finish needed), flushing buffered text first.
+    expect(renderer.onNoticeAdded({ level: "warning", content: "warning" })).toEqual([
+      "partial answer\n\nwarning",
+    ]);
+    expect(
+      renderer.onNoticeAdded({
+        level: "error",
+        content: "Web content processing request was aborted",
+      }),
+    ).toEqual(["Error: Web content processing request was aborted"]);
+    expect(
+      renderer.onNoticeAdded({ level: "error", content: "  rate   limited " }),
+    ).toEqual(["Error: rate limited"]);
+    // Repeated content is emitted every time, at any level.
+    expect(
+      renderer.onNoticeAdded({ level: "error", content: "rate limited" }),
+    ).toEqual(["Error: rate limited"]);
+    expect(
+      renderer.onNoticeAdded({ level: "info", content: "rate limited" }),
+    ).toEqual(["rate limited"]);
     expect(renderer.finish()).toEqual([]);
   });
 
-  it("discards buffered text and notices belonging to a discarded message", () => {
+  it("does not dedupe between real-time notices and the snapshot path", () => {
+    const renderer = new TurnRenderer();
+    expect(
+      renderer.onNoticeAdded({ level: "warning", content: "already shown" }),
+    ).toEqual(["already shown"]);
+
+    const snapshot = assistant("a1", [
+      { type: "notice", level: "warning", content: "already shown" },
+      { type: "notice", level: "error", content: "seen only in snapshot" },
+    ]);
+    // Snapshot notices are emitted regardless of what the real-time path sent.
+    expect(renderer.apply([snapshot])).toEqual([
+      "already shown",
+      "Error: seen only in snapshot",
+    ]);
+
+    // A real-time notice matching a snapshot notice is not suppressed either.
+    expect(
+      renderer.onNoticeAdded({ level: "error", content: "seen only in snapshot" }),
+    ).toEqual(["Error: seen only in snapshot"]);
+  });
+
+  it("discards buffered text of a discarded message while emitted notices stay sent", () => {
     const renderer = new TurnRenderer();
     renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
     renderer.onAssistantContentUpdated({
@@ -266,7 +314,10 @@ describe("TurnRenderer", () => {
       chunk: "half streamed ",
       stage: "streaming",
     });
-    renderer.onNoticeAdded({ level: "error", content: "old boom" });
+    // Notices already leave in real time, so discarding cannot retract them.
+    expect(renderer.onNoticeAdded({ level: "error", content: "old boom" })).toEqual([
+      "half streamed\n\nError: old boom",
+    ]);
     expect(renderer.onAssistantMessageDiscarded("a1")).toEqual([]);
     expect(
       renderer.onAssistantContentUpdated({

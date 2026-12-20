@@ -10,14 +10,32 @@ import type {
   ToolBlockUpdate,
 } from "./types.js";
 
-// Artifacts the daemon may append to a transcript when a turn is aborted. They
-// can land after the next user message because the bridge aborts and sends the
-// replacement synchronously, so they must never surface as `❌` errors.
-const CANCELLED_BY_USER_RE = /(?:^|\s)operation cancel?led by user$/i;
-const WAS_ABORTED_RE = /was aborted$/i;
+type NoticeLevel = NoticeUpdate["level"];
 
-export function isAbortArtifact(content: string): boolean {
-  return CANCELLED_BY_USER_RE.test(content) || WAS_ABORTED_RE.test(content);
+// Matches the CLI's notice rendering (MessageBlockItem): errors read
+// "Error: ...", warning/info are plain content lines with no prefix.
+const NOTICE_PREFIX: Record<NoticeLevel, string> = {
+  error: "Error: ",
+  warning: "",
+  info: "",
+};
+
+function normalizeNoticeLevel(level: unknown): NoticeLevel {
+  return level === "warning" || level === "info" ? level : "error";
+}
+
+/**
+ * Format one notice as a chat line (`Error: ` for errors, plain collapsed
+ * content for warning/info — emoji-free, same wording as the CLI).
+ * Returns `undefined` for a blank notice. Deliberately no dedupe: every notice
+ * event is its own message.
+ */
+export function formatNotice(level: unknown, rawContent: unknown): string | undefined {
+  const content = collapseWhitespace(
+    typeof rawContent === "string" ? rawContent : "",
+  );
+  if (!content) return undefined;
+  return `${NOTICE_PREFIX[normalizeNoticeLevel(level)]}${content}`;
 }
 
 function isToolBlockReady(block: ToolBlock): boolean {
@@ -49,32 +67,26 @@ interface BufferSegment {
   text: string;
 }
 
-interface ErrorNotice {
-  messageId?: string;
-  content: string;
-}
-
 /**
  * Turns one turn's incremental daemon notifications into outbound chat messages:
  * - assistant text deltas are buffered;
  * - a tool emits one line as soon as its arguments are authoritative, flushing
  *   any text buffered before it;
- * - error notices are collected and emitted as a single `❌ ...` message when
- *   the turn finishes.
+ * - any notice (info / warning / error, including abort artifacts) is emitted
+ *   immediately, flushing any text buffered before it.
  *
  * The incremental methods mirror the daemon's streaming callbacks
  * (`assistantMessageAdded`, `assistantContentUpdated`, `toolBlockUpdated`,
  * `noticeAdded`, `assistantMessageDiscarded`). `apply(messages)` remains as a
- * snapshot path (reconciliation / tests) with the same rendering rules, so
- * re-applying the same snapshot is idempotent.
+ * snapshot path (reconciliation / tests) with the same rendering rules for
+ * text and tools; notices are not deduped, so re-applying a snapshot repeats
+ * any notice blocks it contains.
  */
 export class TurnRenderer {
   private readonly messages = new Map<string, Message>();
   private readonly messageOrder: string[] = [];
   private readonly emittedTools = new Set<string>();
   private readonly textConsumed = new Map<string, number>();
-  private readonly errorNotices: ErrorNotice[] = [];
-  private readonly seenNotices = new Set<string>();
   private readonly discardedMessages = new Set<string>();
   private bufferSegments: BufferSegment[] = [];
   private lastAssistantMessageId?: string;
@@ -190,26 +202,23 @@ export class TurnRenderer {
     return this.render();
   }
 
-  /** Incremental: collect error notices; emitted together when the turn ends. */
-  onNoticeAdded(notice: NoticeUpdate): void {
-    if (!notice || notice.level !== "error") return;
-    const content = collapseWhitespace(
-      typeof notice.content === "string" ? notice.content : "",
-    );
-    if (!content) return;
-    if (isAbortArtifact(content)) return;
-    if (this.seenNotices.has(content)) return;
-    this.seenNotices.add(content);
-    this.errorNotices.push({
-      messageId: this.lastAssistantMessageId,
-      content,
-    });
+  /**
+   * Incremental: emit a notice immediately, formatted by level. Any text
+   * buffered before it is flushed into the same message so the chat keeps the
+   * daemon's order. Every call with non-blank content produces a message —
+   * repeated notices are sent again.
+   */
+  onNoticeAdded(notice: NoticeUpdate): string[] {
+    if (!notice || typeof notice !== "object") return [];
+    const outgoing: string[] = [];
+    this.emitNotice(notice.level, notice.content, outgoing);
+    return outgoing;
   }
 
   /**
    * Incremental: a half-streamed message was discarded (streaming fallback).
-   * Drop its still-buffered text and pending notices; already-sent chat output
-   * cannot be retracted.
+   * Drop its still-buffered text; notices were already emitted in real time
+   * and cannot be retracted.
    */
   onAssistantMessageDiscarded(messageId: string): string[] {
     if (!messageId) return [];
@@ -223,12 +232,6 @@ export class TurnRenderer {
     this.bufferSegments = this.bufferSegments.filter(
       (segment) => segment.messageId !== messageId,
     );
-    for (let index = this.errorNotices.length - 1; index >= 0; index -= 1) {
-      const notice = this.errorNotices[index];
-      if (!notice || notice.messageId !== messageId) continue;
-      this.errorNotices.splice(index, 1);
-      this.seenNotices.delete(notice.content);
-    }
     if (this.lastAssistantMessageId === messageId) {
       this.lastAssistantMessageId = this.messageOrder.at(-1);
     }
@@ -236,9 +239,9 @@ export class TurnRenderer {
   }
 
   /**
-   * Snapshot path: apply cumulative `getMessages`-style messages. The daemon
-   * normally pushes deltas, but the same rendering rules make this idempotent
-   * when a client reconciles from a snapshot.
+   * Snapshot path: apply cumulative `getMessages`-style messages. Text and
+   * tool output stay idempotent across repeated snapshots, but notice blocks
+   * are emitted every time they are seen (no dedupe).
    */
   apply(messages: Message[]): string[] {
     for (const message of messages) {
@@ -264,22 +267,28 @@ export class TurnRenderer {
   finish(options: { aborted?: boolean } = {}): string[] {
     if (options.aborted) {
       this.bufferSegments = [];
-      this.errorNotices.length = 0;
       return [];
     }
-    const outgoing: string[] = [];
     const body = this.bufferText().trim();
     this.bufferSegments = [];
-    if (body) outgoing.push(body);
-    if (this.errorNotices.length > 0) {
-      const detail = this.errorNotices
-        .map((notice) => notice.content)
-        .filter(Boolean)
-        .join("\n");
-      outgoing.push(`❌ ${detail || "执行出错"}`);
-      this.errorNotices.length = 0;
-    }
-    return outgoing;
+    return body ? [body] : [];
+  }
+
+  /**
+   * Format one notice and push the message to send onto `outgoing`. Buffered
+   * assistant text is emitted first in the same message (mirrors how tool
+   * lines flush prior text). No dedupe: every notice is emitted.
+   */
+  private emitNotice(
+    level: unknown,
+    rawContent: unknown,
+    outgoing: string[],
+  ): void {
+    const text = formatNotice(level, rawContent);
+    if (!text) return;
+    const existing = this.bufferText().trim();
+    this.bufferSegments = [];
+    outgoing.push(existing ? `${existing}\n\n${text}` : text);
   }
 
   private ensureMessage(messageId: string): Message {
@@ -354,15 +363,7 @@ export class TurnRenderer {
           continue;
         }
         if (isNoticeBlock(block)) {
-          if (block.level !== "error") continue;
-          const content = collapseWhitespace(
-            typeof block.content === "string" ? block.content : "",
-          );
-          if (!content) continue;
-          if (isAbortArtifact(content)) continue;
-          if (this.seenNotices.has(content)) continue;
-          this.seenNotices.add(content);
-          this.errorNotices.push({ messageId: message.id, content });
+          this.emitNotice(block.level, block.content, outgoing);
         }
       }
     }
