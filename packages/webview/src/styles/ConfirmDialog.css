@@ -1,0 +1,221 @@
+/* ConfirmDialog — centered modal for destructive-action confirmation (Figma 2294:1496) */
+.confirm-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.confirm-dialog {
+  /* Keep at least 32px gutters on each side in narrow (sidebar) panels. */
+  display: flex;
+  flex-direction: column;
+}
+
+.confirm-dialog-message-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+i.codicon.confirm-dialog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: #ffcc00;
+  flex-shrink: 0;
+}
+
+.confirm-dialog-message-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  word-break: break-word;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.confirm-dialog-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* A disabled action must read as disabled. The worktree delete dialog mounts
+   with confirm disabled while the host counts the changes at risk (see
+   DesktopSidebar); without this the blue primary button looks clickable. */
+.confirm-dialog-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.confirm-dialog-btn-cancel:hover {
+  background-color: var(
+    --lewis-button-secondary-hover-bg,
+    rgba(255, 255, 255, 0.1)
+  );
+}
+
+.confirm-dialog-btn-confirm:hover:not(:disabled) {
+  background-color: var(--lewis-action-primary-hover, #2690c7);
+}
+
+:root .confirm-dialog {
+  box-sizing: border-box;
+  position: relative;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  padding: var(--lewis-space-6, 24px);
+  gap: var(--lewis-space-6, 24px);
+  background-color: var(--lewis-bg-modal, var(--lewis-bg-conversation, #131415));
+  border: 1px solid var(--lewis-border, var(--lewis-border-light, #1f2021));
+  border-radius: var(--lewis-radius-lg, 12px);
+  box-shadow: var(--lewis-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
+}
+
+/* 右上角关闭控件：与 pane 头部 / toast / 确认弹层同一枚 codicon-close 与同一族 8px 圆角 */
+:root .confirm-dialog-close {
+  position: absolute;
+  top: var(--lewis-space-6, 24px);
+  right: var(--lewis-space-6, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--lewis-radius-md, 8px);
+  background: transparent;
+  color: var(--lewis-text-regular);
+  cursor: pointer;
+}
+:root .confirm-dialog-close:hover {
+  background-color: var(--lewis-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary);
+}
+:root[data-theme="dark"] .confirm-dialog-close:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+/* 关闭图标走 codicon 字形，16×16 居中在 20×20 按钮里，颜色继承按钮的 hover 态 */
+:root i.codicon.confirm-dialog-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+:root .confirm-dialog-message-content {
+  /* 右侧给关闭控件让位（契约 :80「reserve room for the close control without overlap」） */
+  padding-right: 28px;
+  gap: var(--lewis-space-2, 8px);
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: 22px;
+}
+:root .confirm-dialog-title {
+  font-size: var(--lewis-font-size-lg, 16px);
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--lewis-text-primary);
+}
+:root .confirm-dialog-description {
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--lewis-text-regular);
+}
+
+:root .confirm-dialog-btn {
+  height: 32px;
+  /* 契约 :82「content-driven widths」→ 去掉 base 的 min-width:64 等宽盒子 */
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: var(--lewis-radius-md, 8px);
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: 22px;
+  font-weight: 500;
+}
+
+/* soft-danger 的焦点环：契约 :84 要求「focus-visible 与『没有装饰性红描边』可区分」，
+   故焦点用中性焦点色，不借用危险红 */
+:root .confirm-dialog-btn:focus-visible,
+:root .confirm-dialog-close:focus-visible {
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
+  outline-offset: 2px;
+}
+
+/* 次级按钮（取消）：桌面端口径 = 「透明底 + 1px 描边」，与 0922 裁定的
+   `.confirmation-btn-secondary`、设置页弹窗 `.settings-row-btn` 完全同族
+   （浅 border-light #e4e7ed / 深 #34393c，hover 浅 #eef0f3 / 深 8% 白，
+   字色 1 级）——即 normal 态没有背景色，hover 才出面。
+   设计师 2026-10-14：「取消按钮应该再参考下其他的按钮，normal 状态没有背景色」。 */
+:root .confirm-dialog-btn-cancel {
+  background-color: transparent;
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+  color: var(--lewis-text-primary, var(--lewis-text-default));
+}
+:root .confirm-dialog-btn-cancel:not(:disabled):hover {
+  background-color: var(--lewis-fill-hover, #eef0f3);
+}
+:root[data-theme="dark"] .confirm-dialog-btn-cancel {
+  border-color: var(--lewis-border-light, #34393c);
+}
+:root[data-theme="dark"]
+  .confirm-dialog-btn-cancel:not(:disabled):hover {
+  background-color: rgb(255 255 255 / 8%);
+}
+
+/* 确认键分两档（设计师 2026-10-14：「危险操作的按钮才用 danger，3、4、10 我理解用
+   普通的填充按钮就好，尺寸不变」）：
+   · 默认 = 普通填充主按钮（action-primary 角色）—— 更新/重启/批量更新等非破坏操作；
+   · `is-destructive` = 契约 :83-84 的 soft-danger 变体 —— 删除/移除类。
+   两档尺寸完全一致（上一条 .confirm-dialog-btn 的 32/r8/14/500/12px）。 */
+:root .confirm-dialog-btn-confirm {
+  background-color: var(--lewis-action-primary, #1f2329);
+  color: var(--lewis-action-primary-text, #ffffff);
+  border: none;
+}
+:root .confirm-dialog-btn-confirm:not(:disabled):hover {
+  background-color: var(--lewis-action-primary-hover, #34383f);
+}
+/* 浅色档未定义 --lewis-action-primary-active（同 0915 第十处）→ fallback 取 skill
+   浅色档字面量 #111318；深色档有该 token，自动生效。 */
+:root .confirm-dialog-btn-confirm:not(:disabled):active {
+  background-color: var(--lewis-action-primary-active, #111318);
+}
+:root .confirm-dialog-btn-confirm.is-destructive {
+  background-color: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger);
+}
+:root
+  .confirm-dialog-btn-confirm.is-destructive:not(:disabled):hover {
+  background-color: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger-hover, #b91c1c);
+}
+:root
+  .confirm-dialog-btn-confirm.is-destructive:not(:disabled):active {
+  background-color: var(--lewis-color-danger-soft);
+  color: var(--lewis-color-danger-active, #991b1b);
+}

@@ -1,0 +1,88 @@
+.more-menu {
+  position: absolute;
+  top: 40px;
+  right: 12px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: 160px;
+  box-sizing: border-box;
+  border: 1px solid var(--lewis-border-light);
+}
+
+.more-menu-item {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.more-menu-item:hover {
+  background-color: var(--lewis-fill-hover);
+}
+
+.more-menu-item--between {
+  justify-content: space-between;
+}
+
+/* 前置图标与文字组合（企业控制台/帮助文档带尾部跳转图标时，图标需和文字
+   组成左组，避免 space-between 将其散开） */
+.more-menu-item-leading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 危险动作：危险色 + 上分隔线。 */
+.more-menu-separator {
+  height: 1px;
+}
+
+/* 带副标题的条目：两行文本，条目由定高 24px 改为随内容长高。 */
+.more-menu-item--stacked {
+  height: auto;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.more-menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more-menu-item-subtitle {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: var(--lewis-text-description, rgba(128, 128, 128, 0.9));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-menu-item--danger:hover {
+  background-color: var(--lewis-fill-hover);
+}
+
+i.codicon.more-menu-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* 说明行：不是动作、不占方向键的游标位，仅用于补充说明。 */
+.more-menu-note {
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--lewis-text-description, rgba(255, 255, 255, 0.6));
+  white-space: normal;
+}

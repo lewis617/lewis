@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { defaultLewisBin, defaultWorkdir, loadConfig } from "../src/config.js";
 
 describe("loadConfig", () => {
-  it("defaults lewisBin to packages/lewis/bin/lewis.js and falls back to the startup cwd", () => {
+  it("defaults lewisBin to packages/cli/bin/lewis.js and falls back to the startup cwd", () => {
     const config = loadConfig({}, undefined);
 
     expect(config.lewisBin).toBe(
@@ -23,7 +23,7 @@ describe("loadConfig", () => {
         path.dirname(fileURLToPath(import.meta.url)),
         "..",
         "..",
-        "lewis",
+        "cli",
         "bin",
         "lewis.js",
       ),
@@ -41,7 +41,7 @@ describe("loadConfig", () => {
       path.dirname(fileURLToPath(import.meta.url)),
       "..",
     );
-    const expected = path.resolve(packageRoot, "..", "lewis", "bin", "lewis.js");
+    const expected = path.resolve(packageRoot, "..", "cli", "bin", "lewis.js");
 
     // Source layout (src/config.ts) and bundled layout (dist/index.js) both
     // live one directory under the package root.

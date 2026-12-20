@@ -1,0 +1,228 @@
+/* Tabbed desktop panel slot: tab strip on top, one active panel body below. */
+
+/* 面板头部高度（Figma 13438:8119 Header 44px，desktop .preview-tabbar 同值）。
+   两条规则共享它：标签条自己，以及挂 guest 的常驻层「可见态」的起点（guest 要
+   盖在标签条之下、面板 body 之上；见 DesktopApp.css .preview-guest）。改高度只
+   需要改这里一处。 */
+:root {
+  --desktop-panel-tabs-height: 44px;
+  /* 槽位顶部的额外下让量：欢迎页的头部是绝对定位浮层，槽位要自己让出头部高度
+     （.chat-container--welcome .desktop-panel-slot 的 margin-top），其余布局为
+     0。常驻层的可见 guest 必须盖在「槽位里标签条之下的面板 body」上，所以它跟
+     槽位共用这一个数值——两处各写一个数就会在欢迎页错开一整个头部高度（guest
+     盖住标签条、面板地址栏被顶掉）。 */
+  --desktop-panel-top-offset: 0px;
+}
+
+.desktop-panel-tabs {
+  /* 常驻层的可见 guest（z-index 2）之下压着面板 body，但标签条必须始终可点：
+     抬到 3（层只盖面板 body，不盖 chrome）。 */
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--desktop-panel-tabs-height);
+  padding: 0 12px;
+  gap: 4px;
+  /* 左分隔线覆盖标签条段：tab 化后标签条在 pane 上方、与 pane 同宽同左缘，
+     这里补上与 .preview-pane border-left 同色的 1px 线，两条线首尾相接成
+     贯穿整列（标签条 + 面板体）的连续分割线（评论：分割线未覆盖到标签区域）。 */
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
+}
+
+.desktop-panel-tabs-strip {
+  display: flex;
+  align-items: center;
+  /* tab 间距：分隔线落在间隙正中（desktop .preview-tabs gap 8 同值） */
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  /* Hide the scrollbar (it would sit under the tabs / above the pane body and
+     look like it clips content); horizontal scrolling still works via
+     shift+wheel / trackpad. */
+  scrollbar-width: none;
+}
+.desktop-panel-tabs-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.desktop-panel-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* tab 药丸规格：Figma 13561:39645 26px 高 / r8 / pad 8,8,2,2 / 文字 14px */
+  height: 26px;
+  max-width: 140px;
+  min-width: 56px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--lewis-text-default);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* tab 间细竖分隔线：Figma 13561:39838 1×16 #DCDFE6（desktop
+   .preview-tab + .preview-tab::before 同款；top 5 / left -5 落在 8px 间隙中央） */
+.desktop-panel-tab + .desktop-panel-tab::before {
+  position: absolute;
+  top: 5px;
+  left: -5px;
+  width: 1px;
+  height: 16px;
+  background: #dcdfe6;
+  content: "";
+}
+
+.desktop-panel-tab i.codicon.desktop-panel-tab-icon {
+  /* 面板类型图标走 codicon 字形，16px grid；颜色继承页签文字 */
+  font-size: 16px;
+  line-height: 1;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.desktop-panel-tab:hover {
+  background: var(--lewis-fill-hover);
+}
+
+.desktop-panel-tab.active {
+  background: color-mix(in srgb, var(--lewis-text-default) 10%, transparent);
+}
+
+/* 选中页签文案不加粗（0916 第 2 轮：选中态字重与未选中一致 400，选中只靠
+   底色/下划线表达；原 500） */
+
+/* 关闭按钮：默认隐藏，tab hover / 选中（active）/ 键盘聚焦时显示。
+   visibility（非 display）保留按钮占位，避免隐藏时 tab 宽度跳动。 */
+.desktop-panel-tab .preview-tab-close {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.desktop-panel-tab:hover .preview-tab-close,
+.desktop-panel-tab.active .preview-tab-close,
+.desktop-panel-tab:focus-within .preview-tab-close {
+  visibility: visible;
+  opacity: 0.6;
+}
+
+.desktop-panel-tab:hover .preview-tab-close:hover,
+.desktop-panel-tab.active .preview-tab-close:hover,
+.desktop-panel-tab:focus-within .preview-tab-close:hover {
+  opacity: 1;
+}
+
+.desktop-panel-tab-label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 文件 tab：名字是主体、同名区分后缀是脚注 —— 截断只吃名字那一侧，后缀不被
+   切掉（后缀与逗号用的是 FilePane.css 里那套 `.file-tab-name-*` class）。 */
+.desktop-panel-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-panel-tab--deleted .desktop-panel-tab-name {
+  text-decoration: line-through;
+}
+
+.desktop-panel-tabs-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 操作按钮 = Figma「功能」icon-button 24×24（13383:4517） */
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+  flex-shrink: 0;
+  /* "＋" 双位置：tabs 放得下时它是 strip 的末位 flex child，紧跟最后 tab；
+     tabs 溢出（放不下）时由 DesktopPanelTabs 把它渲染到 strip 外、紧随
+     全屏按钮常驻（两种位置容器 flex gap 4 / strip gap 8 已就位，无需本规则）。 */
+}
+
+.desktop-panel-tabs-add:hover {
+  background: var(--lewis-fill-hover);
+}
+
+/* 图标走 codicon 字形，在 flex 按钮中居中并消除基线空隙 */
+.desktop-panel-tabs-add i.codicon,
+.desktop-panel-tab .preview-tab-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.desktop-panel-tabs-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 全屏按钮走 codicon 字形，16px glyph 居中 24 框 */
+i.codicon.desktop-panel-tabs-action-icon {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* "＋" menu anchored right under the + button (left is set dynamically by
+   DesktopPanelTabs to the button's offset; see menuLeft). */
+.panel-toggle-menu--tabs {
+  top: calc(100% + 4px);
+  right: auto;
+}
+
+/* Single active panel body; mounted-but-inactive stacks stay hidden (alive). */
+.desktop-panel-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.desktop-panel-stack {
+  position: absolute;
+  inset: 0;
+}
+
+.desktop-panel-stack .preview-pane {
+  height: 100%;
+}

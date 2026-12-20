@@ -1,0 +1,255 @@
+/* 代码审查清单卡（spec ui/findings-card.md）。
+   形态对齐 SendUserFile 的交付卡片：它也是「一份结果」而不是一次工具调用，所以
+   卡本身有描边与底色，读起来是一块可扫的目录。一条发现一行，细节在展开后才出现
+   —— 一份 30 条的清单一屏扫完，而不是 30 段正文。 */
+.findings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--lewis-command-center-border, rgba(128, 128, 128, 0.4));
+  border-radius: 8px;
+  background: var(--lewis-bg-code, rgba(128, 128, 128, 0.08));
+}
+
+.findings-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.findings-card-title {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--lewis-text-default);
+}
+
+.findings-card-summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lewis-text-description);
+}
+
+.findings-card-spacer {
+  flex: 1;
+}
+
+.findings-card-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+/* 两个动作都是文本按钮：卡头这一行要同时装下标题、结论与动作，给它描边会抢
+   走结论的分量（与工具行行尾那颗「后台任务」入口同一档）。 */
+.findings-card-action {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--lewis-link-fg, #3794ff);
+  cursor: pointer;
+}
+
+.findings-card-action:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+.findings-card-empty {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lewis-text-description);
+}
+
+.findings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.findings-group-file {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: Menlo, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  color: var(--lewis-text-description);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+button.findings-group-file {
+  cursor: pointer;
+}
+
+button.findings-group-file:hover {
+  color: var(--lewis-link-fg, #3794ff);
+  text-decoration: underline;
+}
+
+.finding-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.finding-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+}
+
+.finding-row-head:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.12));
+}
+
+/* 状态徽章：四档语气各一支颜色，只换前景与描边、不填实色 —— 一屏 30 枚实色
+   徽章会把清单压成一排色块。 */
+.finding-badge {
+  flex-shrink: 0;
+  max-width: 7rem;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.9;
+}
+
+.finding-badge-danger {
+  color: var(--lewis-color-danger, #f48771);
+}
+
+.finding-badge-warning {
+  color: var(--lewis-editor-warning, #cca700);
+}
+
+.finding-badge-success {
+  color: var(--lewis-testing-icon-passed, #73c991);
+}
+
+.finding-badge-muted {
+  color: var(--lewis-text-description);
+}
+
+.finding-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lewis-text-description);
+}
+
+/* 与 .reasoning-chevron / .focus-fold-chevron 同一套规则：16px 盒、本体朝右，
+   展开 rotate(90deg) 朝下。颜色跟行文字走。 */
+i.codicon.finding-row-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  flex: none;
+  color: var(--lewis-text-description);
+  transition: transform 0.15s ease;
+}
+
+.finding-row-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.finding-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 8px 8px;
+}
+
+.finding-detail-summary {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lewis-text-default);
+  overflow-wrap: anywhere;
+  /* 模型写的换行（问题… / Fix: …）原样保留，不摊成一段。 */
+  white-space: pre-wrap;
+}
+
+.finding-detail-scenario {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--lewis-text-description);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* `Fix:` 之后那段：与问题同字号同色，但单独成段。 */
+.finding-detail-fix {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lewis-text-default);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 反引号片段：不解析块级 markdown，只把代码片段换成等宽底片。 */
+.finding-inline-code {
+  padding: 0 3px;
+  border-radius: 3px;
+  font-family: Menlo, monospace;
+  font-size: 0.92em;
+  background: var(--lewis-bg-code, rgba(128, 128, 128, 0.12));
+}
+
+.finding-detail-location {
+  align-self: flex-start;
+  /* 路径必须读全、又是可点入口：按可用宽度折行，不省略也不撑破卡片 ——
+     与工具卡头的 .write-tool-path 同一条口径（spec ui/findings-card.md 场景 5）。 */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: Menlo, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lewis-link-fg, #3794ff);
+  text-align: left;
+}
+
+button.finding-detail-location {
+  cursor: pointer;
+}
+
+button.finding-detail-location:hover {
+  text-decoration: underline;
+}

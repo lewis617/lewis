@@ -1,0 +1,395 @@
+/* Configuration Dialog */
+.configuration-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  /* 弹窗比可视区高时（手机键盘弹出后只剩半屏）必须还能滚到它的每一处：
+     只靠内层滚动区不够——标题行与底部按钮不在滚动区里，溢出时会被裁在
+     视口外，既看不见也够不到。 */
+  overflow-y: auto;
+}
+
+.configuration-dialog {
+  position: relative;
+  background-color: var(--lewis-dropdown-bg);
+  color: var(--lewis-dropdown-fg);
+  border: 1px solid var(--lewis-dropdown-border);
+  border-radius: 4px;
+  padding: 16px;
+  width: 90%;
+  max-width: 400px;
+  height: 500px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  /* auto 而不是 0：flex 居中时溢出内容两端都会被裁掉，auto margin 让滚动的
+     起点回到弹窗顶边（可滚 + 居中两者都要）。 */
+  margin: auto;
+}
+
+.configuration-dialog-header {
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--lewis-border-light);
+}
+
+.configuration-dialog-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lewis-editor-foreground);
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--lewis-text-description);
+  padding: 20px;
+  font-style: italic;
+}
+
+/* Configuration Form */
+.configuration-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.configuration-fields-scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px; /* Space for scrollbar */
+}
+
+.configuration-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.configuration-field label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lewis-editor-foreground);
+}
+
+.required-star {
+  color: var(--lewis-color-danger);
+  margin-left: 2px;
+}
+
+.configuration-field input,
+.configuration-field select {
+  background-color: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
+  border: 1px solid var(--lewis-border);
+  padding: 6px 8px;
+  border-radius: 3px;
+  font-family: var(--lewis-font-sans);
+  font-size: 13px;
+  min-height: 20px;
+}
+
+.configuration-field input:focus,
+.configuration-field select:focus,
+.configuration-field textarea:focus {
+  outline: none;
+  border-color: var(--lewis-border-focus);
+}
+
+.configuration-field input:disabled,
+.configuration-field select:disabled,
+.configuration-field textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.configuration-textarea {
+  background-color: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
+  border: 1px solid var(--lewis-border);
+  padding: 6px 8px;
+  border-radius: 3px;
+  font-family: var(--lewis-font-sans);
+  font-size: 13px;
+  resize: vertical;
+  min-height: 60px;
+  line-height: 1.4;
+}
+
+.auth-method-radio-group {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--lewis-editor-foreground);
+}
+
+.radio-label input[type="radio"] {
+  margin: 0;
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
+}
+
+/* Configuration Actions */
+.configuration-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--lewis-border-light);
+  flex-shrink: 0;
+}
+
+.configuration-cancel-btn,
+.configuration-save-btn {
+  border: none;
+  padding: 6px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  min-width: 50px;
+  height: 28px;
+}
+
+.configuration-cancel-btn {
+  background-color: var(--lewis-action-secondary);
+  color: var(--lewis-text-primary);
+}
+
+.configuration-cancel-btn:hover {
+  background-color: var(--lewis-button-secondary-hover-bg);
+}
+
+.configuration-save-btn {
+  background-color: var(--lewis-action-primary);
+  color: var(--lewis-action-primary-text);
+}
+
+.configuration-save-btn:hover {
+  background-color: var(--lewis-action-primary-hover);
+}
+
+.configuration-cancel-btn:disabled,
+.configuration-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* MCP Server Management */
+.mcp-container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.mcp-server-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.mcp-server-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background-color: var(--lewis-bg-navigation);
+  border: 1px solid var(--lewis-border-light);
+}
+
+/* 从连接器卡那一行点进来时，描一下「点的是这台」（spec ecosystem/mcp.md 场景
+   36）：只换描边颜色、不加动画，布局与其它行完全一致。 */
+.mcp-server-item--focused {
+  border-color: var(--lewis-border-focus, #007acc);
+  box-shadow: 0 0 0 1px var(--lewis-border-focus, #007acc);
+}
+
+/* 后台任务对话框的类型分组标题（Bash / 子 Agent / 工作流）：列表是 gap:8px 的
+   flex 列，标题自己再往上要一点间距，才看得出它属于下一组而不是上一组。 */
+.background-task-group-title {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--lewis-text-description);
+}
+
+.background-task-group-title:first-child {
+  margin-top: 0;
+}
+
+.mcp-server-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mcp-server-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mcp-status-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* 「需要授权」：状态机里它仍是 error（这一轮确实没连上），但可修——用提示色 + ▲，
+   和真故障的红色 ✗ 区分开（对齐 CC 的 "▲ needs authentication"）。 */
+
+.mcp-tool-count {
+  /* 1013-C-02：原此处还有一行 `color: var(--lewis-testing-icon-passed);`，被下一行
+     同属性覆盖 ⇒ 死声明、任何宿主都不产生渲染效果，随 1013 色彩批一并删除。 */
+  padding: 1px 6px;
+}
+
+.mcp-server-command {
+  font-size: 11px;
+  color: var(--lewis-text-description);
+  font-family: var(--lewis-font-mono, monospace);
+  word-break: break-all;
+}
+
+.mcp-server-error {
+  color: var(--lewis-color-danger);
+  word-break: break-all;
+}
+
+.mcp-server-auth {
+  color: var(--lewis-chart-yellow);
+  word-break: break-all;
+}
+
+/* 「这一行的 ${VAR} 没能展开」（spec ecosystem/mcp.md 设置页场景 7）。
+   与 .mcp-server-auth 同一档：需要用户动手，但不是失败，所以用黄不用红。 */
+.mcp-server-warning {
+  color: var(--lewis-chart-yellow);
+  word-break: break-all;
+}
+
+/* 粘贴回调（spec ecosystem/mcp.md 场景 28）：等待浏览器超时或授权失败后展开。
+   输入框吃掉整行剩余宽度，按钮不换行 —— 一条回调地址常常上百字符。 */
+.mcp-server-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-radius: 4px;
+  background-color: var(--lewis-input-bg);
+}
+
+.mcp-server-paste-hint {
+  font-size: 11px;
+  color: var(--lewis-text-description);
+  word-break: break-all;
+}
+
+.mcp-server-paste-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.mcp-server-paste-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--lewis-border, transparent);
+  border-radius: 3px;
+  background-color: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
+  font-size: 11px;
+}
+
+.mcp-server-paste-input:focus {
+  outline: 1px solid var(--lewis-border-focus);
+  outline-offset: -1px;
+}
+
+.mcp-server-last-connected {
+  color: var(--lewis-text-description);
+}
+.mcp-server-meta {
+  font-size: 12px;
+}
+
+.mcp-server-meta--break {
+  word-break: break-all;
+}
+
+.mcp-server-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.mcp-connect-btn,
+.mcp-disconnect-btn {
+  background-color: var(--lewis-action-secondary);
+  color: var(--lewis-text-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.mcp-connect-btn:hover,
+.mcp-disconnect-btn:hover {
+  background-color: var(--lewis-button-secondary-hover-bg);
+}
+
+.mcp-connect-btn:disabled,
+.mcp-disconnect-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mcp-hint {
+  font-size: 12px;
+  color: var(--lewis-text-description);
+  margin-top: 4px;
+}
+
+.mcp-hint code {
+  background-color: var(--lewis-bg-code);
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-family: var(--lewis-font-mono, monospace);
+  font-size: 12px;
+}
+
+/* 目录浏览面板在配置弹窗里是**弹窗的一屏**，不是下拉浮层。
+   `DesktopApp.css` 里那套样式是为工作目录选择器写的（从触发按钮向上展开的
+   绝对定位弹层）：原样搬进弹窗会让弹窗本体塌成只剩标题与按钮的空壳、面板
+   悬在弹窗外面，窄屏上还看不到它的头部。
+   这里把它放回流内、撑满中间那块，列表自己滚。 */
+

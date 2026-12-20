@@ -1,0 +1,2382 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ContextTag } from "./ContextTag";
+import { IdeContextPreview } from "./IdeContextPreview";
+import { ideContextProviderInfo } from "../utils/ideContext";
+import {
+  parseMentions,
+  toAbsoluteFilePath,
+  toRelativePath,
+} from "../utils/messageUtils";
+import { isLocalhostUrl } from "../utils/isLocalhostUrl";
+import {
+  linkifyPlainText,
+  stripTrailingUrlPunct,
+} from "../utils/linkifyPlainText";
+import { linkifyAnsiText } from "../utils/ansiText";
+import {
+  decodeHtmlEntities,
+  detectFilePathToken,
+  escapeHtml,
+  fileLinkHtml,
+  imagePathLinkHtml,
+  isPageLoadableImageSrc,
+  linkifyFilePathText,
+  MARKDOWN_IMAGE_LINK_CLASS,
+  resolveFilePathMatch,
+  stripFilePathLinks,
+  windowsPathInlineExtension,
+  type FilePathLinkMode,
+} from "../utils/filePathLinks";
+import { attachBrokenImageFallback } from "../utils/brokenImageFallback";
+import {
+  readDeliveredFiles,
+  type DeliveredFile,
+} from "../utils/deliveredFiles";
+import { readReportedFindings } from "../utils/reportedFindings";
+import { highlightCode } from "../utils/highlight";
+import { copyTextToClipboard } from "../utils/clipboard";
+import { marked } from "marked";
+
+// ... (existing imports)
+import DOMPurify from "dompurify";
+// Tool-name constants mirrored from the host contract. Kept local so the
+// webview bundle has no runtime import of the host module.
+const BASH_TOOL_NAME = "Bash";
+const REPL_TOOL_NAME = "REPL";
+const SHELL_TOOL_NAMES = [BASH_TOOL_NAME, "PowerShell"];
+const AGENT_TOOL_NAME = "Agent";
+const LSP_TOOL_NAME = "LSP";
+const WRITE_TOOL_NAME = "Write";
+const EDIT_TOOL_NAME = "Edit";
+const READ_TOOL_NAME = "Read";
+const ASK_USER_QUESTION_TOOL_NAME = "AskUserQuestion";
+const EXIT_PLAN_MODE_TOOL_NAME = "ExitPlanMode";
+const SEND_USER_FILE_TOOL_NAME = "SendUserFile";
+const REPORT_FINDINGS_TOOL_NAME = "ReportFindings";
+const isShellToolName = (name: string) =>
+  (SHELL_TOOL_NAMES as readonly string[]).includes(name);
+import type {
+  Message as MessageType,
+  MessageProps,
+  ToolBlock,
+  ImageBlock,
+  ReasoningBlock,
+  CompactBlock,
+  MessageBlock,
+} from "../types";
+import { DiffViewer } from "./DiffViewer";
+import { FindingsCard } from "./FindingsCard";
+import { MermaidRenderer } from "./MermaidRenderer";
+import { ReasoningBlockView } from "./ReasoningBlockView";
+import { CompactBlockView } from "./CompactBlockView";
+import { WriteToolPreview } from "./WriteToolPreview";
+import { FileToolHeader } from "./FileToolHeader";
+import { MessageActionButton } from "./MessageActionButton";
+import { MessageReplyTime } from "./MessageReplyTime";
+import { REPLY_ACTIONS_ROW_HEIGHT, replyTextOf } from "../utils/messageActions";
+import { getStageColor, getToolStatusColor } from "../utils/statusColors";
+import { timelineBlockBounds } from "../utils/timelineBlocks";
+import { FileTypeIcon } from "./FileTypeIcon";
+import { isDesktopHost } from "../utils/platform";
+import "../styles/Message.css";
+// 语法高亮调色板与文件面板共用一份（见该文件的说明）。
+import "../styles/code-highlight.css";
+
+// Configure marked for markdown rendering
+const renderTaskListitem = (text: string, task: boolean, checked: boolean) => {
+  if (task) {
+    return `<li class="task-list-item${checked ? " checked" : ""}">${text}</li>`;
+  }
+  return `<li>${text}</li>`;
+};
+
+marked.use({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    listitem: renderTaskListitem,
+  },
+});
+
+// 在默认 url tokenizer 之上截断 URL 候选里的正文尾巴（尾部中文标点，以及全角
+// 标点及其后的正文，如 "…/pull/2217（commit 说明"）；返回 false 时 marked.use 会
+// 回退到默认实现（url tokenizer 被 marked.use 包装，实例共享默认 rules）。
+// ASCII 标点已由默认实现的 _backpedal 剔除，剥离函数对 ASCII 是 no-op。
+const baseUrlTokenizer = new marked.Tokenizer();
+
+marked.use({
+  tokenizer: {
+    url(src: string) {
+      const token = baseUrlTokenizer.url.call(this, src);
+      if (!token) return false;
+      const raw = stripTrailingUrlPunct(token.raw);
+      if (raw === token.raw) return token;
+      // href 可能是 raw 加前缀的形式（www. → "http://" + raw）；token.text
+      // 是 raw 的转义形式（默认实现 escape(cap[0])），全角标点在转义中
+      // 保持不变，同样截断即可（截断点按同一函数重算，不受转义影响）。
+      const prefix = token.href.endsWith(token.raw)
+        ? token.href.slice(0, -token.raw.length)
+        : "";
+      token.raw = raw;
+      token.href = prefix + raw;
+      token.text = stripTrailingUrlPunct(token.text);
+      token.tokens = [{ type: "text", raw: token.text, text: token.text }];
+      return token;
+    },
+  },
+});
+
+// Windows 盘符路径的转义保护（缘起见 utils/filePathLinks.ts 的注释）：扩展必须注册
+// 在全局 marked 上——本文件的 parse 只传局部 renderer，扩展走 defaults.extensions。
+marked.use({ extensions: [windowsPathInlineExtension] });
+
+// 行内代码（反引号）中的裸 http(s) URL 提升为可点击链接：仅当剥离首尾
+// 常见标点后整个内容是一个无空白的 URL 时才提升；多 URL、markdown 链接
+// 语法原文、非 http(s) 协议一律保持代码原文（见 specs/ui/markdown-links.md）。
+const extractClickableUrl = (codeText: string): string | null => {
+  const trimmed = codeText.trim();
+  if (!trimmed) return null;
+  const punct = /[\s.,;:!?()[\]{}'"<>，。、；：！？（）「」『』【】]/;
+  let start = 0;
+  let end = trimmed.length;
+  while (start < end && punct.test(trimmed[start]!)) start++;
+  while (end > start && punct.test(trimmed[end - 1]!)) end--;
+  const url = trimmed.slice(start, end);
+  return /^https?:\/\/\S+$/i.test(url) ? url : null;
+};
+
+// 局部 renderer 工厂：marked 9 的 parse 传 renderer 会整体替换全局 use 的配置，
+// 因此从完整 Renderer 派生并带上任务列表渲染，避免影响其它 marked 使用点。
+// codespan/text 收到的内容已被 marked 的 lexer 转义（escape(text, true)），
+// URL/文件路径提升前先解码，产物再按原样（已转义/或重新转义）拼回。
+//
+// 文件路径点击识别（specs/ui/file-path-links.md）四条通道都在这里接入：
+//   - codespan（行内代码整串）：绝对路径 + 点扩展名，支持 :N / :N-M 行号后缀；
+//   - text（正文纯文本）：绝对路径 + 点扩展名，不解析行号后缀；
+//   - code（围栏代码块）与 bash 输出走 linkifyPlainText（与 URL 共存）。
+// 四条通道一视同仁：相对路径与无扩展名路径都不识别。
+// 点击解析在 handleContentClick 中再做一次。
+// 与 marked 默认 Renderer.link 的 cleanUrl 保持一致（encodeURI + 还原 %25）。
+// 覆盖 renderer.link 只为剥掉链接 label 内生成的路径锚点，输出必须逐字节
+// 对齐默认实现，避免既有链接行为回归。
+const markedCleanHref = (href: string): string | null => {
+  try {
+    return encodeURI(href).replace(/%25/g, "%");
+  } catch {
+    return null;
+  }
+};
+
+// 表格列宽按内容分配（V-01）：单元格文本判定 —— 短 token 保持单行、超长不可断
+// token 放开断行，其余自然折行。阈值只与「文字本身能否自然断行」有关，与业务
+// 语义、列序、表结构无关，故可复用到任意表格。
+// 长 token 的判据取「长度 ≥20 的连续串」或「含 / 或 @ 且 ≥12 的连续串」（后者
+// 覆盖短一点的 URL / 邮箱 / 路径）；CJK 文本本身可在字间断行，无论哪条规则其
+// 视觉折行结果一致，只是会参与列宽弹性分配。
+const TABLE_CELL_SHORT_TOKEN_MAX = 12;
+const TABLE_CELL_LONG_TOKEN_MIN = 20;
+const TABLE_CELL_ADDRESS_MIN = 12;
+const TABLE_CELL_ADDRESS_RE = /[/@]/;
+const HTML_ENTITY_MAP: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&nbsp;": " ",
+};
+const tableCellClass = (cellHtml: string): string | null => {
+  const text = cellHtml
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (m) => HTML_ENTITY_MAP[m] ?? m)
+    .trim();
+  if (!text) return null;
+  const tokens = text.split(/\s+/);
+  const hasLongToken = tokens.some(
+    (token) =>
+      token.length >= TABLE_CELL_LONG_TOKEN_MIN ||
+      (token.length >= TABLE_CELL_ADDRESS_MIN &&
+        TABLE_CELL_ADDRESS_RE.test(token)),
+  );
+  if (hasLongToken) return "md-cell-long-token";
+  if (tokens.length === 1 && text.length <= TABLE_CELL_SHORT_TOKEN_MAX) {
+    return "md-cell-token";
+  }
+  return null;
+};
+
+// 表格对齐（用户 2026-09-10 规则）。base Message.css 没有给 th 设 text-align，
+// 浏览器 UA 的 `th { text-align: center }` 生效，于是「表头居中、正文左对齐」，
+// 同一列两种对齐。桌面端统一为：未声明对齐时表头与正文一致左对齐；Markdown 显式
+// 声明的左/中/右原样保留（marked 输出 align 属性，本层不覆盖）。
+// 列级分类只解决「该不该右对齐」：数值比较列右对齐，判据必须是「列头表明这是一个
+// 可比较的量」且「整列单元格都是数值」——不看单个单元格、不按列序猜、没有明确列类型
+// 时保持左对齐（避免编号 / 版本 / 电话 / 日期因为含数字被误判）。
+const TABLE_ALIGN_RIGHT_KEYWORDS = [
+  "数量",
+  "个数",
+  "次数",
+  "条数",
+  "笔数",
+  "件数",
+  "人数",
+  "行数",
+  "字数",
+  "用例数",
+  "问题数",
+  "报错数",
+  "请求数",
+  "命中数",
+  "耗时",
+  "时长",
+  "用时",
+  "响应时间",
+  "平均时间",
+  "内存",
+  "体积",
+  "大小",
+  "字节",
+  "金额",
+  "价格",
+  "单价",
+  "总价",
+  "成本",
+  "费用",
+  "预算",
+  "收入",
+  "占比",
+  "比例",
+  "百分比",
+  "百分率",
+  "覆盖率",
+  "通过率",
+  "失败率",
+  "成功率",
+  "增长率",
+  "降幅",
+  "增幅",
+];
+// 标识类列头：单元格全是数字也只作字符对待（编号 / 版本 / 电话 / 日期 / 时间戳…）
+const TABLE_ALIGN_ID_KEYWORDS = [
+  "编号",
+  "序号",
+  "号",
+  "ID",
+  "id",
+  "版本",
+  "ver",
+  "电话",
+  "手机",
+  "传真",
+  "日期",
+  "时间",
+  "date",
+  "time",
+  "邮箱",
+  "mail",
+  "端口",
+  "卡号",
+  "邮编",
+  "身份证",
+];
+const TABLE_ALIGN_ACTION_HEADER_RE = /^(操作|动作|actions?)$/i;
+const TABLE_ALIGN_ACTION_CELL_MAX = 6;
+// 可比较数值：允许千分位、小数、正负号、比较符、货币前缀与常见单位后缀
+const TABLE_ALIGN_NUMERIC_RE =
+  /^[+-]?\s*[~≈≤≥<>]?\s*[¥$€£]?\s*\d+(?:[,\s]\d{3})*(?:\.\d+)?\s*(?:%|‰|px|ms|s|min|h|d|kb|mb|gb|tb|b|k|w|次|个|条|件|人|行|字|元|万元|天|小时|分钟|秒|毫秒|倍)?$/i;
+const TABLE_ALIGN_MISSING_RE = /^(|-|–|—|n\/a|na|待定|暂无|未知|\?)$/i;
+const TABLE_ALIGN_ICON_RE =
+  /^[\p{Extended_Pictographic}\p{Emoji_Component}\p{Emoji_Modifier}\uFE0F\u200D]+$/u;
+const TABLE_ROW_HTML_RE = /<tr>[\s\S]*?<\/tr>/g;
+const TABLE_CELL_HTML_RE = /<(th|td)([^>]*)>([\s\S]*?)<\/\1>/g;
+
+const stripCellHtml = (cellHtml: string): string =>
+  cellHtml
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (m) => HTML_ENTITY_MAP[m] ?? m)
+    .trim();
+
+// 表头是否「全空」（用户 2026-11-12 反馈）：markdown 写成 `| | |` 的键值对表格
+// （两列、不要列名）是合法 GFM，marked 照样输出 `<thead><tr><th></th><th></th>`。
+// 桌面端 th 带 `--lewis-fill` 底色 + 8/12 内衬，于是表格顶部多出一条空的高亮带
+// （实测浅色 #F0F2F5 / 深色 #25292B，高 17px = 上下 8px 内衬 + 1px 描边，空单元格
+// 没有行盒；整表因此比无表头版本高 17px）。这类表头没有任何可读内容，保留它只会
+// 多一条脏底色和几个空列头（读屏念「表头」后无名称）。
+// 判据：单元格纯文本为空 **且** 不含可见元素。后者不能省 —— 列头写成
+// `![](badge.svg)` 的表格去标签后文本也是空的，但那个列头是有内容的，删掉 thead
+// 等于把图片列头一起丢掉。与列数、列序、内容语义无关；没有 th 的异常输入按空处理。
+// 解实体要**两轮**：marked 会把单元格里的 `&` 再转义一次，作者写的 `&nbsp;` 到
+// 这里已经是 `&amp;nbsp;`，只解一轮剩下字面 `&nbsp;`，既非空、又会被当成列名原样
+// 显示出来（「想留白却看到 6 个字符」）。两轮解完就是空白 ⇒ 与 `| | |` 同等对待。
+const EMPTY_HEADER_VISIBLE_TAG_RE =
+  /<(?:img|svg|picture|video|canvas|input|button|select|iframe)\b/i;
+const decodeCellEntities = (text: string): string =>
+  text.replace(
+    /&(?:amp|lt|gt|quot|#39|nbsp);/g,
+    (m) => HTML_ENTITY_MAP[m] ?? m,
+  );
+const isEmptyTableHeader = (headerHtml: string): boolean =>
+  [...headerHtml.matchAll(TABLE_CELL_HTML_RE)].every(
+    (m) =>
+      // stripCellHtml 已去标签并解过一轮实体，这里再解一轮收掉 `&amp;nbsp;`
+      decodeCellEntities(stripCellHtml(m[3])).trim() === "" &&
+      !EMPTY_HEADER_VISIBLE_TAG_RE.test(m[3]),
+  );
+
+const isIconCell = (text: string): boolean =>
+  [...text].length <= 4 && TABLE_ALIGN_ICON_RE.test(text);
+
+// 列级判定：返回需要应用的桌面端对齐类，null = 保持默认左对齐
+const tableColumnAlignClass = (
+  headerText: string,
+  bodyTexts: string[],
+): string | null => {
+  const header = headerText.replace(/\s+/g, "");
+  const values = bodyTexts.filter((v) => !TABLE_ALIGN_MISSING_RE.test(v));
+  if (!values.length) return null;
+  if (
+    TABLE_ALIGN_RIGHT_KEYWORDS.some((k) => header.includes(k)) &&
+    values.every((v) => TABLE_ALIGN_NUMERIC_RE.test(v))
+  ) {
+    return "md-cell-right";
+  }
+  if (TABLE_ALIGN_ID_KEYWORDS.some((k) => header.includes(k))) return null;
+  // 纯图标列（✅ / ⚠️ / ❌ …）居中；文字状态列不居中
+  if (values.every(isIconCell)) return "md-cell-center";
+  // 独立操作列（列头就是「操作」且整列都是短动作词）居中
+  if (
+    TABLE_ALIGN_ACTION_HEADER_RE.test(header) &&
+    values.every(
+      (v) => !/\s/.test(v) && v.length <= TABLE_ALIGN_ACTION_CELL_MAX,
+    )
+  ) {
+    return "md-cell-center";
+  }
+  return null;
+};
+
+// 把列级对齐类按列序注入每个单元格标签；单元格已有 align 属性（Markdown 显式声明）
+// 时跳过，交由 CSS 的 `[align=…]` 规则处理，实现层不覆盖内容层。
+const applyTableColumnAlign = (tableHtml: string): string => {
+  const rows = tableHtml.match(TABLE_ROW_HTML_RE);
+  if (!rows || rows.length < 2) return tableHtml;
+  const parsed = rows.map((rowHtml) =>
+    [...rowHtml.matchAll(TABLE_CELL_HTML_RE)].map((m) => ({
+      attrs: m[2],
+      text: stripCellHtml(m[3]),
+    })),
+  );
+  const header = parsed[0];
+  if (!header.length) return tableHtml;
+  const bodyRows = parsed.slice(1);
+  const colClasses = header.map((cell, i) =>
+    tableColumnAlignClass(
+      cell.text,
+      bodyRows.map((row) => row[i]?.text ?? ""),
+    ),
+  );
+  if (!colClasses.some(Boolean)) return tableHtml;
+  return tableHtml.replace(TABLE_ROW_HTML_RE, (rowHtml) => {
+    let colIndex = 0;
+    return rowHtml.replace(
+      /<(th|td)([^>]*)>/g,
+      (tagHtml: string, tag: string, attrs: string) => {
+        const cls = colClasses[colIndex++] ?? null;
+        if (!cls || attrs.includes("align=")) return tagHtml;
+        return attrs.includes('class="')
+          ? `<${tag}${attrs.replace(/class="([^"]*)"/, `class="$1 ${cls}"`)}>`
+          : `<${tag} class="${cls}"${attrs}>`;
+      },
+    );
+  });
+};
+
+// Error payloads from the host are free-form strings (a `notice` at
+// level "error" — see NoticeBlock in the SDK).
+// R1-F3 / H-4 (2026-10-27): preserve the source order and only assign a
+// rendering role; never move a later explanation in front of the stack.
+//   · no raw/stack line anywhere  -> the whole payload is reading text;
+//   · raw line block              -> code role;
+//   · non-raw paragraph           -> reading role, in place;
+//   · hint/建议/提示 line         -> reading role, in place (label stripped
+//                                    exactly as before, but not reordered).
+// R1 closeout (2026-10-27): keep the original stack text (indentation, blank
+// lines and caret alignment) instead of re-paragraphing it. Plain "Error:" is
+// a raw prefix; a blank line does not end a stack when the next line is still
+// a frame / source / locator line. This is still a host-text compatibility
+// layer, not a language parser; structured summary/detail at the host boundary
+// remains the long-term fix.
+const RAW_ERROR_PREFIX =
+  /^\s*(?:APIError|(?:[A-Za-z_][\w.]*)?(?:Error|Exception):|E[A-Z0-9]+:|Traceback\b|at\s|Caused by:|During handling|Unhandled|FetchError|HTTP\s*\d{3}\b)/;
+const ERROR_HINT_LINE =
+  /^\s*(?:hint|建议|提示|说明|suggestion)\s*[:：]\s*(.+)$/i;
+
+type ErrorPart = {
+  role: "explain" | "stack";
+  text: string;
+};
+
+const hasRawErrorLine = (text: string) =>
+  text.split("\n").some((line) => RAW_ERROR_PREFIX.test(line));
+
+/** Remove blank edges only; keep leading spaces on the first real line. */
+const stripBlankEdges = (value: string): string => {
+  const lines = value.split("\n");
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start].trim() === "") start++;
+  while (end > start && lines[end - 1].trim() === "") end--;
+  return lines.slice(start, end).join("\n");
+};
+
+/** A blank line inside a Python traceback is still stack text when the next
+ * line is indented, a frame, or a caret/locator line. */
+const isStackContinuationLine = (line: string): boolean =>
+  /^[ \t]+\S/.test(line) ||
+  /^[ \t]*[\^~]+\s*$/.test(line) ||
+  /^[ \t]*(?:File\s+["']|at\s|Caused by:|During handling|Traceback\b)/.test(
+    line,
+  );
+
+const splitErrorContent = (content: string): ErrorPart[] => {
+  const text = stripBlankEdges(String(content || "").replace(/\r\n?/g, "\n"));
+  if (!text) return [];
+
+  // Pure reading text: no stack/log line at all. This is language-agnostic
+  // (English explanations were previously forced into the code role because
+  // the old heuristic required a CJK character).
+  if (!hasRawErrorLine(text)) {
+    return [{ role: "explain", text }];
+  }
+
+  const parts: ErrorPart[] = [];
+  let currentRole: ErrorPart["role"] | null = null;
+  let currentLines: string[] = [];
+  let pendingBlank = 0;
+
+  const flush = () => {
+    if (!currentRole || currentLines.length === 0) {
+      currentLines = [];
+      return;
+    }
+    const joined = currentLines.join("\n");
+    const cleaned =
+      currentRole === "stack"
+        ? stripBlankEdges(joined)
+        : stripBlankEdges(joined).trim();
+    if (cleaned) parts.push({ role: currentRole, text: cleaned });
+    currentLines = [];
+  };
+
+  const start = (role: ErrorPart["role"]) => {
+    flush();
+    currentRole = role;
+  };
+
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") {
+      pendingBlank += 1;
+      continue;
+    }
+
+    const hint = line.match(ERROR_HINT_LINE);
+    if (hint) {
+      // A hint line is reading text; it ends a stack and keeps its source order.
+      flush();
+      pendingBlank = 0;
+      const hintText = (hint[1] || "").trim();
+      if (hintText) parts.push({ role: "explain", text: hintText });
+      currentRole = null;
+      continue;
+    }
+
+    const raw = RAW_ERROR_PREFIX.test(line);
+    const continuation: boolean =
+      currentRole === "stack" && isStackContinuationLine(line);
+    const role: ErrorPart["role"] = raw || continuation ? "stack" : "explain";
+
+    if (role !== currentRole) {
+      // Blank lines separate roles; they are not carried into the next role.
+      pendingBlank = 0;
+      start(role);
+    }
+
+    if (pendingBlank > 0 && currentLines.length > 0) {
+      for (let i = 0; i < pendingBlank; i++) currentLines.push("");
+    }
+    pendingBlank = 0;
+    currentLines.push(line);
+  }
+
+  flush();
+  return parts;
+};
+
+/**
+ * 围栏代码块的正文：先按语言着色，再在着色结果上做 URL / 文件路径链接化。
+ *
+ * 顺序不能反——链接化产出的是 `<a>`，交给 hljs 再扫一遍会把这些标签当代码切碎；
+ * 也不能省掉链接化：代码块里的服务地址与产物路径是既有能力（specs/ui/
+ * markdown-links.md、specs/ui/file-path-links.md），着色不得把它们吞掉。语言
+ * 未注册或没写语言标记时整段退回纯文本（`highlightCode` 返回 null），链接化照常。
+ */
+const highlightCodeBody = (
+  source: string,
+  lang: string,
+  mode: FilePathLinkMode,
+): string => {
+  const highlighted = highlightCode(source, lang);
+  if (highlighted === null) return linkifyPlainText(source, mode);
+  // 按标签把高亮结果切开，只有标签之间那几段是代码文本。文本里的 `<` 已被 hljs
+  // 转义成 `&lt;`，所以这个切分不会被正文干扰；每段先解回原文再链接化，否则
+  // 链接化内部的转义会把 `&amp;` 变成 `&amp;amp;`（屏幕上直接露出实体）。
+  return highlighted
+    .split(/(<[^>]+>)/)
+    .map((part) =>
+      part.startsWith("<")
+        ? part
+        : linkifyPlainText(decodeHtmlEntities(part), mode),
+    )
+    .join("");
+};
+
+/**
+ * 一段要进 `dangerouslySetInnerHTML` 的代码：按语言着色后净化。
+ *
+ * 与围栏代码块共用 `highlightCode`（同一份 hljs 注册表与调色板），但出口不同：
+ * 命令与脚本是**工具块**里的正文，链接化留给输出区（那边的地址是给人点的），
+ * 命令行/脚本里的地址常常是语法的一部分（引号、管道、重定向目标），链接化既会
+ * 切碎高亮结构，也会把「点了没反应」变成意外跳转。
+ *
+ * 内容来自模型，等价于不可信输入，净化只放行 `span` 与 `class`；语言不可用或
+ * 高亮抛错时 `highlightCode` 返回 null，退回转义后的原文。
+ */
+const highlightToolSourceBody = (source: string, language: string): string => {
+  const html = highlightCode(source, language) ?? escapeHtml(source);
+  const clean = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ["span"],
+    ALLOWED_ATTR: ["class"],
+    ALLOW_DATA_ATTR: false,
+    FORBID_ATTR: [],
+    FORBID_TAGS: [],
+  });
+  return typeof clean === "string" ? clean : String(clean);
+};
+
+/**
+ * Bash 命令行的正文：按 shell 语法着色，**不做链接化**
+ * （specs/ui/message-rendering-system.md「Bash 工具命令行的语法高亮」场景 5）。
+ */
+const highlightBashCommandBody = (command: string): string =>
+  highlightToolSourceBody(command, "bash");
+
+/**
+ * REPL 脚本的正文：按 JavaScript 语法着色，**不做链接化**
+ * （specs/ui/message-rendering-system.md「REPL 工具块的脚本与输出」场景 2）。
+ */
+const highlightReplCodeBody = (code: string): string =>
+  highlightToolSourceBody(code, "javascript");
+
+/** 代码块复制成功后图标与文案停留多久（spec: 代码块复制按钮场景 5）。 */
+export const CODE_COPY_FEEDBACK_MS = 1500;
+
+/**
+ * 代码块右上角复制按钮的点击落地（spec: ui/message-rendering-system.md「助手
+ * 消息代码块的复制按钮」场景 4-6）。
+ *
+ * 这块 DOM 是净化后的 HTML 字符串、不是 React 树，所以反馈直接改 DOM：
+ * 在 `codicon-copy` / `codicon-check` 之间换；可访问名与悬停提示（`data-tip`）
+ * 换成「已复制」，1.5s 后自己回来。块被虚拟列表
+ * 卸载后不再回写（`isConnected` 兜底）。
+ *
+ * 复制的是 `pre` 的 textContent，去掉末尾那一个换行——围栏末尾的换行不属于
+ * 代码本身，粘进编辑器会多出一个空行。高亮与链接化都不改变可见文本，因此
+ * 这里拿到的就是代码原文（含缩进、内部空行与行尾空格）。
+ */
+async function copyCodeBlockText(button: Element): Promise<void> {
+  const text = (
+    button.closest(".md-code-block")?.querySelector("pre")?.textContent ?? ""
+  ).replace(/\n$/, "");
+  if (!text) return;
+  const ok = await copyTextToClipboard(text);
+  if (!ok) return;
+  const icon = button.querySelector(".codicon");
+  const paint = (copied: boolean) => {
+    button.classList.toggle("is-copied", copied);
+    const label = copied ? "已复制" : "复制代码";
+    button.setAttribute("aria-label", label);
+    // 提示文案跟着反馈一起换：桌面端走 `data-tip`（自绘气泡）。只写当前宿主那一条，
+    // 另一条留着就会变成第二层提示。
+    if (isDesktopHost()) {
+      button.setAttribute("data-tip", label);
+    } else {
+      button.setAttribute("title", label);
+    }
+    icon?.classList.toggle("codicon-copy", !copied);
+    icon?.classList.toggle("codicon-check", copied);
+  };
+  paint(true);
+  window.setTimeout(() => {
+    if (button.isConnected) paint(false);
+  }, CODE_COPY_FEEDBACK_MS);
+}
+
+// 导出供测试直接按档位渲染（`off` / `images` 这两档没有组件侧的入口）。
+export const createMessageMarkdownRenderer = (
+  // 四条路径通道的档位（见 `FilePathLinkMode`）。默认 `"all"`。
+  // URL 与其余 markdown 渲染不受影响。
+  pathLinkMode: FilePathLinkMode = "all",
+) => {
+  const renderer = new marked.Renderer();
+  renderer.listitem = renderTaskListitem;
+  // 表格包一层滚动容器（specs 走查 F-06 / message-rendering-system.md「表格展示
+  // 与滚动」）：宽表需在自身区域内横向滚动，而不是被对话列 .messages-column 的
+  // overflow-x:clip 静默裁切。包装 div 本身无内联样式：横向滚动写在共用层
+  // （Message.css 的 .md-table-scroll），间距等观感仍由宿主样式控制。
+  // marked 9 的 renderer.table 签名是 (headerHtml, bodyHtml)，默认实现不使用
+  // this，转调默认实现可保证 thead/tbody/对齐渲染逐字节一致。
+  // tabindex（V-01 验收 4 / WCAG 2.1.1）：横向滚动是宽表的兜底路径，键盘用户
+  // 需能聚焦该区域后用方向键滚看被裁掉的列；与 F-10 给 code pre 的处理同源。
+  // 仅桌面端注入（焦点环样式见下方 renderer.code 的说明）。
+  // 默认渲染结果再过一遍列级对齐（见 applyTableColumnAlign）。
+  // 空表头（见 isEmptyTableHeader）：整段 thead 丢掉，表格直接从第一行数据开始，
+  // 不再渲染那条空底色带。**顺序要求**：先 applyTableColumnAlign 再删 thead ——
+  // 对齐判定以「首行 = 列头」为前提，先删 thead 会让第一行数据被当成列头。
+  const defaultTable = marked.Renderer.prototype.table;
+  renderer.table = (header: string, body: string) => {
+    const aligned = applyTableColumnAlign(
+      defaultTable.call(renderer, header, body),
+    );
+    return `<div class="md-table-scroll"${
+      isDesktopHost() ? ' tabindex="0"' : ""
+    }>${
+      isEmptyTableHeader(header)
+        ? aligned.replace(/<thead>[\s\S]*?<\/thead>/, "")
+        : aligned
+    }</div>`;
+  };
+  // 单元格列宽判定（V-01，用户 2026-09-10「按内容分配列宽，优先自然换行，横向
+  // 滚动只作兜底」）：只依据单元格纯文本判定，不看列序/表结构/具体内容，故对任意
+  // 表格可复用，不会变成按某张表硬编码。
+  //  · 短 token（无空白且 ≤12 字符：分类 / 状态 / 序号 / 数值 / 日期 / 短词）
+  //    → md-cell-token：保持单行，避免「代码 / 路径 / 项目」被挤成逐字竖排；
+  //  · 含超长不可断 token（≥20 字符的连续串，覆盖 URL / 邮箱 / 路径 / 长英文串）
+  //    → md-cell-long-token：放开任意点断行，避免长地址挤压其他列；
+  //  · 其余（自然语言说明）不分类，按词自然折行，行宽由表格布局分配。
+  const defaultTablecell = marked.Renderer.prototype.tablecell;
+  renderer.tablecell = (content, flags) => {
+    const html = defaultTablecell.call(renderer, content, flags);
+    const cls = tableCellClass(content);
+    // 与 code renderer 同一手法：只往开标签注入 class，其余逐字节沿用默认实现
+    // （含 markdown 对齐产生的 align 属性）。
+    return cls ? html.replace(/^<(th|td)/, `<$1 class="${cls}"`) : html;
+  };
+  // 任务列表复选框可访问名称（F-09 / WCAG 4.1.2；axe label critical，两模式各
+  // 6 节点）：GFM 清单由 marked 默认 checkbox renderer 输出
+  // `<input checked disabled type="checkbox">`，无 label / aria-label，读屏只
+  // 报「复选框」而丢掉完成状态。此处保留控件本体（checked 是完成状态的唯一
+  // 载体，不接受 aria-hidden / role="img" 之类「隐藏控件」写法），只补名称；
+  // li 结构与条目文本不变，读屏顺序仍是「条目文本 → 已完成/未完成」。
+  // 输出逐字节对齐 marked 9 默认实现（`<input ` + checked 前缀 +
+  // `disabled="" type="checkbox">`），仅追加 aria-label。
+  renderer.checkbox = (checked: boolean) =>
+    `<input ${
+      checked ? 'checked="" ' : ""
+    }disabled="" type="checkbox" aria-label="${checked ? "已完成" : "未完成"}">`;
+  // 可滚动代码块可键盘聚焦（F-10 / WCAG 2.1.1；axe
+  // scrollable-region-focusable serious，两模式各 5 节点）：.markdown-content
+  // pre 是 overflow-x:auto 的局部滚动区，键盘用户无法聚焦 → 看不到也滚不动被
+  // 裁掉的宽内容。默认 code renderer 输出 `<pre><code …>`，此处只在 pre 开标签
+  // 补 tabindex="0"，其余（语言类名、转义状态、<code> 子节点）逐字节沿用默认
+  // 实现，不引入高亮或结构变化；焦点样式见 host-desktop.css 桌面层。
+  // 只在桌面端注入 tabindex，避免给不可见焦点增加无意义的 Tab 停靠点
+  // （WCAG 2.4.3 噪声）。aria-label / aria-expanded / button 化这类真正的
+  // 无障碍改进不受此 gate 影响。
+  const defaultCode = marked.Renderer.prototype.code;
+  renderer.code = (
+    code: string,
+    infostring: string | undefined,
+    escaped: boolean,
+  ) => {
+    // 围栏代码块通道（specs/ui/markdown-links.md「围栏代码块中的 URL 可点击」/
+    // specs/ui/file-path-links.md）：代码块内的裸 http(s) URL 与文件路径都可点击，
+    // 复用 bash 输出通道的链接化函数——按空白分词，逐 token 切出 URL 后，token 内
+    // 其余片段再按路径规则识别（引号/标点留在链接外），两类互不吞并。包装与
+    // marked 9 默认实现逐字节一致（语言类名 + 去尾换行后补一个换行），只替换
+    // <code> 正文；escaped=true 表示正文已是 HTML 原文（当前 marked 不会置位），
+    // 保持默认实现。
+    // 语法高亮（specs/ui/message-rendering-system.md「助手消息代码块的语法高亮」）：
+    // 语言标记命中 webview 已注册的那份语言子集时先着色、再在高亮结果上做链接化
+    // （见 highlightCodeBody）；未注册/没写语言标记不猜语言，退回纯文本（与高亮
+    // 上线前完全一致）。着色只加 <span>，代码原文、换行与缩进逐字节不变，`hljs`
+    // 类名与语言类名同在——文件面板那套调色板认的就是这两个类名。
+    if (escaped) return defaultCode.call(renderer, code, infostring, true);
+    const lang = (infostring || "").match(/^\S*/)?.[0] ?? "";
+    const body = highlightCodeBody(
+      code.replace(/\n$/, "") + "\n",
+      lang,
+      pathLinkMode,
+    );
+    const pre = `<pre${
+      isDesktopHost() ? ' tabindex="0"' : ""
+    }><code class="hljs${
+      lang ? ` language-${escapeHtml(lang)}` : ""
+    }">${body}</code></pre>`;
+    // 代码块右上角的复制按钮（specs/ui/message-rendering-system.md「助手消息
+    // 代码块的复制按钮」）：注入的是原生 button，点击由容器上的事件委托接住
+    // （见 handleContentClick）——这块 DOM 是 dangerouslySetInnerHTML 生成的，
+    // 挂不了 React 事件。空块（去掉围栏后没有可见字符）不给入口。
+    // 复制的内容从 DOM 取（`pre` 的 textContent）：高亮只加行内 <span>、链接化
+    // 只把 URL / 路径包进 <a>，两者的可见文本都与原文逐字节一致，所以不必把原文
+    // 再写进属性（那会让 HTML 体积翻倍，还要为 data-* 放宽净化白名单）。
+    // 外层 div 是定位用的：按钮绝对定位在它右上角，不随 pre 的横向滚动移动。
+    // 悬停提示（设计师 1109 评论：「图标的操作hover上去都应该有个提示」）：这块
+    // DOM 挂不上 React，统一气泡走 `<DelegatedTooltip>`（见该文件），这里只写
+    // `data-tip` 给它认。桌面端 webview 里那层系统提示看不到（1029 同一条判据，
+    // 见 CodeCommentEntry），所以桌面端写 `data-tip`。
+    const copyButton = code.trim()
+      ? `<button class="md-code-copy" type="button" ${
+          isDesktopHost() ? 'data-tip="复制代码"' : 'title="复制代码"'
+        } aria-label="复制代码"><span class="codicon codicon-copy md-code-copy-icon" aria-hidden="true"></span></button>`
+      : "";
+    return `<div class="md-code-block">${copyButton}${pre}</div>\n`;
+  };
+  renderer.codespan = (text: string) => {
+    const url = extractClickableUrl(text);
+    if (url) {
+      return `<code><a href="${url}">${url}</a></code>`;
+    }
+    // 行内代码通道：整串是文件路径（含可选 :N / :N-M）→ 代码样式的可点击元素
+    const matched =
+      pathLinkMode === "off"
+        ? null
+        : detectFilePathToken(decodeHtmlEntities(text), {
+            imagesOnly: pathLinkMode === "images",
+          });
+    if (matched) {
+      return `<code>${fileLinkHtml(matched.display)}</code>`;
+    }
+    return `<code>${text}</code>`;
+  };
+  renderer.text = (text: string) =>
+    // 正文纯文本通道：绝对路径 → 链接；其余文本按原转义形式原样保留
+    linkifyFilePathText(decodeHtmlEntities(text), pathLinkMode);
+  // markdown 图片语法（spec ui/markdown-images.md）：只有页面自己取得到的地址
+  // （`data:` / `blob:` / `http(s):`）继续走 marked 默认实现产出 `<img>`；其余
+  // 一律是本地路径，页面加载不了——桌面端页面是 `file://…/webview/`，
+  // 解析不出会话工作目录里的文件，DOMPurify 还会把 `file:` 与盘符写法的 src
+  // 整条剥掉。原样塞进
+  // `<img src>` 的结局就是「破图标 + alt 文本」：图看不到，文件在哪也不知道。
+  // 因此降级成**路径链接**（与其它路径通道同一个元素，点击路由完全复用，
+  // 相对路径由 handleContentClick 按 workdir 拼绝对），alt 落到 `title`。
+  const defaultImage = marked.Renderer.prototype.image;
+  renderer.image = (href: string, title: string | null, text: string) => {
+    if (isPageLoadableImageSrc(href)) {
+      return defaultImage.call(renderer, href, title, text);
+    }
+    const path = decodeHtmlEntities(href).trim();
+    const alt = decodeHtmlEntities(text);
+    // src 为空（`![]()` 一类写法）时没有可点的目标：保留 alt 纯文本，不造死链接。
+    if (!path) return escapeHtml(alt);
+    if (pathLinkMode === "off") return escapeHtml(path);
+    return imagePathLinkHtml(path, alt);
+  };
+  // 链接角色（用户 2026-09-10 规则）：按「显示文本本身的含义」区分两种链接——
+  //   ① 描述性链接（查看预览、参考文档、发送邮件、联系我们…）与所在正文同为
+  //      UI 角色，不加类；
+  //   ② 直接展示地址的链接为代码角色（等宽 13px，样式在 host-desktop.css 的
+  //      a.address-link）：scheme 地址（http(s)://…、ftp://…、file:///…、
+  //      协议相对 //…）、显式 mailto:/tel: 串，以及可见文字本身就是邮箱或
+  //      电话号码的链接（判据是可见文字，不看 href）。
+  // `<code>` 内的链接（行内代码地址、文件路径）由代码样式承接等宽，不在此列。
+  const EMAIL_LABEL = /^[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+$/;
+  // 电话：纯数字 + 分隔符（+ - ( ) 空格 .），至少 7 位数字（含国家码写法）
+  const PHONE_LABEL = /^\+?[\d(][\d\s().-]{5,}\d$/;
+  // 日期样 label（2026-09-10 / 2026.9.10）不算电话
+  const DATE_LABEL = /^\d{4}[./-]\d{1,2}[./-]\d{1,2}$/;
+  const isAddressLabel = (label: string) => {
+    const t = label.replace(/<[^>]*>/g, "").trim();
+    if (/^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/)/i.test(t)) return true; // scheme 地址
+    if (/^(?:mailto|tel):/i.test(t)) return true; // 显式 mailto:/tel: 串
+    if (EMAIL_LABEL.test(t)) return true; // 直接显示邮箱
+    // 直接显示电话：≥7 位数字且不是日期
+    return (
+      PHONE_LABEL.test(t) &&
+      !DATE_LABEL.test(t) &&
+      (t.match(/\d/g) || []).length >= 7
+    );
+  };
+  // markdown 链接 label 内的路径不得生成嵌套 <a>（无效 HTML）；剥掉 label
+  // 内已生成的路径锚点，仅保留普通链接。
+  renderer.link = (
+    href: string,
+    title: string | null | undefined,
+    text: string,
+  ) => {
+    const cleanHref = markedCleanHref(href);
+    if (cleanHref === null) return stripFilePathLinks(text);
+    const label = stripFilePathLinks(text);
+    const cls = isAddressLabel(label) ? ` class="address-link"` : "";
+    let out = `<a href="${cleanHref}"${cls}`;
+    if (title) out += ` title="${title}"`;
+    return `${out}>${label}</a>`;
+  };
+  return renderer;
+};
+
+// Interface for parsed markdown content that may contain mermaid diagrams
+interface ParsedMarkdownContent {
+  elements: Array<{
+    type: "html" | "mermaid";
+    content: string;
+    id?: string;
+  }>;
+}
+
+// Parse markdown content and extract mermaid blocks
+const parseMarkdownWithMermaid = (content: string): ParsedMarkdownContent => {
+  if (!content || content.trim() === "") {
+    return { elements: [] };
+  }
+
+  // 路径入口在所有宿主全开；档位定义见 `FilePathLinkMode`。
+
+  const elements: Array<{
+    type: "html" | "mermaid";
+    content: string;
+    id?: string;
+  }> = [];
+
+  // Split content by mermaid blocks
+  const parts = content.split(/(```mermaid\n[\s\S]*?\n```)/g);
+
+  let mermaidIndex = 0;
+
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+
+    if (part.match(/^```mermaid\n[\s\S]*?\n```$/)) {
+      // This is a mermaid block
+      const mermaidContent = part
+        .replace(/^```mermaid\n/, "")
+        .replace(/\n```$/, "")
+        .trim();
+      elements.push({
+        type: "mermaid",
+        content: mermaidContent,
+        id: `mermaid-${mermaidIndex++}`,
+      });
+    } else if (part.trim()) {
+      // This is regular markdown content
+      const html = marked.parse(part, {
+        renderer: createMessageMarkdownRenderer(),
+      });
+      const sanitizedHtml = DOMPurify.sanitize(html, {
+        ALLOWED_TAGS: [
+          // div 仅为表格滚动容器（renderer.table 的 .md-table-scroll）放行：
+          // 不在白名单时 DOMPurify 会剥掉包装层、只留子节点，导致宽表退回
+          // 被 .messages-column 静默裁切。div 本身无脚本语义，属性仍受
+          // ALLOWED_ATTR / 默认 URL 校验约束。
+          "div",
+          "p",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "code",
+          "pre",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6",
+          "ul",
+          "ol",
+          "li",
+          "a",
+          "blockquote",
+          "hr",
+          "img",
+          "table",
+          "thead",
+          "tbody",
+          "tr",
+          "th",
+          "td",
+          "del",
+          "input",
+          // span 只承载语法高亮的 token（renderer.code 的高亮输出）：不在白名单
+          // 时 DOMPurify 会把它们剥掉，屏幕上退回单色代码而单测与走查看不出差异。
+          // 元素本身无脚本语义，属性仍受 ALLOWED_ATTR（class）约束。
+          "span",
+          // button 只承载代码块右上角的复制按钮（renderer.code 注入，点击由
+          // 容器上的事件委托接管）：不在白名单时 DOMPurify 会把按钮整个剥掉，
+          // 屏幕上没有入口而单测与走查看不出差异（同上面 span / div 的陷阱）。
+          // 属性仍受 ALLOWED_ATTR 约束，无脚本语义。
+          "button",
+        ],
+        ALLOWED_ATTR: [
+          "href",
+          "title",
+          "align",
+          // 有序列表的起始编号（marked 对 start !== 1 的列表输出
+          // <ol start="10">）：不在白名单时 DOMPurify 会静默剥掉，列表退回
+          // 从 1 开始 —— markdown 里接着 9 往下写的 10. 11. 会显示成 1. 2.。
+          // 属性本身无脚本语义，仍受默认 URL 校验约束。
+          "start",
+          "type",
+          "checked",
+          "disabled",
+          "class",
+          "src",
+          "alt",
+          // F-09 / F-10：可访问名称与可聚焦滚动区。二者都只由本文件的
+          // renderer 生成（aria-label 仅在任务列表 checkbox 上、tabindex 仅在
+          // code pre 上），不在白名单时 DOMPurify 会静默剥掉 → 修复到不了
+          // DOM（同 F-06 的 div / ALLOWED_TAGS 陷阱）。属性本身无脚本语义，
+          // 仍受默认 URL 校验约束。
+          "aria-label",
+          "tabindex",
+          // 悬停提示的文案载体（1109 评论「图标的操作hover上去都应该有个提示」）：
+          // 代码块右上角那颗复制按钮在桌面端写 `data-tip`、交给
+          // `<DelegatedTooltip>` 画气泡。`ALLOW_DATA_ATTR` 是整体开关（关着是为了
+          // 不让模型在正文里塞任意 data-*），所以按老规矩往里点名单条，不整批放开。
+          // 属性本身无脚本语义，仍受默认 URL 校验约束。
+          "data-tip",
+          "aria-hidden",
+        ],
+        ALLOW_DATA_ATTR: false,
+        FORBID_ATTR: [],
+        FORBID_TAGS: [],
+      });
+
+      if (typeof sanitizedHtml === "string" && sanitizedHtml.trim()) {
+        elements.push({
+          type: "html",
+          content: sanitizedHtml,
+        });
+      }
+    }
+  }
+
+  return { elements };
+};
+
+// 与 CLI /rewind 检查点判定（isUserCheckpointMessage）保持一致：后台任务
+// 通知与 hook 注入的系统生成消息（meta）不作为回滚目标。bash 模式命令消息
+// （`!ls`）是用户真实输入，与 fork skill 命令一致，可显示回滚按钮。
+const isRewindTargetMessage = (message: MessageType): boolean =>
+  message.role === "user" &&
+  !message.isMeta &&
+  !!message.id &&
+  !message.blocks.some((b) => b.type === "task_notification");
+
+// 与前台的 `ForegroundTask` 注册点一一对应（`bashTool` / `powershellTool` 与
+// `agentTool` 各一处）：能「转到后台」的只有这两个工具族——别把判据放宽到所有
+// 工具，那会让按钮在一个点了什么都不会发生的回合里出现（spec:
+// task-background-execution.md 场景 4）。shell 一族取常量表，PS 工具进后台时
+// 不需要再改这里。
+//
+// 名字之外还有一条「块自己承认」的通道 `ToolBlock.backgroundable`：REPL 脚本里的
+// `$` 用的就是这两个族里的 Bash，也确实登记了前台任务，但它没有自己的块 ——
+// 判据只认块名时，命令跑着的时候按钮反而不出现。
+// 标记由 REPL 运行时在嵌套调用进出时打在 REPL 块上，宿主只读、不猜。
+const BACKGROUNDABLE_TOOL_NAMES = new Set<string>([
+  ...SHELL_TOOL_NAMES,
+  AGENT_TOOL_NAME,
+]);
+
+/**
+ * 这条助手消息里还有正在跑、且能转到后台的工具块吗？
+ *
+ * `stage !== "end"` 即「未收尾」（start / streaming / running）——与
+ * `collectConversationFiles` 用同一个判据的镜像。只看助手消息：用户消息不可能
+ * 挂着工具块，而陈旧块由 SDK 的 `finalizeAbortedToolBlocks` 收尾。
+ */
+const hasRunningBackgroundableTool = (message: MessageType): boolean =>
+  message.role === "assistant" &&
+  message.blocks.some(
+    (b) =>
+      b.type === "tool" &&
+      !!b.name &&
+      b.stage !== "end" &&
+      (BACKGROUNDABLE_TOOL_NAMES.has(b.name) || b.backgroundable === true),
+  );
+
+/** 历史回显里的一条问答：题面、用户选的答案、预览题上填的备注。 */
+type AskUserResultItem = {
+  question: string;
+  answer: unknown;
+  notes?: string;
+};
+
+/**
+ * 结果载荷 → 问答对。
+ *
+ * 形状是 `{ answers, annotations? }`（选项预览落地后 SDK 的形态）；旧宿主 / CLI
+ * 只发 `answers` 整张表，两种都要认。判据是「有 `answers` 这个键」，而**不是**
+ * 「整个对象只有这一个键」——后者一加 `annotations` 就把整份载荷当成答案表，
+ * 历史里会多出两条题面叫 `answers` / `annotations`、答案为 JSON 的假问答。
+ */
+const parseAskUserAnswerMap = (
+  payload: unknown,
+): AskUserResultItem[] | null => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+  const record = payload as Record<string, unknown>;
+  const answerMap =
+    record.answers &&
+    typeof record.answers === "object" &&
+    !Array.isArray(record.answers)
+      ? (record.answers as Record<string, unknown>)
+      : record;
+  const annotations =
+    record.annotations &&
+    typeof record.annotations === "object" &&
+    !Array.isArray(record.annotations)
+      ? (record.annotations as Record<string, { notes?: unknown }>)
+      : {};
+  return Object.entries(answerMap).map(([question, answer]) => {
+    const notes = annotations[question]?.notes;
+    return {
+      question,
+      answer,
+      ...(typeof notes === "string" && notes.trim() ? { notes } : {}),
+    };
+  });
+};
+
+/**
+ * 解析 AskUserQuestion 的结果：宿主给的可能是 JSON 串（可能前后带杂字符），
+ * 也可能是已解析对象。解析不出来返回 null，调用方回退成原始文本。
+ */
+const parseAskUserResult = (result: unknown): AskUserResultItem[] | null => {
+  if (typeof result === "object" && result !== null) {
+    return parseAskUserAnswerMap(result);
+  }
+  if (typeof result !== "string") return null;
+  const trimmed = result.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    return parseAskUserAnswerMap(JSON.parse(trimmed));
+  } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start === -1 || end <= start) return null;
+    try {
+      return parseAskUserAnswerMap(JSON.parse(trimmed.slice(start, end + 1)));
+    } catch {
+      return null;
+    }
+  }
+};
+
+export const Message: React.FC<MessageProps> = React.memo(
+  (props: MessageProps) => {
+    const {
+      message,
+      isQueued = false,
+      onRewindToMessage,
+      onForkFromMessage,
+      forkDisabled = false,
+      showReplyActions = false,
+      onBackgroundCurrentTask,
+      onOpenBackgroundTask,
+      hasBackgroundTask,
+      isLastMessage = false,
+      workdir,
+    } = props;
+
+    // Desktop routes file opens to its file panel (the host resolves the path,
+    // pushing content back). The message chain reaches here via onOpenFile so the
+    // outbound message carries the originating paneId (postToHost in ChatApp) — a
+    // direct vscode.postMessage from a split-view pane would broadcast without it
+    // and misroute.
+    const openFile = (path: string, startLine?: number, endLine?: number) => {
+      // Chips and tool headers carry the path as the host wrote it: a picked
+      // file becomes [@file:<relativePath>] (specs/ui/file-selector.md 场景 6),
+      // and a Read/Edit header shows the tool's own file_path. The host resolves
+      // openFile against its own cwd, so a relative path would open nothing —
+      // join it to the session workdir and normalize it here, the same
+      // resolution the text links get (specs/ui/file-path-links.md 场景 6).
+      // No workdir → keep the raw string (host keeps its previous behavior).
+      const resolved = toAbsoluteFilePath(path, props.workdir) ?? path;
+      if (props.onOpenFile) {
+        props.onOpenFile(resolved, startLine, endLine);
+      } else {
+        props.vscode.postMessage({
+          command: "openFile",
+          path: resolved,
+          startLine,
+          endLine,
+        });
+      }
+    };
+
+    // 全屏只读弹层（一次只显示一个，与图片预览同语义）：用户消息里 @终端 /
+    // @问题 标签的全文（内容来自消息正文本身，不重新向宿主读取）。
+    const [idePreview, setIdePreview] = useState<{
+      title: string;
+      content: string;
+    } | null>(null);
+
+    // 消息操作条上「复制」那颗的反馈：成功后换成对勾、文案变「已复制」，
+    // 1.5 秒回来（与代码块复制键同一时值，同一个常量）。写剪贴板失败时什么都
+    // 不做——不假装复制成功（spec `ui/message-actions.md` 故事 2 场景 1 / 4）。
+    const [replyCopied, setReplyCopied] = useState(false);
+    const replyCopyTimerRef = useRef<number | null>(null);
+    useEffect(
+      () => () => {
+        if (replyCopyTimerRef.current !== null) {
+          window.clearTimeout(replyCopyTimerRef.current);
+        }
+      },
+      [],
+    );
+    const handleCopyReply = useCallback(async (text: string) => {
+      const ok = await copyTextToClipboard(text);
+      if (!ok) return;
+      setReplyCopied(true);
+      if (replyCopyTimerRef.current !== null) {
+        window.clearTimeout(replyCopyTimerRef.current);
+      }
+      replyCopyTimerRef.current = window.setTimeout(
+        () => setReplyCopied(false),
+        CODE_COPY_FEEDBACK_MS,
+      );
+    }, []);
+
+    const getMessageClassName = () => {
+      const classes = ["message"];
+
+      if (message.role === "user") {
+        classes.push("user");
+        if (isQueued) {
+          classes.push("queued");
+        }
+      } else if (message.role === "assistant") {
+        classes.push("assistant");
+      }
+
+      return classes.join(" ");
+    };
+
+    const handleImagePreview = (url: string, name: string) => {
+      const modal = document.createElement("div");
+      modal.className = "image-preview-modal";
+      modal.onclick = () => document.body.removeChild(modal);
+
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = name;
+      img.onclick = (e) => e.stopPropagation();
+
+      const closeBtn = document.createElement("div");
+      closeBtn.className = "image-preview-close";
+      closeBtn.innerHTML =
+        '<i class="codicon codicon-close" style="font-size:24px;line-height:1"></i>';
+
+      modal.appendChild(img);
+      modal.appendChild(closeBtn);
+      document.body.appendChild(modal);
+    };
+
+    /**
+     * 已发送图片的标签点开时该找谁要字节（spec ui/image-pasting.md「已发送图片的
+     * 标签点开就能看」）。判据是**值里有没有字节**：
+     *
+     * - `data:` / `blob:` / `http(s):` → 就地弹层，不打扰宿主。webview 粘贴图就是
+     *   这一类：字节留在消息块里（`imageUrls`），CLI 只是另把同一份字节落盘、把路径
+     *   记在 `imagePaths` 里喂模型，所以桌面端表现一致；
+     * - 值本身是路径（前台 CLI 粘贴、以及改造前写下的老消息）→ 交给宿主打开：桌面端
+     *   走文件面板（宿主按该 pane 所在主机读，SSH 会话经 ssh 读回，
+     *   `desktop-file-panel.md` 场景 15 要求面板内联显示图片）。
+     *
+     * 用户用 `@` 选进输入框的图片**不在这里**：那是普通文件引用，与其它文件一样
+     * 不可点击（spec ui/file-selector.md 场景 1/6），根本没有 onClick。
+     */
+    const imageTagOnClick = (
+      imageData: string | undefined,
+      name: string,
+    ): (() => void) | undefined => {
+      if (!imageData) return undefined;
+      if (/^(data|blob|https?):/i.test(imageData)) {
+        return () => handleImagePreview(imageData, name || "image");
+      }
+      return isDesktopHost()
+        ? () => openFile(imageData)
+        : () =>
+            props.vscode.postMessage({
+              command: "previewImage",
+              path: imageData,
+            });
+    };
+
+    /**
+     * 交付路径（`SendUserFile` 结果）的点击分流，三档都与消息正文里的同名路径同源
+     * （spec core/send-user-file-tool.md「用户故事：点击…」）：
+     *
+     * - 文本：`openFile`（桌面端文件面板）；
+     * - 图片：桌面端走面板内联图；
+     * - 其余：只有「文件就在这台机器上」时交给系统默认程序 —— `onOpenFileExternal`
+     *   由 ChatApp 按 host 类型下发（本机 / WSL 才有）；SSH 会话的文件在另一台
+     *   机器上，两种情况都不给入口，免得点了落进空处；
+     * - 可执行：任何情况下都不发打开请求，点击只把原因摊开（宿主侧另有闸门）。
+     */
+    const deliveredFileClick = (
+      file: DeliveredFile,
+    ): (() => void) | undefined => {
+      if (file.kind === "other") {
+        if (props.onOpenFileExternal) {
+          return () => props.onOpenFileExternal?.(file.path);
+        }
+        // 桌面端 SSH 会话：系统 opener 打开的是本机路径，那上面没有这个文件。
+        if (isDesktopHost()) return undefined;
+        return () => openFile(file.path);
+      }
+      if (file.kind === "image" && !isDesktopHost()) {
+        return () =>
+          props.vscode.postMessage({
+            command: "previewImage",
+            path: file.path,
+          });
+      }
+      return () => openFile(file.path);
+    };
+
+    const getAttachedImages = () => {
+      const images: Array<{ data: string; filename?: string }> = [];
+      message.blocks?.forEach((block) => {
+        if (block.type === "image" && block.imageUrls) {
+          block.imageUrls.forEach((url) => {
+            images.push({ data: url, filename: `图片 ${images.length + 1}` });
+          });
+        } else if (block.type === "tool" && block.images) {
+          block.images.forEach((img) => {
+            images.push({
+              data: img.data,
+              filename: `图片 ${images.length + 1}`,
+            });
+          });
+        }
+      });
+      return images;
+    };
+
+    // Link routing is a desktop-host feature: localhost links open in
+    // the preview pane, everything else goes to the system browser. The host
+    // check bails BEFORE any preventDefault so other clicks keep native handling.
+    // File-path links (specs/ui/file-path-links.md) are routed earlier: desktop
+    // opens the file panel (via onOpenFile) — same channel as Read/Write tool headers.
+    const handleContentClick = (e: React.MouseEvent) => {
+      const target = e.target as Element | null;
+      // 代码块右上角的复制按钮（spec ui/message-rendering-system.md「助手消息
+      // 代码块的复制按钮」）：注入的按钮不是 React 节点，点击靠这里的事件委托
+      // 接住。先于链接判定——按钮不在链接里，但代码块里的 URL 链接是它的兄弟。
+      const copyButton = target?.closest?.("button.md-code-copy");
+      if (copyButton) {
+        e.preventDefault();
+        void copyCodeBlockText(copyButton);
+        return;
+      }
+      const fileLink = target?.closest?.("a.file-path-link");
+      if (fileLink) {
+        e.preventDefault();
+        const text = fileLink.textContent || "";
+        const parsed = detectFilePathToken(text);
+        // 其它通道生成的链接文案必然是绝对路径，识别不出就什么都不做是它们的
+        // 既有语义。**图片语法降级链**（spec ui/markdown-images.md 场景 1）是唯一
+        // 的例外：模型写的相对路径（`screenshots/before.png`）本身就该按会话
+        // workdir 拼绝对。没有 workdir 时按原样交给宿主（宿主按自己的 cwd 解析）。
+        const resolved = parsed
+          ? resolveFilePathMatch(parsed)
+          : fileLink.classList.contains(MARKDOWN_IMAGE_LINK_CLASS)
+            ? (toAbsoluteFilePath(text, workdir) ?? text)
+            : null;
+        if (resolved) {
+          openFile(resolved, parsed?.startLine, parsed?.endLine);
+        }
+        return;
+      }
+      if (window.lewisHostType !== "desktop") return;
+      const anchor = target?.closest?.("a");
+      const href = anchor?.getAttribute("href");
+      if (!href) return;
+      e.preventDefault();
+      if (isLocalhostUrl(href) && props.onOpenPreview) {
+        props.onOpenPreview(href);
+      } else {
+        props.vscode.postMessage({ command: "openExternal", url: href });
+      }
+    };
+
+    const renderMarkdownContent = (content: string, index: number) => {
+      const parsed = parseMarkdownWithMermaid(content);
+      return (
+        <div
+          key={index}
+          className="message-content-container"
+          onClick={handleContentClick}
+          // 破图兜底（spec ui/markdown-images.md 场景 12-14）：正文是
+          // dangerouslySetInnerHTML，只能靠容器上的捕获阶段监听接住 <img> 的
+          // error（error 不冒泡）。
+          ref={attachBrokenImageFallback}
+        >
+          {parsed.elements.map((element, elIndex) =>
+            element.type === "mermaid" ? (
+              <MermaidRenderer
+                key={element.id || `mermaid-${index}-${elIndex}`}
+                content={element.content}
+              />
+            ) : (
+              <div
+                key={`html-${index}-${elIndex}`}
+                className="message-content markdown-content"
+                dangerouslySetInnerHTML={{
+                  __html: element.content,
+                }}
+              />
+            ),
+          )}
+        </div>
+      );
+    };
+
+    const renderShellIO = (toolBlock: ToolBlock) => {
+      const stage = toolBlock.stage;
+
+      // Parse the command from parameters. AI-invoked bash calls carry JSON
+      // (`{"command": "..."}`); bash-mode blocks carry the bare command string.
+      let command = "";
+      let hasValidCommand = false;
+      try {
+        if (toolBlock.parameters) {
+          const params = JSON.parse(toolBlock.parameters);
+          if (params && typeof params === "object") {
+            command = params.command || "";
+            hasValidCommand = !!command;
+          }
+        }
+      } catch {
+        // Not JSON — fall through to the raw parameters below.
+      }
+      if (!hasValidCommand) {
+        command = toolBlock.compactParams || toolBlock.parameters || "";
+        hasValidCommand = !!command;
+      }
+
+      // Only render shell-specific content if we have a valid command and appropriate stage
+      if ((stage === "running" || stage === "end") && hasValidCommand) {
+        // 输出首尾的空行是终端回显的残留，不该变成输出区里多出来的空行；
+        // 但首行缩进要留住（缩进是排版的语义），所以用 stripBlankEdges 而不是 trim。
+        // 先归一 `\r\n`：输出里带 CR 时行尾的 \r 会留成看不见的字符。
+        const result = stripBlankEdges(
+          (toolBlock.result || toolBlock.shortResult || "").replace(
+            /\r\n?/g,
+            "\n",
+          ),
+        );
+        // 命令按 shell 语法着色（specs/ui/message-rendering-system.md「Bash 工具
+        // 命令行的语法高亮」）：所有 shell 工具（Bash / PowerShell）与 bash 模式的
+        // `!` 命令都落在这里，含输出与只有命令两种形态共用这一份 HTML。
+        // PowerShell 先按纯文本转义——hljs 没有 powershell 语法，"用 bash 着色器
+        // 硬染" 会把 `-Param`、`$var:` 染成错的颜色，不如不着色。
+        const commandHtml =
+          toolBlock.name === BASH_TOOL_NAME
+            ? highlightBashCommandBody(command)
+            : escapeHtml(command);
+
+        if (result) {
+          // Show both input and output if result is present (even if running)
+          return (
+            <div className="bash-command-unified" onClick={handleContentClick}>
+              <div className="bash-command-input">
+                <span
+                  className="bash-command"
+                  dangerouslySetInnerHTML={{ __html: commandHtml }}
+                />
+              </div>
+              {/* 输出中的裸 http(s) URL 与文件路径链接化（见
+                  specs/ui/markdown-links.md 与 specs/ui/file-path-links.md），
+                  点击路由复用 handleContentClick：desktop 上 localhost → 预览
+                  面板、其余 → 系统浏览器；路径走 openFile。 */}
+              {/* tabIndex（F-10 / WCAG 2.1.1）：max-height 120 + overflow-y:auto
+                  是可滚动区域，键盘用户需能聚焦后用方向键翻看完整输出。
+                  仅桌面端注入——焦点环样式见 host-desktop.css。 */}
+              <div
+                className="bash-command-output"
+                tabIndex={isDesktopHost() ? 0 : undefined}
+                // 命令输出不剥 ANSI（specs/core/bash-tools.md「ANSI 颜色
+                // 代码」）：颜色在这里渲染成 ansi-* 样式，其余终端控制序列
+                // 丢弃，链接化仍在可见文本上做。
+                dangerouslySetInnerHTML={{ __html: linkifyAnsiText(result) }}
+              />
+            </div>
+          );
+        } else {
+          // 输出还没到：同一张卡片，只是缺下半截。外壳必须留着——桌面端的卡片
+          // 配色（气泡面 / 内边距 / 12px 圆角）挂在 `.bash-command-unified` 上，
+          // 裸输入行会落回代码面，于是同一张卡在输出到达那一刻换一次底色。
+          return (
+            <div className="bash-command-unified">
+              <div className="bash-command-input">
+                <span
+                  className="bash-command"
+                  dangerouslySetInnerHTML={{ __html: commandHtml }}
+                />
+              </div>
+            </div>
+          );
+        }
+      }
+
+      // For all other cases, return null (no additional content)
+      return null;
+    };
+
+    /**
+     * `REPL` 的结果骨架，读 `ToolBlock.data`（形状由 SDK 的
+     * `tools/resultData/repl.ts` 声明，对齐 CC EvalTool 的 outputSchema）。
+     *
+     * 这里**不**解析 `result` 文本：那份文本是给模型读的 `<repl-output>` 标记，
+     * 元素里装的是任意脚本文本（脚本可以 `self.log("<log>")`），按它反解会把
+     * 「日志」与「结果」切错，而且错得无声——用户不会知道看到的那段是哪一段。
+     * 渲染要的每一段都从 `data` 直接取。
+     */
+    const renderReplIO = (toolBlock: ToolBlock) => {
+      // 脚本来自入参；streaming 阶段参数是半截 JSON，读不出来就落回通用渲染。
+      let code = "";
+      try {
+        const params = toolBlock.parameters
+          ? (JSON.parse(toolBlock.parameters) as Record<string, unknown>)
+          : null;
+        if (params && typeof params === "object") {
+          const raw = params.code;
+          if (typeof raw === "string") code = raw;
+        }
+      } catch {
+        code = "";
+      }
+      // 脚本首尾的空行与输出同一条规则：模型给的 `code` 常以 `\n` 开头（真实转录里
+      // 3.4% 的调用带前导换行、43% 带尾换行），`pre-wrap` 下脚本区顶上/底下就是
+      // 实打实一整行空白（specs/ui/message-rendering-system.md 场景 18）。只剥首尾
+      // 空行，内部换行与首行缩进逐字节保留；数据侧不改，转录里仍是模型原文。
+      code = stripBlankEdges(code);
+      if (!code) return null;
+
+      const data =
+        toolBlock.data && typeof toolBlock.data === "object"
+          ? (toolBlock.data as Record<string, unknown>)
+          : null;
+      // 没有 `data` 只可能是 #3062 之前的转录、或没同步产物的宿主。那时结果正文
+      // 里还是 `<repl-output>` 原文，接管就等于把标签打到屏幕上——留给通用渲染。
+      if (!data && toolBlock.stage !== "running") return null;
+
+      const logs = Array.isArray(data?.stdout)
+        ? data.stdout.filter((line): line is string => typeof line === "string")
+        : [];
+      // 一股流一段（`self.log` 的每一条），与 SDK 渲染器同一取法。
+      //
+      // 首尾空行只在这一层剥：流里的 `\n` 是真实数据（`repl.ts` 的 stdout 就是
+      // 流的原文），但元素边缘那一行在 `pre-wrap` 下会渲染成实打实的空行。判据
+      // 仍是 `logs.length`——纯空行流剥完归零也照样画输出区，它确实产出了一段空的流。
+      const logText = stripBlankEdges(logs.join("\n"));
+      const rawResult = typeof data?.result === "string" ? data.result : "";
+      // `undefined` 是没有 `return` 的脚本序列化出来的样子，读作「没有返回值」。
+      const resultText =
+        rawResult && rawResult !== "undefined"
+          ? stripBlankEdges(rawResult)
+          : "";
+      // 宿主注记（不是控制台 stderr）。SDK 的渲染器给每条加 `[stderr] ` 前缀
+      // （`repl.ts` 的 logParts），这里跟着加，用户与模型看到的是同一份文本。
+      const stderr = Array.isArray(data?.stderr)
+        ? data.stderr.filter((line): line is string => typeof line === "string")
+        : [];
+      const stderrText = stripBlankEdges(
+        stderr.map((line) => `[stderr] ${line}`).join("\n"),
+      );
+      const dispatched = data?.asyncDispatched === true;
+      const evalId = typeof data?.evalId === "number" ? data.evalId : undefined;
+      const contextReset = data?.contextReset === true;
+
+      const notice = dispatched
+        ? evalId === undefined
+          ? "脚本没有启动"
+          : `已派发 #${evalId}，脚本在后台运行`
+        : contextReset
+          ? "这是一个新的 REPL 上下文，之前脚本的变量与定时器已不在"
+          : "";
+
+      const codeHtml = highlightReplCodeBody(code);
+      const input = (
+        <div className="bash-command-input">
+          <span
+            className="bash-command"
+            dangerouslySetInnerHTML={{ __html: codeHtml }}
+          />
+        </div>
+      );
+
+      // 还没有输出时只画脚本（场景 10）：外壳照留，理由与 Bash 那份相同。
+      // 判据用 `logs.length` 而不是 `logText`：剥完首尾空行后归零的空流仍然是
+      // 「脚本产出了一段空的流」，与「什么也没产出」不是同一件事。
+      if (logs.length === 0 && !stderrText && !resultText && !notice) {
+        return <div className="bash-command-unified repl-block">{input}</div>;
+      }
+
+      return (
+        <div
+          className="bash-command-unified repl-block"
+          onClick={handleContentClick}
+        >
+          {input}
+          {/* 输出区的链接化与终端配色沿用 Bash 那条通道：`$` 命令模板的输出真的
+              带 ANSI（specs/core/bash-tools.md「ANSI 颜色代码」），而地址与文件
+              路径是给人点的。 */}
+          <div
+            className="bash-command-output"
+            tabIndex={isDesktopHost() ? 0 : undefined}
+          >
+            {logs.length > 0 && (
+              <div
+                dangerouslySetInnerHTML={{ __html: linkifyAnsiText(logText) }}
+              />
+            )}
+            {stderrText && (
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: linkifyAnsiText(stderrText),
+                }}
+              />
+            )}
+            {resultText && (
+              <div className="repl-result">
+                <span className="repl-result-arrow">=&gt;</span>{" "}
+                <span
+                  dangerouslySetInnerHTML={{
+                    __html: linkifyAnsiText(resultText),
+                  }}
+                />
+              </div>
+            )}
+            {notice && <div className="repl-notice">{notice}</div>}
+          </div>
+        </div>
+      );
+    };
+
+    const renderToolBlock = (toolBlock: ToolBlock, index: number) => {
+      // Default tool rendering for all tools (including Bash)
+      const compactInfo =
+        toolBlock.stage === "streaming"
+          ? toolBlock.parameters
+            ? String(toolBlock.parameters).slice(-30)
+            : ""
+          : toolBlock.compactParams || "";
+      // 工具行卡头一律「工具名 + 参数摘要」：描述顶掉工具名只发生在聚焦视图
+      // 折叠卡卡头（`utils/focusItems`）与 CLI 聚焦视图那一行，完整转录不跟
+      // （spec ui/focus-view.md 场景 3；这里曾顺延过一次，2026-12-16 撤销 —— 流水
+      // 里要能一眼分清是 Bash 还是 PowerShell / Agent / TaskCreate）。
+      const toolStatusColor = getToolStatusColor(toolBlock);
+      // 已后台化的工具行是本轮任务在消息流里唯一还看得见的东西，所以行尾就是
+      // 进后台任务面的入口（spec task-background-execution.md「从工具行进入
+      // 后台任务详情」）。只在任务仍在本会话列表里时给：重开会话后的历史消息
+      // 留着 `backgroundTaskId`，但那个任务已经不在了，点了只会落到空处。
+      const backgroundTaskId = toolBlock.backgroundTaskId;
+      const backgroundTaskEntry =
+        backgroundTaskId && onOpenBackgroundTask && hasBackgroundTask
+          ? hasBackgroundTask(backgroundTaskId)
+            ? backgroundTaskId
+            : null
+          : null;
+      const toolHeader = (
+        <div key={index} className="tool-block">
+          <span className="tool-block-text">
+            <span
+              className="tool-status-dot"
+              style={{ color: toolStatusColor }}
+            >
+              ●
+            </span>{" "}
+            {toolBlock.name || "Tool"}
+            {compactInfo ? (
+              <span className="compact-params"> {compactInfo}</span>
+            ) : (
+              ""
+            )}
+          </span>
+          {backgroundTaskEntry && (
+            // 行尾这颗入口照 CC 桌面端的样子做成一枚**文本链接**（它那边是
+            // 「View live output」），而不是带边框的 chip：同一个位置上，标签感
+            // 来自边框和底色，去掉之后它读起来就是这行文字的一部分。
+            <button
+              type="button"
+              className="tool-background-task-link"
+              data-testid={`tool-background-task-${backgroundTaskEntry}`}
+              aria-label={`查看后台任务 ${backgroundTaskEntry} 的实时输出`}
+              onClick={(e) => {
+                // 行本身不是可点区域，但这颗按钮在工具容器里：别让点击冒泡到
+                // 任何上层手势（复制、折叠）。
+                e.stopPropagation();
+                onOpenBackgroundTask?.(backgroundTaskEntry);
+              }}
+            >
+              查看实时输出
+            </button>
+          )}
+        </div>
+      );
+
+      // Render tool error if it exists (with same style as error blocks)
+      const errorContent = (toolBlock as unknown as Record<string, unknown>)
+        .error ? (
+        <div className="tool-error">
+          <pre>
+            {String((toolBlock as unknown as Record<string, unknown>).error)}
+          </pre>
+        </div>
+      ) : null;
+
+      // For shell tools, add the command/output block below the header
+      if (toolBlock.name && isShellToolName(toolBlock.name)) {
+        const shellContent = renderShellIO(toolBlock);
+        if (shellContent || errorContent) {
+          return (
+            <div key={index} className="tool-container">
+              {toolHeader}
+              {shellContent}
+              {errorContent}
+            </div>
+          );
+        }
+      }
+
+      // `REPL`：脚本与输出挂成与 Bash 相同的卡片（specs/ui/
+      // message-rendering-system.md「REPL 工具块的脚本与输出」）。工具行照常保留，
+      // 卡片只顶掉原来那行参数摘要。**不**并进上面的 `isShellToolName` ——
+      // 那个名单还决定审批弹窗的形态（ConfirmationDialog），而且 `renderShellIO`
+      // 只认 `params.command`，脚本的入参是 `code`。
+      if (toolBlock.name === REPL_TOOL_NAME) {
+        const replContent = renderReplIO(toolBlock);
+        if (replContent) {
+          return (
+            <div key={index} className="tool-container">
+              {toolHeader}
+              {replContent}
+              {errorContent}
+            </div>
+          );
+        }
+      }
+
+      // For LSP tools, show output with max height and no scrolling
+      if (toolBlock.name === LSP_TOOL_NAME) {
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            {!errorContent && (
+              <div className="lsp-output">
+                {(toolBlock.shortResult || toolBlock.result || "").trim()}
+              </div>
+            )}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // For file editing tools, show diff below the header only when stage is 'end'
+      if (toolBlock.name === WRITE_TOOL_NAME) {
+        // During streaming the parameters JSON is incomplete; fall back to the
+        // default header which shows the last 30 chars of the raw parameters.
+        if (toolBlock.stage === "streaming") {
+          return toolHeader;
+        }
+        return (
+          <div key={index} className="tool-container">
+            {!errorContent && (
+              <WriteToolPreview
+                toolBlock={toolBlock}
+                vscode={props.vscode}
+                workdir={workdir}
+                onOpenFile={openFile}
+              />
+            )}
+            {errorContent && toolHeader}
+            {errorContent}
+          </div>
+        );
+      }
+      if (toolBlock.name === EDIT_TOOL_NAME) {
+        if (toolBlock.stage === "streaming") {
+          return toolHeader;
+        }
+        let editFilePath = "";
+        try {
+          if (toolBlock.parameters) {
+            editFilePath = JSON.parse(toolBlock.parameters).file_path || "";
+          }
+        } catch {
+          editFilePath = "";
+        }
+        const openEditFile = () => {
+          if (editFilePath) {
+            openFile(editFilePath);
+          }
+        };
+        return (
+          <div key={index} className="tool-container">
+            <FileToolHeader
+              toolBlock={toolBlock}
+              filePath={toRelativePath(editFilePath, workdir)}
+              onOpenFile={openEditFile}
+            />
+            {!errorContent && <DiffViewer toolBlock={toolBlock} />}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // For Read tools, show clickable path with offset/limit suffix (aligned with Write header style)
+      if (toolBlock.name === READ_TOOL_NAME) {
+        if (toolBlock.stage === "streaming") {
+          return toolHeader;
+        }
+        let filePath = "";
+        let displayPath = "";
+        let offset: number | undefined;
+        let limit: number | undefined;
+        try {
+          if (toolBlock.parameters) {
+            const params = JSON.parse(toolBlock.parameters);
+            filePath = params.file_path || "";
+            offset =
+              typeof params.offset === "number" ? params.offset : undefined;
+            limit = typeof params.limit === "number" ? params.limit : undefined;
+            const relPath = toRelativePath(filePath, workdir);
+            displayPath =
+              relPath && (offset !== undefined || limit !== undefined)
+                ? `${relPath}:${offset !== undefined ? offset : 1}:${limit !== undefined ? limit : 2000}`
+                : relPath;
+          }
+        } catch {
+          filePath = "";
+        }
+        const openReadFile = () => {
+          if (filePath) {
+            // offset/limit describe the read slice (1-based); jump to it so the
+            // panel lands on the same lines the tool actually read.
+            openFile(
+              filePath,
+              offset,
+              offset && limit ? offset + limit - 1 : undefined,
+            );
+          }
+        };
+        return (
+          <div key={index} className="tool-container">
+            <FileToolHeader
+              toolBlock={toolBlock}
+              filePath={displayPath}
+              onOpenFile={openReadFile}
+            />
+            {!errorContent && toolBlock.shortResult && (
+              <div className="write-tool-stats">{toolBlock.shortResult}</div>
+            )}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // ReportFindings：/code-review 的结构化清单（spec ui/findings-card.md）。
+      // 只有「成功且真拿到了清单」才画卡：卡本身就是全部内容，不再画工具行 ——
+      // 工具名被卡头的「代码审查」替代，与 CC 桌面端同形态。运行中、失败、以及
+      // `data` 里没有清单数组（老版本转录、只写了文本结果）时落到下面的通用工具
+      // 渲染：那时画一张空卡会说成「没有发现问题」，而真实情况是「清单没送到这里」。
+      if (toolBlock.name === REPORT_FINDINGS_TOOL_NAME) {
+        const reported = readReportedFindings(toolBlock);
+        const failed = !!errorContent || toolBlock.success === false;
+        if (toolBlock.stage === "end" && !failed && reported.structured) {
+          return (
+            <div key={index} className="tool-container">
+              <FindingsCard
+                findings={reported}
+                onOpenFile={openFile}
+                onSendMessage={props.onSendMessage}
+              />
+            </div>
+          );
+        }
+      }
+
+      // SendUserFile：把交付的每个文件渲染成一张卡片（spec
+      // core/send-user-file-tool.md）。卡片本身就是点击目标，所以高度按手指给，
+      // 而不是一行 16px 文本；图标复用文件树那套（FileTypeIcon），
+      // 文字只留文件名，绝对路径在 tooltip 里 —— 桌面端 CC 的交付卡片同形态。
+      if (toolBlock.name === SEND_USER_FILE_TOOL_NAME) {
+        if (toolBlock.stage === "streaming") {
+          return toolHeader;
+        }
+        const delivered = readDeliveredFiles(toolBlock);
+        if (errorContent || delivered.files.length === 0) {
+          return (
+            <div key={index} className="tool-container">
+              {toolHeader}
+              {errorContent}
+            </div>
+          );
+        }
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            <div className="delivered-files">
+              {delivered.caption && (
+                <div className="delivered-files-caption">
+                  {delivered.caption}
+                </div>
+              )}
+              {delivered.files.map((file) => {
+                const onClick = deliveredFileClick(file);
+                return (
+                  <div
+                    key={file.path}
+                    className={
+                      onClick
+                        ? "delivered-file"
+                        : "delivered-file delivered-file--plain"
+                    }
+                    title={file.path}
+                    role={onClick ? "button" : undefined}
+                    tabIndex={onClick ? 0 : undefined}
+                    onClick={onClick}
+                    onKeyDown={
+                      onClick
+                        ? (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              onClick();
+                            }
+                          }
+                        : undefined
+                    }
+                  >
+                    <FileTypeIcon fileName={file.name} size={16} />
+                    <span className="delivered-file-name">{file.name}</span>
+                    {/* 「打开」提示：只有能点开的那档才有。桌面上常驻占位、hover /
+                        键盘焦点才显形（`.delivered-file-hint` 在 Message.css 与
+                        host-desktop.css 里两段）；读屏不必念出来，整行已经是
+                        role="button"，名字就是它自己的可访问名。 */}
+                    {onClick ? (
+                      <span className="delivered-file-hint" aria-hidden="true">
+                        打开
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      // For AskUserQuestion tools, show the user's answers
+      if (toolBlock.name === ASK_USER_QUESTION_TOOL_NAME) {
+        const result = toolBlock.shortResult || toolBlock.result;
+        const qa = parseAskUserResult(result);
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            {!errorContent && result && (
+              <div className="tool-result-block">
+                {qa ? (
+                  qa.map((item, aIndex) => (
+                    <div key={aIndex} className="ask-user-result-item">
+                      <span
+                        className="ask-user-result-q"
+                        style={{ whiteSpace: "pre-wrap" }}
+                      >
+                        {item.question}
+                      </span>
+                      <span
+                        className="ask-user-result-a"
+                        style={{ whiteSpace: "pre-wrap" }}
+                      >
+                        {Array.isArray(item.answer)
+                          ? item.answer.join(", ")
+                          : typeof item.answer === "object" &&
+                              item.answer !== null
+                            ? JSON.stringify(item.answer)
+                            : String(item.answer)}
+                      </span>
+                      {item.notes && (
+                        <span className="ask-user-result-notes">
+                          备注：{item.notes}
+                        </span>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="result-raw">{String(result)}</div>
+                )}
+              </div>
+            )}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // For ExitPlanMode tools, show the decision
+      if (toolBlock.name === EXIT_PLAN_MODE_TOOL_NAME) {
+        const result = toolBlock.shortResult || toolBlock.result;
+        const resultText =
+          typeof result === "string"
+            ? result
+            : result
+              ? JSON.stringify(result)
+              : "";
+
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            {!errorContent && resultText && (
+              <div className="tool-result-block">
+                <div className="result-item">
+                  <div className="result-answer">{resultText}</div>
+                </div>
+              </div>
+            )}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // For other tools, show result or shortResult if present
+      if ((toolBlock.result || toolBlock.shortResult) && !errorContent) {
+        const rawText = (
+          toolBlock.shortResult ||
+          toolBlock.result ||
+          ""
+        ).trim();
+        const lines = rawText.split("\n");
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            <div className="tool-result-block">
+              <div className="result-raw">
+                {lines.map((line, i) => (
+                  <div key={i} className="result-raw-line">
+                    {line}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // For other tools, show error if present
+      if (errorContent) {
+        return (
+          <div key={index} className="tool-container">
+            {toolHeader}
+            {errorContent}
+          </div>
+        );
+      }
+
+      // For other tools without special content, just return the header
+      return toolHeader;
+    };
+
+    const renderImageBlock = (imageBlock: ImageBlock, index: number) => {
+      if (
+        !imageBlock.imageUrls ||
+        imageBlock.imageUrls.length === 0 ||
+        message.role === "user"
+      ) {
+        return null;
+      }
+
+      const getImageTypeFromUrl = (url: string): string => {
+        // Try to determine type from URL extension or default to IMG
+        const extension = url.split(".").pop()?.toLowerCase();
+        switch (extension) {
+          case "png":
+            return "PNG";
+          case "jpg":
+          case "jpeg":
+            return "JPG";
+          case "gif":
+            return "GIF";
+          case "webp":
+            return "WEBP";
+          case "svg":
+            return "SVG";
+          default:
+            return "IMG";
+        }
+      };
+
+      return (
+        <div key={`image-${index}`} className="image-block">
+          {imageBlock.imageUrls.map((imageUrl, imgIndex) => (
+            <div
+              key={`img-${index}-${imgIndex}`}
+              className="image-item-message"
+            >
+              <div className="image-icon">
+                <span className="image-type">
+                  {getImageTypeFromUrl(imageUrl)}
+                </span>
+              </div>
+              <div className="image-info">
+                <span className="image-name">{`Image ${imgIndex + 1}`}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    const renderReasoningBlock = (
+      reasoningBlock: ReasoningBlock,
+      index: number,
+    ) => {
+      return (
+        <ReasoningBlockView
+          key={`reasoning-${index}`}
+          block={reasoningBlock}
+          renderContent={(content) => renderMarkdownContent(content, index)}
+        />
+      );
+    };
+
+    const renderCompactBlock = (compactBlock: CompactBlock, index: number) => (
+      <CompactBlockView
+        block={compactBlock}
+        renderContent={(content) => renderMarkdownContent(content, index)}
+      />
+    );
+
+    // 右上角动作组两个成员各自的显隐条件（容器在下面统一渲染）。
+    const showRewindAction =
+      !!onRewindToMessage && isRewindTargetMessage(message) && !isQueued;
+    const showBackgroundAction =
+      !!onBackgroundCurrentTask &&
+      isLastMessage &&
+      !isQueued &&
+      hasRunningBackgroundableTool(message);
+
+    // 消息操作条（spec `ui/message-actions.md`）：这一条是不是「这一轮的最后
+    // 一条、且这一轮已经结束」由列表算（`showReplyActions`，单条消息看不见
+    // 邻居）；这里再就地判「正文后面还有没有工具调用、还在不在流式」——
+    // `replyTextOf` 为 null 就整行不出。
+    const replyText = showReplyActions ? replyTextOf(message) : null;
+
+    // 带圆点的块里第一个 / 最后一个是哪个（见 utils/timelineBlocks）。行上据此
+    // 打 `timeline-row--first/--last`，替代样式里原先的 `:first-child` /
+    // `:last-child`：消息末尾的 `.message-actions` 动作组（回滚 / 转后台，
+    // 悬停时才有内容）也是 `.message` 的子元素，会顶掉 `:last-child`，让竖线丢掉
+    // 收尾规则、画满整行。
+    const timelineBounds = timelineBlockBounds(message.blocks ?? []);
+
+    const renderBlock = (block: MessageBlock, index: number) => {
+      let rendered: React.ReactNode = null;
+      let wrap = false;
+      let dotColor: string | undefined;
+
+      switch (block.type) {
+        case "compact":
+          // Same color as .compact-dot so the timeline dot matches the in-block dot.
+          rendered = renderCompactBlock(block, index);
+          wrap = true;
+          dotColor =
+            "var(--lewis-link-fg, var(--lewis-text-description))";
+          break;
+        case "text": {
+          const content = block.content || "";
+          if (!content.trim()) return null;
+
+          if (message.role === "user") {
+            const attachedImages = getAttachedImages();
+            const parts = parseMentions(content, attachedImages);
+
+            return (
+              <div key={index} className="user-text-block">
+                <div className="message-content user-content">
+                  {parts.map((part, pIndex) => {
+                    if (part.type === "mention") {
+                      // 只有 `[imageN]`（粘贴的图片）带 isImage、可点开；`[@file:…]`
+                      // 是普通文件引用，图片文件也一样不可点（spec
+                      // ui/file-selector.md 场景 1/6）。
+                      const onClick = part.isImage
+                        ? imageTagOnClick(part.imageData, part.path || "")
+                        : undefined;
+
+                      return (
+                        <ContextTag
+                          key={pIndex}
+                          name={
+                            part.path
+                              ?.replace(/[/\\]$/, "")
+                              .split(/[/\\]/)
+                              .pop() || ""
+                          }
+                          path={part.path || ""}
+                          isImage={part.isImage}
+                          onClick={onClick}
+                        />
+                      );
+                    } else if (part.type === "agent" && part.agentName) {
+                      // 子代理点名：气泡里只留标签，点不开（它不是文件）。实际
+                      // 委派由 SDK 按正文标记注入提醒完成（spec
+                      // multi-agent/subagent.md「显式子代理调用」）。
+                      return (
+                        <ContextTag
+                          key={pIndex}
+                          name={part.agentName}
+                          path={`agent:${part.agentName}`}
+                        />
+                      );
+                    } else if (part.type === "ide-context" && part.ideContext) {
+                      const info = ideContextProviderInfo(part.ideContext);
+                      // 弹窗标题用英文名，不用块标题：块标题（「终端输出」）
+                      // 是正文首行，两者同名会让弹窗里同一个词出现两次。
+                      const title = info?.label ?? part.ideContext;
+                      return (
+                        <ContextTag
+                          key={pIndex}
+                          name={info?.label ?? part.ideContext}
+                          path={`ide:${part.ideContext}`}
+                          onClick={() =>
+                            setIdePreview({ title, content: part.content })
+                          }
+                        />
+                      );
+                    } else if (part.type === "selection") {
+                      const displayName = `${part.fileName}#${part.startLine}-${part.endLine}`;
+                      const filePath = part.path || part.fileName || "";
+                      return (
+                        <ContextTag
+                          key={pIndex}
+                          name={displayName}
+                          path={filePath}
+                          onClick={() => {
+                            openFile(
+                              filePath,
+                              part.startLine
+                                ? parseInt(part.startLine)
+                                : undefined,
+                              part.endLine ? parseInt(part.endLine) : undefined,
+                            );
+                          }}
+                        />
+                      );
+                    } else {
+                      return <span key={pIndex}>{part.content}</span>;
+                    }
+                  })}
+                </div>
+              </div>
+            );
+          }
+
+          rendered = renderMarkdownContent(content, index);
+          wrap = true;
+          dotColor = getStageColor(block.stage);
+          break;
+        }
+        case "notice": {
+          // A hook's status line (Claude Code's "warning message"): one muted
+          // line for the human, never sent to the model — no markdown, no dot.
+          if (block.level !== "error") {
+            return (
+              <div
+                key={index}
+                className={`message-content system-message${
+                  block.level === "warning" ? " warning" : ""
+                }`}
+              >
+                {block.content}
+              </div>
+            );
+          }
+          // R1-F2 (2026-10-27): Desktop keeps its pre-R1 single <pre>.
+          if (isDesktopHost()) {
+            return (
+              <div key={index} className="message-content error">
+                <pre>{block.content || ""}</pre>
+              </div>
+            );
+          }
+          const parts = splitErrorContent(block.content || "");
+          if (parts.length === 0) return null;
+          return (
+            <div key={index} className="message-content error">
+              {parts.map((part, partIndex) =>
+                part.role === "explain" ? (
+                  <p key={partIndex} className="error-explain">
+                    {part.text}
+                  </p>
+                ) : (
+                  <pre key={partIndex} className="error-stack">
+                    {part.text}
+                  </pre>
+                ),
+              )}
+            </div>
+          );
+        }
+        case "tool": {
+          const toolBlock = block as ToolBlock;
+          rendered = renderToolBlock(toolBlock, index);
+          wrap = true;
+          dotColor = getToolStatusColor(block as ToolBlock);
+          break;
+        }
+        case "image":
+          return renderImageBlock(block as ImageBlock, index);
+        case "reasoning": {
+          // 网关有时把 reasoning_content 下发成一个孤零零的 "\n"（模型声明了
+          // reasoning_tokens 却不给真实文本，见 docs/specs/core/stream-content-updates.md
+          // 「思考用时展示」的空块回归）——与 text 分支同口径：trim 后为空就不渲染，
+          // 不留一个没有内容的折叠壳。
+          const reasoningContent = block.content || "";
+          if (!reasoningContent.trim()) return null;
+          rendered = renderReasoningBlock(block, index);
+          wrap = true;
+          dotColor = getStageColor(block.stage);
+          break;
+        }
+        default:
+          return null;
+      }
+
+      if (!wrap || rendered === null) return rendered;
+
+      // The running pulse animation (prototype .design-activity.is-running)
+      // only applies while a block is actively streaming/running; outcome
+      // states keep the static dot.
+      const isRunning =
+        block.type === "tool"
+          ? block.stage === "running" || block.stage === "streaming"
+          : (block.type === "reasoning" || block.type === "text") &&
+            block.stage === "streaming";
+
+      return (
+        <div
+          key={index}
+          className={`timeline-row${
+            isRunning ? " timeline-row--running" : ""
+          }${index === timelineBounds.first ? " timeline-row--first" : ""}${
+            index === timelineBounds.last ? " timeline-row--last" : ""
+          }`}
+          style={
+            dotColor
+              ? ({ ["--dot-color"]: dotColor } as React.CSSProperties)
+              : undefined
+          }
+        >
+          {rendered}
+        </div>
+      );
+    };
+
+    return (
+      <div
+        className={getMessageClassName()}
+        data-message-id={message.id}
+        data-role={message.role}
+      >
+        {message.blocks?.map((block, index) => renderBlock(block, index))}
+        {idePreview && (
+          <IdeContextPreview
+            title={idePreview.title}
+            content={idePreview.content}
+            onClose={() => setIdePreview(null)}
+          />
+        )}
+        {/* 右上角动作组：回滚（用户消息）与「把本轮转到后台」（助手消息）共用
+            同一个容器——`MessageActionButton` 只出按钮，容器负责钉在右上角与
+            悬停显隐（`Message.css` 的 `.message-actions`）。两颗是同一类动作，
+            位置、形状、显隐时机完全一致。
+
+            回滚入口只在宿主给了处理器时才渲染。
+
+            「把本轮转到后台」只在真的有可后台的工具在跑时出现，且落在最后一条
+            消息上：前台任务只可能挂在正在生成的那一轮里——历史消息里即便残留
+            未收尾的块，也不该给出一个作用对象已经变了的入口。 */}
+        {(showRewindAction || showBackgroundAction) && (
+          <div className="message-actions">
+            {showRewindAction && (
+              <MessageActionButton
+                icon="history"
+                label="回滚到此消息"
+                testId="rewind-to-message"
+                onClick={() => onRewindToMessage?.(message.id!)}
+              />
+            )}
+            {showBackgroundAction && (
+              <MessageActionButton
+                icon="tasklist"
+                label="把本轮转到后台"
+                testId="background-current-task"
+                onClick={onBackgroundCurrentTask!}
+              />
+            )}
+          </div>
+        )}
+        {/* 正文下方的消息操作条：复制这条回复、从这条消息 Fork 一条新会话，
+            行尾是这条消息自己的相对时间（悬停给完整时间）。与右上角那组同样是
+            「悬停这条消息才出现」，形状复用同一颗按钮 —— 一条消息上只有这一行。 */}
+        {replyText !== null && (
+          <div
+            className="message-reply-actions"
+            // 这一行是流内的一行、真占高度：28 是**唯一来源**（CSS 只负责内衬
+            // 与显隐）。这 28 归内容高度，轮间留白换成 16 的呼吸档、不扣它
+            // （见 MessageList 的 AFTER_REPLY_ACTIONS_GAP）。
+            style={{ height: REPLY_ACTIONS_ROW_HEIGHT }}
+            data-testid="message-reply-actions"
+          >
+            <MessageActionButton
+              icon={replyCopied ? "check" : "copy"}
+              label={replyCopied ? "已复制" : "复制回复"}
+              testId="copy-reply"
+              onClick={() => void handleCopyReply(replyText)}
+            />
+            {onForkFromMessage && (
+              <MessageActionButton
+                icon="repo-forked"
+                label="从这里 Fork 新会话"
+                testId="fork-from-message"
+                disabled={forkDisabled}
+                onClick={() => onForkFromMessage(message.id)}
+              />
+            )}
+            <MessageReplyTime timestamp={message.timestamp} />
+          </div>
+        )}
+      </div>
+    );
+  },
+  (prev, next) => {
+    // Custom comparison for React.memo
+    return (
+      prev.message === next.message &&
+      prev.isQueued === next.isQueued &&
+      prev.isLastMessage === next.isLastMessage &&
+      prev.onRewindToMessage === next.onRewindToMessage &&
+      prev.onForkFromMessage === next.onForkFromMessage &&
+      prev.forkDisabled === next.forkDisabled &&
+      prev.showReplyActions === next.showReplyActions &&
+      prev.onBackgroundCurrentTask === next.onBackgroundCurrentTask &&
+      // 这两个决定工具行尾那颗「后台任务」入口的显隐：任务被清掉时列表要跟着
+      // 收回去，所以不能漏比（两者都是稳定引用，只在任务 id 集合变化时变）。
+      prev.onOpenBackgroundTask === next.onOpenBackgroundTask &&
+      prev.hasBackgroundTask === next.hasBackgroundTask
+    );
+  },
+);
+Message.displayName = "Message";

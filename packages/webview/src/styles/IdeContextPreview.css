@@ -1,0 +1,141 @@
+/* IDE 上下文标签的全文弹窗（spec ui/ide-context-mentions.md）。
+   底子沿用图片预览那类全屏遮罩（.image-preview-modal，见 MessageInput.css），
+   区别是内容为可选中复制的文本，且面板本身有标题栏。 */
+
+.ide-context-preview-overlay {
+  position: fixed;
+  inset: 0;
+  /* 与图片预览同档：高度取可视区（dvh），iOS Safari 上不用 100vh 才能不被
+     工具栏顶出可视区。 */
+  height: 100dvh;
+  background-color: rgba(0, 0, 0, 0.85);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10002;
+  cursor: zoom-out;
+}
+
+.ide-context-preview {
+  width: min(760px, 90vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--lewis-bg-inspector, #1e1e1e);
+  color: var(--lewis-editor-foreground, #d4d4d4);
+  border: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
+  border-radius: 8px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+  cursor: default;
+  outline: none;
+  /* 任何子内容都不许跑到面板外面：标题栏那句长文件名曾经整个顶出去（见
+     `.ide-context-preview-title`），而正文区的滚动由下面各自的 `overflow: auto`
+     负责，这一层只兜住溢出的那一侧。 */
+  overflow: hidden;
+}
+
+.ide-context-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
+}
+
+/* 标题是文件名（或「看不了这份文件」这类短句），长度没有上限。flex 子项的
+   `min-width` 默认是 `min-content`——不含断点的长文件名（下划线、纯字母）会撑
+   着不收缩，把右侧说明和关闭按钮一起顶出面板（手机档实测溢出 100px 以上）；
+   能在连字符/汉字处断行的名字则换成三四行，把标题栏撑高。两种都不该发生，所以
+   显式收到 0、单行省略号收尾；全名靠 `title` 属性在桌面端 hover 看。 */
+.ide-context-preview-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 这句是短标签（「前 256 KB / 共 5.0 MB」），内容宽度由宿主给的数字决定，所以
+   不参与与标题争空间：缩的是标题，它完整留着。真遇到异常长的说明才由
+   `max-width` + 省略号兜一下。 */
+.ide-context-preview-note {
+  flex: 0 0 auto;
+  max-width: 60%;
+  font-size: 12px;
+  opacity: 0.7;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ide-context-preview-close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ide-context-preview-close:hover {
+  background-color: var(
+    --lewis-toolbar-hover-bg,
+    rgba(255, 255, 255, 0.1)
+  );
+}
+
+/* 正文上方的一行提示（「可能有编码问题」）。标题栏右侧那句是短标签、放不下就
+   省略；这条说的是「你看到的内容可能不是文件本来的样子」，省略掉等于让人误判。 */
+.ide-context-preview-notice {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lewis-border-light, rgba(255, 255, 255, 0.16));
+  background-color: var(--lewis-validation-warning-bg, #352a05);
+  color: var(--lewis-validation-warning-fg, #cca700);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ide-context-preview-body {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font-family: var(--lewis-font-mono, Menlo, Monaco, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* 弹窗内是本条消息的全文：长输出靠面板自身滚动，不撑破视口。 */
+  user-select: text;
+}
+
+/* 代码档（`codePath`）：外面这层 `<pre>` 提供等宽与滚动，里面的 `<code>` 只
+   承载 hljs 的 token span——不能再叠一层行内 code 的背景与内边距。配色规则在
+   FilePane.css 的 hljs 一节，与文件面板共用。 */
+.ide-context-preview-body code {
+  background: none;
+  padding: 0;
+  border: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  white-space: inherit;
+}
+.ide-context-preview-doc {
+  padding: 12px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  user-select: text;
+}

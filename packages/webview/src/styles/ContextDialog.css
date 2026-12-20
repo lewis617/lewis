@@ -1,0 +1,303 @@
+/* Context window 浮层（`/context`，spec commands/context-command.md）。
+   锚定在输入框旁的用量环上（`useAnchoredMenuStyle` 给出 position:fixed 的
+   top/left/width/maxHeight），**不是**居中覆盖层：不遮对话、不挡输入框。
+   这里只管壳的样子与内容排版：分段占用条、分类行、可折叠明细。 */
+
+.context-popover {
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px 12px;
+  border: 1px solid var(--lewis-border-lighter, var(--lewis-border-light));
+  background-color: var(
+    --lewis-bg-overlay,
+    var(--lewis-editor-widget-bg, var(--lewis-bg-inspector))
+  );
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  color: var(--lewis-text-default);
+}
+:root .context-popover {
+  border-radius: var(--lewis-radius-lg, 12px);
+}
+
+/* 深色档的菜单描边跟族内现状走 12% 白（`.plus-menu` / `.permission-mode-menu` /
+   `.settings-select-menu` 三处都是这么写的），`--lewis-border-lighter` 的深色档
+   #2D3133 比它深 16/255 —— 同屏两个菜单并排时能看出两条线不一样重。浅色档没有这
+   层分歧（token = #EBEEF5，与「+」菜单逐值相等），所以只在深色覆盖。
+   token 与族现状不一致这件事本身归 skill 侧收口，见报告待裁。 */
+:root[data-theme="dark"] .context-popover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.context-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.context-popover-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.context-popover-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  /* 20 的盒子比原来的字符盒（18 高）高 2px，会把标题行从 26 顶到 28、连带整块
+     浮层长 2px。上下各 -1 抵掉占位，盒子本身仍是 20×20 —— 溢出的那 1px 落在标题行
+     的下内衬里，那里没有别的元素。 */
+  margin: -1px 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* 桌面端按「关闭族」收口（`.confirm-dialog-close` /
+   `.confirmation-close-btn` 同一套）：20×20 盒、8px 圆角、`--lewis-text-regular`
+   字形、hover 出 `--lewis-fill-hover` 面并把字形抬到 primary、focus-visible 走 2px
+   中性焦点环。改前这里只有字色一条 hover —— 鼠标移上去除了字变深没有任何可点
+   区域提示，而族内另外三处都已经有底色面。 */
+:root .context-popover-close {
+  border-radius: var(--lewis-radius-md, 8px);
+  color: var(--lewis-text-regular);
+}
+:root .context-popover-close:hover {
+  background-color: var(--lewis-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary);
+}
+:root[data-theme="dark"] .context-popover-close:hover {
+  background-color: rgb(255 255 255 / 8%);
+}
+:root .context-popover-close:focus-visible {
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
+  outline-offset: 2px;
+}
+/* 24 的图标盒在 20 的按钮里会被 flex 压小（0916 踩过：字形被压到 0.83 倍） */
+i.codicon.context-popover-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+/* 内容区跟着浮层一起滚（`maxHeight` 挂在浮层上，这里不能再开一层滚动）。 */
+.context-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--lewis-text-default);
+}
+
+.context-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 24px 4px;
+  color: var(--lewis-text-description);
+}
+
+.context-error {
+  color: var(--lewis-color-danger, #f14c4c);
+}
+
+.context-retry {
+  background: none;
+  border: 1px solid var(--lewis-border-light);
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.context-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 收窄时谁让位（设计师 2026-11-18 点 `div.context-popover`「Context window」：
+   「这里是最大值，在AI对话区域宽度不足时，要跟着收窄，文本重叠时省略展示」）。
+   口径：一行里**名称**是可伸缩的那一段，尾部省略；数字列（tokens / 百分比）
+   不缩不让，否则会先丢数字、或者被压得和名称压在一起。下面几处可伸缩的列
+   都显式给了 `min-width: 0` —— flex / grid 子项的自动最小尺寸是内容宽，不给
+   0 的话 `text-overflow: ellipsis` 根本不会生效（子项被内容顶住不缩）。 */
+.context-model {
+  font-family: var(--lewis-font-mono, monospace);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-totals {
+  flex-shrink: 0;
+  color: var(--lewis-text-description);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 分段占用条：每段的宽度就是它在窗口里的份额。`free` 是最淡的一段，
+   观感上要像「底色」而不是一个分类。 */
+.context-meter {
+  display: flex;
+  height: 10px;
+  width: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+  background-color: var(--lewis-border-light);
+}
+
+.context-meter-segment {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+.context-segment-free {
+  opacity: 0.25;
+}
+
+.context-segment-buffer {
+  opacity: 0.5;
+}
+
+.context-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.context-legend-row {
+  display: grid;
+  /* 名称列 `minmax(0, 1fr)`（不是 `1fr`）：后者的最小尺寸是内容宽，窄宽下
+     名称会把 tokens / 百分比两列挤出浮层。 */
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.context-legend-swatch {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.context-legend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-legend-tokens,
+.context-legend-percent {
+  color: var(--lewis-text-description);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.context-legend-percent {
+  min-width: 46px;
+  text-align: right;
+}
+
+.context-threshold {
+  color: var(--lewis-text-description);
+  font-size: 11px;
+}
+
+.context-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--lewis-border-light);
+  padding-top: 8px;
+}
+
+.context-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.context-detail-caret {
+  width: 10px;
+  color: var(--lewis-text-description);
+}
+
+.context-detail-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-detail-meta {
+  flex-shrink: 0;
+  color: var(--lewis-text-description);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.context-detail-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px 16px;
+}
+
+.context-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--lewis-text-description);
+}
+
+.context-detail-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--lewis-font-mono, monospace);
+}
+
+.context-detail-row-tokens {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.context-errors {
+  border-top: 1px solid var(--lewis-border-light);
+  padding-top: 8px;
+  color: var(--lewis-color-danger, #f14c4c);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -1,0 +1,7 @@
+.file-type-icon {
+  --fti-fill: var(--fti-light, currentColor);
+}
+
+html[data-theme="dark"] .file-type-icon {
+  --fti-fill: var(--fti-dark, currentColor);
+}

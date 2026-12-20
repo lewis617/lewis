@@ -1,0 +1,247 @@
+.model-picker-container {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.model-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.model-picker-trigger:hover {
+  background-color: var(--lewis-toolbar-hover-bg);
+}
+
+.model-picker-trigger:focus {
+  background-color: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
+}
+
+.model-picker-trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.model-picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+i.codicon.model-picker-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1;
+  color: inherit;
+}
+i.codicon.model-picker-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.input-buttons-row.is-compact i.codicon.model-picker-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-composer-icon, var(--lewis-icon-foreground));
+}
+.input-buttons-row.is-compact .model-picker-name,
+.input-buttons-row.is-compact .model-picker-caret {
+  display: none;
+}
+.input-buttons-row.is-compact .model-picker-container {
+  flex: 0 0 auto;
+}
+.input-buttons-row.is-compact .model-picker-trigger,
+.input-buttons-row.is-compact .permission-mode-select {
+  border-color: transparent;
+  border-radius: var(--lewis-composer-icon-radius, 4px);
+}
+.input-buttons-row.is-compact .model-picker-trigger:hover,
+.input-buttons-row.is-compact .model-picker-trigger:focus,
+.input-buttons-row.is-compact .permission-mode-select:hover,
+.input-buttons-row.is-compact .permission-mode-select:focus {
+  background-color: var(
+    --lewis-composer-icon-hover,
+    var(--lewis-toolbar-hover-bg)
+  );
+  border-color: transparent;
+}
+.model-picker-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin: 0 0 4px;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+  z-index: 10000;
+}
+
+.model-picker-item {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: inherit;
+}
+
+.model-picker-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 「视觉」标识：能读图的模型才有（判据由宿主下发，见 ConfiguredModel）。 */
+.model-picker-vision {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+i.codicon.model-picker-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* ── 桌面端 ─────────────────────────────────────────────────────── */
+
+:root .model-picker-trigger {
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--lewis-radius-md, 8px);
+  font-size: 14px;
+  color: #565a60;
+}
+
+:root .model-picker-trigger:hover {
+  background: #eef0f3;
+  color: #1f2329;
+  border-color: transparent;
+}
+
+/* 点击后按钮仍持 focus：与权限模式按钮一致，不常驻 hover 底色。 */
+:root .model-picker-trigger:focus {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Right caret shares PermCaretIcon (codicon-chevron-down) with the workdir
+   trigger: collapsed points down, expanded rotates 180deg up. */
+:root i.codicon.model-picker-caret {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.15s ease;
+}
+
+:root
+  .model-picker-trigger[aria-expanded="true"]
+  i.codicon.model-picker-caret {
+  transform: rotate(180deg);
+}
+
+:root .model-picker-menu {
+  padding: 8px;
+  min-width: 200px;
+  max-width: 340px;
+  background: #ffffff;
+  color: #565a60;
+  border: 1px solid #ebeef5;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgb(0 0 0 / 12%);
+  font-size: 14px;
+}
+
+:root .model-picker-item {
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+/* hover = fill-hover、选中 = fill-pressed，两档要能分开（契约 `## Menus`）：
+   族里权限菜单与斜杠弹层都是「选中 #E7E9ED / hover #EEF0F3」，模型菜单原来两态
+   同写 #EEF0F3 ⇒ 悬停和选中读起来是同一件事，选中项根本认不出来。这里把选中收到
+   族主导的 fill-pressed 档，hover 保持 fill-hover。 */
+:root .model-picker-item:hover {
+  background: #eef0f3;
+  color: #1f2329;
+}
+
+:root .model-picker-item.selected {
+  background: #e7e9ed;
+  color: #1f2329;
+}
+
+:root .model-picker-vision {
+  color: var(--lewis-brand-primary, #c1292e);
+  background: rgba(193, 41, 46, 0.08);
+  line-height: 18px;
+}
+
+:root[data-theme="dark"] .model-picker-trigger {
+  color: #9a9ea5;
+}
+
+:root[data-theme="dark"] .model-picker-trigger:hover {
+  background: rgba(255, 255, 255, 0.08);
+  /* 深色 hover 字接 1 级 token（#E5E7E8），原来写死 #FFFFFF —— 比 primary 高
+     半档；浅色档 hover 就是 primary（#1F2329），两侧轻重才对得齐 */
+  color: var(--lewis-text-primary, #e5e7e8);
+}
+
+:root[data-theme="dark"] .model-picker-trigger:focus {
+  background: transparent;
+}
+
+:root[data-theme="dark"] .model-picker-menu {
+  background: var(--lewis-bg-overlay);
+  border-color: rgba(255, 255, 255, 0.12);
+  /* 菜单常态字接 1 级常规 token（深色 #C4C7C9）；菜单项靠 `.model-picker-item`
+     的 inherit 跟着取这个值，所以只改壳这一处就够 */
+  color: var(--lewis-text-regular);
+  box-shadow: 0 0 12px rgb(0 0 0 / 40%);
+}
+
+/* 深色同样分两档：hover 8% 白、选中 12% 白（= 权限菜单 / 斜杠弹层的现行值）。
+   分成两条而不是合写一句，是因为「悬停已选中项」要留在 12% —— 合并写法会让 hover
+   把选中项压回 8%，两态又变成一样。 */
+:root[data-theme="dark"] .model-picker-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--lewis-text-primary, #e5e7e8);
+}
+
+:root[data-theme="dark"] .model-picker-item.selected {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--lewis-text-primary, #e5e7e8);
+}
+
+:root[data-theme="dark"] .model-picker-vision {
+  color: #f0a6a8;
+  background: rgba(240, 166, 168, 0.14);
+}

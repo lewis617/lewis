@@ -14,10 +14,10 @@
 
 ```bash
 pnpm install
-pnpm run build        # 生成 packages/lewis/dist/bundle/lewis.mjs 和 packages/feishu/dist/index.js
+pnpm run build        # 生成 packages/cli/dist/bundle/lewis.mjs 和 packages/feishu/dist/index.js
 ```
 
-`packages/lewis/bin/lewis.js` 依赖前者，`pnpm --filter @lewis617/feishu-bridge start`
+`packages/cli/bin/lewis.js` 依赖前者，`pnpm --filter @lewis617/feishu-bridge start`
 依赖后者。
 
 ## 准备凭据
@@ -74,7 +74,7 @@ cd packages/feishu && pnpm dev   # tsx src/index.ts
 如果该文件里已有 chat 对应的 sessionId（例如旧版 spike 桥写下的），会优先按这个
 sessionId 恢复已有上下文；恢复失败才新开会话。删除对应条目即可重开会话。
 
-daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/lewis/bin/lewis.js --daemon <socket>`
+daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/cli/bin/lewis.js --daemon <socket>`
 后台拉起 daemon（日志追加到 `~/.lewis/logs/daemon.log`），并复用已有 daemon。
 
 ## 环境变量
@@ -82,7 +82,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
-| `LEWIS_BIN` | 仓库内 `packages/lewis/bin/lewis.js`（若存在 `packages/cli` 布局则优先 `packages/cli/bin/lewis.js`） | 自动拉起 daemon 时执行的脚本 |
+| `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js`（向上查找同级的 `packages/cli` / `packages/lewis` 布局，当前仓库为 `packages/cli`） | 自动拉起 daemon 时执行的脚本 |
 | `LEWIS_BRIDGE_WORKDIR` | 启动 bridge 时的当前目录（`process.cwd()`） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「❌ lewis 超时（N 秒），已中断」 |
@@ -90,7 +90,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | `LEWIS_FEISHU_SESSIONS` | `~/.lewis/feishu-sessions.json` | 会话映射文件路径 |
 
 模型/网关凭据沿用 lewis CLI 自己的配置（例如 `LEWIS_API_KEY`（API key/网关 token）、
-`LEWIS_BASE_URL`、`LEWIS_MODEL`、`LEWIS_FAST_MODEL` 等，见 `packages/lewis/README.md`），桥本身不读取
+`LEWIS_BASE_URL`、`LEWIS_MODEL`、`LEWIS_FAST_MODEL` 等，见 `packages/cli/README.md`），桥本身不读取
 也不硬编码 token。启动桥的 shell 里带上这些环境变量即可，桥拉起的 daemon 会继承它们。
 
 ## 行为说明

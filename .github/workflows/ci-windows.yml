@@ -1,7 +1,7 @@
 name: CI (Windows)
 
 # Windows compatibility check. The suite spawns real `git`, shells, and daemon
-# sockets (named pipes on Windows — see `packages/lewis/tests/helpers/daemonSocket.ts`), resolves
+# sockets (named pipes on Windows — see `packages/cli/tests/helpers/daemonSocket.ts`), resolves
 # `.cmd`/`.exe` shims and reads/writes temp paths, so it is the half that can
 # actually pass on Linux and fail here.
 #
@@ -51,12 +51,12 @@ jobs:
         with:
           filters: |
             win:
-              - 'packages/lewis/src/**'
-              - 'packages/lewis/tests/**'
-              - 'packages/lewis/scripts/**'
-              - 'packages/lewis/package.json'
-              - 'packages/lewis/vitest.config.ts'
-              - 'packages/lewis/tsconfig.json'
+              - 'packages/cli/src/**'
+              - 'packages/cli/tests/**'
+              - 'packages/cli/scripts/**'
+              - 'packages/cli/package.json'
+              - 'packages/cli/vitest.config.ts'
+              - 'packages/cli/tsconfig.json'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'

@@ -1,0 +1,1390 @@
+/* Messages */
+.message {
+  word-wrap: break-word;
+  max-width: 100%;
+  /* 消息自身是 .message-actions 的定位上下文：回滚（用户消息）与「转后台」
+   * （助手消息）都靠它把按钮钉在右上角，两种角色必须一样。 */
+  position: relative;
+}
+
+.message.assistant {
+  display: flex;
+  gap: 0;
+  flex-direction: column;
+}
+
+.timeline-row {
+  position: relative;
+  /* 左内衬 = 时间线节点占的宽度 + 与正文的间距。抽成变量是因为展开的折叠卡末尾
+     那条「收起」行也要用同一个数来对齐卡内正文（见 FocusFoldRow.css）；宿主档
+     不同（桌面端节点 12 + 间距 8，见 host-desktop.css）只改这一个变量。 */
+  padding-left: var(--timeline-row-inset, 12px);
+  padding-top: 10px;
+}
+
+.timeline-row::before {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  z-index: 1;
+}
+
+/* Running/streaming rows get the prototype's breathing halo (status-pulse):
+   a ring of the dot's color expands to 5px and fades out, 1.4s loop. */
+.timeline-row--running::before {
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--dot-color, #888) 28%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+/* Continuous timeline line runs are drawn as per-row segments by the
+   virtualized MessageList (see timelineRuns in MessageList.tsx and
+   MessageList.css) — no .assistant-group wrapper exists anymore. */
+
+.timeline-row .tool-status-dot,
+.timeline-row .reasoning-dot {
+  display: none;
+}
+
+.message.user {
+  color: var(--lewis-text-default);
+  overflow-wrap: break-word; /* 长词自动换行 */
+  /* Full-width quiet bar (prototype .design-user-message): the bubble spans
+     the whole column instead of shrink-to-fit. */
+  box-sizing: border-box;
+}
+
+.user-text-block {
+  background-color: var(--lewis-fill);
+  transition: background-color 0.2s ease;
+}
+
+.message.user:hover .user-text-block {
+  background-color: var(--lewis-fill-pressed);
+}
+
+.message.user.queued {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.message.user.queued:hover {
+  background-color: transparent;
+}
+
+.message.user.queued .user-text-block {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.message.user.queued .message-content.user-content {
+  font-size: 11px;
+  color: var(--lewis-text-description);
+}
+
+.message.user.queued .context-tag {
+  padding: 1px 4px;
+  font-size: 10px;
+  margin: 0 2px;
+}
+
+.message-actions {
+  position: absolute;
+  top: -12px;
+  display: none;
+  gap: 4px;
+  z-index: 10;
+}
+
+/* 助手消息没有气泡底，首块 .timeline-row 只有 10px 内边距：同一个 top: -12px
+ * 会让按钮整颗悬在本条消息盒之外。行间距是靠行内 padding 撑开的，两条消息的盒子
+ * 甚至相切，于是 -12px 让按钮顶边压进**上一条**消息的底边 —— 他 2026-11-01 的原话
+ * 是「还是跟上一个消息重叠了，我还是期望它能够跟当前消息重叠」。
+ * 助手那颗改为从盒顶往下 8px：按钮中心与首行文字同一水平带，读起来像首行自己的
+ * 按钮。0px 不够 —— 按钮顶边正好压在上一条的盒底线上，仍像挂在上一条的下沿
+ * （2026-11-01 四档实测 0 / 4 / 8 / 12，他选了 8）。代价是压住首行正文右侧约 30px。
+ * 用户消息不动：首块是自带 8px 内边距的气泡，-12px 仍然骑在气泡右肩、归属看得出。
+ * 这不是「按角色分档定位」，是两种角色的盒子结构不同（有无背景盒）。 */
+.message.assistant .message-actions {
+  top: 8px;
+}
+.message:hover .message-actions {
+  display: flex;
+}
+
+.message-action-btn {
+  background-color: var(--lewis-action-secondary);
+  color: var(--lewis-text-primary);
+  border: 1px solid var(--lewis-border-light);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.message-action-btn:hover {
+  background-color: var(--lewis-button-secondary-hover-bg);
+}
+:root .message-action-btn {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--lewis-radius-md, 8px);
+}
+:root .message-actions {
+  right: 0;
+}
+
+/* ── 消息操作条（spec: ui/message-actions.md）─────────────────────────
+   助手回复正文下方那一行：复制、Fork，紧跟其后是这条消息的相对时间。
+   与右上角那组是同一类动作（都在消息上、都作用于这条消息），所以按钮直接复用
+   `.message-action-btn`，显隐也共用同一条 `.message:hover` 规则；另起一套容器
+   只是因为它挂的位置不同（正文下沿之外）、平时是裸字形（见下面那条），
+   且「复制」那颗自己有对勾反馈。
+   时间写「图标后面」而不是推到行右端：它是这条回复的时间戳，跟着动作走，
+   行右端是整条内容列（800px 宽）——推到那儿会和动作隔开半个屏幕。 */
+/* 正文下方这一条操作条是消息盒子里的**流内**一行：高度恒占 28px（4 内衬 + 24
+   按钮），平时只把可见性收起来。占位恒定，悬停显形时不会有任何位移 —— 这也是
+   CC 桌面端的做法（它的行是 `flex pt-[4px]` 加 `opacity-0 pointer-events-none`，
+   靠悬停消息容器显形，不定位到盒子外面）。
+   反过来就有坑：把它挪出盒子（旧的绝对定位 `top: 100%`）或者用 `display: none`，
+   悬停热区就只剩正文那一段，鼠标从正文往下一挪还没碰到按钮就掉出 `.message`，
+   操作条闪没 —— 而按钮所在的那一整行本该都是热区（2026-12-12 真机反馈）。 */
+.message-reply-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* 与正文左缘对齐：正文的左缘就是 `.timeline-row` 的左内衬（宿主档各有一个值）。 */
+  padding-left: var(--timeline-row-inset, 12px);
+  padding-top: 4px;
+  /* 高度不写在这里：由组件内联给出（`utils/messageActions.ts` 的
+     REPLY_ACTIONS_ROW_HEIGHT）—— 一份来源。这 28 是行的内容高度，这一行的下内衬
+     另有一档 16（见 MessageList 的 `AFTER_REPLY_ACTIONS_GAP`），两者不相减。`border-box` 要写：这仓
+     没有全局的那条重置，内衬 4 否则会加在 28 外面。 */
+  box-sizing: border-box;
+  /* 藏起来但仍占位：`visibility` 既不吞点击、也不让这两颗按钮留在 tab 序里；
+     热区由 `.message` 自己的盒子提供（这一行在盒子里），不靠它被命中。 */
+  visibility: hidden;
+  /* 图标按钮的单侧内衬（padding + border）：时间那枚裸文本没有这一层，
+     行尾那条 `margin-left` 要按它把空白补齐（见 `.message-reply-time`）。 */
+}
+
+:root .message-reply-actions {
+  /* 桌面档 24×24 盒 + 16px 图标：padding 0 + border 1，(24 − 16) / 2。 */
+  --message-action-btn-inset: 4px;
+}
+
+/* 聚焦视图里卡外答复那一行的内衬被收成 0（节点与竖线只留在展开的卡里，见
+   MessageList.css 同一条规则），正文因此贴到卡片左缘 —— 这一行跟着收，否则
+   操作条会比它上方的正文右移 20px。卡内的行不在此列（帖子只挂在卡外的行上）。 */
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-message-id]
+  > .message-reply-actions {
+  padding-left: 0;
+}
+
+.message:hover .message-reply-actions {
+  visibility: visible;
+}
+
+/* 这两颗平时是**裸字形**，没有底也没有描边：只有鼠标压到这一颗上，它才浮出
+   圆角底（CC 桌面端的同款交互）。右上角那组压在正文上面、要和正文分开，仍保留
+   实底 + 描边 —— 一个容器一套。 */
+.message-reply-actions .message-action-btn {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.message-reply-actions .message-action-btn:hover:not(:disabled) {
+  background-color: var(--lewis-button-secondary-hover-bg);
+}
+
+/* 这一行的字形和行尾那枚时间用同一档墨色（`--lewis-text-description`）：
+   它们是同一行里的同一类信息（操作 + 时间），图标比旁边的「刚刚」亮一档时，
+   复制那颗静止态看起来就像已经悬停（2026-12-13：「复制回复的颜色太亮了，
+   我觉得应该跟时间保持一样的颜色」）。右上角那组不动，仍是
+   `--lewis-icon-foreground` —— 它压在正文上面、带实底与描边，本来就要比正文
+   亮一档才分得开。
+   必须直接点名 `i.codicon`：`globals.css` 的 `.codicon` 有直接 color 声明，
+   只给按钮设 `color` 传不下去。桌面端悬停那条提亮规则（`host-desktop.css`
+   的 `[data-theme] … :hover :is(svg, .codicon)`）特异性更高，悬停仍回亮档 ——
+   这里只改静止态。 */
+.message-reply-actions .message-action-btn i.codicon {
+  color: var(--lewis-text-description);
+}
+.message-reply-time {
+  margin-left: var(--message-action-btn-inset, 5px);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--lewis-text-description);
+  cursor: default;
+  user-select: none;
+}
+
+/* 禁用态：Fork 在飞时那颗不能再点（spec 故事 3 场景 7）。底保持透明（悬停也不
+   浮底），只压透明度——整颗消失会让操作条在点下的一瞬间「少一颗」。
+   指针走「禁用」而不是箭头（2026-12-09：「置灰状态鼠标要显示禁用」）：置灰只是
+   视觉变淡，箭头指针会让人以为还能点，点下去却毫无反应，比不提示更糟。这也是本仓
+   禁用态的主力口径——头部按钮 / 弹窗按钮 / 设置页 / 输入框那十来处 :disabled 都写
+   not-allowed（.background-task-stop:disabled 与这里原来的 default 是仅有的两处例外）。
+   指针可继承，按钮里的图标不用再单独写。 */
+.message-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.message-action-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-icon-foreground);
+  flex-shrink: 0;
+}
+
+.message.assistant .error {
+  color: var(--lewis-text-description);
+  padding-top: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* A hook's status line (a `notice` at level `info`): one muted line for the
+   human, never sent to the model (see NoticeBlock in the SDK). */
+.message.assistant .system-message {
+  color: var(--lewis-text-description);
+  font-size: 0.85em;
+  padding-top: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* `warning` keeps the same one-line shape, only warmer — nothing produces it
+   yet; the level exists so a host does not need a new block type to add one. */
+.message.assistant .system-message.warning {
+  color: var(--lewis-editor-warning);
+}
+
+.message.assistant .error pre {
+  margin: 0;
+  font-family: inherit;
+  font-style: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 压缩进行中的临时块：它是虚拟列表里的一行（见 MessageList 的 renderRow），
+   结构与真实压缩块同构 —— 一个 `.timeline-row`（节点进左侧 gutter，竖线由该行
+   的 ::before / ::after 画）+ 思考块「生成中」的头部（标题 + 流式尾部，不可点、
+   不可展开）。位置、左内衬、节点、竖线起收、轮间留白全走行那一套，所以它和真
+   实块落在同一条左基准线与同一条时间线上，摘要块就地替换它时横纵都不跳。 */
+.compaction-hint {
+  /* 节点与竖线的颜色取压缩块那一档（与 `.compact-dot` 同源）。块内那颗 dot
+     由 `.timeline-row .reasoning-dot` 隐藏，真正露出来的是 gutter 里这颗。 */
+  --dot-color: var(
+    --lewis-link-fg,
+    var(--lewis-text-description)
+  );
+}
+
+/* 聚焦视图：卡外的行不画节点与竖线（口径同 MessageList.css 里那条），临时块
+   一样不给，节点让出的左内衬也一并收掉。判据是虚拟行上的 `data-in-fold`——
+   压缩进行中的临时块落在卡里的情形（见 utils/focusItems 的 `compactionFoldKey`）
+   跟卡内活动行同款，节点与内衬都要留着。 */
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-compaction-hint]
+  > .timeline-row::before,
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-compaction-hint]
+  > .timeline-row::after {
+  display: none;
+}
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-compaction-hint]
+  > .timeline-row {
+  padding-left: 0;
+}
+/* Content Container for Mixed HTML/Mermaid Content */
+.message-content-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.message-content-container .message-content {
+  margin: 0;
+}
+
+.message-content-container .mermaid-renderer {
+  margin: 12px 0;
+}
+
+/* Mermaid React Container Styling */
+.mermaid-react-container {
+  margin: 16px 0;
+  display: block;
+  width: 100%;
+}
+
+.mermaid-placeholder {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* User message content styling - make pre look like normal text */
+.message-content.user-content {
+  font-family: inherit; /* Use same font as parent */
+  font-size: inherit; /* Use same size as parent */
+  margin: 0; /* Remove default margins */
+  padding: 0; /* Remove default padding */
+  background: none; /* Remove background */
+  border: none; /* Remove border */
+  white-space: pre-wrap; /* Preserve whitespace and line breaks */
+  overflow-wrap: anywhere;
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Non-markdown content (fallback) */
+.message-content:not(.markdown-content) {
+  white-space: pre-wrap;
+}
+
+/* Tools */
+.tool-block {
+  /* flex + 可截断的文字那半：行尾的入口按钮（`.tool-background-task-link`）
+     不会被长参数挤出视野，行高仍由下面的 18px 固定。 */
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--lewis-editor-foreground);
+  /* 固定单行行高，吸收 streaming 时中英混排导致的字体度量差异（行框抖动） */
+  line-height: 18px;
+  height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-status-dot {
+  font-size: 10px;
+}
+
+/* 行尾那颗「查看实时输出」入口（spec multi-agent/task-background-execution.md
+   「从工具行进入后台任务详情」）：形态照 CC 桌面端的「View live output」——
+   一枚行内文本链接（primary 色、hover 下划线），不是带边框的 chip。工具行本体
+   仍是单行固定 18px 高，所以文字那半自己截断、链接永远留在行尾，长参数不会把它
+   挤没。 */
+.tool-block-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-background-task-link {
+  flex: 0 0 auto;
+  /* 与文字那半的 18px 行框对齐，不额外撑高工具行 */
+  line-height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lewis-link-fg);
+  /* 字号跟 `.compact-params` 同档（辅助信息刻度），不跟工具名那档：链接是粘在
+     参数摘要后面的，比参数大一号就会在那行里跳出来。桌面端另有 12px 覆盖。 */
+  font-family: inherit;
+  /* 工具行本体是 600 粗体：链接保持常规字重，才和工具名分得开 */
+  font-weight: normal;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tool-background-task-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tool-background-task-link:focus-visible {
+  outline: 1px solid var(--lewis-border-focus);
+  outline-offset: 1px;
+}
+
+.tool-error {
+  color: var(--lewis-text-description);
+  margin-top: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-error pre {
+  margin: 0;
+  font-family: inherit;
+  font-style: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Reasoning blocks */
+.reasoning-block {
+  color: var(--lewis-text-description);
+}
+
+/* Timeline connector lives on the content area only (below the header dot),
+   not around the header. The 6px dot starts at x=0, so its center is at 3px;
+   the border sits there and content is indented to align with the title. */
+.reasoning-content {
+  margin-left: 3px;
+  padding-left: 9px;
+  border-left: 1px solid var(--lewis-blockquote-border);
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 思考块的头部在生成中与结束后必须**同高**：生成中是「标题 + 尾部」、结束后是
+   「标题 + 折叠箭头」，尾部消失、箭头出现只改变横向内容，行高恒定 18px（与
+   `.tool-block` 同口径）。否则生成结束的那一刻整行高矮变一次，它上方工具块里的
+   可点路径会跟着移位，点下去落到别的东西上。 */
+.reasoning-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  margin-bottom: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 生成中的头部是惰性的（不带折叠箭头、不是 button、没有 aria-expanded）：
+   生成期间不让展开，指针也不该给出可点的暗示。 */
+.reasoning-header--static {
+  cursor: default;
+}
+button.reasoning-header {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.reasoning-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--lewis-text-description);
+  flex-shrink: 0;
+}
+
+.reasoning-title {
+  flex-shrink: 0;
+  color: var(--lewis-editor-foreground);
+}
+
+/* 生成中的尾部：与工具块 `.compact-params` 同一观感（11px、次要色、跟在标题
+   后面同一行）。不换行、超宽则在尾部裁掉，宽度变化不影响行高。 */
+.reasoning-tail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 18px;
+  color: var(--lewis-text-description);
+}
+
+i.codicon.reasoning-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  color: var(--lewis-text-description);
+  transition: transform 0.15s ease;
+}
+
+.reasoning-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+/* Compact block reuses reasoning layout; only the dot color differs (brand accent). */
+.compact-dot {
+  background-color: var(
+    --lewis-link-fg,
+    var(--lewis-text-description)
+  );
+}
+
+/* Write tool preview */
+.write-tool-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.write-tool-label {
+  color: var(--lewis-editor-foreground);
+}
+
+.write-tool-path {
+  min-width: 0;
+  flex: 1 1 auto;
+  /* 顶部对齐（flex-start）下 12px 小字墨迹比 13px 工具名略高，微调 1px 使其光学齐平 */
+  margin-top: 1px;
+  font-family: Menlo, monospace;
+  color: var(--lewis-link-fg, #48a0c7);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  line-height: 16px;
+}
+
+/* 没有可打开去处的宿主：路径
+   只当文本显示 —— 去掉链接色/虚下划线/手型光标，否则它看起来仍像入口。 */
+.write-tool-path--plain {
+  color: var(--lewis-text-description);
+  text-decoration: none;
+  cursor: default;
+}
+
+.write-tool-stats {
+  margin-top: 2px;
+  color: var(--lewis-text-description);
+}
+
+.write-preview-box {
+  position: relative;
+  margin: 6px 0 0 0;
+  background: var(--lewis-bg-inspector);
+  border: 1px solid var(--lewis-border-light);
+  overflow: hidden;
+}
+
+.write-preview-scroll {
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.write-preview-content {
+  margin: 0;
+  padding: 10px;
+  font-family: Menlo, monospace;
+  color: var(--lewis-text-default);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.write-preview-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--lewis-bg-inspector)
+  );
+  pointer-events: none;
+}
+
+.write-preview-open {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.write-preview-box:hover .write-preview-open {
+  opacity: 1;
+}
+
+i.codicon.write-preview-open-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+.image-block {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.image-item-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--lewis-badge-bg);
+  border: 1px solid var(--lewis-badge-fg, transparent);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  max-width: 300px;
+}
+
+.image-item-message .image-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background-color: var(--lewis-action-secondary);
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.image-item-message .image-type {
+  color: var(--lewis-text-primary);
+  font-size: 9px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.image-item-message .image-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.image-item-message .image-name {
+  color: var(--lewis-badge-fg);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-params {
+  color: var(--lewis-text-description);
+  /* 与父行 .tool-block 一致的固定行高，保证 inline 混排时基线/行框稳定 */
+  vertical-align: baseline;
+}
+
+/* Tool Styles */
+
+.tool-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 插件贴在工具块下面的一行（`$.ui.notice`，spec「工具行下面的一行」）：
+   读起来像工具块自己的备注 —— 与 `.compact-params` 同一档字号与颜色，缩进
+   对齐到圆点之后那一列。 */
+.tool-notice {
+  color: var(--lewis-text-description);
+  font-size: 11px;
+  line-height: 18px;
+  padding-left: 18px;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 工具卡片里「给人读的代码」纵向上限：命令行、REPL 脚本、以及它们下面的输出区
+   共用这一个值（specs/ui/message-rendering-system.md「REPL 工具块的脚本与输出」
+   场景 14）。分开写两份数值曾经漂成 120 / 240 —— 收敛成一处，改一处三边同步。 */
+:root {
+  --tool-code-max-height: 120px;
+}
+
+.bash-command-input {
+  display: flex;
+  align-items: flex-start;
+  padding: 4px 8px;
+  background-color: var(--lewis-bg-code);
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--lewis-border-light);
+  max-height: var(--tool-code-max-height);
+  overflow-y: auto;
+  font-family: var(--lewis-font-mono);
+}
+
+.bash-command {
+  color: var(--lewis-text-preformat);
+  font-family: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 1;
+}
+
+/* Unified bash block for input + output */
+.bash-command-unified {
+  position: relative;
+  border: 1px solid var(--lewis-border-light);
+  overflow: hidden;
+}
+
+.bash-command-unified .bash-command-input {
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* 输出还没到（脚本/命令刚跑起来）：卡片只有上半截，那条 bottom 本是两段之间的
+   分隔线，贴着容器底边会读成双层边框。 */
+.bash-command-unified .bash-command-input:last-child {
+  border-bottom: none;
+}
+
+.bash-command-unified .bash-command-output {
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.bash-command-output {
+  padding: 4px 8px;
+  background-color: var(
+    --lewis-terminal-bg,
+    var(--lewis-bg-inspector)
+  );
+  color: var(--lewis-terminal-fg, var(--lewis-editor-foreground));
+  border: 1px solid var(--lewis-border-light);
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: var(--tool-code-max-height);
+  overflow-y: auto;
+  font-family: var(--lewis-font-mono);
+}
+
+.bash-command-output a {
+  cursor: pointer;
+}
+
+/* ---- REPL 工具块 ----
+   （specs/ui/message-rendering-system.md「REPL 工具块的脚本与输出」）
+   几何与配色完全沿用上面 Bash 的 unified 卡片——脚本区就是一段代码，没理由比
+   命令行多露行数（上限、折行、padding 都走基础规则），唯一多出来的形态是返回值：
+   单独占一行、带一枚 `=>` 前缀，好和 `self.log` 的输出分开。 */
+
+.repl-result {
+  margin-top: 2px;
+}
+
+.repl-result-arrow {
+  color: var(--lewis-text-description);
+  user-select: none;
+}
+
+.repl-notice {
+  margin-top: 2px;
+  color: var(--lewis-text-description);
+  font-size: 11px;
+}
+:root {
+  --ansi-black: var(--lewis-terminal-ansi-black, #000000);
+  --ansi-red: var(--lewis-terminal-ansi-red, #cd3131);
+  --ansi-green: var(--lewis-terminal-ansi-green, #0dbc79);
+  --ansi-yellow: var(--lewis-terminal-ansi-yellow, #e5e510);
+  --ansi-blue: var(--lewis-terminal-ansi-blue, #2472c8);
+  --ansi-magenta: var(--lewis-terminal-ansi-magenta, #bc3fbc);
+  --ansi-cyan: var(--lewis-terminal-ansi-cyan, #11a8cd);
+  --ansi-white: var(--lewis-terminal-ansi-white, #e5e5e5);
+  --ansi-bright-black: var(--lewis-terminal-ansi-bright-black, #666666);
+  --ansi-bright-red: var(--lewis-terminal-ansi-bright-red, #f14c4c);
+  --ansi-bright-green: var(--lewis-terminal-ansi-bright-green, #23d18b);
+  --ansi-bright-yellow: var(--lewis-terminal-ansi-bright-yellow, #f5f543);
+  --ansi-bright-blue: var(--lewis-terminal-ansi-bright-blue, #3b8eea);
+  --ansi-bright-magenta: var(--lewis-terminal-ansi-bright-magenta, #d670d6);
+  --ansi-bright-cyan: var(--lewis-terminal-ansi-bright-cyan, #29b8db);
+  --ansi-bright-white: var(--lewis-terminal-ansi-bright-white, #e5e5e5);
+}
+
+.ansi-fg-black {
+  color: var(--ansi-black);
+}
+.ansi-fg-red {
+  color: var(--ansi-red);
+}
+.ansi-fg-green {
+  color: var(--ansi-green);
+}
+.ansi-fg-yellow {
+  color: var(--ansi-yellow);
+}
+.ansi-fg-blue {
+  color: var(--ansi-blue);
+}
+.ansi-fg-magenta {
+  color: var(--ansi-magenta);
+}
+.ansi-fg-cyan {
+  color: var(--ansi-cyan);
+}
+.ansi-fg-white {
+  color: var(--ansi-white);
+}
+.ansi-fg-bright-black {
+  color: var(--ansi-bright-black);
+}
+.ansi-fg-bright-red {
+  color: var(--ansi-bright-red);
+}
+.ansi-fg-bright-green {
+  color: var(--ansi-bright-green);
+}
+.ansi-fg-bright-yellow {
+  color: var(--ansi-bright-yellow);
+}
+.ansi-fg-bright-blue {
+  color: var(--ansi-bright-blue);
+}
+.ansi-fg-bright-magenta {
+  color: var(--ansi-bright-magenta);
+}
+.ansi-fg-bright-cyan {
+  color: var(--ansi-bright-cyan);
+}
+.ansi-fg-bright-white {
+  color: var(--ansi-bright-white);
+}
+
+.ansi-bg-black {
+  background-color: var(--ansi-black);
+}
+.ansi-bg-red {
+  background-color: var(--ansi-red);
+}
+.ansi-bg-green {
+  background-color: var(--ansi-green);
+}
+.ansi-bg-yellow {
+  background-color: var(--ansi-yellow);
+}
+.ansi-bg-blue {
+  background-color: var(--ansi-blue);
+}
+.ansi-bg-magenta {
+  background-color: var(--ansi-magenta);
+}
+.ansi-bg-cyan {
+  background-color: var(--ansi-cyan);
+}
+.ansi-bg-white {
+  background-color: var(--ansi-white);
+}
+.ansi-bg-bright-black {
+  background-color: var(--ansi-bright-black);
+}
+.ansi-bg-bright-red {
+  background-color: var(--ansi-bright-red);
+}
+.ansi-bg-bright-green {
+  background-color: var(--ansi-bright-green);
+}
+.ansi-bg-bright-yellow {
+  background-color: var(--ansi-bright-yellow);
+}
+.ansi-bg-bright-blue {
+  background-color: var(--ansi-bright-blue);
+}
+.ansi-bg-bright-magenta {
+  background-color: var(--ansi-bright-magenta);
+}
+.ansi-bg-bright-cyan {
+  background-color: var(--ansi-bright-cyan);
+}
+.ansi-bg-bright-white {
+  background-color: var(--ansi-bright-white);
+}
+
+.ansi-bold {
+  font-weight: 600;
+}
+.ansi-dim {
+  opacity: 0.7;
+}
+.ansi-italic {
+  font-style: italic;
+}
+.ansi-underline {
+  text-decoration: underline;
+}
+.ansi-strike {
+  text-decoration: line-through;
+}
+/* 反显（SGR 7）：前景背景对调。主题不一定提供 terminal-background，回落必须是
+   不透明底色——回落成 transparent 会让文字与底色同色，整段看起来是一块空白。 */
+.ansi-inverse {
+  background-color: var(--lewis-terminal-fg, #cccccc);
+  color: var(
+    --lewis-terminal-bg,
+    var(--lewis-bg-inspector, #1f1f1f)
+  );
+}
+
+/* 有色片段里的链接跟随该片段的颜色（否则整段还是一片链接蓝）。 */
+.bash-command-output [class*="ansi-fg-"] a {
+  color: inherit;
+}
+
+.lsp-output {
+  padding: 4px 8px;
+  background-color: var(--lewis-bg-code);
+  color: var(--lewis-text-preformat);
+  border: 1px solid var(--lewis-blockquote-border);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 100px;
+  overflow-y: auto;
+  font-family: var(--lewis-font-mono);
+}
+
+.tool-result-block {
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.result-item {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+}
+
+.result-answer {
+  color: var(--lewis-text-description);
+}
+
+.result-raw {
+  color: var(--lewis-text-description);
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+.result-raw-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AskUserQuestion Q&A cards (Figma 2261:9773):
+   indented under the tool header, question line above an answer "DiffHeader"
+   box. */
+.ask-user-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ask-user-result-item:first-child {
+  margin-top: 0;
+}
+
+.ask-user-result-q {
+  color: var(--lewis-text-default);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.ask-user-result-a {
+  color: var(--lewis-text-default);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  background: var(--lewis-bg-inspector);
+  border: 1px solid var(--lewis-border-light);
+  padding: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+}
+
+/* 预览题上用户填的备注。模型拿得到它，回显里也得有——否则用户回看历史会以为
+   备注没提交上去。弱化成说明文字，不跟答案框抢同一档视觉重量。 */
+.ask-user-result-notes {
+  color: var(--lewis-text-description);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.tool-result-inline {
+  color: var(--lewis-text-description);
+  margin-left: 4px;
+}
+
+/* Markdown Styling for Message Content */
+.markdown-content {
+  white-space: normal; /* Override pre-wrap for markdown content */
+}
+
+/* Markdown Headers */
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+  color: var(--lewis-editor-foreground);
+  margin: 16px 0 8px 0;
+}
+
+/* Markdown Text Formatting */
+.markdown-content strong,
+.markdown-content b {
+  color: var(--lewis-editor-foreground);
+}
+
+.markdown-content em,
+.markdown-content i {
+  font-style: italic;
+}
+
+.markdown-content del {
+  text-decoration: line-through;
+}
+
+/* Markdown Code */
+.markdown-content code {
+  background-color: var(--lewis-bg-code);
+  color: var(--lewis-text-preformat);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--lewis-font-mono);
+  font-size: 0.9em;
+}
+
+.markdown-content pre {
+  background-color: var(--lewis-bg-code);
+  color: var(--lewis-text-preformat);
+  padding: 12px;
+  border: 1px solid var(--lewis-blockquote-border);
+  overflow-x: auto;
+  font-family: var(--lewis-font-mono);
+  margin: 8px 0;
+}
+
+.markdown-content pre code {
+  background: none;
+  padding: 0;
+  border: none;
+}
+.md-code-block {
+  position: relative;
+}
+
+.md-code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background-color: var(--lewis-action-secondary);
+  color: var(--lewis-text-primary);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 120ms ease-in;
+}
+
+.md-code-copy:hover {
+  background-color: var(--lewis-button-secondary-hover-bg);
+}
+@media (hover: hover) {
+  .md-code-copy {
+    opacity: 0;
+  }
+
+  .md-code-block:hover .md-code-copy,
+  .md-code-copy:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* 首行为按钮让位：宽代码块本来就能横向滚动，按钮浮在右上角时不该压住首行
+   末尾的几个字符（场景 2）。 */
+.md-code-block pre {
+  padding-right: 44px;
+}
+.markdown-content ul,
+.markdown-content ol {
+  margin: 8px 0;
+  padding-left: 2.6em;
+}
+
+.markdown-content ul {
+  list-style-type: disc;
+}
+
+.markdown-content ol {
+  list-style-type: decimal;
+}
+
+.markdown-content li {
+  margin: 4px 0;
+}
+
+.markdown-content .task-list-item {
+  list-style-type: none;
+}
+
+.markdown-content .task-list-item.checked {
+  color: var(--lewis-text-description);
+  text-decoration: line-through;
+}
+
+.markdown-content .task-list-item input[type="checkbox"] {
+  /* 与上面的列表缩进同一口径：负边距把勾选框从列表文字起点拉回列表左缘
+     （原来列表缩进 20px，所以是 −20px）。font-size 显式继承，让这里的 em
+     跟 li 同基准算，不要按 input 的 UA 字号。 */
+  font-size: inherit;
+  margin: 0 8px 0 -2.6em;
+  vertical-align: middle;
+}
+
+.markdown-content ul ul,
+.markdown-content ol ol,
+.markdown-content ul ol,
+.markdown-content ol ul {
+  margin: 2px 0;
+}
+
+.markdown-content ul ul {
+  list-style-type: circle;
+}
+
+.markdown-content ul ul ul {
+  list-style-type: square;
+}
+
+/* Markdown Links */
+
+.markdown-content a:hover {
+  border-bottom-color: var(--lewis-link-active-fg);
+}
+
+/* File-path links (specs/ui/file-path-links.md): clickable file paths inside
+   assistant markdown — inline code and plain text. Same affordance as tool-header
+   paths (.write-tool-path): link color + dotted underline + pointer. Inside
+   <code> they keep the code background; the anchor only recolors the text. */
+.markdown-content a.file-path-link {
+  color: var(--lewis-link-fg);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.markdown-content a.file-path-link:hover {
+  color: var(--lewis-link-active-fg);
+  border-bottom-color: transparent;
+}
+
+/* Markdown Blockquotes */
+.markdown-content blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--lewis-blockquote-border);
+  background-color: var(--lewis-blockquote-bg);
+  color: var(--lewis-editor-foreground);
+  font-style: italic;
+}
+
+.markdown-content blockquote p {
+  margin: 4px 0;
+}
+
+/* Markdown Paragraphs */
+.markdown-content p {
+  margin: 8px 0;
+}
+
+/* Markdown horizontal rule (---) */
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid
+    var(--lewis-border-light, rgba(128, 128, 128, 0.35));
+  margin: 12px 0;
+}
+
+/* Markdown images: keep inside the message bubble */
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 破图兜底降级出来的文字（specs/ui/markdown-images.md 第二则用户故事）：图片
+   加载失败后就地换成 alt / 文件名，用弱化的行内文字呈现，读起来是「这里本来有
+   张图」而不是正文的一部分。 */
+.markdown-content .md-image-broken {
+  color: var(--lewis-text-description, #8c8f94);
+  font-style: italic;
+}
+.md-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-text-size-adjust: 100%;
+}
+
+.markdown-content table {
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--lewis-border-light);
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 8px 12px;
+}
+
+.markdown-content th[align="left"],
+.markdown-content td[align="left"] {
+  text-align: left;
+}
+
+.markdown-content th[align="center"],
+.markdown-content td[align="center"] {
+  text-align: center;
+}
+
+.markdown-content th[align="right"],
+.markdown-content td[align="right"] {
+  text-align: right;
+}
+
+.markdown-content p:first-child {
+  margin-top: 0;
+}
+
+.markdown-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* Ensure markdown content doesn't break message layout */
+.markdown-content > *:first-child {
+  margin-top: 0;
+}
+
+.markdown-content > *:last-child {
+  margin-bottom: 0;
+}
+
+/* SendUserFile 交付清单（spec core/send-user-file-tool.md）：一个文件一行可点
+   路径，视觉与工具块头里的路径（.write-tool-path）一致 —— 同一类东西不该长两种
+   样子。没有入口的那一档（非本机的「其它」类型）退成普通文字：no role, no tab
+   stop, no cursor，不留「看着能点却点不动」。 */
+.delivered-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* 分组说明属「辅助信息」档，12/20（原只写字号，行高落到 normal ≈ 17px，
+   比同档少 3）。 */
+.delivered-files-caption {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lewis-text-description);
+  overflow-wrap: anywhere;
+}
+
+/* One card per delivered file. The card is the click target, so it carries the
+ * height a finger needs — 40px here — instead
+ * of the 16px a bare text row gives. Icon comes from the file-tree set
+ * (`FileTypeIcon`); only the base name is drawn, the absolute path is in
+ * `title`.
+ *
+ * It needs a fill, not just a hairline border: against the chat background a
+ * 1px `--lewis-border-light` reads as a row separator, i.e. as text with extra
+ * space rather than as something to press. */
+.delivered-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--lewis-command-center-border, rgba(128, 128, 128, 0.4));
+  background: var(--lewis-bg-code, rgba(128, 128, 128, 0.1));
+  cursor: pointer;
+}
+
+/* 等宽 = 代码族，字号取代码角色 13/20（与行内 `code` 同档），不是卡片小字档。
+   40px 行高够装 20px 文字行，行盒尺寸不变。 */
+.delivered-file-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: Menlo, monospace;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Not clickable (e.g. a PDF): say so on the card instead of
+ * looking pressable and doing nothing when tapped. */
+.delivered-file--plain {
+  border-style: dashed;
+  color: var(--lewis-text-description);
+}

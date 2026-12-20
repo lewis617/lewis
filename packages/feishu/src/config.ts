@@ -31,8 +31,8 @@ export interface FeishuBridgeConfig {
 }
 
 /**
- * Resolve the sibling CLI entry point: `packages/lewis/bin/lewis.js` (or
- * `packages/cli/bin/lewis.js` when the package directory is named `cli`).
+ * Resolve the sibling CLI entry point: `packages/cli/bin/lewis.js` in this
+ * repo (also accepts the historical `packages/lewis/bin/lewis.js` layout).
  *
  * Works from source (`packages/feishu/src/config.ts` under tsx) and from the
  * bundle (`packages/feishu/dist/index.js` under plain node): walk up from the

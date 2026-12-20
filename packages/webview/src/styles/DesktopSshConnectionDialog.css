@@ -1,0 +1,244 @@
+/* SSH connection dialog (centered modal). Same overlay/z-index tier as
+   ConfirmDialog - one-off decision layers never stack. */
+.ssh-conn-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.ssh-conn-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  padding: var(--lewis-space-6, 24px);
+  background-color: var(--lewis-bg-modal, #ffffff);
+  border: 1px solid var(--lewis-border, #dcdfe6);
+  border-radius: 12px;
+  box-shadow: var(--lewis-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
+}
+
+.ssh-conn-title {
+  font-size: var(--lewis-font-size-lg, 16px);
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--lewis-text-primary, #1f2329);
+  padding-right: 28px;
+  margin: 0 0 var(--lewis-space-5, 20px);
+}
+
+.ssh-conn-title:has(+ .ssh-conn-confirm) {
+  margin-bottom: var(--lewis-space-2, 8px);
+}
+
+/* Top-right close control: 20x20 box, r8, hover fill. */
+.ssh-conn-close {
+  position: absolute;
+  top: var(--lewis-space-6, 24px);
+  right: var(--lewis-space-6, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lewis-text-regular, #565a60);
+  cursor: pointer;
+}
+
+.ssh-conn-close:hover {
+  background-color: var(--lewis-fill-hover, #eef0f3);
+  color: var(--lewis-text-primary, #1f2329);
+}
+
+:root[data-theme="dark"] .ssh-conn-close:hover {
+  background-color: rgb(255 255 255 / 8%);
+}
+
+.ssh-conn-close:focus-visible {
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
+  outline-offset: 2px;
+}
+
+.ssh-conn-close-icon {
+  flex-shrink: 0;
+}
+
+.ssh-conn-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lewis-space-4, 16px);
+}
+
+.ssh-conn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.ssh-conn-label {
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: 22px;
+  color: var(--lewis-text-regular, #565a60);
+  margin-bottom: var(--lewis-space-2, 8px);
+}
+
+.ssh-conn-input {
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--lewis-field-border, #c5c9ce);
+  border-radius: 8px;
+  background-color: var(--lewis-field-bg, #ffffff);
+  color: var(--lewis-field-text, #1f2329);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.ssh-conn-input:hover:not(:focus) {
+  border-color: var(--lewis-field-border-hover, #6c7076);
+}
+
+.ssh-conn-input:focus {
+  outline: none;
+  border-color: var(--lewis-field-border-focus, #565a60);
+}
+
+.ssh-conn-input::placeholder {
+  color: var(--lewis-field-placeholder, #979ca2);
+  opacity: 1;
+}
+
+.ssh-conn-input[aria-invalid="true"],
+.ssh-conn-input[aria-invalid="true"]:hover,
+.ssh-conn-input[aria-invalid="true"]:focus {
+  border-color: var(--lewis-color-danger, #dc2626);
+}
+
+.ssh-conn-error {
+  font-size: var(--lewis-font-size-sm, 12px);
+  line-height: 20px;
+  margin-top: var(--lewis-space-2, 8px);
+  color: var(--lewis-color-danger, #dc2626);
+}
+
+.ssh-conn-field > .ssh-conn-error {
+  margin-top: var(--lewis-space-1, 4px);
+}
+
+.ssh-conn-confirm {
+  font-size: var(--lewis-font-size-md, 14px);
+  line-height: 22px;
+  color: var(--lewis-text-regular, #565a60);
+}
+
+.ssh-conn-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: var(--lewis-space-6, 24px);
+}
+
+.ssh-conn-actions-right {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.ssh-conn-btn {
+  height: 32px;
+  min-width: 64px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.ssh-conn-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ssh-conn-btn--ghost {
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+  background: transparent;
+  color: var(--lewis-text-primary, #1f2329);
+}
+
+.ssh-conn-btn--ghost:hover {
+  background: var(--lewis-fill-hover, #eef0f3);
+}
+
+.ssh-conn-btn--ghost:active {
+  background: var(--lewis-fill-pressed, #e7e9ed);
+}
+
+.ssh-conn-btn--primary {
+  border: 1px solid transparent;
+  background: var(--lewis-action-primary, #1f2329);
+  color: var(--lewis-action-primary-text, #ffffff);
+}
+
+.ssh-conn-btn--primary:hover {
+  background: var(--lewis-action-primary-hover, #34383f);
+}
+
+.ssh-conn-btn--primary:active {
+  background: var(--lewis-action-primary-active, #111318);
+}
+
+/* Danger tier: red is reserved for destructive actions. */
+.ssh-conn-btn--danger {
+  height: 32px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lewis-color-danger, #dc2626);
+  padding: 0 4px;
+  min-width: 0;
+}
+
+.ssh-conn-btn--danger:hover {
+  text-decoration: underline;
+}
+
+/* Soft-danger variant for the confirm button (soft fill + danger text). */
+.ssh-conn-btn--danger-solid {
+  border: 1px solid transparent;
+  background: var(--lewis-color-danger-soft, #fef2f2);
+  color: var(--lewis-color-danger, #dc2626);
+}
+
+.ssh-conn-btn--danger-solid:hover:not(:disabled) {
+  background: var(--lewis-color-danger-soft, #fef2f2);
+  color: var(--lewis-color-danger-hover, #b91c1c);
+}
+
+.ssh-conn-btn--danger-solid:active:not(:disabled) {
+  background: var(--lewis-color-danger-soft, #fef2f2);
+  color: var(--lewis-color-danger-active, #991b1b);
+}
+
+.ssh-conn-btn:focus-visible {
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
+  outline-offset: 2px;
+}

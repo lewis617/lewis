@@ -1,0 +1,336 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { VsCodeApi } from "../types";
+import type { Terminal as XtermTerminal } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
+import type { WebLinksAddon } from "@xterm/addon-web-links";
+import { isLocalhostUrl } from "../utils/isLocalhostUrl";
+import { useHostMessage } from "../utils/useHostMessage";
+import { readRootCssVar } from "../utils/cssVars";
+import { RefreshIcon } from "./HeaderIcons";
+import { PanePlaceholder, PaneShell } from "./PaneShell";
+import { Tooltip } from "./Tooltip";
+import "../styles/TerminalPane.css";
+
+declare global {
+  interface Window {
+    /** Set by the lazily injected desktop-only terminal chunk (terminal.js). */
+    LewisTerminal?: {
+      Terminal: typeof XtermTerminal;
+      FitAddon: typeof FitAddon;
+      WebLinksAddon: typeof WebLinksAddon;
+    };
+  }
+}
+
+/** Singleton loader for the desktop-only xterm chunk. */
+let terminalLibPromise: Promise<NonNullable<Window["LewisTerminal"]>> | null =
+  null;
+
+function loadTerminalLib(): Promise<NonNullable<Window["LewisTerminal"]>> {
+  if (window.LewisTerminal) return Promise.resolve(window.LewisTerminal);
+  if (terminalLibPromise) return terminalLibPromise;
+  terminalLibPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "./terminal.js";
+    script.onload = () => {
+      if (window.LewisTerminal) resolve(window.LewisTerminal);
+      else reject(new Error("terminal chunk 未导出 LewisTerminal"));
+    };
+    script.onerror = () => reject(new Error("terminal.js 加载失败"));
+    document.head.appendChild(script);
+  });
+  // Allow a later retry (e.g. 重启终端) after a failed load.
+  terminalLibPromise.catch(() => {
+    terminalLibPromise = null;
+  });
+  return terminalLibPromise;
+}
+
+/** Preload the xterm chunk so the first terminal open skips the fetch+parse. */
+export function prefetchTerminalLib(): void {
+  loadTerminalLib().catch(() => {});
+}
+
+/** Terminal colors follow the app theme via --lewis-* variables. */
+const readTerminalTheme = () => {
+  const background =
+    readRootCssVar("--lewis-bg-conversation") ||
+    readRootCssVar("--lewis-bg-inspector", "#1e1e1e");
+  const foreground = readRootCssVar("--lewis-text-default", "#cccccc");
+  return {
+    background,
+    foreground,
+    cursor: readRootCssVar("--lewis-editor-cursor", foreground),
+    selectionBackground: readRootCssVar(
+      "--lewis-editor-selection-bg",
+      "rgba(255, 255, 255, 0.25)",
+    ),
+  };
+};
+
+type PaneStatus =
+  | { kind: "loading" }
+  | { kind: "running" }
+  | { kind: "exited"; detail: string };
+
+export interface TerminalPaneProps {
+  vscode: VsCodeApi;
+  /** Effective cwd of the owning pane's session — a change signal only; the
+   * host resolves the actual cwd from paneId. */
+  workdir?: string;
+  width: number;
+  /** Split-view pane identity: tags PTY create requests for cwd resolution. */
+  paneId?: string;
+  /** Hidden panels stay mounted; the PTY survives hiding. */
+  visible: boolean;
+  /** Session identity change → rebuild (visible) or kill (hidden). */
+  sessionId?: string;
+  /** Desktop only: route localhost links printed in the terminal into the
+   * preview pane, mirroring Message.tsx. Non-localhost links open externally. */
+  onOpenPreview?: (url: string) => void;
+}
+
+/** Embedded PTY terminal panel: xterm.js frontend + node-pty in the desktop host. */
+export const TerminalPane: React.FC<TerminalPaneProps> = ({
+  vscode,
+  width,
+  paneId,
+  visible,
+  sessionId,
+  workdir,
+  onOpenPreview,
+}) => {
+  const [status, setStatus] = useState<PaneStatus>({ kind: "loading" });
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const termRef = useRef<XtermTerminal | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
+  // Whether a PTY for this pane is believed alive in the host.
+  const liveRef = useRef(false);
+  const termId = `term-${paneId ?? "main"}`;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  // The terminal is built once on mount; keep the latest callback so the
+  // click handler never sees a stale onOpenPreview closure.
+  const onOpenPreviewRef = useRef(onOpenPreview);
+  onOpenPreviewRef.current = onOpenPreview;
+  // Prop mirrors for the [bootNonce]-deps mount effect below: paneId (and the
+  // derived termId) can change without a remount (panel slot keyed by kind),
+  // so the effect reads current values from refs (same pattern as
+  // onOpenPreviewRef / visibleRef).
+  const termIdRef = useRef(termId);
+  termIdRef.current = termId;
+
+  const createPty = useCallback(() => {
+    const term = termRef.current;
+    if (!term) return;
+    liveRef.current = true;
+    setStatus({ kind: "running" });
+    vscode.postMessage({
+      command: "desktopTerminalCreate",
+      termId,
+      ...(paneId ? { paneId } : {}),
+      cols: term.cols,
+      rows: term.rows,
+    });
+  }, [vscode, termId, paneId]);
+  const createPtyRef = useRef(createPty);
+  createPtyRef.current = createPty;
+
+  const killPty = useCallback(() => {
+    if (!liveRef.current) return;
+    liveRef.current = false;
+    vscode.postMessage({ command: "desktopTerminalKill", termId });
+  }, [vscode, termId]);
+
+  // Bump to re-run the mount flow (chunk-load failure retry).
+  const [bootNonce, setBootNonce] = useState(0);
+
+  const restart = useCallback(() => {
+    if (!termRef.current) {
+      // The terminal was never built (chunk load failed) — re-run the mount
+      // flow, which retries loadTerminalLib (its failure cache self-clears).
+      setStatus({ kind: "loading" });
+      setBootNonce((n) => n + 1);
+      return;
+    }
+    killPty();
+    termRef.current.reset();
+    createPty();
+  }, [killPty, createPty]);
+
+  // Host→PTY output stream + exit/theme pushes. Registered ahead of the mount
+  // effect below so early output is never missed while the xterm chunk loads;
+  // routing is by termId (derived pane identity), not message.paneId.
+  useHostMessage((message) => {
+    if (
+      message?.command === "desktopTerminalData" &&
+      message.termId === termIdRef.current
+    ) {
+      termRef.current?.write(message.data);
+    } else if (
+      message?.command === "desktopTerminalExit" &&
+      message.termId === termIdRef.current
+    ) {
+      liveRef.current = false;
+      setStatus({
+        kind: "exited",
+        detail:
+          message.error ?? `进程已退出（退出码 ${message.exitCode ?? "未知"}）`,
+      });
+    } else if (message?.command === "desktopThemeChange") {
+      // Follow the app theme live.
+      if (termRef.current) termRef.current.options.theme = readTerminalTheme();
+    }
+  });
+
+  // Mount: load the xterm chunk, build the terminal, wire IO. Unmount does
+  // NOT kill the PTY — the host owns its lifecycle (pane close, session
+  // switch, app quit) — so a pane moved across rows remounts this component
+  // and reattaches to the live PTY (host replays the scrollback buffer).
+  useEffect(() => {
+    let disposed = false;
+    let resizeObserver: ResizeObserver | null = null;
+
+    loadTerminalLib()
+      .then((lib) => {
+        if (disposed || !containerRef.current) return;
+        const term = new lib.Terminal({
+          fontFamily: readRootCssVar(
+            "--lewis-font-mono",
+            'Menlo, Monaco, "Courier New", monospace',
+          ),
+          fontSize: 12,
+          cursorBlink: true,
+          theme: readTerminalTheme(),
+        });
+        const fit = new lib.FitAddon();
+        term.loadAddon(fit);
+        // Detect plain-text URLs in the output and route clicks the same way
+        // Message.tsx does: localhost → preview pane, everything else → the
+        // system browser. The handler reads the ref so a changed callback
+        // (e.g. after a session switch) is picked up without rebuilding.
+        const links = new lib.WebLinksAddon((_event, uri) => {
+          if (isLocalhostUrl(uri) && onOpenPreviewRef.current) {
+            onOpenPreviewRef.current(uri);
+          } else {
+            vscode.postMessage({ command: "openExternal", url: uri });
+          }
+        });
+        term.loadAddon(links);
+        term.open(containerRef.current);
+        termRef.current = term;
+        fitRef.current = fit;
+        term.onData((data) => {
+          vscode.postMessage({
+            command: "desktopTerminalInput",
+            termId: termIdRef.current,
+            data,
+          });
+        });
+        resizeObserver = new ResizeObserver(() => {
+          const el = containerRef.current;
+          // Hidden (display:none) panels report zero size; fitting then would
+          // collapse the PTY to 0×0. The observer fires again on re-show.
+          if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
+          fit.fit();
+          if (liveRef.current) {
+            vscode.postMessage({
+              command: "desktopTerminalResize",
+              termId: termIdRef.current,
+              cols: term.cols,
+              rows: term.rows,
+            });
+          }
+        });
+        resizeObserver.observe(containerRef.current);
+        fit.fit();
+        if (visibleRef.current) {
+          createPtyRef.current();
+          // 首次打开走这条路径（chunk 异步加载完成后才建终端）——聚焦终端。
+          term.focus();
+        }
+      })
+      .catch((err) => {
+        if (!disposed) {
+          setStatus({
+            kind: "exited",
+            detail: err instanceof Error ? err.message : String(err),
+          });
+        }
+      });
+
+    return () => {
+      disposed = true;
+      resizeObserver?.disconnect();
+      termRef.current?.dispose();
+      termRef.current = null;
+      fitRef.current = null;
+    };
+    // vscode is a module singleton, so this still only re-runs on bootNonce.
+  }, [bootNonce, vscode]);
+
+  // Visibility / session-context changes. A hidden terminal is kept
+  // alive; a session switch kills it (rebuilt with the new cwd if visible).
+  const prevRef = useRef({ visible, sessionId, workdir });
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = { visible, sessionId, workdir };
+    const becameVisible = visible && !prev.visible;
+    const contextChanged =
+      prev.sessionId !== sessionId || prev.workdir !== workdir;
+    if (contextChanged) {
+      killPty();
+      if (visible) createPty();
+    } else if (becameVisible) {
+      // 用户主动打开终端面板（勾选/快捷键）——聚焦终端。
+      if (!liveRef.current) createPty();
+      termRef.current?.focus();
+    }
+  }, [visible, sessionId, workdir, killPty, createPty]);
+
+  return (
+    <PaneShell
+      kind="terminal-pane"
+      dataTestId="terminal-pane"
+      width={width}
+      toolbar={
+        <>
+          <span className="desktop-panel-toolbar-title">终端</span>
+          {/* 1009 评论（同族收齐）：工具条的「重启终端」从原生 `title` 换成自绘
+              气泡；文案原样，`title` 移除、补 `aria-label` 作可访问名。 */}
+          <Tooltip text="重启终端" position="bottom">
+            <button
+              className="preview-pane-button"
+              aria-label="重启终端"
+              data-testid="terminal-restart"
+              onClick={restart}
+            >
+              <RefreshIcon className="desktop-panel-toolbar-icon" />
+            </button>
+          </Tooltip>
+        </>
+      }
+      bodyClassName="terminal-pane-body"
+      bodyRef={containerRef}
+      bodyTestId="terminal-body"
+    >
+      {status.kind === "loading" && (
+        <PanePlaceholder>终端加载中…</PanePlaceholder>
+      )}
+      {status.kind === "exited" && (
+        <PanePlaceholder className="terminal-pane-exited">
+          <span>{status.detail}</span>
+          <button
+            className="preview-pane-button"
+            data-testid="terminal-retry"
+            onClick={restart}
+          >
+            重启终端
+          </button>
+        </PanePlaceholder>
+      )}
+    </PaneShell>
+  );
+};
+
+export default TerminalPane;

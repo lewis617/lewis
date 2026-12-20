@@ -1,0 +1,1084 @@
+import React, { useState, useRef, useEffect, RefObject } from "react";
+import { Tooltip } from "./Tooltip";
+import { ChevronIcon } from "./ChevronIcon";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { SessionRenameDialog } from "./SessionRenameDialog";
+import { LewisLogo } from "./LewisLogo";
+import {
+  NewSessionIcon,
+  PlusAddIcon,
+  CollapseIcon,
+  MoreIcon,
+  QueueTrashIcon,
+  QueueEditIcon,
+  SplitIcon,
+  LoadingRingIcon,
+  SettingsPluginsIcon,
+  ClockIcon,
+  StatusDotIcon,
+  SearchIcon,
+} from "./HeaderIcons";
+import { useRovingMenu } from "../utils/useRovingMenu";
+import { useClickOutside } from "../utils/useClickOutside";
+import { useAnchoredMenuStyle } from "../utils/anchoredMenu";
+import { useHostMessage } from "../utils/useHostMessage";
+import {
+  worktreeDeleteWarning,
+  WORKTREE_DELETE_CHECKING,
+} from "../utils/worktreeDeleteWarning";
+import { isMacHiddenTitlebar } from "../utils/platform";
+import { useDesktopChrome } from "./DesktopChromeContext";
+import type {
+  DesktopSessionGroup,
+  DesktopSessionEntry,
+  RenameSessionHandler,
+} from "../types";
+import "../styles/DesktopApp.css";
+
+/** dataTransfer MIME carrying { workdir, sessionId } while a sidebar session drags. */
+export const SESSION_DRAG_MIME = "application/x-lewis-session";
+
+/**
+ * How long the delete dialog waits for the host's worktree-changes reply before
+ * giving up and falling back to the generic warning. The check runs `git status`
+ * inside the worktree through the host, so a normal slow response can take a
+ * few seconds. The budget must stay comfortably
+ * above that: falling back late is merely a less precise warning, whereas
+ * timing out a valid-but-slow reply would mislabel the check as failed. 8s
+ * covers the round trip with headroom while still rescuing the dialog from a
+ * wedged host in bounded time.
+ */
+export const WORKTREE_CHANGES_TIMEOUT_MS = 8000;
+
+/** 侧栏会话行状态图标（Figma 13561:39969 icon 集 + 13656:5470 会话行规格）。
+ *  状态从标题左侧移到行右端 24 槽：运行中=转圈 loading 环、已完成未读=绿点、
+ *  等待确认=琥珀点；hover 时整槽被「⋯」更多按钮覆盖。状态点用
+ *  HeaderIcons.StatusDotIcon（green #16A34A = 已完成未读，打开后消失；
+ *  amber #E6A23C = 等待确认）。 */
+
+/** 运行中转圈 loading 环（13576:40802）：共享组件见 HeaderIcons.LoadingRingIcon，
+ *  双色走 --loading-ring-*（dark 主题下的对比色见 DesktopApp.css）。 */
+
+/** 项目分组展开/收起 chevron —— 官方 Figma 矢量（13498:16662 up / 13561:39968 right），
+ *  展开组显示「v」、收起组显示「>」。路径与「上→下」的 180° 翻转都在 ChevronIcon 里，
+ *  文件面板目录树的展开箭头共用同一份矢量（1029 第八轮起两处同源）。 */
+const GroupChevron: React.FC<{ expanded: boolean }> = ({ expanded }) => (
+  <ChevronIcon expanded={expanded} className="desktop-session-group-chevron" />
+);
+
+/** 放不下就淡出，不画省略号（对齐 CC 的 dframe-fade-label）。
+ *
+ *  CC 侧栏里这类「一行放不下的文字」不走 text-overflow: ellipsis：组头是
+ *  dframe-fade-label（卷 A shared-18-B81GVIH5.js 的 CE，mask 常量 pE =
+ *  linear-gradient(to right, black calc(100% - 24px), transparent 100%)，只在
+ *  [data-overflowing] 时挂），会话标题同样是渐隐而不是「…」。所以这层把
+ *  「量溢出 + 打标记」抽出来，class 由调用方给：
+ *   - 组头：.desktop-session-group-label（目录名 + 主机名整段一起淡出）
+ *   - 会话标题：.desktop-session-title
+ *  溢出与否只能真布局量（scrollWidth > clientWidth），两种变化都要重判：
+ *  容器尺寸（拖动侧栏 / 折叠）走 ResizeObserver，文案换掉时容器尺寸不变，
+ *  所以再挂一个 MutationObserver 看子节点与文本。 */
+const FadeLabel: React.FC<{
+  className: string;
+  children: React.ReactNode;
+  /** 把内部 span 交出去：会话行要在弹气泡前判「标题是否真被省略」（见 Tooltip
+   *  的 truncatedRef）。不传就自己持有。 */
+  labelRef?: RefObject<HTMLSpanElement>;
+}> = ({ className, children, labelRef }) => {
+  const innerRef = useRef<HTMLSpanElement>(null);
+  const ref = labelRef ?? innerRef;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      el.toggleAttribute("data-overflowing", el.scrollWidth > el.clientWidth);
+    };
+    sync();
+    const resize = new ResizeObserver(sync);
+    resize.observe(el);
+    const mutation = new MutationObserver(sync);
+    mutation.observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+    };
+  }, [ref]);
+  return (
+    <span ref={ref} className={className}>
+      {children}
+    </span>
+  );
+};
+
+/** Row menu anchored under a session row's "更多" button (fixed positioning
+ *  escapes the sidebar's overflow:hidden). 并排打开 + 重命名 + 删除会话 —
+ *  顺序与配色见 spec desktop-sessions.md「会话重命名（侧边栏行内编辑）」场景 1
+ *  （重命名夹在中间，且不得用删除项的危险配色）。纵向落点见
+ *  「会话行菜单完整可见」：行贴近窗口下缘时整个翻到行上方，绝不越过窗口。 */
+const SessionItemMenu: React.FC<{
+  anchorRect: DOMRect;
+  onSplit: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+}> = ({ anchorRect, onSplit, onRename, onDelete, onClose, triggerRef }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { getItemProps } = useRovingMenu(menuRef, {
+    itemSelector: ".desktop-session-menu-item",
+    itemCount: 3,
+    triggerRef,
+    closeOnActivate: true,
+    onRequestClose: onClose,
+    onActivate: (i) =>
+      i === 0 ? onSplit() : i === 1 ? onRename() : onDelete(),
+  });
+
+  // Click-outside close; listener registered one tick later (inside
+  // useClickOutside) so the mousedown that just opened the menu is not
+  // treated as an outside click.
+  useClickOutside({
+    refs: [menuRef],
+    onClickOutside: onClose,
+  });
+
+  const menuWidth = 148;
+  // 1123 评论「这个下拉列表和更多图标左对齐」：横向由右对齐触发按钮改成**左对齐**
+  // 触发按钮的左沿（`anchorRect` 就是那颗 24×24 的「⋯」按钮盒），菜单从按钮处向右
+  // 展开、允许越过侧栏右沿——这是她看图后点的档（候选 A2，左侧对齐按钮盒左沿）。
+  // 纵向仍是「下 → 翻上 → 夹取并内部滚动」，横向超出视口右沿时照旧夹回（viewport 兜底）。
+  const { style: menuStyle, attachRef: menuAttachRef } = useAnchoredMenuStyle(
+    menuRef,
+    anchorRect,
+    menuWidth,
+    "left",
+  );
+  return (
+    <div
+      ref={menuAttachRef}
+      className="desktop-session-menu"
+      role="menu"
+      style={menuStyle}
+      data-testid="desktop-session-menu"
+    >
+      <div
+        className="desktop-session-menu-item"
+        role="menuitem"
+        {...getItemProps(0)}
+        data-testid="desktop-session-menu-split"
+      >
+        <SplitIcon className="desktop-session-menu-icon" />
+        <span>并排打开</span>
+      </div>
+      <div
+        className="desktop-session-menu-item"
+        role="menuitem"
+        {...getItemProps(1)}
+        data-testid="desktop-session-menu-rename"
+      >
+        <QueueEditIcon className="desktop-session-menu-icon" />
+        <span>重命名</span>
+      </div>
+      <div
+        className="desktop-session-menu-item desktop-session-menu-item--danger"
+        role="menuitem"
+        {...getItemProps(2)}
+        data-testid="desktop-session-menu-delete"
+      >
+        <QueueTrashIcon className="desktop-session-menu-icon" />
+        <span>删除会话</span>
+      </div>
+    </div>
+  );
+};
+
+export interface DesktopSidebarProps {
+  onNewSession: () => void;
+  /** 打开搜索面板（spec desktop/desktop-search-palette.md 故事 3 场景 9）：
+      「新对话」下方那颗入口和 ⌘K / Ctrl+K 打的是同一个面板。 */
+  onOpenSearch: () => void;
+  isStreaming: boolean;
+  /** Session tree groups, one per recent directory (FR-020). */
+  sessionTree: DesktopSessionGroup[];
+  /** Active session id — gets the running dot while streaming. */
+  currentSessionId?: string;
+  /** Sessions shown in panes — those other than currentSessionId get a weak highlight. */
+  visibleSessionIds?: string[];
+  onSelectSession: (workdir: string, sessionId: string) => void;
+  /**
+   * 分组标题行尾的「新建对话」（spec desktop-sessions.md「侧栏分组标题上直接
+   * 新建对话」）：以该分组的主机 + 目录在当前分屏开始全新会话，不必先点开该目录
+   * 下的会话，也不必再经目录选择。不传则不渲染这颗按钮。
+   */
+  onNewSessionInWorkdir?: (workdir: string, host: string) => void;
+  /** 行菜单「并排打开」: open the session in an additional pane to the right. */
+  onOpenPane: (workdir: string, sessionId: string) => void;
+  /** Delete a session from the index (also cleans up worktree if applicable). */
+  onDeleteSession: (sessionId: string) => void;
+  /**
+   * 行内重命名会话（spec desktop-sessions.md「会话重命名（侧边栏行内编辑）」）。
+   * 调用方（DesktopApp）负责乐观更新会话树与失败回滚；本组件只提交标题、退出
+   * 编辑并展示失败提示。
+   */
+  onRenameSession?: RenameSessionHandler;
+  /**
+   * Ask what deleting this worktree session would throw away (uncommitted files
+   * and unmerged commits). The host answers with a requestId-matched
+   * `desktopWorktreeChanges` message; the delete confirmation stays
+   * unconfirmable until it arrives.
+   */
+  onRequestWorktreeChanges: (sessionId: string, requestId: string) => void;
+  /** 插件市场整页（spec ecosystem/plugin.md「插件市场」场景 1/2）：「新对话」下方
+   *  的入口——未打开则打开，已打开则关闭。 */
+  pluginMarketActive?: boolean;
+  onTogglePluginMarket?: () => void;
+  /** 定时任务整页（spec automation/scheduled-tasks.md）：「插件市场」下方的入口，
+   *  开关语义同前者 —— 未打开则打开，已打开则关闭。 */
+  scheduledTasksActive?: boolean;
+  /** 入口上的状态点：有任务在跑 / 等你处理 / 上次失败（spec 边界情况「两种状态
+   *  别混」——不打开页面也得能看出来）。null = 不显示。 */
+  scheduledTasksBadge?: "running" | "needsInput" | "failed" | null;
+  onToggleScheduledTasks?: () => void;
+}
+
+/** 定时任务入口那盏点读出来是什么（进 aria-label；视觉上只有一颗点 / 一个环）。 */
+const SCHEDULED_TASKS_BADGE_LABEL = {
+  running: "有任务在运行",
+  needsInput: "有任务等你处理",
+  failed: "上次运行失败",
+} as const;
+
+/** 分组标题只显示目录名（不是完整路径）。两种分隔符都要认：本机直接打开的
+ *  目录是系统原生拼写（Windows 反斜杠），而 worktree 会话的 workdir 是
+ *  `git worktree list` 输出的仓库根（Windows 上是正斜杠），只按 `/` 切会让
+ *  反斜杠那条把整条路径漏到标题里。 */
+const dirName = (workdir: string): string =>
+  workdir.split(/[\\/]/).filter(Boolean).pop() ?? workdir;
+
+// A group is identified by (host, workdir) so the group key stays stable
+// across host updates (S1 desktop is local-only).
+const groupKey = (group: DesktopSessionGroup): string =>
+  `${group.host}:${group.workdir}`;
+
+const isMacPlatform = (): boolean =>
+  typeof navigator !== "undefined" &&
+  navigator.platform.toUpperCase().startsWith("MAC");
+
+/**
+ * Left rail for the desktop host: app title, "新对话" button, and the session
+ * history tree (FR-020) — one collapsible group per recent directory holding up
+ * to 5 recent sessions. Clicking a session restores it (switching workdir first
+ * when it lives in another directory).
+ */
+export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
+  onNewSession,
+  onNewSessionInWorkdir,
+  onOpenSearch,
+  isStreaming,
+  sessionTree,
+  currentSessionId,
+  visibleSessionIds,
+  onSelectSession,
+  onOpenPane,
+  onDeleteSession,
+  onRenameSession,
+  onRequestWorktreeChanges,
+  pluginMarketActive = false,
+  onTogglePluginMarket,
+  scheduledTasksActive = false,
+  scheduledTasksBadge = null,
+  onToggleScheduledTasks,
+}) => {
+  // 窗口级 chrome 状态（收起/全屏/目录分组折叠）单一权威在
+  // DesktopChromeContext —— 任何渲染路径（root 单布局 / DesktopShell）的侧边栏
+  // 都同源读取，不再 props 下行。
+  const {
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    fullScreen,
+    sidebarGroupCollapsed,
+    setSidebarGroupCollapsed,
+  } = useDesktopChrome();
+  // Session awaiting delete confirmation; non-null shows the ConfirmDialog.
+  // `checking` = worktree session whose loss summary the host is still counting:
+  // deleting it would remove the worktree directory and its branch, so the
+  // dialog must not confirm before the loss is known.
+  const [pendingDelete, setPendingDelete] = useState<{
+    sessionId: string;
+    title: string;
+    description?: string;
+    checking?: boolean;
+  } | null>(null);
+  // Identity of the in-flight worktree-changes query: its requestId, plus the
+  // session it describes (a late reply from a previously closed dialog must
+  // never describe the current one). The sessionId lives here rather than being
+  // read off `pendingDelete` so that attribution holds for a reply arriving in
+  // the same task as the request — the handler runs while React still has the
+  // previous render's state (null on the first open), so a state read there
+  // drops the reply and strands the dialog at "正在检查" until the fallback.
+  const worktreeChangesRequestRef = useRef<{
+    requestId: number;
+    sessionId: string;
+  } | null>(null);
+  // Guards the worktree-changes check against a host that never answers: without
+  // it the dialog would stay "checking" and unconfirmable forever, leaving the
+  // session undeletable from the UI. On expiry we fall back to the generic
+  // warning (unknown is not clean) and invalidate the request.
+  const worktreeChangesTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const clearWorktreeChangesTimeout = () => {
+    if (worktreeChangesTimeoutRef.current) {
+      clearTimeout(worktreeChangesTimeoutRef.current);
+      worktreeChangesTimeoutRef.current = null;
+    }
+  };
+  // Never let an expiry fire against an unmounted component.
+  useEffect(() => clearWorktreeChangesTimeout, []);
+  // Session whose row menu (并排打开/重命名/删除会话) is open, with the trigger's
+  // rect so the fixed-position menu anchors under the button.
+  const [openMenuFor, setOpenMenuFor] = useState<{
+    sessionId: string;
+    rect: DOMRect;
+  } | null>(null);
+  // 重命名弹窗（spec desktop-sessions.md「会话重命名」）：正在改名的会话 +
+  // 打开弹窗时的原标题（保存失败要按它回滚）。列表本身不进 loading/禁用/骨架态。
+  const [renameTarget, setRenameTarget] = useState<{
+    sessionId: string;
+    title: string;
+  } | null>(null);
+
+  const beginRename = (sessionId: string) => {
+    const session = sessionTree
+      .flatMap((g) => g.sessions)
+      .find((s) => s.sessionId === sessionId);
+    setRenameTarget({ sessionId, title: session?.title || "新对话" });
+  };
+  const treeRef = useRef<HTMLDivElement | null>(null);
+
+  // 1111 评论（点 `.desktop-session-tree`）：「在对话内容过多触发滚动时，在创作集
+  // 下方这个模块顶部出现一条分割线，触发滚动时才出现」。
+  //
+  // ⇒ 这条线是「能滚才画」：内容不溢出（也就不可能滚动）时不画，画不画与滚到哪
+  // 无关。所以判据是 overscan 量而不是 scrollTop —— sessionListScrollable 只表示
+  // 「可滚动区确实比容器高」，滚动位置不参与（滚回顶部线仍在）。
+  //
+  // 三个触发源都要挂：容器尺寸变（窗口拉高/拉矮）、内容变（切分组展开收起、搜索
+  // 过滤、新会话增删）、系统缩放/字体变化。MutationObserver 只看 childList：会话标
+  // 题更新走文字节点变化，那是 characterData，加进来在流式重命名时会白跑，而标题
+  // 改文字不改高度、不影响可滚动性。
+  const [sessionListScrollable, setSessionListScrollable] = useState(false);
+  useEffect(() => {
+    const tree = treeRef.current;
+    if (!tree) return;
+    const sync = () =>
+      // 1px 容差：亚像素高度取整后 scrollHeight 可能比 clientHeight 大 1 却滚不动
+      setSessionListScrollable(tree.scrollHeight - tree.clientHeight > 1);
+    sync();
+    const resizeObserver = new ResizeObserver(sync);
+    resizeObserver.observe(tree);
+    const mutationObserver = new MutationObserver(sync);
+    mutationObserver.observe(tree, { childList: true, subtree: true });
+    window.addEventListener("resize", sync);
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+  // Loss summary for the open delete dialog. Routing is by requestId (request
+  // correlation, DesktopWorkdirSelector precedent): a reply for a superseded or
+  // cancelled dialog is dropped instead of describing the wrong session.
+  useHostMessage((message) => {
+    if (message.command !== "desktopWorktreeChanges") return;
+    const request = worktreeChangesRequestRef.current;
+    // A reply describes exactly the dialog that asked for it. On a mismatch,
+    // leave everything alone — including the fallback timer, which is the only
+    // way out if the real reply never lands.
+    if (
+      !request ||
+      String(message.requestId) !== String(request.requestId) ||
+      message.sessionId !== request.sessionId
+    )
+      return;
+    // A timely reply beats the timeout — stop the fallback from firing.
+    clearWorktreeChangesTimeout();
+    setPendingDelete((prev) =>
+      prev
+        ? {
+            ...prev,
+            checking: false,
+            description: worktreeDeleteWarning(message.changes),
+          }
+        : prev,
+    );
+  });
+
+  // Session-row tooltips anchor on the hover-highlight containers themselves
+  // (the li), so the hint starts at the row's visual right edge. Per-session
+  // ref objects are created lazily and reused across renders — a fresh object
+  // per render would re-attach the refs.
+  const sessionAnchorsRef = useRef(new Map<string, RefObject<HTMLLIElement>>());
+  const getAnchorRef = (sessionId: string) => {
+    let anchor = sessionAnchorsRef.current.get(sessionId);
+    if (!anchor) {
+      anchor = { current: null };
+      sessionAnchorsRef.current.set(sessionId, anchor);
+    }
+    return anchor;
+  };
+  // Per-row 标题节点的 refs（同款 lazy map）：气泡只在标题真被省略时才弹，
+  // 判据要量这个 span 的 scrollWidth / clientWidth。
+  const sessionTitleRefs = useRef(
+    new Map<string, RefObject<HTMLSpanElement>>(),
+  );
+  const getTitleRef = (sessionId: string) => {
+    let titleRef = sessionTitleRefs.current.get(sessionId);
+    if (!titleRef) {
+      titleRef = { current: null };
+      sessionTitleRefs.current.set(sessionId, titleRef);
+    }
+    return titleRef;
+  };
+  // Per-row 更多 trigger refs (same lazy-map pattern as the tooltip anchors).
+  const moreBtnAnchorsRef = useRef(
+    new Map<string, RefObject<HTMLButtonElement>>(),
+  );
+  const getMoreRef = (sessionId: string) => {
+    let anchor = moreBtnAnchorsRef.current.get(sessionId);
+    if (!anchor) {
+      anchor = { current: null };
+      moreBtnAnchorsRef.current.set(sessionId, anchor);
+    }
+    return anchor;
+  };
+
+  // 折叠状态由窗口级 chrome context 承载并持久化（spec「侧栏分组折叠状态
+  // 记忆」）：按 host:workdir 记忆，缺项即展开。
+  const isExpanded = (group: DesktopSessionGroup): boolean =>
+    !(sidebarGroupCollapsed[groupKey(group)] ?? false);
+
+  const toggleGroup = (group: DesktopSessionGroup) =>
+    setSidebarGroupCollapsed(groupKey(group), isExpanded(group));
+
+  // Tree-level keyboard navigation (modeled on Claude's sidebar):
+  // - Session main buttons are all natively Tab-focusable — Tab walks the rows
+  //   one by one (group headers included); the arrows are an accelerator, not
+  //   the only way in.
+  // - ↑/↓/Home/End move focus between session main buttons (skipping group
+  //   headers; ↓ past the last row wraps to the first), scrolling the target
+  //   into view. When focus sits on a delete button, the movement continues
+  //   from that row's main button.
+  // - ←/→ move within one row between its main and 更多 buttons.
+  const handleTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tree = treeRef.current;
+    const active = document.activeElement;
+    if (!tree || !(active instanceof HTMLElement) || !tree.contains(active))
+      return;
+    // Keys inside an open row menu belong to the menu's own roving model —
+    // the tree navigation must not steal focus (the menu renders inside the
+    // row's li, so without this guard ↑/↓ would jump back to session mains).
+    if (active.closest(".desktop-session-menu")) return;
+
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const row = active.closest<HTMLElement>(".desktop-session-item");
+      if (!row) return;
+      const parts = Array.from(
+        row.querySelectorAll<HTMLElement>(
+          "[data-session-main], [data-session-more]",
+        ),
+      );
+      if (parts.length < 2 || !parts.includes(active)) return;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = Math.max(
+        0,
+        Math.min(parts.length - 1, parts.indexOf(active) + step),
+      );
+      if (nextIdx === parts.indexOf(active)) return;
+      e.preventDefault();
+      parts[nextIdx].focus();
+      return;
+    }
+
+    if (
+      e.key !== "ArrowUp" &&
+      e.key !== "ArrowDown" &&
+      e.key !== "Home" &&
+      e.key !== "End"
+    ) {
+      return;
+    }
+
+    // Collapsed groups don't render their <ul> at all, so everything matching
+    // here is visible — DOM order is visual order, no geometry needed.
+    const mains = Array.from(
+      tree.querySelectorAll<HTMLElement>("[data-session-main]"),
+    );
+    if (mains.length === 0) return;
+    const currentRow = active.closest<HTMLElement>(".desktop-session-item");
+    const currentMain =
+      currentRow?.querySelector<HTMLElement>("[data-session-main]") ?? null;
+    let next: HTMLElement;
+    if (e.key === "Home") {
+      next = mains[0];
+    } else if (e.key === "End") {
+      next = mains[mains.length - 1];
+    } else {
+      const from = currentMain ? mains.indexOf(currentMain) : -1;
+      if (from === -1) return;
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      next = mains[(from + dir + mains.length) % mains.length];
+    }
+    if (next === active) return;
+    e.preventDefault();
+    next.focus();
+    if (typeof next.scrollIntoView === "function") {
+      next.scrollIntoView({ block: "nearest" });
+    }
+  };
+
+  const renderSession = (
+    group: DesktopSessionGroup,
+    session: DesktopSessionEntry,
+  ) => {
+    // FR-031 multi-session parallel: the host derives `session.running` for every
+    // live session; the active one also falls back to the local streaming flag so
+    // its dot appears without waiting for the next tree refresh.
+    const running =
+      session.running ||
+      (session.sessionId === currentSessionId && isStreaming);
+    // Waiting takes precedence: a session blocked on user confirmation is not
+    // meaningfully "running", and it needs attention more than the running dot.
+    const waiting = session.waitingConfirmation ?? false;
+    const isCurrent = session.sessionId === currentSessionId;
+    // A session displayed in a non-focused pane gets the weak highlight.
+    const isVisible =
+      !isCurrent && (visibleSessionIds?.includes(session.sessionId) ?? false);
+    // 状态点优先级：等待确认(琥珀点) > 运行中(loading 环) > 有后台任务在跑(蓝点)
+    // > 已完成未读(绿点)，Figma 13656:5470 会话行规格（行右端 24px 槽）。
+    // 前三者说的是「这条会话此刻是什么状态」，**对每条会话都渲染**，含当前激活
+    // 对话与正显示在其它 pane 的会话（2026-12-16 拍板；此前「运行中」是唯一
+    // 例外）。绿点是唯一带未读语义的标记：仍旧只给后台会话，
+    // 会话被打开/聚焦即视为已读——「已完成打开后绿点消失」说的是它。
+    const status = waiting
+      ? "waiting"
+      : running
+        ? "running"
+        : session.runningBackgroundWork === true
+          ? "background"
+          : !isCurrent && !isVisible && session.newCompleted === true
+            ? "completed"
+            : null;
+    const isRenaming = renameTarget?.sessionId === session.sessionId;
+    // 宿主探测到该会话的目录已不存在（只有探测过且探到不存在才置 true；探测失败
+    // 留空，见 SessionMetadata 的字段注释）。
+    const folderMissing = session.folderMissing === true;
+    return (
+      <li
+        key={session.sessionId}
+        className={`desktop-session-item${isCurrent ? " desktop-session-item--current" : ""}${isVisible ? " desktop-session-item--visible" : ""}${status ? " desktop-session-item--status" : ""}${folderMissing ? " desktop-session-item--folder-missing" : ""}`}
+        // 弹窗开着时该行不做整行拖拽：拖起会把焦点从输入框抢走。
+        draggable={!isRenaming}
+        onDragStart={(e) => {
+          // Drag into the chat area opens the session in a new pane (drop on a
+          // pane gap inserts there, anywhere else appends at the right end).
+          e.dataTransfer.setData(
+            SESSION_DRAG_MIME,
+            JSON.stringify({
+              workdir: group.workdir,
+              sessionId: session.sessionId,
+            }),
+          );
+          try {
+            e.dataTransfer.effectAllowed = "copy";
+          } catch {
+            // Best-effort: some engines expose `effectAllowed` as read-only,
+            // and a rejected write would abort the dragstart handler.
+          }
+        }}
+        data-testid={`desktop-session-item-${session.sessionId}`}
+        ref={getAnchorRef(session.sessionId)}
+      >
+        {/*
+          Tooltip anchor = the li's hover-highlight container (via anchorRef),
+          so the hint starts at the row's right edge (position="right", offset
+          8px). The wrapper span only carries the row content + hover events.
+          The delete button stays a sibling so hovering it shows its own
+          "删除会话" title instead of the session name.
+          The hint carries the session name (spec desktop-sessions.md scenario
+          24) — the row fades a long title out, so hovering is how you read it
+          whole. Dragging the row into the chat area still opens it side by
+          side; that just no longer advertises itself here.
+          Only a title that is actually faded out gets a hint (scenario 24):
+          `truncatedRef` measures the title span, so hovering a short row
+          shows nothing at all — same as CC desktop, where the tooltip
+          content is undefined unless the label overflows.
+        */}
+        <Tooltip
+          text={session.title || "新对话"}
+          position="right"
+          // 行本身会把长标题淡出，气泡是读全名的唯一去处 ⇒ 折行显示，
+          // 否则气泡自己也被省略号截断，等于什么都没补（Tooltip 默认单行 nowrap）。
+          multiline
+          className="desktop-session-item-tooltip"
+          anchorRef={getAnchorRef(session.sessionId)}
+          truncatedRef={getTitleRef(session.sessionId)}
+        >
+          <button
+            type="button"
+            className="desktop-session-item-main"
+            aria-current={isCurrent || undefined}
+            data-session-main=""
+            onClick={() => onSelectSession(group.workdir, session.sessionId)}
+            data-testid={`desktop-session-main-${session.sessionId}`}
+          >
+            {/*
+              Title only — per-session state (running/waiting/new-completed) moved
+              to the row's right-end 24px slot (Figma 13656:5470), rendered as a
+              sibling after this button.
+            */}
+            <FadeLabel
+              className="desktop-session-title"
+              labelRef={getTitleRef(session.sessionId)}
+            >
+              {session.title || "新对话"}
+            </FadeLabel>
+            {/*
+              目录缺失缀标（spec desktop-sessions.md「会话目录缺失后的恢复（换文件夹
+              继续）」场景 1）：标题后面的行内缀标，**不是**行右端那个 24px 状态槽——
+              两者可以同时出现（后台正在生成的缺失会话既有 loading 环也有这个标），
+              互不压制：该行仍让位 32px（见 DesktopApp.css 的
+              `.desktop-session-item--folder-missing`），缀标因此停在状态槽左侧。
+              行照旧可点：点进去才有恢复入口。
+            */}
+            {folderMissing && (
+              <span
+                className="desktop-session-folder-missing"
+                title={`目录缺失：${group.workdir}（点击会话后可换个文件夹继续）`}
+                data-testid={`desktop-session-folder-missing-${session.sessionId}`}
+              >
+                目录缺失
+              </span>
+            )}
+          </button>
+        </Tooltip>
+        {status && (
+          <span
+            className={`desktop-session-status-slot desktop-session-status-slot--${status}`}
+          >
+            {status === "waiting" ? (
+              <StatusDotIcon color="#E6A23C" label="等待确认" />
+            ) : status === "running" ? (
+              <LoadingRingIcon />
+            ) : status === "background" ? (
+              // 蓝点用同一个颜色与说法（HeaderIcons.StatusDotIcon）。
+              <StatusDotIcon color="#409EFF" label="有后台任务在跑" />
+            ) : (
+              <StatusDotIcon color="#16A34A" label="有新完成" />
+            )}
+          </span>
+        )}
+        <button
+          type="button"
+          ref={getMoreRef(session.sessionId)}
+          className="desktop-session-more-btn"
+          title="更多操作"
+          aria-label="更多操作"
+          aria-haspopup="menu"
+          aria-expanded={
+            openMenuFor?.sessionId === session.sessionId || undefined
+          }
+          data-session-more=""
+          // Reached via ←/→ from the row's main button, never via Tab.
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            const rect = e.currentTarget.getBoundingClientRect();
+            setOpenMenuFor((prev) =>
+              prev?.sessionId === session.sessionId
+                ? null
+                : { sessionId: session.sessionId, rect },
+            );
+          }}
+          data-testid={`desktop-session-more-${session.sessionId}`}
+        >
+          <MoreIcon className="desktop-session-more-icon" />
+        </button>
+        {openMenuFor?.sessionId === session.sessionId && (
+          <SessionItemMenu
+            anchorRect={openMenuFor.rect}
+            triggerRef={getMoreRef(session.sessionId)}
+            onSplit={() => {
+              setOpenMenuFor(null);
+              onOpenPane(group.workdir, session.sessionId);
+            }}
+            onRename={() => {
+              setOpenMenuFor(null);
+              beginRename(session.sessionId);
+            }}
+            onDelete={() => {
+              setOpenMenuFor(null);
+              // Worktree sessions warn about the worktree dir + temp branch and
+              // name what deleting them destroys — the counts come from the
+              // host. Until the reply lands the dialog says "checking" and cannot
+              // confirm.
+              const label = session.title || "新对话";
+              const sessionId = session.sessionId;
+              // Drop any timer left over from a previously closed dialog.
+              clearWorktreeChangesTimeout();
+              setPendingDelete({
+                sessionId,
+                title: `确定删除会话「${label}」？`,
+                description: session.hasWorktree
+                  ? WORKTREE_DELETE_CHECKING
+                  : undefined,
+                checking: session.hasWorktree,
+              });
+              if (session.hasWorktree) {
+                const requestId =
+                  (worktreeChangesRequestRef.current?.requestId ?? 0) + 1;
+                worktreeChangesRequestRef.current = { requestId, sessionId };
+                onRequestWorktreeChanges(sessionId, String(requestId));
+                // No reply within the budget (host wedged, or a future
+                // early-return path forgot to answer): fall back to the generic
+                // warning and let the user confirm.
+                worktreeChangesTimeoutRef.current = setTimeout(() => {
+                  worktreeChangesTimeoutRef.current = null;
+                  // Invalidate the in-flight request so a late reply is dropped
+                  // by the requestId guard above — otherwise it would flip the
+                  // dialog back to "checking" and re-disable a confirm the user
+                  // may already be clicking.
+                  worktreeChangesRequestRef.current = {
+                    requestId: requestId + 1,
+                    sessionId,
+                  };
+                  setPendingDelete((prev) =>
+                    prev && prev.sessionId === sessionId
+                      ? {
+                          ...prev,
+                          checking: false,
+                          description: worktreeDeleteWarning(null),
+                        }
+                      : prev,
+                  );
+                }, WORKTREE_CHANGES_TIMEOUT_MS);
+              }
+            }}
+            onClose={() => setOpenMenuFor(null)}
+          />
+        )}
+      </li>
+    );
+  };
+
+  // macOS 隐藏标题栏（titleBarStyle: "hidden"，仅 darwin）：真机需要一条
+  // 44px 顶部窗口行承载系统红绿灯并充当窗口拖拽区（spec「macOS 隐藏标题栏」）；
+  // Windows/Linux 真机保留系统原生标题栏，不渲染。
+  const macHiddenTitlebar = isMacHiddenTitlebar();
+  // 是否渲染顶部窗口行：真机 macOS 与原型预览（浏览器无系统窗口 chrome）都渲染。
+  // 该行是侧边栏自身的第一行内容——红绿灯（系统绘制或假圆点）与「收起侧边栏」
+  // 按钮同排（spec 场景 2），视觉同色一体无条带。Windows/Linux 真机不渲染，
+  // 「收起侧边栏」按钮留在下方品牌行右侧（原生标题栏之上零改动）。
+  const renderWindowRow =
+    macHiddenTitlebar ||
+    (typeof window !== "undefined" && window.lewisHostType !== "desktop");
+
+  // Fully collapsed: nothing renders, no reserved width, no overlay — the chat
+  // takes the whole pane width (spec 「侧边栏收起/展开」scenario 1).
+  if (sidebarCollapsed) return null;
+
+  // 「收起侧边栏」按钮：有窗口行（macOS 真机 + 原型预览）时随红绿灯坐进窗口行；
+  // Windows/Linux 真机仍放品牌行右侧图标组。真机窗口行整行为 drag 区，按钮需
+  // 单独 -webkit-app-region: no-drag 才能点击（见 DesktopApp.css）。
+  // 图标按钮不套悬浮气泡（spec desktop-sessions.md 场景 25）：含义交给 aria-label。
+  const collapseButton = (
+    <button
+      type="button"
+      className="desktop-sidebar-more-btn"
+      onClick={() => setSidebarCollapsed(true)}
+      data-testid="desktop-sidebar-collapse"
+      aria-label="收起侧边栏"
+    >
+      <CollapseIcon />
+    </button>
+  );
+
+  return (
+    <div className="desktop-sidebar" data-testid="desktop-sidebar">
+      {/* macOS 窗口控制行（对齐参考：红绿灯行即侧边栏首行，红绿灯右侧同排
+          「收起侧边栏」图标）。两种形态：
+          - 真机 macOS：系统标题栏已隐藏，红绿灯由系统绘制在该行左端——行内
+            不画假圆点，整行为 `-webkit-app-region: drag` 拖拽区（按钮例外，
+            no-drag 可点击）。
+          - 原型预览（lewisHostType 未注入、浏览器无系统窗口 chrome）：
+            绘制假红绿灯圆点行 + 同排按钮，与真机布局一致。
+          真机 Windows/Linux 用系统原生标题栏，两者都不渲染。 */}
+      {renderWindowRow ? (
+        macHiddenTitlebar ? (
+          <div
+            className={`sidebar-window-row sidebar-window-row--mac-drag${
+              fullScreen ? " is-fullscreen" : ""
+            }`}
+          >
+            {collapseButton}
+          </div>
+        ) : (
+          <div className="sidebar-window-row">
+            <span className="window-controls">
+              <span className="window-dot window-dot--close" />
+              <span className="window-dot window-dot--minimize" />
+              <span className="window-dot window-dot--maximize" />
+            </span>
+            {collapseButton}
+          </div>
+        )
+      ) : null}
+      <div className="desktop-sidebar-header">
+        <LewisLogo height={14} />
+        {/* The header is space-between, so the icon button must live in a
+            grouped flex row — otherwise it gets pushed to the middle. */}
+        <div className="desktop-sidebar-actions">
+          {/* 有窗口行的形态下按钮已上移至窗口行，避免与红绿灯行重复。 */}
+          {!renderWindowRow && collapseButton}
+        </div>
+      </div>
+      {/* 导航入口组：这四颗（新对话 / 搜索 / 插件市场 / 创作集）是同一组行，
+          行距由容器的 gap 一处定义（见 host-desktop.css 的 .desktop-sidebar-nav），
+          每颗自己不带纵向 margin —— 不再靠「谁紧挨着谁」的相邻选择器拼间距。 */}
+      <div className="desktop-sidebar-nav">
+        <button
+          className="desktop-sidebar-new-chat"
+          onClick={onNewSession}
+          // 新对话在会话运行（streaming）期间也可用 — 多会话并行，旧会话在后台继续生成（FR-031）。
+          // 初始态（尚无已激活 workdir/会话）同样可用：目录由宿主按「最近打开」或空白态自行决定（spec 场景 20）。
+          // 键位的可访问来源挂在这里：行内 kbd 只是视觉（aria-hidden），读屏靠
+          // 这条拿到绑定（对齐 CC 桌面端 —— 它的行内快捷键同样 aria-hidden、
+          // 绑定放在行上）。值按 WAI-ARIA 规范写名字，CC 那边塞的是字形 ⌘N。
+          aria-keyshortcuts={isMacPlatform() ? "Meta+N" : "Control+N"}
+          data-testid="desktop-new-session"
+        >
+          <NewSessionIcon className="" />
+          <span>新对话</span>
+          {/* 快捷键照 CC 桌面端的行形态（spec desktop-sessions.md 场景 25）：行内
+              三段、纯文字不带键帽边框、常态透明由行 hover 淡入；不再用悬浮气泡。 */}
+          {/* 视觉层：读屏不听这段（绑定在按钮的 aria-keyshortcuts 上）。 */}
+          <kbd className="desktop-sidebar-shortcut" aria-hidden="true">
+            {isMacPlatform() ? "⌘N" : "Ctrl+N"}
+          </kbd>
+        </button>
+        {/* 搜索入口（spec desktop/desktop-search-palette.md 故事 3 场景 9）：与
+            「新对话」同一形态 —— 悬停时行右端才浮出快捷键。 */}
+        <button
+          className="desktop-sidebar-new-chat"
+          onClick={onOpenSearch}
+          // 键位的可访问来源挂在这里：行内 kbd 只是视觉（aria-hidden），读屏靠
+          // 这条拿到绑定（对齐 CC 桌面端 —— 它的行内快捷键同样 aria-hidden、
+          // 绑定放在行上）。值按 WAI-ARIA 规范写名字，CC 那边塞的是字形 ⌘N。
+          aria-keyshortcuts={isMacPlatform() ? "Meta+K" : "Control+K"}
+          data-testid="desktop-sidebar-search"
+        >
+          <SearchIcon className="" />
+          <span>搜索</span>
+          {/* 视觉层：读屏不听这段（绑定在按钮的 aria-keyshortcuts 上）。 */}
+          <kbd className="desktop-sidebar-shortcut" aria-hidden="true">
+            {isMacPlatform() ? "⌘K" : "Ctrl+K"}
+          </kbd>
+        </button>
+        {onTogglePluginMarket && (
+          // 不套 Tooltip：入口自带可见文字「插件市场」，悬浮气泡只是重复同一句话。
+          <button
+            className={`desktop-sidebar-new-chat${pluginMarketActive ? " is-active" : ""}`}
+            onClick={onTogglePluginMarket}
+            data-testid="desktop-plugin-market"
+            aria-label="插件市场"
+            aria-pressed={pluginMarketActive}
+          >
+            <SettingsPluginsIcon className="" />
+            <span>插件市场</span>
+          </button>
+        )}
+        {onToggleScheduledTasks && (
+          <button
+            className={`desktop-sidebar-new-chat${scheduledTasksActive ? " is-active" : ""}`}
+            onClick={onToggleScheduledTasks}
+            data-testid="desktop-scheduled-tasks"
+            aria-label={
+              scheduledTasksBadge
+                ? "定时任务（" +
+                  SCHEDULED_TASKS_BADGE_LABEL[scheduledTasksBadge] +
+                  "）"
+                : "定时任务"
+            }
+            aria-pressed={scheduledTasksActive}
+          >
+            <ClockIcon className="" />
+            <span>定时任务</span>
+            {scheduledTasksBadge ? (
+              <span
+                className={
+                  "desktop-scheduled-tasks-badge is-" + scheduledTasksBadge
+                }
+                aria-hidden="true"
+                data-testid={
+                  "desktop-scheduled-tasks-badge-" + scheduledTasksBadge
+                }
+              >
+                {scheduledTasksBadge === "running" ? (
+                  <LoadingRingIcon />
+                ) : (
+                  <StatusDotIcon
+                    color={
+                      scheduledTasksBadge === "needsInput"
+                        ? "#E6A23C"
+                        : "var(--lewis-color-danger, #c83c3c)"
+                    }
+                    label=""
+                  />
+                )}
+              </span>
+            ) : null}
+          </button>
+        )}
+      </div>
+      {/* 1111 评论：会话列表真能滚时，在模块顶边画一条通栏分割线（判据见上面
+          sessionListScrollable 的注释）。线放在滚动容器之外，滚动内容被容器裁在
+          它下方，所以线不会被滚动的行盖住；通栏靠 margin 抵消侧栏的左右内衬。 */}
+      {sessionListScrollable && (
+        <div className="desktop-session-tree-divider" aria-hidden="true" />
+      )}
+      <div
+        ref={treeRef}
+        onKeyDown={handleTreeKeyDown}
+        className={`desktop-session-tree${sessionListScrollable ? " is-scrollable" : ""}`}
+        data-testid="desktop-session-tree"
+      >
+        {sessionTree.map((group) => {
+          const expanded = isExpanded(group);
+          // 分组目录已被宿主判定「目录缺失」⇒ 行尾那颗新建按钮点下去只会失败
+          // （spec 场景 5）。取宿主下发的组级字段：它按 group.workdir 判，且不受
+          // 侧栏搜索/筛选影响（此前按「过滤后组内会话」推断，搜到一条目录缺失的
+          // 会话就会把入口整颗隐藏）。
+          const groupFolderMissing = group.folderMissing === true;
+          return (
+            <div
+              key={groupKey(group)}
+              className="desktop-session-group"
+              data-testid={`desktop-session-group-${groupKey(group)}`}
+            >
+              {/* 组头是一行两件控件（折叠标题 + 行尾「新建对话」）。HTML 不允许
+                  button 套 button，所以外层 titlebar 只承担行盒几何与 hover
+                  底色，里层仍是原来那颗折叠按钮——aria-expanded 留在它身上，
+                  host-desktop.css 的分组间距判据也读它。 */}
+              <div
+                className="desktop-session-group-titlebar"
+                onClick={(event) => {
+                  // 行的左右内衬与两件控件之间那 4px gap 属于 titlebar 自己：
+                  // 旧实现里它们都在折叠按钮的内部，点哪都能折叠。这里只接住
+                  // 「直接落在容器上」的点击（落在两颗按钮上的由按钮自己处理，
+                  // 冒泡上来时 target 不是 currentTarget）。
+                  if (event.target === event.currentTarget) toggleGroup(group);
+                }}
+              >
+                <button
+                  type="button"
+                  className="desktop-session-group-header"
+                  onClick={() => toggleGroup(group)}
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? "收起分组" : "展开分组"} ${dirName(group.workdir)}`}
+                  title={group.workdir}
+                >
+                  {/* 2026-12-14 按用户「对齐 CC」的要求去掉了项目名前的文件夹图标：
+                      CC 的组头只有一段文字（hover 才出 caret），没有类别图标。展开/
+                      收起改由本按钮的 aria-expanded 暴露给读屏，视觉上靠 hover / 键盘
+                      聚焦时淡入的 chevron（1029 评论原话里的「加个文件夹图标」随本轮
+                      移除，「展开收起跟随变化」由 chevron 的朝向接住）。 */}
+                  {/* 目录名放不下时在末尾淡出，不画省略号（对齐 CC 组头，见
+                      GroupFadeLabel）；chevron 是图形、不参与淡出。 */}
+                  <FadeLabel className="desktop-session-group-label">
+                    <span className="desktop-session-group-name">
+                      {dirName(group.workdir)}
+                    </span>
+                  </FadeLabel>
+                  <GroupChevron expanded={expanded} />
+                </button>
+                {/* 行尾「新建对话」（spec desktop-sessions.md「侧栏分组标题上直接
+                    新建对话」场景 1/2）：以本分组的主机 + 目录在当前分屏开新会话，
+                    不必先点开该目录下的会话。悬停前不可见但占住位置（零回流）；
+                    这颗按钮留在 Tab 序列里——它没有别的键盘通路（会话行的删除
+                    按钮才只在方向键内到达）。分组已被宿主判定「目录缺失」时不
+                    渲染：点下去只会在建会话时失败（场景 5）。 */}
+                {onNewSessionInWorkdir && !groupFolderMissing && (
+                  <button
+                    type="button"
+                    className="desktop-sidebar-more-btn desktop-session-group-new"
+                    onClick={() =>
+                      onNewSessionInWorkdir(group.workdir, group.host)
+                    }
+                    aria-label={`在 ${dirName(group.workdir)} 新建对话`}
+                    data-testid={`desktop-session-group-new-${groupKey(group)}`}
+                  >
+                    <PlusAddIcon className="" />
+                  </button>
+                )}
+              </div>
+              {expanded &&
+                (group.sessions.length === 0 ? (
+                  <div className="desktop-session-empty">无会话</div>
+                ) : (
+                  <ul className="desktop-session-items">
+                    {group.sessions.map((session) =>
+                      renderSession(group, session),
+                    )}
+                  </ul>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+      {pendingDelete && (
+        <ConfirmDialog
+          title={pendingDelete.title}
+          description={pendingDelete.description}
+          confirmDisabled={pendingDelete.checking === true}
+          destructive
+          onConfirm={() => {
+            clearWorktreeChangesTimeout();
+            onDeleteSession(pendingDelete.sessionId);
+            sessionAnchorsRef.current.delete(pendingDelete.sessionId);
+            setPendingDelete(null);
+          }}
+          onCancel={() => {
+            clearWorktreeChangesTimeout();
+            setPendingDelete(null);
+          }}
+        />
+      )}
+      {renameTarget && (
+        <SessionRenameDialog
+          // 按会话 id 重挂载：切到另一条会话时草稿/错误提示不串。
+          key={renameTarget.sessionId}
+          title={renameTarget.title}
+          onSave={async (next) => {
+            // 宿主未提供改名能力时（不该发生）按失败处理，弹窗留在原地。
+            if (!onRenameSession) return { ok: false };
+            // 乐观更新已由 DesktopApp 落进会话树（侧边栏行 + 头部立即一起变），
+            // 失败时它已回滚；成功才关弹窗，失败把原因留在框内。
+            const result = await onRenameSession(
+              renameTarget.sessionId,
+              next,
+              renameTarget.title,
+            );
+            if (result.ok) setRenameTarget(null);
+            return result;
+          }}
+          onCancel={() => setRenameTarget(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default DesktopSidebar;

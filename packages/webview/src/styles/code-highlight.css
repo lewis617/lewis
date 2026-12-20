@@ -1,0 +1,258 @@
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-comment,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-quote {
+  color: var(--lewis-text-description, #6a9955);
+  font-style: italic;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-keyword,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-selector-tag,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-literal,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-type,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-section,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-meta {
+  color: #569cd6;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-string,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-regexp,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-addition {
+  color: #ce9178;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-number,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-symbol,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-bullet {
+  color: #b5cea8;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-title,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-title.function_,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-function
+  .hljs-title {
+  color: #dcdcaa;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-attr,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-attribute,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-variable,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-template-variable,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-name {
+  color: #9cdcfe;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-built_in,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-builtin-name {
+  color: #4ec9b0;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-tag,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-selector-id,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-selector-class,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-selector-attr,
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-selector-pseudo {
+  color: #d7ba7d;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-deletion {
+  color: #f14c4c;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-emphasis {
+  font-style: italic;
+}
+
+:is(
+    .file-pane,
+    .ide-context-preview,
+    .markdown-content pre code.hljs,
+    .bash-command
+  )
+  .hljs-strong {
+  font-weight: bold;
+}

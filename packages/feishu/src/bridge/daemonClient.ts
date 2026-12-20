@@ -75,7 +75,7 @@ export type Unsubscribe = () => void;
 
 export interface DaemonRpcClientOptions {
   socketPath: string;
-  /** Path to `packages/lewis/bin/lewis.js`; required to auto-start a daemon on demand. */
+  /** Path to `packages/cli/bin/lewis.js`; required to auto-start a daemon on demand. */
   lewisBin?: string;
   /** Auto-start `lewis --daemon <socketPath>` when nothing is listening. */
   autoStart?: boolean;

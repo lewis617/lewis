@@ -1,0 +1,268 @@
+/* Chat Layout */
+.chat-container {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Paint the whole chat column (header + message gutters + input) in
+       panel-background so the gutters on either side of the 800px message
+       column match the message list. Hosts set body to editor-background
+       (the editor-area chrome), which would otherwise bleed through the
+       transparent wrappers around .messages-container. */
+  background-color: var(--lewis-bg-conversation);
+}
+
+/* Welcome page (desktop, new empty conversation): the brand mark and the
+   input card sit together, vertically centered as one group; the header
+   stays pinned to the top. Matches the designer's welcome scene where the
+   big input card is the sole visual focus (spec 场景 5).
+   NOTE: the input area lives INSIDE desktop-chat-main (it is part of
+   chatBodyContent), so centering happens on desktop-chat-body (row flex)
+   via align-items, and the brand→input gap on desktop-chat-main (column). */
+.chat-container--welcome > .chat-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+}
+/* Welcome page (desktop) with the side panel open: the floating header above
+   is out of flow, so the panel slot would start at the very top and its tab
+   strip would hide under the header (header z-index 5 sits over the body).
+   Stretch the slot with a top margin equal to the header height so the panel
+   starts below the header — the same top edge the in-flow header gives the
+   non-welcome layout (align-self:stretch overrides the row's centering). */
+.chat-container--welcome {
+  /* 浮层头部的高度（下方 margin-top 与常驻层 guest 的起点共用，
+     见 DesktopPanelTabs.css :root）。 */
+  --desktop-panel-top-offset: 45px;
+}
+.chat-container--welcome .desktop-panel-slot {
+  margin-top: var(--desktop-panel-top-offset);
+  align-self: stretch;
+  height: auto;
+}
+.chat-container--welcome > .desktop-chat-body {
+  flex: 1;
+  height: auto;
+  align-items: center;
+  /* 欢迎组（品牌 + 输入卡）默认在行内水平居中。行宽装不下「对话列
+     360 + 面板 202」时两列自己就溢出，居中会把溢出均分到两侧——对话列被推到侧边
+     栏底下（左侧文字被裁），与 spec「窗口缩小的压力只落在面板一侧」相反。
+     `safe center` 只在装得下时居中，溢出时退化为左对齐。 */
+  justify-content: center;
+  justify-content: safe center;
+}
+.chat-container--welcome .desktop-chat-main {
+  /* flex:1 (not flex:none + width:100%) so an open side panel shares the row:
+     with no panel it fills the whole body (basis 0 + grow), with a panel the
+     welcome group centers inside the remaining column instead of spilling
+     left over the sidebar (the row-level justify-content:center would center
+     chat-main(100%) + panel as one overflowing group).
+     min-width stays at the 360px floor (spec desktop-right-panel.md 场景 4/6):
+     欢迎页与普通会话共用同一条「窗口缩小的压力只落在面板」规则，窗口缩小时欢迎
+     列同样不得被压成竖排。 */
+  flex: 1;
+  min-width: 360px;
+  height: auto;
+  /* Figma 13498:18408 itemSpacing 40（logo → composer） */
+  gap: 40px;
+}
+
+/* Desktop drag-and-drop upload overlay, shown while a file hovers the pane.
+   pointer-events: none keeps normal input working while dragging. Highlight
+   uses the theme focus color (same semantics as the config dialog's active
+   tab): red is reserved for the brand CTA, not interaction states.
+   The overlay is a frosted veil: a theme-aware translucent fill plus a
+   backdrop blur so message content behind stays dimmed and can't fight
+   the "release to upload" hint for legibility. */
+.chat-drag-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: color-mix(
+    in srgb,
+    var(--lewis-bg-inspector) 55%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  border: 1.5px solid var(--lewis-border-focus, #0078d4);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.chat-drag-overlay .codicon {
+  font-size: 36px;
+  color: var(--lewis-border-focus, #0078d4);
+  margin-bottom: 6px;
+}
+
+.queue-edit-warning-close i.codicon,
+.keep-awake-banner-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.chat-drag-overlay-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lewis-border-focus, #0078d4);
+  /* Halo in the theme background color keeps the hint readable even where
+     it overlaps leftover message content beneath the frosted veil. */
+  text-shadow:
+    0 0 4px var(--lewis-bg-inspector),
+    0 0 10px var(--lewis-bg-inspector);
+}
+
+.chat-drag-overlay-sub {
+  font-size: 12px;
+  color: var(--lewis-text-description, #6b6b6b);
+  text-shadow: 0 0 4px var(--lewis-bg-inspector);
+}
+
+/* Empty preview: hosts the blank-tab PreviewPane (address bar + "+" tab) and,
+   when a preview port forward fails before any URL exists, an overlay retry stub. */
+.preview-pane-empty-wrap {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.preview-pane-forward-error {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--lewis-text-description, #9d9d9d);
+  background-color: var(--lewis-bg-inspector, #1f1f1f);
+}
+
+.input-area-container {
+  position: relative;
+  background-color: var(--lewis-bg-conversation);
+  display: flex;
+  flex-direction: column;
+}
+
+.queue-edit-warning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background-color: var(--lewis-validation-warning-bg);
+  border: 1px solid var(--lewis-validation-warning-border);
+  color: var(--lewis-text-default);
+}
+
+.queue-edit-warning-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-edit-warning-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lewis-icon-foreground);
+  flex-shrink: 0;
+}
+
+.queue-edit-warning-close:hover {
+  color: var(--lewis-text-default);
+}
+
+/* 保活结束提示条（spec desktop-keep-awake.md 故事 4）：与队列改写提示同一条
+   形态，区别是要带两个动作按钮——文案占满剩余宽度，按钮组不收缩，窄屏时按钮
+   组整体换行到下一行而不是把文案挤成竖排。 */
+/* 设置页 / 插件市场 / 创作集占满窗口时 pane 已卸载，root 用它把提示条浮在窗口
+   顶部（spec desktop-keep-awake.md 故事 4：换个界面不该吃掉这条提示）。 */
+.keep-awake-banner-layer {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(720px, calc(100% - 48px));
+}
+
+.keep-awake-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background-color: var(--lewis-validation-info-bg);
+  border: 1px solid var(--lewis-validation-info-border);
+  color: var(--lewis-text-default);
+}
+
+.keep-awake-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.keep-awake-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.keep-awake-banner-action {
+  background: none;
+  border: 1px solid var(--lewis-button-border, transparent);
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  color: var(--lewis-link-fg);
+  white-space: nowrap;
+}
+
+.keep-awake-banner-action:hover {
+  background-color: var(--lewis-toolbar-hover-bg);
+}
+
+.keep-awake-banner-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lewis-icon-foreground);
+  flex-shrink: 0;
+}
+
+.keep-awake-banner-close:hover {
+  color: var(--lewis-text-default);
+}

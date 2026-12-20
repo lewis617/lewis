@@ -1,0 +1,129 @@
+.queued-message-list-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--lewis-border-light);
+  box-sizing: border-box;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.queued-message-list-header {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.queued-message-list-header i.codicon.queued-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.queued-message-list-header i.codicon.queued-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.queued-message-list-title {
+  font-weight: 500;
+  color: var(--lewis-text-default);
+}
+
+.queued-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queued-items.expanded {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.queued-item-tooltip {
+  display: block;
+  width: 100%;
+}
+
+/* Show the full queued-message text on hover instead of truncating. */
+.queued-item-tooltip .tooltip-box {
+  max-width: 500px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.queued-item {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.queued-item:hover {
+  background-color: var(--lewis-fill-hover);
+}
+
+.queued-item.editing {
+  background-color: var(--lewis-fill-pressed);
+}
+
+.queued-item-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+  color: var(--lewis-editor-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queued-item-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.queued-item:hover .queued-item-actions,
+.queued-item.editing .queued-item-actions {
+  opacity: 1;
+}
+
+.queued-action-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.queued-action-button:hover {
+  background-color: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
+}
+
+.queued-items-scrim {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 12px;
+  height: 24px;
+  pointer-events: none;
+}
+
+/* When the task list sits directly above the queue, keep them flush (no double
+   border, no corner gap) but retain a single divider line between them. */

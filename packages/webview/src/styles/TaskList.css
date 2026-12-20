@@ -1,0 +1,144 @@
+/* Task list card pinned above the input area (design 2230:1141) */
+.task-list-inline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--lewis-border-light);
+  box-sizing: border-box;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.task-list-plan-row {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+
+.task-list-plan-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-list-title {
+  font-weight: 500;
+  color: var(--lewis-text-default);
+  white-space: nowrap;
+}
+
+.task-list-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-list-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-list-stat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.task-list-stat-text {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+i.codicon.task-list-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-text-default);
+  transition: transform 0.15s ease;
+}
+
+.task-list-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.task-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* 最多同时显示 4 个任务（行高 18px + 10px 间距），其余滚动查看 */
+  overflow-y: auto;
+}
+
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.task-status {
+  flex-shrink: 0;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+
+i.codicon.task-status-svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1;
+  color: #cccccc;
+}
+
+i.codicon.task-status-svg.task-status-success {
+  color: #89d185;
+}
+
+.task-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 0 0;
+}
+
+.task-title {
+  font-weight: 400;
+  word-break: break-word;
+  color: var(--lewis-editor-foreground);
+}
+
+.task-title.completed {
+  color: var(--lewis-text-description);
+  text-decoration: line-through;
+}
+
+.task-title.deleted {
+  color: var(--lewis-text-description);
+  text-decoration: line-through;
+}
+
+.task-dep {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+

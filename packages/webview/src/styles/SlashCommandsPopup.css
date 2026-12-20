@@ -1,0 +1,92 @@
+/* 指令弹窗 */
+.slash-commands-popup {
+  border: 1px solid var(--lewis-border-light);
+  min-width: 300px;
+  max-width: 400px;
+  max-height: 320px;
+  overflow-y: auto;
+  transform: translateY(-100%);
+  margin-top: -8px;
+}
+
+.slash-commands-empty {
+  padding: 12px;
+  text-align: center;
+  color: var(--lewis-text-description);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.slash-group-title {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.slash-commands-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.slash-command-item {
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.slash-command-item.selected .slash-command-description {
+  color: var(--lewis-list-selection-fg);
+  opacity: 0.85;
+}
+
+/* 选项内容行（Tooltip 的触发盒）：一行 `/名字` + 来源标签，整行等高。
+   `.tooltip-container` 默认 `inline-flex`（给图标按钮那种「一行一个触发」定的），
+   shrink-to-fit 会让 hover 区只有文字宽 —— 改块级撑满选项内容宽。 */
+.tooltip-container.slash-command-row-wrap {
+  display: block;
+}
+
+.slash-command-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* 行盒保底 16px：不同宿主字体行高下，标签（10px 字 + 上下 1px 内边距）垂直居中后
+     不与行上下边缘相切 */
+  min-height: 16px;
+}
+
+.slash-command-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 技能来源标签（内置/用户/项目/插件）：随当前文字色取同色系低对比底，
+   深浅主题与选中态下均自适应（color-mix 需 Chromium 111+） */
+.slash-command-tag {
+  flex: none;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: currentColor;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  white-space: nowrap;
+}
+
+.slash-command-description {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--lewis-text-description);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+@media (hover: hover) {
+  .slash-command-item .slash-command-description {
+    display: none;
+  }
+}

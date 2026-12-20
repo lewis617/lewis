@@ -1,0 +1,526 @@
+/* Messages */
+/* Outer scroll surface: spans the WHOLE pane so the wheel / trackpad scrolls
+   wherever the pointer sits — the side gutters included. Previously the capped,
+   centered 800px column WAS the scroll container, so the gutters on either side
+   of it were dead to the wheel (user report: 鼠标只能在粉色区域操作).
+   The 800px cap is NOT a bug — it aligns the column with the input box
+   (a2717143). It now lives on .messages-column, an inner wrapper inside this
+   scroll surface, so scrolling and the cap no longer share an element. */
+.messages-container {
+  flex: 1;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  width: 100%;
+  background-color: var(--lewis-bg-conversation);
+  position: relative;
+  /* The virtualizer compensates for every geometry change itself (prepended
+     page, streaming growth, width change, restored position). Chromium's own
+     scroll anchoring would compensate a SECOND time for the same sizes — most
+     visibly while an earlier page's rows go estimate → measured above the
+     viewport — and the two add up. Claude Code's engine turns it off for the
+     same reason (`shared-4-CF5qF0Y3.js`, the scroller setup restores the
+     previous value on teardown). */
+  overflow-anchor: none;
+}
+
+/* The conversation column: capped at 800px and centered, mirroring
+   .input-wrapper so messages line up with the input box instead of spanning
+   the full pane width (a2717143's cap, kept verbatim — only its placement
+   moved). It carries what .messages-container used to: the 10px message
+   padding, the flex-column layout, and the positioned box the virtualizer's
+   absolute rows resolve against. The panel-background gutters come from
+   .chat-container (see ChatApp.css) so they match this list exactly.
+   overflow-x: clip (not hidden) keeps the old horizontal clipping at the
+   COLUMN edge while leaving overflow-y visible — with hidden, used overflow-y
+   computes to auto, this box becomes a scroll container, and position: sticky
+   (the pinned user-message bar) would stick to it instead of the scrollport. */
+.messages-column {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: clip;
+  position: relative;
+}
+
+/* Sticky user message pinned at the top of the viewport (设计稿 2248-9471).
+   position: sticky (not absolute) so the bar stays pinned to the top of the
+   scrollport while the user scrolls history — an absolute bar inside a
+   scrolling container moves away with the content and never sticks (#1855
+   regression). height: 0 keeps the bar an overlay: it consumes no flow space
+   (sticky keeps its flow space by default), so the initial load's pin-to-bottom
+   scroll is not pushed off by the bar's own height. The cap/card/scrim are
+   in-flow children overflowing the zero-height wrapper (overflow visible), so
+   the bar renders below the wrapper's top edge.
+   margin-bottom: -10px cancels the .messages-column flex gap on the plain
+   branch (gap is 0 on the virtualized branch, overridden below), so
+   mounting/unmounting the bar never shifts the message list. */
+.sticky-user-wrapper {
+  position: sticky;
+  /* 10px, not 0: the bar used to park 10px below the scroll surface top
+     because .messages-container carried `padding: 10px` and Chrome resolves a
+     sticky inset against the scroll container's CONTENT box. That padding now
+     lives on .messages-column (the bar's own parent), so the inset has to be
+     stated explicitly or the bar (and its -10px cap) jumps flush to the
+     surface top, under the header. */
+  top: 10px;
+  height: 0;
+  margin-bottom: -10px;
+  /* Stretch across the cross axis (.messages-column is flex column with
+     align-items: flex-start) so the bar spans the list width like the old
+     absolute left/right: 0. Stretch alone only reaches the content box (the
+     column's 10px padding insets it), so negative horizontal margins cancel
+     that padding and the bar covers the column edge-to-edge with no
+     left/right gutters. */
+  align-self: stretch;
+  z-index: 20;
+}
+
+/* 气泡包裹层（`<Tooltip>` 的 `tooltip-container`，样式在 Tooltip.css）。
+   这一条必须自己撑着，不能省：包裹层默认 `display: inline-flex; flex-shrink: 0`
+   —— 这张吸顶卡本身靠 `.sticky-user-wrapper { align-self: stretch }` 通栏铺满
+   消息列，一旦变成「行内级、按内容收缩」的盒子里的内容，卡片宽度会从通栏掉成
+   按文字收缩（一句话的卡片会缩成一小块，长句才铺满）。`display: block` 让包裹层
+   回到块级、宽度吃满父级，卡片的盒与内衬逐值不变。 */
+.sticky-user-message-tip {
+  display: block;
+}
+
+.sticky-user-message {
+  position: relative;
+  z-index: 20;
+  /* Opaque panel-background base so the card fully masks scrolling content
+       behind it, with the (translucent) request-bubble tint layered on top to
+       match the normal user message bubble color. */
+  background-color: var(--lewis-bg-conversation);
+  background-image: linear-gradient(
+    var(--lewis-fill),
+    var(--lewis-fill)
+  );
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+/* Cap sits above the card: covers the top 10px padding gap (so scrolling
+   message bubbles don't peek through above the card) and folds downward to
+   cover the card's top rounded corners. Opaque panel background, NOT a
+   gradient. z-index above the card so it overlaps the top corners cleanly. */
+.sticky-user-cap {
+  position: relative;
+  z-index: 19;
+  margin-top: -10px;
+  height: 16px;
+  margin-bottom: -6px;
+  background-color: var(--lewis-bg-conversation);
+}
+
+.sticky-user-message:hover {
+  background-image: linear-gradient(
+    var(--lewis-fill-pressed),
+    var(--lewis-fill-pressed)
+  );
+}
+
+.sticky-user-content {
+  color: var(--lewis-text-default);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+/* Scrim sits below the card inside the sticky wrapper. Peaks upward (negative
+   margin) to cover the rounded-corner gap at the card's bottom, then fades to
+   transparent below. z-index lower than the card so it sits beneath it.
+
+   1127 评论：卡下方改成「过渡蒙层」，16 → 40px（她看过 6 档候选后选 E：40px + 缓入）。
+   改前实测：这 16px 里有 6px 压在卡底下（margin-top:-6px 用来盖圆角缺口），真正往卡下
+   延伸的只有 10px，卡下 +10px 就回到原亮度 —— 滚动内容等于被一刀切在卡沿上。
+   改后：前 20%（卡下 0–6.8px）保持全底色，内容完全看不见，之后线性缓到卡底 +34px。
+   实测（1440×900 / dpr 2 / 浅深各一遍）：卡下 +2px 的像素已等于面板底色（浅 254.4 / 255、
+   深 19.8 / #111314），过渡到 +34px 归零；卡片 768×38、`.sticky-user-cap`、wrapper 高度
+   全程逐值不变。
+   为什么不用 box-shadow：阴影会把下方内容整体压暗（同轮实测 0 16px 44px 那档在卡下 +4px
+   暗 20.7 级），而蒙层是把内容「洗」成面板底色，方向一致、没有向上的溢色，也不必受
+   cap 那 10px 封缝的限制。pointer-events 仍为 none，不挡卡片自身的点击回滚。 */
+.sticky-user-scrim {
+  position: relative;
+  z-index: 19;
+  margin-top: -6px;
+  height: 40px;
+  background: linear-gradient(
+    to bottom,
+    var(--lewis-bg-conversation) 0%,
+    var(--lewis-bg-conversation) 20%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+/* ---------- Virtualized list (every message is a virtualized row) ---------- */
+
+/* The virtualizer positions rows absolutely; the in-flow spacer carries the
+   total height. Row spacing lives in each row's padding-bottom (see
+   MessageList timelineRuns), so the column gap must be zeroed — otherwise
+   the flex gap would add extra space around the spacer/compaction hint. */
+.messages-container--virtual .messages-column {
+  gap: 0;
+}
+
+/* No flex gap to cancel (gap: 0 above); a negative margin would pull the
+   virtualizer's spacer 10px up out of the container. */
+.messages-container--virtual .sticky-user-wrapper {
+  margin-bottom: 0;
+}
+
+.virtual-spacer {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* Positioning container for the rows: absolutely positioned, covering the
+   column's padding box — so a row's `top`/`left`/`right` resolve exactly as they
+   did against `.messages-column` itself, and the canvas adds no height to the
+   flex column (the spacer alone carries it). Its one job is to be the node the
+   kernel translates during a touch gesture, which is how a height change above
+   the viewport gets compensated without writing `scrollTop` mid-fling (a write
+   there interrupts iOS momentum and reads back stale). */
+.virtual-canvas {
+  position: absolute;
+  inset: 0;
+  /* It sits above the sticky bar in paint order; only the rows themselves
+     should take hit-testing, everything else falls through. */
+  pointer-events: none;
+}
+
+.virtual-row {
+  position: absolute;
+  top: 0;
+  /* Absolute rows resolve against the canvas' padding box (= the column's), so
+     left: 0 + width: 100% would cover the column's 10px padding and butt against
+     the column edges whenever the pane is narrower than the 800px column.
+     Inset both sides instead so rows stay inside the padding, matching the
+     input area's 10px gutters. */
+  box-sizing: border-box;
+  /* `.virtual-canvas` is pointer-events: none; rows bring their own back. */
+  pointer-events: auto;
+}
+
+/* 待确认卡：消息流的最后一行（spec ui/confirm-ui.md「确认卡长在消息流里」）。
+   它刻意不进 virtual-canvas —— 永远只有一张、永远在末尾，做成普通流内节点后随
+   列表滚、自己长高也不动行高账本。宽度与虚拟行同一套：列内容宽（= 行那对
+   `left/right: 10px` 相对 padding box 的内缩），卡片自己在 inner 里居中限宽。
+   `pointer-events: auto` 是补齐父级那一层 `none`（canvas 才禁止命中，这里是
+   兄弟节点，写上只是防将来有人给列加 `pointer-events: none`）。 */
+.confirmation-row {
+  width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* 转录被截断时列表顶端那一行说明（「更早的消息无法显示」）。它是一行普通正文行
+   （跟在虚拟列表里一起滚），不是浮层 —— 浮层会盖住第一条消息，而这里要说的正是
+   「上面没有更多了」。 */
+.transcript-notice {
+  padding: 8px 0;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--lewis-text-description);
+  overflow-wrap: break-word;
+}
+
+/* User messages span the full column (prototype quiet bar); the previous
+   shrink-to-fit override was removed with the visual refresh. */
+
+/* Timeline vertical line as per-message segments (the old .assistant-group
+   wrapper drew it as a single box). A run of consecutive assistant messages is
+   a row sequence: the run's first row starts the line at its first dot, the
+   last row ends it at its last dot; interior rows span their full height so
+   the segments abut into a continuous line; single-dot runs hide it.
+   The first/last row comes from the `timeline-row--first` / `--last` classes
+   Message puts on the rows themselves — not `:first-child` / `:last-child`,
+   which any sibling (the trailing `.message-actions` button, an error or
+   image block) can displace. */
+.messages-container--virtual .timeline-row::after {
+  content: "";
+  position: absolute;
+  /* Centered under the 6px dot (dot center x = 3px, line width 1px). */
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  /* The prototype's connector is a faint hairline (--lewis-border-subtle on
+     white); fade the widget border so it reads as light as that. */
+  background: var(--lewis-border-light);
+  opacity: 0.5;
+  z-index: 0;
+}
+
+/* single run 不画竖线：这条规则必须只落在**行自己**上（直接子级），不能用后代
+   选择器 —— 聚焦视图的折叠卡所在的 virtual-row 也可能被判成 single（卡不算圆点
+   后，一轮只剩卡外答复一个点），后代选择器会把展开卡里那些真实活动的竖线一起
+   关掉。 */
+.messages-container--virtual
+  .timeline-run--single
+  > [data-message-id]
+  > .timeline-row::after,
+/* 压缩进行中的临时块也是一行：这一轮只剩它一颗点时同样不画竖线。 */
+.messages-container--virtual
+  .timeline-run--single
+  > [data-compaction-hint]
+  > .timeline-row::after {
+  display: none;
+}
+
+/* ---------- 聚焦视图：节点只在展开的折叠卡里 ----------
+   收起态的一轮是「卡头（目录条）+ 卡外轮尾答复」两段文字，没有可连的东西：
+   两个点中心只隔 36px、中间一段 21px 的线，看不出连接感，只留下噪点
+   （2026-11-27 设计师走查定档）。所以卡外的助手行不再画节点与竖线，点与线
+   全部留给展开卡内的真实活动。
+
+   用户消息本来就没有 `.timeline-row`（它的 text 块不走 renderBlock 的 wrap
+   分支），所以这里只针对助手行。展开的卡里那些活动行是独立的虚拟行、带
+   `data-in-fold`，不在这条规则的射程内（它们与普通视图的行同款，要有节点）。 */
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-message-id]
+  > .timeline-row::before,
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-message-id]
+  > .timeline-row::after {
+  display: none;
+}
+
+/* 节点没了，给节点让出的那 20px 左内衬也一并收掉：卡外答复的正文贴到卡片
+   左缘（465.5），与卡头文案、展开卡内的时间线同一条基准线（2026-11-27 定档）。
+   只覆盖卡外直接子级行 —— 卡内的行仍保留内衬，那条线还在它们左侧。 */
+.messages-container[data-focus-view="true"]
+  .virtual-row:not([data-in-fold])
+  > [data-message-id]
+  > .timeline-row {
+  padding-left: 0;
+}
+
+/* 展开卡里的第一条活动行：它前面是卡头（不算圆点、不在时间线上），run 的起点
+   因此落在卡头行上，这一行的 `--first` 命中不到「从节点中心起笔」，线会从行顶
+   开始、比节点中心高 18px。补这一刀；卡内的中间行满高、最后一行照常由
+   `--end` 收口，都与普通视图同款。 */
+
+/* 与 `--lead` 对称：run 的末行可能是卡外的轮尾答复（不画节点），线要在卡内
+   最后一个活动行上收口 —— 从行顶到自己的节点（与 `--end` 同一档，所以这里
+   把 `top` 也归零：这一行若同时是单块行，`--first` 会让它从节点往下起笔）。 */
+
+/* ---------- 「回到最新」入口 ---------- */
+/* 视口离内容末尾超过 200px 时浮在输入框上方居中（spec: 离开底部时的「回到最
+   新」入口）。这一层不属于消息流：它的位置只跟「输入框上方」这条线有关，所以
+   **不渲染在滚动内容里**，而是由 MessageList portal 到 `.jump-to-bottom-anchor`
+   （见 ChatApp）。住在内容里时它的位置随内容高度走 —— 聚焦视图收起一轮折叠卡，
+   内容一矮它就落到折叠卡上，随后才淡出，用户看到的就是那半秒残影。
+   `bottom: 100%` = 贴在锚点那条线上往上长；不能用 sticky：sticky 只在元素要被
+   推出视口底时才粘，元素本来就在视口内时仍停在静态位置，位置照样跟着内容走。
+   高度 0 让它不占布局 —— 出现/收回都不挪动任何一行。 */
+.jump-to-bottom-anchor {
+  position: relative;
+  flex: none;
+  height: 0;
+}
+
+.jump-to-bottom-layer {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 25;
+  /* 整层不接事件（滚动、点击都交给内容），只有显示中的按钮自己收。 */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.jump-to-bottom-layer[data-visible="true"] {
+  opacity: 1;
+}
+
+/* 底部渐隐：下方还有内容时正文在视口底淡出，按钮才浮得起来。整条滚动面宽
+   （列外那段留白本来就是面板底色，渐变到同一个底色 ⇒ 看不出边界，也就不会再
+   随着列的 padding 变化而错位）。 */
+.jump-to-bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--lewis-bg-conversation)
+  );
+}
+
+.jump-to-bottom-button {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--lewis-border-light);
+  border-radius: 50%;
+  background-color: var(
+    --lewis-editor-widget-bg,
+    var(--lewis-bg-conversation)
+  );
+  color: var(--lewis-text-default);
+  box-shadow: var(--lewis-shadow-popover, 0 2px 10px rgba(0, 0, 0, 0.35));
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.jump-to-bottom-layer[data-visible="true"] .jump-to-bottom-button {
+  pointer-events: auto;
+}
+
+.jump-to-bottom-button:focus-visible {
+  outline: 1px solid var(--lewis-border-focus);
+  outline-offset: 2px;
+}
+
+/* 回到最新：箭头是 codicon 字形；静止色沿用 `--lewis-icon-foreground`，悬停与
+   按下两档在下方桌面块里跟按钮正文一起提到一级字色。 */
+.jump-to-bottom-button i.codicon.jump-to-bottom-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-icon-foreground);
+}
+.jump-to-bottom-dots {
+  display: none;
+}
+:root .jump-to-bottom-button:hover {
+  background-color: var(--lewis-fill-hover);
+  color: var(--lewis-text-primary);
+}
+
+:root .jump-to-bottom-button:hover .codicon,
+:root .jump-to-bottom-button:hover .jump-to-bottom-icon {
+  color: var(--lewis-text-primary);
+}
+
+:root .jump-to-bottom-button:active {
+  background-color: var(--lewis-fill-pressed);
+  color: var(--lewis-text-primary);
+}
+
+:root .jump-to-bottom-button:active .codicon,
+:root .jump-to-bottom-button:active .jump-to-bottom-icon {
+  color: var(--lewis-text-primary);
+}
+
+/* ── 「回到最新」按钮：AI 还在输出时的三点 loading（设计师 2026-11-10 点
+   `button.jump-to-bottom-button`：「这个按钮在 AI 还在思考输出的时候，如果出现
+   了，箭头显示为三个点的loading动效，鼠标hover上去变成箭头，提示用户AI还在输出」）。
+   口径：流式中（`data-streaming="true"`）= 三点；hover / 键盘 focus-visible =
+   箭头（把「点了回到最新」这个动作露出来）。非流式始终箭头，与改前逐像素一致。
+
+   几何（第二轮，设计师 2026-11-10「动效可不可以在活泼一些，三个点之间距离再大一点」）：
+   **间距 2 → 4px**（中心距 = 点径 + 4）。盒高恰是点径，比箭头（16×16）矮，但按钮内容
+   居中、且 34px 圆钮两侧各余 7px，故切换时钮内既无裁切也没有任何位移。点色沿用箭头的
+   `--lewis-icon-foreground`，hover 时那两颗字形一起提亮（上面两条规则已覆盖
+   `.jump-to-bottom-icon`）。
+
+   第三轮（设计师 2026-11-10「现在跳动的幅度太大了，感觉三个点不居中了，可以小一点，
+   再检查下三个点是否是正圆，圆圈可以再大一点点」）两处收口：
+   ① **位移改成对称 ±1px**（原来 `0 → -3px` 只往上跳）：三点的墨迹中心原本会整体上浮
+   最多 3px（实测 6 个相位 `724.6…722.5`），肉眼就是「不居中」；改成以按钮中线为轴
+   `+1px ⇄ -1px` 后，起伏仍在，但重心始终压在中线上（实测摆动 1.7px、偏移 +0.2px）。
+   ② **点径 4 → 5px**，让圆边落在整设备像素上（2 倍屏 10 个设备像素），正圆在栅格上确定。
+
+   第四轮（设计师 2026-11-10「太大了可以再小一点」）：点径 **5 → 4.5px**。
+   4.5px 在 2 倍屏是 9 个设备像素、墨迹盒实测 18/18 都是 `9×9`（长宽比 1.00），
+   圆心只偏 0.1px；三点盒 `21.5×4.5`，仍在 34px 圆钮内居中、零位移。
+   不再往回调到 4px（8 个设备像素）——她要的是「比 5 小一点」，而 4px 正是她上一轮
+   嫌小的那一档。 */
+:root
+  .jump-to-bottom-button[data-streaming="true"]
+  .jump-to-bottom-icon {
+  display: none;
+}
+
+:root
+  .jump-to-bottom-button[data-streaming="true"]
+  .jump-to-bottom-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--lewis-icon-foreground);
+}
+
+:root .jump-to-bottom-dots i {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: jumpToBottomDotPulse 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+}
+
+:root .jump-to-bottom-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+:root .jump-to-bottom-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes jumpToBottomDotPulse {
+  0%,
+  100% {
+    transform: translateY(1px);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-1px);
+    opacity: 1;
+  }
+}
+
+/* hover / 键盘聚焦 ⇒ 切回下箭头（键盘用户没有 hover，只能靠 focus-visible）。 */
+:root
+  .jump-to-bottom-button[data-streaming="true"]:hover
+  .jump-to-bottom-icon,
+:root
+  .jump-to-bottom-button[data-streaming="true"]:focus-visible
+  .jump-to-bottom-icon {
+  display: flex;
+}
+
+:root
+  .jump-to-bottom-button[data-streaming="true"]:hover
+  .jump-to-bottom-dots,
+:root
+  .jump-to-bottom-button[data-streaming="true"]:focus-visible
+  .jump-to-bottom-dots {
+  display: none;
+}
+
+/* 系统开了「减少动态效果」就停在静止的三点上（形状仍在表达「还在输出」）。 */
+@media (prefers-reduced-motion: reduce) {
+  :root .jump-to-bottom-dots i {
+    animation: none;
+  }
+}

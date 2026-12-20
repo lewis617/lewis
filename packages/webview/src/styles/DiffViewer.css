@@ -1,0 +1,195 @@
+/* DiffViewer Component Styles */
+
+/* Main container */
+.diff-viewer-container {
+  margin: 4px 0;
+  border: 1px solid var(--lewis-border-light);
+  overflow: hidden;
+  background-color: var(--lewis-bg-inspector);
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Main content area */
+.diff-viewer-content {
+  flex: 1;
+  overflow-y: auto;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+}
+
+/* Diff changes container */
+.diff-changes {
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-change {
+  margin: 0;
+}
+
+/* Individual diff lines */
+.diff-line {
+  display: flex;
+  align-items: flex-start;
+  border: none;
+  margin: 0;
+}
+
+.diff-prefix {
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+  user-select: none;
+  padding: 2px 0;
+}
+
+.diff-content {
+  flex: 1;
+  padding: 2px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Added lines (green) */
+.diff-line-added {
+  background-color: var(
+    --lewis-diff-word-added-bg,
+    rgba(0, 255, 0, 0.1)
+  );
+}
+
+.diff-line-added .diff-prefix {
+  color: var(--lewis-git-added, #73c991);
+}
+
+/* Removed lines (red) */
+.diff-line-removed {
+  background-color: var(
+    --lewis-diff-word-removed-bg,
+    rgba(255, 0, 0, 0.1)
+  );
+}
+
+.diff-line-removed .diff-prefix {
+  color: var(--lewis-git-deleted, #f85149);
+}
+
+/* Context lines (unchanged) */
+.diff-line-context .diff-prefix {
+  color: var(--lewis-editor-line-number);
+}
+
+/* Word-level diff highlighting */
+.diff-word-added {
+  background-color: var(
+    --lewis-diff-word-added-bg,
+    rgba(0, 255, 0, 0.3)
+  );
+  color: inherit;
+}
+
+.diff-word-removed {
+  background-color: var(
+    --lewis-diff-word-removed-bg,
+    rgba(255, 0, 0, 0.3)
+  );
+  color: inherit;
+  text-decoration: line-through;
+}
+
+.diff-word-unchanged {
+  color: var(--lewis-editor-foreground);
+}
+
+/* Error state */
+.diff-error {
+  padding: 12px;
+  color: var(--lewis-color-danger);
+  background-color: var(--lewis-validation-error-bg);
+  border: 1px solid var(--lewis-validation-error-border);
+  border-radius: 4px;
+  margin: 4px;
+}
+
+/* Empty diff message */
+.diff-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--lewis-text-description);
+  font-style: italic;
+}
+
+/* Ellipsis line for truncated context */
+.diff-line-ellipsis {
+  color: var(--lewis-text-description);
+  padding: 2px 28px;
+  font-style: italic;
+  user-select: none;
+}
+
+/* Scrollbar styling */
+
+.diff-viewer-content::-webkit-scrollbar-thumb {
+  background: var(--lewis-scrollbar-thumb);
+}
+
+.diff-viewer-content::-webkit-scrollbar-thumb:hover {
+  background: var(--lewis-scrollbar-thumb-hover);
+}
+
+/* Legacy compatibility - keeping old chunk-based styles for backward compatibility */
+.diff-chunk {
+  display: flex;
+  align-items: flex-start;
+  border: none;
+}
+
+.diff-chunk-prefix {
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+  user-select: none;
+  padding-top: 2px;
+}
+
+.diff-chunk-content {
+  flex: 1;
+  padding: 2px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Added chunks (green) */
+.diff-chunk-added {
+  background-color: var(
+    --lewis-diff-word-added-bg,
+    rgba(0, 255, 0, 0.1)
+  );
+}
+
+.diff-chunk-added .diff-chunk-prefix {
+  color: var(--lewis-git-added, #73c991);
+}
+
+/* Removed chunks (red) */
+.diff-chunk-removed {
+  background-color: var(
+    --lewis-diff-word-removed-bg,
+    rgba(255, 0, 0, 0.1)
+  );
+}
+
+.diff-chunk-removed .diff-chunk-prefix {
+  color: var(--lewis-git-deleted, #f85149);
+}
+
+/* Unchanged chunks */
+.diff-chunk:not(.diff-chunk-added):not(.diff-chunk-removed) .diff-chunk-prefix {
+  color: var(--lewis-editor-line-number);
+}

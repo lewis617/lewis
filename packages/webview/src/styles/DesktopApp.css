@@ -1,0 +1,2514 @@
+/* Desktop host layout: sidebar + chat, workdir selector inside the input */
+
+.desktop-layout {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.desktop-loading {
+  flex: 1;
+  height: 100vh;
+}
+
+/* ---- Sidebar ---- */
+
+/* 侧边栏自身永不滚动（spec desktop-layout.md「会话列表滚动、入口固定」）：唯一的滚动
+   容器是下面的 .desktop-session-tree，窗口行/品牌行/「新对话」/「插件市场」/账户
+   卡片都是固定行（各自 flex-shrink: 0）。overflow: hidden 同时兜住滚动链——列表滚到
+   边界后不会把侧边栏或整页继续带走。 */
+.desktop-sidebar {
+  width: 260px;
+  min-width: 260px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
+  overflow: hidden;
+  /* Anchor the more menu (absolute, top/right matches the chat header values). */
+  position: relative;
+  /* desktop task-sidebar：左右 12px 内边距统辖全部缩进（分组头 +8px、
+     会话行 +16px 在其上叠加），hover 背景不延伸至侧栏边缘。 */
+  padding: 0 12px 12px;
+}
+
+/* macOS 窗口控制行（desktop sidebar-window-row）：44px 高，是侧边栏自身的
+   首行内容——红绿灯（系统绘制或假圆点）与「收起侧边栏」按钮同排，背景与侧栏
+   同色一体、无条带/下边界（2026-09-03 返工布局对齐参考截图）。两种形态见
+   DesktopSidebar.tsx：
+   - 原型预览：假红绿灯圆点 + 按钮。假圆点几何与真实系统红绿灯一致（红点左缘
+     距窗口左 20px、圆点 12px、点距 8px），按钮紧接点组（行 gap 12px），图标
+     可见左缘落在绿点右缘 +16px 处。
+   - 真机 macOS（隐藏标题栏，spec「macOS 隐藏标题栏」）：不画假圆点——系统
+     红绿灯叠加在该行左端，整行 -webkit-app-region: drag（Electron，浏览器
+     环境忽略）；`.--mac-drag` 把内容起点推到 72px（按钮盒左缘 84px，与预览
+     同落位），行内按钮需 no-drag 才能点击（见 .sidebar-window-row button）。 */
+.sidebar-window-row {
+  flex: 0 0 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.sidebar-window-row--mac-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+  /* 光标由系统接管：`-webkit-app-region: drag` 区域不接收指针事件，CSS cursor
+     在该区域内实测无效（macOS 真机 2026-11 验证，显示系统箭头）。不要在这里
+     再写 cursor: grab —— 它不会生效，只会让人以为手型是设计选择。 */
+  /* 无假圆点的真机形态：内容起点让出系统红绿灯区（侧栏 padding 12px +
+     本行 padding-left 72px = 按钮盒左缘 84px，与预览形态同一落位）。若 mac 实机
+     红绿灯实际位置有偏差，改这一个数值即可微调。 */
+  padding-left: 72px;
+}
+
+/* macOS 全屏（红绿灯隐藏，desktopFullScreen push）：让位收起，按钮回行起点
+   （侧栏 12px + 本行 padding 8px = 按钮左缘 20px）；退出全屏恢复让位。 */
+.sidebar-window-row--mac-drag.is-fullscreen {
+  padding-left: 0;
+}
+
+/* 拖拽行内的按钮必须解除 drag 才能点击/悬停（Electron 拖拽区吞掉子元素指针
+   事件；仅真机 macOS 的 --mac-drag 行生效，浏览器/预览无 -webkit-app-region）。 */
+.sidebar-window-row button {
+  -webkit-app-region: no-drag;
+}
+
+/* macOS 隐藏标题栏 + 侧边栏收起：占据窗口左端的视图顶栏让出系统红绿灯区域
+   （约 76px），该段为 44px 高的窗口拖拽区，红绿灯由系统绘制其上（对话顶栏
+   ChatApp macTrafficSpacer 与两个整页视图（插件市场 / 创作集）的
+   macTrafficSpacer，spec「macOS 隐藏标题栏」场景 3）。收起态控件整体右移，不被红绿灯遮挡。
+   两者共用这一处让位定义（同一 76px 拖拽段），勿各写一套偏移数值。 */
+.chat-header-mac-traffic,
+.desktop-page-mac-traffic {
+  -webkit-app-region: drag;
+  user-select: none;
+  align-self: stretch;
+  flex: 0 0 76px;
+}
+
+/* macOS 隐藏标题栏 + 对话区只有一个分屏：整条对话顶栏就是窗口拖拽区
+   （spec「macOS 隐藏标题栏」场景 9）——同一个分屏没有可重排的兄弟，顶栏在这里
+   承载的是「移动窗口」，与侧边栏窗口行同一种手势。两个及以上分屏时不加这个类：
+   那时顶栏被 DesktopShell 设为 HTML5 draggable 的分屏重排手柄，而 app-region
+   drag 会吞掉（子）元素的指针事件，两种手势无法共存。
+   光标不在这里指定：drag 区域的光标由系统接管，CSS cursor 实测无效（macOS 真机
+   2026-11 验证，显示系统箭头）。 */
+.chat-header--window-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* 拖拽区里的交互元素必须解除 drag 才能点击（Electron 拖拽区吞掉子元素指针事件，
+   同 .sidebar-window-row button）。标题不是交互元素，留在拖拽区内继续可拖。
+   两个浮层是保险：桌面端暂时不在顶栏渲染「更多」/会话下拉，但它们是 header 的
+   子节点，一旦渲染就会被拖拽区吞掉点击。 */
+.chat-header--window-drag button,
+.chat-header--window-drag input,
+.chat-header--window-drag [role="button"],
+.chat-header--window-drag .session-list-popup,
+.chat-header--window-drag .more-menu {
+  -webkit-app-region: no-drag;
+}
+
+/* 不可改名的标题是纯展示：不显示文本编辑光标（I-beam 竖杠会被误读成「这里可以
+   编辑」）。可改名时 .header-title-editable 的 cursor: text 优先。多分屏下顶栏是
+   重排把手，标题跟随把手手型（下面一条特异性更高，覆盖这一条）。 */
+.chat-header .header-title:not(.header-title-editable) {
+  cursor: default;
+}
+
+.desktop-pane[data-draggable="true"]
+  .chat-header
+  .header-title:not(.header-title-editable) {
+  cursor: grab;
+}
+
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.window-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgb(31 35 41 / 10%);
+}
+
+.window-dot--close {
+  background: #ff5f57;
+}
+
+.window-dot--minimize {
+  background: #febc2e;
+}
+
+.window-dot--maximize {
+  background: #28c840;
+}
+
+.desktop-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* 固定行：高度不参与压缩（压缩只落在会话列表上，见 .desktop-session-tree） */
+  flex-shrink: 0;
+  /* 左右缩进：sidebar 12px + 本行 8px = logo 左缘 20px（Figma sidebar-brand-row
+     padding-left 8px，与分组头文字左缘对齐） */
+  margin-top: 4px;
+}
+
+/* Grouped header buttons：8px，与桌面端对话顶栏的 `.header-buttons` 同一档
+   （两处都是 24×24 盒 + 16px 图标的独立操作按钮），靠这个间距在 space-between
+   的标题右侧贴成一组。 */
+.desktop-sidebar-actions {
+  display: flex;
+  align-items: center;
+}
+
+.desktop-sidebar-more-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background-color: transparent;
+  color: var(--lewis-text-default);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desktop-sidebar-more-btn:hover {
+  background-color: var(--lewis-toolbar-hover-bg);
+}
+
+.desktop-sidebar-new-chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 固定行：新对话与插件市场入口共用本行制，任一形态下都不被压缩/随列表滚走 */
+  flex-shrink: 0;
+  /* Vertical spacing only — the button stretches to the full row
+     (width:100%) so its hover background covers it. <button> elements
+     shrink-fit their content even with display:flex, so an explicit width is
+     required. */
+  margin: 4px 0;
+  width: 100%;
+  /* 0908 第 3 轮：新对话与对话/设置选项统一高 30 / r8 */
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+  text-align: left;
+}
+
+/* Icon left edge + size match the session-tree group chevron below it
+   (both 16px: the codicons.css baseline `.codicon[class*="codicon-"]`
+   beats the 12px local rule at equal specificity — see DiffPane.css). */
+.desktop-sidebar-new-chat i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* 行右端的快捷键（spec desktop-sessions.md 场景 25，形态对齐 CC 桌面端
+   shared-18-B81GVIH5.js:1514 的 `Shortcut variant="text"`）：纯文字、无键帽边框，
+   常态透明、行 hover 才淡入。盒子常占（opacity 而非 display），hover 时图标与
+   文案零位移；`margin-left: auto` 把键位顶到行右端，与行内 8px 内衬齐边。
+   键盘聚焦时**不**显示：CC 的行内快捷键同样只有 group-hover、没有 focus 变体
+   （卷 A shared-18-B81GVIH5.js:1514），键盘用户从按钮的 aria-keyshortcuts 拿到
+   键位，所以这里不补 :focus-visible 规则。 */
+.desktop-sidebar-shortcut {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--lewis-text-placeholder);
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+.desktop-sidebar-new-chat:hover .desktop-sidebar-shortcut {
+  opacity: 1;
+}
+
+/* 高亮态打开期间不套悬停底色：否则鼠标停在入口上时淡红底被悬停底色盖掉
+   （活动按钮的 .is-active 与 :hover 同权重、靠先后顺序取胜，此处 :hover 权重
+   更高，故显式排除）。 */
+.desktop-sidebar-new-chat:hover:not(.is-active):not(:disabled) {
+  background: var(--lewis-toolbar-hover-bg);
+}
+
+.desktop-sidebar-new-chat:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 定时任务入口的状态点：贴着行尾，不挤文字。运行中 = 加载环，等你处理 = 琥珀点，
+   上次失败 = 红点（同一条规格「侧栏导航项要能带出这三档」）。.desktop-sidebar-new-chat
+   下的 codicon 统一 16px，环与点同尺寸。 */
+.desktop-scheduled-tasks-badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .desktop-scheduled-tasks-badge {
+  /* 运行中那枚 loading 环的深色值：`.desktop-session-status-slot` 上的覆盖只管
+     会话行内的环，这枚长在入口上，得自己声明一次（同一组色值）。 */
+  --loading-ring-track: rgba(255, 255, 255, 0.16);
+  --loading-ring-head: #d4d7de;
+}
+
+/* 插件市场入口（spec ecosystem/plugin.md「插件市场」场景 1「入口呈高亮态」）：
+   几何与新对话同行制（共用 .desktop-sidebar-new-chat）。
+   设计师 0921 评论（点该入口）：「选中状态和对话的选中状态保持一致（图标不变色，
+   仅灰色背景色）」—— 原品牌红字 + 淡红底改成与**会话行选中态**逐值相同的灰底
+   （`.desktop-session-item--current` @320/338：浅 #EBEDF0 / 深 12% 白）。
+   **不再声明 color**：文字仍由 host 层 `.desktop-sidebar-new-chat span` 定为 1 级
+   （#1F2329 / #E6E6E6，=== 会话行选中标题），图标随之落回控件灰
+   （#565A60 / #9A9EA5，host 层图标清单已放开 :not(.is-active)，见 host-desktop.css）。 */
+.desktop-sidebar-new-chat.is-active {
+  background-color: #ebedf0;
+}
+
+html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ---- Sidebar session tree (FR-020) ---- */
+
+/* 侧边栏唯一的滚动区（spec desktop-layout.md「会话列表滚动、入口固定」场景 1-4）：
+   占用固定行之外的全部剩余高度并自行滚动，min-height: 0 是契约的一半——没有它，
+   列的自动最小高度会取内容高度，列表就会把账户卡片顶出可视区、整条侧边栏一起
+   溢出（而不是自己滚）。窗口变矮时压缩全部落在本区域（可滚动高度随之变小）。 */
+.desktop-session-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* 左右缩进由 .desktop-sidebar 的 12px 提供（task-groups 无左右 padding），
+     其中右侧那 12px 由本容器自己出（见下面 margin-right）。 */
+  padding: 4px 4px 8px 0;
+  /* 0924 评论（四轮，逐轮追加）：
+     ① 「滚动条希望在外层容器右侧显示、整体更靠右，滚动区域不变」
+        ⇒ 把侧栏右侧那 12px 留白「搬进」滚动容器当内衬：容器右缘外扩到面板边
+        （margin-right: -12px），轨道随之从 [231,247] 移到 [243,259]，
+        胶囊距面板外缘 17px → 5px（其中 4px 是胶囊自带内衬，视觉即贴边）。
+     ② 「右侧感觉可以和滚动条再贴近一些，尽量做到没有感知」= 本节最终值
+        ⇒ 右侧内衬归零（padding-right 0）：行右缘 231 → 243、行宽 219 → 231、
+        行右缘到胶囊 16px → 4px；再加 scrollbar-gutter: stable 恒预留一整条轨道，
+        使「有/无滚动条」两态的内容盒右缘同值（跳动 16px → 0）。
+     胶囊仍为 [247,255]（8px、颜色未动）；行/组头/行主区左起点 x 均不变。
+     ⚠️ ③ 0924 第三轮（「所有滚动条 6px + 距右 2px」）把轨道 16px → 8px 后，
+     上述 ② 的实测值同步右移 8px：行右缘 243 → 251、行宽 231 → 239；
+     预留轨道的宽度也随之变成 8px（跳动仍为 0）。
+     ④ 0924 第四轮「选项和滚动条之间可以再4px的间距，不显示滚动条时两边宽度
+     应该看起来也是一致的」⇒ 右侧内衬 0 → 4px（padding: 4px 4px 8px 0，
+     左侧内衬仍为 0、那 12px 仍由 .desktop-sidebar 出）：
+     行右缘 251 → 247、行宽 239 → 235、行↔胶囊 0 → 4px（胶囊仍 [251,257]）；
+     选 4px 是因为它同时补齐了右半边的总留白 = 4 + 6(胶囊) + 2 = 12px，正好等于
+     左边的 12px，于是「有滚动条」与「不显示滚动条」（预留轨道 8px + 内衬 4px
+     = 12px）两态左右看起来一致（量到 content 右缘差 1px = 面板那条 1px 右边框）。 */
+  margin-right: -12px;
+  scrollbar-gutter: stable;
+}
+
+/* 1111 评论（点 `.desktop-session-tree`）：「在对话内容过多触发滚动时，在创作集下方
+   这个模块顶部出现一条分割线，触发滚动时才出现」；随后补两条口径：「宽度和用户信息
+   上方分割线保持一致」→「这个分割线的宽度，做通栏的，左边也不要留边距」。
+   ⇒ 判据是「这个模块真能滚」（`.is-scrollable`，由 DesktopSidebar 的
+   scrollHeight/clientHeight 探测挂上，见 `.desktop-session-tree-divider`），不是
+   滚到哪 —— 会话少、不需要滚动时创作集与列表之间只有留白、没有线；一旦溢出，线
+   常驻在模块顶边，滚回顶部也不消失。
+   ⇒ 通栏 = 从侧栏左缘 0 拉到右缘（含 12px 内衬），所以线是侧栏列里的一个独立元素
+   而不是滚动容器的 border-top：容器从 `.desktop-sidebar` 的 12px 内衬之后才开始，
+   挂在容器上的边框永远留出左边那 12px。用 `margin: 0 -12px` 抵消内衬即通栏。
+   ⇒ 线高 1px 由这条元素占用，列表因此下移 1px ⇒ `.is-scrollable` 把滚动容器的
+   `padding-top` 从 4 收到 3 抵掉：行/组头相对窗口的 y 与改前逐值相同（实测首行
+   rect.top 改前改后都是 4px，可滚动行程 sh − ch 也都是 147）。
+   为什么不用伪元素/阴影：`inset box-shadow` 画在背景层、会被滚动内容盖住；
+   `sticky` 伪元素虽压在最上层，却会和滚到顶那行字的字头重叠、线糊在字形上。
+   本条元素在滚动容器**之外**，滚动内容被容器裁在它下方，线永远是干净的 1px。 */
+:root .desktop-session-tree-divider {
+  flex: 0 0 1px;
+  height: 1px;
+  /* 通栏：抵消 .desktop-sidebar 的左右 12px 内衬 */
+  margin: 0 -12px;
+  /* 与侧栏里另外两条 1px 长细边（侧栏右边框、账户卡上方那条）同档：深色 = panel-border
+     #34393C，浅色再覆盖到 #EBEEF5（那两条也是这么分两档写的，见 host-desktop.css
+     「侧栏右边框」「账户区分隔线」两处）。实测两档都逐值相同：
+     浅 rgb(235,238,245) / 深 rgb(52,57,60)。 */
+  background: var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+}
+
+:root[data-theme="light"] .desktop-session-tree-divider {
+  background: #ebeef5;
+}
+
+:root .desktop-session-tree.is-scrollable {
+  /* 抵掉上面那条 1px 线占的高度，首行位置不动 */
+  padding-top: 3px;
+}
+
+/* 组头行（titlebar）：行盒几何、色阶与 hover 底色都挂在这一层。一行里有两件
+   控件——折叠标题按钮 + 行尾「新建对话」，而 HTML 不允许 button 套 button，
+   所以拆成容器 + 两颗兄弟按钮（spec desktop-sessions.md「侧栏分组标题上直接
+   新建对话」）。 */
+.desktop-session-group-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  /* 这一层是 <div>，没有 <button> 的 UA box-sizing —— 不补的话 width:100% 再加
+     左右各 8px 内衬会把整行撑出滚动容器 16px（列表常驻横向滚动条、行尾按钮
+     被裁）。 */
+  box-sizing: border-box;
+  height: 30px; /* 0908 第 3 轮补：分组头与会话行/设置选项统一 30px（原 32） */
+  padding: 0 8px;
+  /* 内衬与 gap 也算折叠命中区（旧实现里它们属于那颗折叠按钮自身）。 */
+  cursor: pointer;
+  border-radius: 8px; /* 随统一几何 6 → 8 */
+  /* 2026-12-14 对齐 CC 桌面端的组头：字号 14 → 13、字重 500 → 400、字色换成更浅
+     一档（浅色 #8B8F95，深色见下面 dark 档）。CC 那一行是
+     text-[length:var(--df-group-font)]（comfortable 档 = 13px）+ font-normal +
+     text-muted —— 卷 A shared-18-B81GVIH5.js 的 kE、shared-styles-ByOod88T.css
+     的 --df-group-font: 13px。同级会话标题仍是 14px，层次靠这一档拉开。
+     （改前是 Figma 13656:5470「Heading 2 项目1」的 14/500 #6C7076。） */
+  font-size: 13px;
+  color: #8b8f95;
+  font-weight: 400;
+  line-height: 22px;
+  user-select: none;
+}
+
+/* 折叠标题按钮：吃掉剩余宽度（目录名自己省略），背景与圆角交给外层 titlebar。 */
+.desktop-session-group-header {
+  display: flex;
+  align-items: center;
+  /* 1029 评论（第三批）：「项目标题的文案要和创作集、插件市场对齐」—— 三个导航入口
+     （新对话 / 插件市场 / 创作集）是 `padding: 0 8px` + `gap: 8px`，组头原本 `gap: 4px`，
+     项目名墨迹比导航文案左缘少 4px（实测 40 vs 44）。行盒 235×30、内衬 8、图标盒
+     16×16 @x=20 本来就逐值相同，所以只把 gap 收到同值，文案墨迹即落到 x=44。
+     内衬与行盒已上移到 titlebar，这里只留 gap。 */
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  /* Native &lt;button&gt; reset — the header is a real button so Enter/Space can
+     toggle the group from the keyboard (spec 「会话管理」scenario 18). */
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 键盘聚焦提示交给浏览器原生焦点环（鼠标键盘同底移除，下同） */
+.desktop-session-group-titlebar:hover {
+  background: #eef0f3;
+}
+
+/* 行尾「新建对话」（spec 场景 1/2）：常态 opacity 0、但盒子留在流里——hover /
+   键盘聚焦才淡入，目录名宽度、省略号、chevron 与主机标签的位置零位移。尺寸
+   24×24、圆角 6、透明底与 hover 底都复用 `.desktop-sidebar-more-btn`（同一族
+   图标按钮，含主题化 hover 与图标提亮），这里只把它 20×20 的加号收进 16 的
+   图标框，与组头文件夹 / chevron 同框。 */
+.desktop-session-group-titlebar .desktop-session-group-new {
+  flex: 0 0 auto;
+}
+.desktop-session-group-new {
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+.desktop-session-group-new i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+.desktop-session-group-titlebar:hover .desktop-session-group-new,
+.desktop-session-group-new:focus-visible,
+.desktop-session-group-header:focus-visible ~ .desktop-session-group-new {
+  opacity: 1;
+}
+
+/* 组头 chevron（codicon-chevron-down，展开=「v」收起=「>」）
+   1029 评论（第二批）：「后面的三角仅仅鼠标 hover 时显示」⇒ 常态 opacity 0，
+   组头 hover / 键盘聚焦时淡入。用 opacity 而不用 display/visibility：盒子仍在流里，
+   项目名可用的宽度与省略号位置不随 hover 变化（零回流）。状态本身由组头按钮的
+   aria-expanded 暴露给读屏，chevron 早已 aria-hidden，因此不靠它传达展开与否。 */
+i.codicon.desktop-session-group-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: #565a60;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  /* 1029 评论（第十七批）：「这个箭头和前面的文案再近一些」—— 组头是 flex
+     `gap: 8px` 的整排间距，项目名与 chevron 之间也是 8px 盒间距（16px 盒里墨迹
+     8 宽、两侧各留 4）⇒ 4× 实测墨迹间距 13.25px，读起来箭头「飘」在右边。
+     这里只收 chevron 自己的外边距 6px（盒间距 8 → 2、墨迹 13.25 → 7.25），
+     不动整排 gap，所以 ① 文件夹图标到项目名仍是 8.53px、文案左缘仍 44（第三批
+     对齐那条靠它）；② 项目名盒宽/省略号位置零变化（它在 chevron 之前）。
+     回退：改成 -4px（墨迹 9.25）或删掉这行（回到 13.25）。 */
+  margin-left: -6px;
+}
+.desktop-session-group-titlebar:hover .desktop-session-group-chevron,
+.desktop-session-group-header:focus-visible .desktop-session-group-chevron {
+  opacity: 1;
+}
+/* 项目名前的文件夹图标已在 2026-12-14 移除（用户「按 CC 那样」的要求：CC 的组头
+   只有一段文字 + hover 才出的 caret）。原规则（16 盒、transform: scale(0.9333)
+   与两条主题色 #565A60 / #9A9EA5）随图标一并删除，不用留兜底 —— 没有元素再挂
+   .desktop-session-group-folder。 */
+
+/* 组头「目录名 · 主机名」这一段（对齐 CC 的 dframe-fade-label）。
+
+   CC 侧栏组头不画省略号：文字放不下时由 mask-image 在末 24px 渐变淡出（卷 A
+   shared-18-B81GVIH5.js 的 CE = dframe-fade-label；它的 pE 类就是
+   linear-gradient(to right, black calc(100% - 24px), transparent 100%)，挂在
+   [data-overflowing] 上）。常开会把刚好放得下的尾巴也弄虚，所以溢出与否只能
+   真布局量（scrollWidth > clientWidth，见 GroupFadeLabel），量到才挂面具。
+
+   ⚠ 2026-12-14 起改用淡出、替掉此前的 text-overflow: ellipsis —— 旧写法有个
+   亚像素悬崖：lewis-docs 实测文字 71.408px、盒子 71.375px，差 0.03px 就被
+   Chromium 画成「lewis-do…」。淡出没有这个悬崖，差多少 px 就淡掉多少。 */
+.desktop-session-group-label {
+  /* 目录名 + 主机名合起来这一段：自己是一条 flex 链，并作为组头里唯一可收缩的
+     一件。两段之间的间距不用 gap —— 交给分隔符「 · 」自己的空格（见
+     DesktopSidebar.tsx 的 `{"\u00a0· "}`）：两侧各
+     一个空格（14px 字号 ≈3.9px）；gap 8 会让左侧凭空多出 8px、右侧只有一个空格，
+     实测 8.00 / 3.89 不对称（2026-12-15 用户反馈「圆点左右空白太大」）。 */
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.desktop-session-group-label[data-overflowing] {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
+}
+
+.desktop-session-group-name {
+  /* 不收缩、也不自己截断：装不下的那截交给外层的 .desktop-session-group-label
+     淡出（CC 的 dframe-fade-label 同理）。 */
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.desktop-session-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* 0908 第 3 轮：对话/设置选项统一，同分类下间距 2 */
+}
+
+/* Figma 13656:5470 会话行规格：高 30（0908 第 3 轮统一 30）/ r8 / 文字
+   14 lh22 左距 16；状态点与「⋯」更多按钮共用行右端 24px 槽（right 8），
+   hover 时状态点淡出、更多按钮淡入。行 hover #EEF0F3、选中/可见 #EBEDF0。 */
+.desktop-session-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  /* 允许折行：重命名失败的行内提示（flex-basis 100%）占第二行，其余行不受影响
+     （行内只有 main 一个在流子元素，状态槽/更多按钮都是绝对定位）。 */
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 22px;
+  color: #1f2329;
+}
+
+.desktop-session-item:hover {
+  background: #eef0f3;
+}
+
+.desktop-session-item--current {
+  background: #ebedf0;
+}
+
+/* Weak counterpart of --current: the session is shown in a non-focused pane.
+   Figma「对话-选中可多选都显示背景」— 多 pane 中显示即同样浅底（标题不加粗）。 */
+.desktop-session-item--visible {
+  background: #ebedf0;
+}
+
+/* 会话标题与组头同一套截断：放不下就淡出，不画「…」（CC 侧栏里过长的会话标题
+   也是渐隐；量溢出与打 [data-overflowing] 的是 FadeLabel 组件，口径见
+   .desktop-session-group-label 那段注释）。 */
+.desktop-session-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.desktop-session-title[data-overflowing] {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
+}
+
+/* 「目录缺失」缀标（spec desktop/desktop-sessions.md「会话目录缺失后的恢复（换
+   文件夹继续）」场景 1）：标题后面的行内小标，行照旧可点（点进去才有恢复入口）。
+   行右端的 24px 状态槽是绝对定位的，两者可以同时出现——下面这条 padding 让整行
+   恒让位 32px（与 `.desktop-session-item--status` 同口径），缀标因此不会钻到
+   运行中/待确认那些点下面，状态点也不会被挤掉。 */
+.desktop-session-folder-missing {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--lewis-color-danger, #dc2626);
+  background-color: var(--lewis-color-danger-soft, rgba(220, 38, 38, 0.1));
+}
+
+/* 缀标 ↔ 行右端图标（状态槽 / hover 出的「⋯」）留 4px：两者同为 right:8 / 24 宽，
+   所以整行让位 = 8 边距 + 24 图标 + 4 间隙 = 36px（原来 32 = 缀标盒正好贴住图标盒，
+   1218 评论「目录缺失到图标中间的间距 4px」）。
+   选择器多挂一个 `.desktop-session-item`：否则同特异性的 `--status`（:827）与 hover
+   （:832）两条 32px 规则会把它压回去，只有「既无状态点又不 hover」的行才吃到 36。 */
+.desktop-session-item.desktop-session-item--folder-missing
+  .desktop-session-item-main {
+  padding-right: 36px;
+}
+
+/* hover / 键盘焦点时右端换成「⋯」（它盖住状态槽），让位量不变：缀标 ↔ ⋯ 仍是 4px。
+   这一条必须挂上 `:hover` / `:has()` 才够特异性压过 :832 那条 32px 的通用规则。 */
+.desktop-session-item.desktop-session-item--folder-missing:hover
+  .desktop-session-item-main,
+.desktop-session-item.desktop-session-item--folder-missing:has(
+    .desktop-session-item-main:focus-visible
+  )
+  .desktop-session-item-main {
+  padding-right: 36px;
+}
+
+.desktop-session-more-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  /* Hidden via opacity + pointer-events (not display:none) so the button stays
+     focusable in the Tab order; focusing it reveals it (see below). */
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease;
+  z-index: 1;
+}
+
+/* 「⋯」只在鼠标悬停行或键盘焦点（:focus-visible，如 roving 方向键）落到行
+   上时显示；鼠标点击选中/聚焦不触发 focus-visible → 移开鼠标即消失。 */
+.desktop-session-item:hover .desktop-session-more-btn,
+.desktop-session-item:has(.desktop-session-item-main:focus-visible)
+  .desktop-session-more-btn,
+.desktop-session-more-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.desktop-session-more-btn:hover {
+  /* Figma 13656:5328：更多按钮自身 hover = 黑 8% 圆角底 */
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.desktop-session-more-btn:hover .desktop-session-more-icon {
+  color: inherit;
+}
+
+i.codicon.desktop-session-more-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-sidebar-more-btn-icon,
+.desktop-sidebar-more-btn i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.desktop-panel-placeholder i.codicon {
+  color: inherit;
+}
+
+/* 行右端状态槽（waiting 琥珀点 / running loading 环 / background 蓝点 /
+   completed 绿点）。前三个是状态事实，每条会话都渲染，含当前激活/分屏可见的
+   会话（running 自 2026-09-09、waiting 与 background 自 2026-12-16）；只有
+   completed 绿点是未读语义，仍仅后台会话渲染（打开即消失）。四类共用一个槽与
+   同一套几何，颜色由 HeaderIcons.StatusDotIcon 的 color 决定。 */
+.desktop-session-status-slot {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 0;
+}
+
+/* hover/focus 时整槽被「⋯」覆盖 */
+.desktop-session-item:hover .desktop-session-status-slot,
+.desktop-session-item:focus-within .desktop-session-status-slot {
+  opacity: 0;
+}
+
+/* 共享 loading 环（HeaderIcons.LoadingRingIcon）：侧栏会话状态位专用，颜色由消费方
+   覆盖 --loading-ring-track/head；旋转动画由 codicon-modifier-spin 提供。 */
+
+/* Dark theme（Figma 无深色帧，与全桌面端同体系：hover/选中 = 半透明白，文字 #E6E6E6、
+   次级图标 #9A9EA5） */
+
+html[data-theme="dark"] i.codicon.desktop-session-group-chevron {
+  color: #9a9ea5;
+}
+
+html[data-theme="dark"] .desktop-session-item {
+  color: #e6e6e6;
+}
+
+html[data-theme="dark"] .desktop-session-status-slot {
+  /* loading 环深色换对比：环身暗、转弧亮 */
+  --loading-ring-track: rgba(255, 255, 255, 0.16);
+  --loading-ring-head: #d4d7de;
+}
+
+/* Session row menu (并排打开 / 删除会话): fixed-position dropdown anchored
+   under the row's 更多 button — fixed so it escapes .desktop-sidebar's
+   overflow:hidden. */
+.desktop-session-menu {
+  background: var(--lewis-dropdown-bg);
+  border: 1px solid var(--lewis-dropdown-border);
+  z-index: 10000;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.desktop-session-menu-item {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.desktop-session-menu-item i.codicon {
+  opacity: 0.8;
+}
+
+/* 菜单顶部的说明行（创作集「修改分类」：已选 N 个文件移至分类…）。
+   只读提示，字号降到 12 走次级色，与下面的可点项拉开层级。 */
+.desktop-session-menu-header {
+  padding: 2px 8px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--lewis-text-secondary, var(--lewis-text-description, #8c8f94));
+  white-space: nowrap;
+}
+
+/* 菜单内分割线（创作集「修改分类」下拉：分类列表 ↔ 移出分类）。
+   与会话菜单同一套皮肤，颜色跟着菜单自身的前景/边框 token 走。 */
+.desktop-session-menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(
+    --lewis-menu-separator,
+    var(--lewis-border, rgba(128, 128, 128, 0.3))
+  );
+}
+
+/* 会话行气泡的锚点容器（Tooltip.tsx）：气泡按行的 hover 高亮容器（li，经 Tooltip
+   的 anchorRef）定位，所以提示从行的右缘起算。这层 wrapper 只承载行内容与 hover
+   事件，必须撑满整行、标题才省略得出来 —— 覆盖 .tooltip-container 的
+   flex-shrink:0（DesktopApp.css 后于 Tooltip.css 加载，因此这条类赢层叠）。
+   气泡只在标题真被省略时才弹（见 Tooltip 的 truncatedRef），与这层布局无关。 */
+.desktop-session-item-tooltip {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+/* 气泡宽度：Tooltip 的 multiline 档封顶 360px（比侧栏 260 还宽），中等长度的标题
+   仍是一条横条。会话名补的是行内被淡出的标题，宽度跟侧栏同量级才读得顺 ⇒ 收到
+   240，长标题折 2–3 行。气泡虽是 `position: fixed`，但没有开 portal，DOM 上仍是
+   本 wrapper 的后代，所以这里用后代选择器只改会话行这一处，其它气泡不变。 */
+.desktop-session-item-tooltip .tooltip-box {
+  /* webview 没有全局 box-sizing 重置，不显式写就是 content-box：240 只算内容，
+     加上 8px 内衬 ×2 与 1px 边框，气泡实际边界宽 258，比侧栏还宽。 */
+  box-sizing: border-box;
+  max-width: 240px;
+}
+
+.desktop-session-item-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0%;
+  min-width: 0;
+  /* 左距 8（行圆角底内），与组头文字同一条竖线：
+     - 2026-12-14 去掉 32px 缩进 —— 组头的文件夹图标本轮移除后，组头文字墨迹落在
+       **20**（titlebar 左右内衬 8 + 侧栏 12），会话标题跟着落到同一条线上；
+       CC 的会话行也不缩进（卷 A shared-styles-ByOod88T.css 的 --df-row-indent: 0px），
+       组头与会话行左缘齐平。
+     - 历史沿革：1029 评论（第二批）「下方对话标题也做相应的缩进」把 16 加到 36
+       （跟着当时新增的文件夹图标右移），第四批「这里和以下可以对齐」收到 32、
+       让标题墨迹落到 44 与导航条目同线；本轮图标移除，这条缩进一起撤掉。
+     右端默认不预留：无状态点行非 hover 让标题用满空间、放不下时在行尾淡出（Figma
+     「hover 时才省略」）；hover/focus 或有状态点（见下两条）时让出 24 槽 + 8 边距
+     = 32px。 */
+  padding: 0 8px;
+  width: 100%;
+  /* Native <button> reset — the row main is a real button so Enter/Space
+     restores the session from the keyboard (spec 「会话管理」scenario 17). */
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  text-align: left;
+  /* 光标跟行一致。行（`li.desktop-session-item` @527）是 `cursor: pointer`，但这一层
+     是真 `<button>`，UA 给的是 `cursor: default` —— 而它铺满整行、标题 span 又从这里
+     继承 ⇒ 鼠标一进文字区就从手型变箭头；行上下各有 4px（行 30 / 内容 22）落在 li 上
+     又是手型，移进移出就在两档之间闪。
+     1126 评论：「鼠标 hover 这个选项的时候，小手和箭头之间来回闪烁，希望是小手」
+     ⇒ 这里显式钉成 pointer，与行同值；行内其它可点物（「⋯」更多按钮）本来也是 pointer，
+     不可点物（状态点）是 `pointer-events: none`，不参与。 */
+  cursor: pointer;
+}
+
+/* 行有状态点（running/waiting/绿点）时恒让位，文字不钻进点下 */
+.desktop-session-item--status .desktop-session-item-main {
+  padding-right: 32px;
+}
+
+/* hover / 键盘焦点出「⋯」时标题让位省略（鼠标点击选中不触发） */
+.desktop-session-item:hover .desktop-session-item-main,
+.desktop-session-item:has(.desktop-session-item-main:focus-visible)
+  .desktop-session-item-main {
+  padding-right: 32px;
+}
+
+.desktop-session-empty {
+  /* 1124 评论（锚点 `div.desktop-session-empty`「无会话」）：「无会话这个空态提示和
+     CC02 左对齐」—— 这条推翻 1029 第十六轮的「这个空台居中显示」，改回靠左，但这次
+     对齐的参照物是**分组名**的墨迹，不是分组盒边。
+     对齐依据（分组头 `padding: 0 8px` + 文件夹图标盒 16 + `gap: 8`）：名字墨迹比分组
+     盒左沿右 32。空态 div 与分组头同左沿，所以左内衬给 32、文字靠左即可落到同一条竖线
+     上；右内衬保持 8（不再居中后不需要左右对称）。垂直 4px 不动。
+     实测（1440 视口、tmp-tree-gap-1029，Range 取文字墨迹盒）：改前分组名墨迹左 44 /
+     无会话墨迹 110–149（居中），改后 44 / 44。 */
+  padding: 4px 8px 4px 32px;
+  text-align: left;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+/* ---- Worktree controls: branch selector + checkbox (FR-022/FR-023) ----
+   Rendered next to the workdir selector in the input-workdir-row. The branch
+   dropdown reuses the .desktop-workdir-* classes; only the row layout and the
+   checkbox need their own styles. */
+
+.desktop-worktree-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.desktop-worktree-checkbox {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.desktop-worktree-checkbox input[type="checkbox"] {
+  accent-color: var(--lewis-action-primary);
+}
+
+.desktop-worktree-creating {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--lewis-text-description);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* git 不可用（spec desktop/desktop-sessions.md 场景 4）：这组控件留在原位但不可
+   操作，原因写在**同一行**的右侧 —— 这一行是单行 inline-flex，下面没有空间再起一
+   行，所以形制照同行的「worktree 创建中…」/「分支加载中…」（12px 斜体描述色小
+   字）。全文（装法 + 装完重启应用）由气泡给，见 DesktopWorktreeControls。 */
+.desktop-worktree-controls--disabled .desktop-workdir-trigger,
+.desktop-worktree-controls--disabled .desktop-worktree-checkbox {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* 不可操作时别给悬停反馈：触发器自己的 :hover 会亮一块底色，读起来像还能点。
+   选择器比它多一级，不靠文件顺序。 */
+.desktop-worktree-controls--disabled .desktop-workdir-trigger:hover {
+  background: transparent;
+}
+
+.desktop-worktree-hint {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--lewis-text-description);
+  opacity: 0.8;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+
+/* 键盘聚焦要看得见（气泡就是从焦点出来的）。 */
+.desktop-worktree-hint:focus-visible {
+  outline: 1px solid var(--lewis-border-focus);
+  outline-offset: 1px;
+}
+
+/* Branch-query loading placeholder (desktop-sessions.md 场景 7/8/25): shown in
+   place of the branch/worktree controls when the query for the selected workdir
+   has not answered within BRANCH_LIST_LOADING_DELAY_MS — keeps feedback visible
+   while a host connection is being established, and never appears for
+   a fast local reply. Sits in the same input-workdir-row slot as the controls
+   it replaces: the row is bottom-aligned (align-items: flex-end) and every
+   control in it is a 32px-tall flex box, so the placeholder must carry the same
+   32px extent and center its text — otherwise its single 17px text line hangs
+   at the row's bottom edge and reads ~7px below the host/workdir branch text
+   next to it. */
+.desktop-branches-loading {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--lewis-text-description);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.desktop-workdir-container {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.desktop-workdir-trigger {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.desktop-workdir-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 基准分支 / 分支列表的图标：`components/GitBranchIcon.tsx` 渲染
+   `codicon-git-branch` 字形，颜色跟随 currentColor / 按钮前景。
+   盒仍是 16×16 —— 与 `.codicon[class*='codicon-']` 的 `font: 16px/1` 同栅格 ——
+   所以触发器（左内衬 6 / 图标→名称 6）与菜单项（图标→名称 8）的排布一格不动；
+   取色沿用字形原来那一档 `--lewis-icon-foreground`（浅 #606060 / 深 #CCCCCC），
+   换件不改颜色（桌面端触发器另有指定，见 host-desktop.css 的图标色组）。
+   `flex: none`：字体字形在 flex 行里默认可压，矢量按 16px 固定，窄窗口不再缩。 */
+i.codicon.desktop-branch-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-icon-foreground);
+}
+
+/* ---- 新会话「先指定文件夹」引导气泡 ----
+   场景：从 Lewis 高码应用唤起 IDE 后，新会话还没有项目目录，用户不知道该先选
+   文件夹才能提问（输入框此刻是禁用的）。气泡浮在选择器上方、箭头指向它，同时给
+   触发器加描边呼吸高亮；选到目录后由 ChatApp 收回（effectiveWorkdir 非空）。
+   浮层语言 2026-10-15 起对齐桌面端 hover 提示（Tooltip）规范（她预览评论裁定）：
+   底/边/阴影 = --lewis-bg-overlay / --lewis-border / --lewis-shadow-popover（与 Tooltip 同源），
+   圆角 8px、提示文字 14/22；下方三角与气泡背景同色（Tooltip 角标同款手法），
+   不再用主色（避免「三角像按钮」的误读）。 */
+
+.desktop-workdir-trigger--guide {
+  background: var(--lewis-fill-hover);
+  /* 呼吸描边用主色（focusBorder 在桌面档是中性焦点环，深色底下与气泡面太近、
+     读不出「指这里」）。气泡内的动作按钮 2026-10-15 起改为取消键同款透明档，
+     不再与此描边同色（她裁定按钮参考 confirm-dialog-btn-cancel）。 */
+  outline: 1px solid var(--lewis-action-primary, #007acc);
+  outline-offset: -1px;
+  animation: desktop-workdir-guide-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes desktop-workdir-guide-pulse {
+  0%,
+  100% {
+    outline-color: var(--lewis-action-primary, #007acc);
+  }
+  50% {
+    outline-color: transparent;
+  }
+}
+
+.desktop-workdir-guide {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 8px;
+  /* 气泡只是提示，必须压在弹层（菜单一律 10000）之下：气泡锚在工作目录触发键
+     上方，正好盖住左侧主机菜单的中下部与常驻底栏——同档 10000 时它靠 DOM 顺序
+     压在主机菜单之上，气泡里的「选择文件夹」按钮会拦掉菜单条目的点击（e2e 实测
+     「添加主机…」点不动），用户在有大量主机时就真「选不了」了。 */
+  z-index: 9000;
+  width: max-content;
+  max-width: 260px;
+  box-sizing: border-box;
+  padding: 8px 12px 10px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 22px;
+  background: var(--lewis-bg-overlay, var(--lewis-editor-widget-bg));
+  color: var(--lewis-text-primary, var(--lewis-editor-widget-fg));
+  border: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-radius: var(--lewis-radius-md, 8px);
+  box-shadow: var(--lewis-shadow-popover, 0 6px 16px rgba(0, 0, 0, 0.4));
+}
+
+.desktop-workdir-guide-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.desktop-workdir-guide-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.desktop-workdir-guide-close {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  margin-top: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.desktop-workdir-guide-close:hover {
+  opacity: 1;
+}
+
+i.codicon.desktop-workdir-guide-close-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.desktop-workdir-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* 引导气泡只有一个动作（去选目录）。2026-10-15 她裁定「按钮参考」确认弹窗的
+   取消键（`confirm-dialog-btn-cancel` 桌面档）= 透明底 + 1px 描边 + 字色 1 级、
+   hover 才出面（normal 态没有背景色），尺寸同族：32px 高 / 14/22/500 / r8 / 12px 内衬。 */
+.desktop-workdir-guide-action {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  font-family: inherit;
+  border-radius: var(--lewis-radius-md, 8px);
+  cursor: pointer;
+  color: var(--lewis-text-primary, var(--lewis-text-default));
+  background: transparent;
+  border: 1px solid var(--lewis-border-light, #e4e7ed);
+}
+
+.desktop-workdir-guide-action:hover {
+  background: var(--lewis-fill-hover, #eef0f3);
+}
+
+[data-theme="dark"] .desktop-workdir-guide-action:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.desktop-workdir-guide-action:focus-visible {
+  outline: 2px solid var(--lewis-border-focus, #2f5edb);
+  outline-offset: 2px;
+}
+
+/* 箭头指向下方的选择器触发器（设计师 2026-10-15 两轮裁定：①「三角和背景色要保持
+   一致」②「三角没有描边，底部没有圆角」）：10×10 方块 rotate(45°) 成菱形 ——
+   底/右两条边带 1px 描边（= 气泡边框 --lewis-border），底角 r2 圆角尖端；底色 =
+   气泡背景并盖住气泡底边那段描边（中心压在气泡底缘，外露 ~7px 与旧三角一致）。 */
+.desktop-workdir-guide-arrow {
+  position: absolute;
+  top: 100%;
+  left: 14px;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  transform: rotate(45deg);
+  background: var(--lewis-bg-overlay, var(--lewis-editor-widget-bg));
+  border-right: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-bottom: 1px solid var(--lewis-border, var(--lewis-border-light));
+  border-bottom-right-radius: 2px;
+  z-index: -1;
+}
+
+.desktop-workdir-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  /* 菜单向上展开（bottom:100%）且锚在输入框上方，条目多时必须自己封顶并滚动，
+     否则会一路撑出窗口顶部。再叠一层 40vh —— 新会话是空态时输入框在分屏里垂直
+     居中，触发键上方只剩半个窗口，固定 340 在小窗口里仍会顶出窗口。 */
+  max-height: min(340px, 40vh);
+  overflow-y: auto;
+  background: var(--lewis-dropdown-bg);
+  border: 1px solid var(--lewis-dropdown-border);
+  z-index: 10000;
+  font-size: 12px;
+}
+
+.desktop-workdir-menu-item {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* 不可选的主机项：置灰 + 不响应 hover，右侧给原因文案。
+   加了 aria-disabled 必须同时有视觉差分，否则「禁用」和「启用」像素一致。 */
+.desktop-workdir-menu-item-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.desktop-workdir-menu-item-disabled:hover {
+  background: transparent;
+}
+
+.desktop-workdir-menu-path {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 分支名被省略时的全文气泡容器（2026-11-18）：`Tooltip` 自带的
+   `.tooltip-container` 是 `inline-flex; flex-shrink: 0` —— 作为菜单行的 flex 子项
+   它不肯缩，长名会顶出菜单。这里只把它改回「占满剩余宽度、可缩」，行内排版与
+   原来的 `.desktop-workdir-menu-path` 一致（path 自己不缩、尾部省略）。 */
+.desktop-workdir-menu-item .desktop-branch-name-tip {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.desktop-workdir-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-workdir-menu-parent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+/* 移除按钮（✕）：默认隐去，只在指针停到该选项行、或键盘把焦点移到这一行 / 这颗
+   按钮上时出现（设计师 2026-11-09 点 `button.desktop-workdir-menu-remove`：
+   「关闭按钮 hover 选项再出现」）。原来它常驻 0.5 透明度 —— 最近打开项是两行
+   路径，右侧一直挂着一颗灰 ✕，三四条连排时就是一片噪点。
+   显隐只动 opacity：按钮盒仍是 20×20、位置与行宽一律不变（隐藏态也不关
+   `pointer-events`，指针进入行内即刻显形，不存在「点不到」的死角）。 */
+.desktop-workdir-menu-remove {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--lewis-text-default);
+  opacity: 0;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+/* 出现的第一档取 0.5 —— 与原来常驻的那档同值，所以「悬停行」的观感与改前一致；
+   指针压到 ✕ 自己身上再提到 1。
+   键盘可达性：`:focus-visible` 让方向键 / Tab 过来时同样显形，否则焦点会停在一颗
+   看不见的按钮上（行内的 :focus-visible 与按钮自己的都要写：roving 焦点落在行上，
+   Tab 可以直接落到按钮上）。 */
+.desktop-workdir-menu-item:hover .desktop-workdir-menu-remove,
+.desktop-workdir-menu-item:focus-visible .desktop-workdir-menu-remove {
+  opacity: 0.5;
+}
+
+.desktop-workdir-menu-item .desktop-workdir-menu-remove:hover,
+.desktop-workdir-menu-item .desktop-workdir-menu-remove:focus-visible {
+  opacity: 1;
+}
+
+.desktop-workdir-menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+}
+
+/* Remote directory browser (remote host workdir picker). Anchored like the
+   workdir menu above it: expands upward from the input's bottom-left. */
+.desktop-remote-browser {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  width: 320px;
+  max-height: min(340px, 40vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--lewis-dropdown-bg);
+  color: var(--lewis-dropdown-fg);
+  border: 1px solid var(--lewis-dropdown-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  z-index: 10000;
+  font-size: 12px;
+}
+
+.desktop-remote-browser-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+  user-select: none;
+}
+
+.desktop-remote-browser-crumb {
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.desktop-remote-browser-crumb:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+.desktop-remote-browser-crumb.active {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.desktop-remote-browser-crumb.active:hover {
+  background: transparent;
+}
+
+.desktop-remote-browser-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.desktop-remote-browser-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.desktop-remote-browser-item:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+.desktop-remote-browser-item.selected {
+  background: var(--lewis-fill-pressed, rgba(0, 127, 212, 0.25));
+}
+
+.desktop-remote-browser-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-remote-browser-status {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  opacity: 0.8;
+  text-align: center;
+}
+
+.desktop-remote-browser-error {
+  color: var(--lewis-color-danger, #c42b1c);
+  opacity: 1;
+}
+
+.desktop-remote-browser-retry {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--lewis-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #0078d4);
+}
+
+.desktop-remote-browser-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+}
+
+.desktop-remote-browser-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.desktop-remote-browser-input:focus {
+  border-color: var(--lewis-border-focus, #0078d4);
+}
+
+.desktop-remote-browser-mark {
+  background-color: var(--lewis-editor-find-match-highlight-bg, rgba(234, 92, 0, 0.33));
+  color: inherit;
+  font-weight: bold;
+  border-radius: 2px;
+  padding: 0 1px;
+  font-style: normal;
+}
+
+.desktop-remote-browser-select {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--lewis-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #0078d4);
+}
+
+.desktop-remote-browser-select:hover:not(:disabled) {
+  background: var(--lewis-action-primary-hover, #106ebe);
+}
+
+.desktop-remote-browser-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.desktop-remote-browser-back {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+}
+
+.desktop-remote-browser-back:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+/* Host dropdown — same pattern as the workdir dropdown above: relative
+   container, trigger and an upward-expanding menu, rendered left of the
+   workdir selector in the input-workdir-row. */
+
+.desktop-host-container {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* Host menu: upward-expanding dropdown menu. Height-capped flex column: the
+   pinned Local row, group headers (WSL / SSH hosts) and the add entry stay
+   fixed; only the items inside each group scroll. */
+.desktop-host-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Pinned block (Local + separator) and group headers never shrink. */
+.desktop-host-menu-pinned,
+.desktop-host-menu-group > .desktop-workdir-menu-label {
+  flex: 0 0 auto;
+}
+
+/* One group: header + item list. Multi-group height allocation is driven by
+   fairShareHeights in the component (cap per item area) rather than flex
+   shrink, which would crush the shorter group when a long SSH list sits next
+   to a small WSL group. */
+.desktop-host-menu-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Groups with an allocated cap no longer flex (the cap already guarantees
+   everything fits; a second shrink pass would eat rows from short groups). */
+.desktop-host-menu-group-capped {
+  flex: 0 0 auto;
+}
+
+/* Host rows sit indented under the group label; desktop host-desktop.css
+   narrows this to 32px and to 8px for icon-bearing ssh/wsl rows. */
+.desktop-host-menu-items .desktop-workdir-menu-item {
+  padding-left: 34px;
+}
+
+/* The group item list is the scroll container (min-height:0 lets it shrink). */
+.desktop-host-menu-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Disabled row reason text ("WSL 1: not supported"), right-aligned. */
+.desktop-host-item-hint {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 11px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* "Edit connection" button on SSH rows: same reveal pattern as the recents
+   row remove button (hidden box stays in place, shown on row hover or when
+   keyboard focus lands on the row / button). */
+.desktop-host-item-edit {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--lewis-text-regular, #565a60);
+  opacity: 0;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+.desktop-workdir-menu-item:hover .desktop-host-item-edit,
+.desktop-workdir-menu-item:focus-visible .desktop-host-item-edit,
+.desktop-host-item-edit:focus-visible {
+  opacity: 0.5;
+}
+
+.desktop-host-item-edit:hover,
+.desktop-host-item-edit:focus-visible {
+  opacity: 1;
+}
+
+/* 钉住区（本地 + 分隔线）与分组标题都不参与收缩，菜单封顶时被压缩的只能是
+   组内的条目容器。 */
+.desktop-host-trigger {
+  display: flex;
+  align-items: center;
+  max-width: 140px;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.desktop-host-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-host-caret {
+  opacity: 0.6;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* ---- Preview pane: localhost preview + element picker ---- */
+
+.preview-pane {
+  position: relative;
+  flex-shrink: 0;
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  background: var(--lewis-bg-navigation, var(--lewis-bg-conversation));
+  overflow: visible;
+}
+
+/* Shared left-edge drag handle, rendered once on the panel slot (not inside
+   each pane) so the divider between the conversation column and the panel is
+   draggable in every slot state — with open tabs or in the empty state (spec
+   「面板空态」场景 9). Spans the full slot height, tab strip included (评论：拖拽
+   区域未覆盖标签区域 → top:0 from the slot top keeps the strip draggable). */
+.panel-slot-drag-handle {
+  --panel-drag-line: var(
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
+  );
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 10;
+}
+
+/* Visible affordance on hover / during the whole drag: a 2px hairline, darkest
+   at the vertical centre and fading toward both ends (设计师 0916 评论：细到
+   2px、中间深两边浅的渐变感，比 codex 明显一档；只改线的观感，不动 6px 命中
+   区与拖拽逻辑). Ends fade to 8% of the line colour. Painted as a pseudo-element
+   so the line never changes the hit area the drag relies on. */
+.panel-slot-drag-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--panel-drag-line) 8%, transparent) 0%,
+    var(--panel-drag-line) 20%,
+    var(--panel-drag-line) 80%,
+    color-mix(in srgb, var(--panel-drag-line) 8%, transparent) 100%
+  );
+}
+
+.panel-slot-drag-handle:hover::after,
+body.is-panel-resizing .panel-slot-drag-handle::after {
+  opacity: 1;
+}
+
+/* While dragging a panel handle, lock the cursor globally so it doesn't
+   flicker as the pointer crosses the 6px handle onto adjacent elements. */
+body.is-panel-resizing,
+body.is-panel-resizing * {
+  cursor: col-resize !important;
+}
+
+/* The preview guest <webview> is a separate web contents: hit-testing over it
+ * routes mousemove/mouseup to the guest, so a drag that crosses the pane dies
+ * there (and its mouseup never releases the host). Make the webview transparent
+ * to hit-testing while a panel drag is in progress. */
+body.is-panel-resizing webview {
+  pointer-events: none;
+}
+
+.preview-pane-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.preview-pane-toolbar {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  height: 44px;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  flex-shrink: 0;
+}
+
+/* Non-browser panel toolbars (差异/终端/文件/计划) are read-only titles —
+   plain text, no input-box chrome (no background pill, no cursor:text), since
+   nothing here can be edited. Only the preview address bar keeps the input
+   look (.preview-pane-url / .preview-pane-address). */
+.desktop-panel-toolbar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px; /* 面板标题 14px（评论 2026-09：这里标题区域字号应该是 14px，差异等其他界面也是） */
+  font-weight: 600; /* 面板名标题加粗（评论 2026-09：这个位置的标题都加粗） */
+  color: var(--lewis-text-default);
+  user-select: text;
+}
+
+.preview-pane-hint {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--lewis-text-description, #999);
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  flex-shrink: 0;
+}
+
+.preview-tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.preview-tab-close:hover {
+  opacity: 1;
+  background: var(--lewis-fill-hover);
+}
+
+.preview-tab-close i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.preview-pane-address {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
+  outline: none;
+}
+
+.preview-pane-address:focus {
+  border-color: var(--lewis-border-focus);
+}
+
+/* Blank-tab placeholder over the webview body (spec scenario 5).
+   提示文案 14px 与文件/计划 pane 空态一致（评论 2026-09）。
+   图标↔文案间距 8 → 12（设计师 2026-10-30 空态体检报告第 2 条：四块内容型
+   空态里只有预览是 8，计划/文件/创作集都是 12）。 */
+.preview-tab-new {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* `safe`: 空页里接的静态发现区（spec desktop-dev-servers.md 场景 19-23）可能比
+     面板高，普通 center 会把超出部分裁在顶部、且滚不到。 */
+  justify-content: safe center;
+  gap: 12px;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  font-size: 14px;
+  color: var(--lewis-text-description, #999);
+}
+
+/* 图标不再压 0.4 透明度（设计师 2026-10-30 空态体检报告第 1 条：全仓唯一挂
+   透明度的空态图标，有效色 #BFBFBF 只有 1.83:1 / 深 2.20:1，而同族三块是
+   6.29 / 7.49）。去掉后图标与文案同色，四块浓度一致。
+   —— 类名保留：TSX 上仍挂着 `preview-tab-new-icon`，作为该图标的落点标识。 */
+.preview-tab-new i.codicon {
+  color: inherit;
+}
+
+/* 显示态地址栏：与编辑态 input 同几何的纯文字胶囊（Figma 13438:7439 地址
+   胶囊 26 高 / r8 / pad 0 8 / 14px·22，无前置图标），一眼可辨是可点击编辑的
+   地址输入框；hover 出现边框提示可点击。与编辑态 .preview-pane-address 同
+   尺寸同底色，切换时不跳动。 */
+.preview-pane-url {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--lewis-input-bg);
+  color: var(--lewis-text-primary);
+  cursor: text;
+  user-select: text;
+}
+
+.preview-pane-url:hover {
+  border-color: var(--lewis-border, rgba(128, 128, 128, 0.4));
+}
+
+.preview-pane-url-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-pane-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.preview-pane-button:hover {
+  background: var(--lewis-fill-hover);
+}
+
+/* 禁用态（预览面板的「后退 / 前进」）：灰显 + 默认光标，且 hover 不给底色 ——
+   hover 规则对 disabled 元素照样命中，不显式压回会出现「灰着但一亮一亮」。
+   这里禁用表达的是「guest 没有那段历史」，不是「暂时不能点」。 */
+.preview-pane-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.preview-pane-button:disabled,
+.preview-pane-button:disabled:hover {
+  background: transparent;
+}
+
+/* 面板工具条图标（除宿主定例外统一 codicon 字形 16px 居中，颜色随按钮） */
+i.codicon.preview-pane-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-panel-toolbar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+i.codicon.desktop-workdir-menu-remove-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* 刷新中旋转（codicon-modifier-spin 或 .is-spinning 自带动画） */
+.preview-pane-icon.is-spinning {
+  animation: pane-icon-spin 0.8s linear infinite;
+}
+@keyframes pane-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.preview-pane-button.active {
+  background: var(--lewis-fill-pressed);
+  color: var(--lewis-list-selection-fg);
+}
+
+/* 工具条上的**文字**按钮（预览面板的「查看源码 / 预览」）：同族气泡按钮只有
+   24×24，两个汉字塞不进去 —— 沿用文件面板「取消 / 保存」那套文字按钮配方（透明
+   底 + hover 高亮），只是配色跟着预览工具条走。 */
+.preview-pane-button--labeled {
+  width: auto;
+  height: 24px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 源码视图（spec desktop-preview.md「HTML 预览的源码视图」）：盖在 guest 上，
+   guest 只被 visibility 藏起来 —— 布局还在，guest 就不会因为尺寸变 0 而重排/
+   重载，翻回预览是瞬间的。 */
+.preview-pane-webview.is-source-hidden {
+  visibility: hidden;
+}
+
+.preview-pane-source {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--lewis-bg-inspector);
+}
+
+/* 截断提示条（文件太大只显示开头）：它是**宿主**判的（2MB / 2000 行），跟文件
+   面板同一条口径，所以措辞与文件面板一致。 */
+.preview-pane-source-note {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--lewis-text-description, #999);
+  border-bottom: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
+}
+
+.preview-pane-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* 纵向列：底部的服务日志区（spec desktop-dev-servers.md 场景 15）是正常流子元素，
+     它占多少高度，访客页就让出多少 —— 用绝对定位盖在 guest 上会挡住页面底部。 */
+  display: flex;
+  flex-direction: column;
+}
+
+/* 底色跟面板同源（设计师 1110 评论，深色档）：「深色模式在预览网址输入后…这里会闪一下
+   白屏，很突兀，希望加载和背景色一致」。
+   改前写死 `#ffffff`：它压在当前轮换下来的空态 `.preview-tab-new` 之上，而空态上一轮
+   已经绑到 `--lewis-bg-conversation`（浅 #FFFFFF / 深 #111314）⇒ 输入网址那一刻元素
+   自己先刷一层白，深色档等于黑面板上一道白闪。这里换成同一枚 token：浅色取值与原来的
+   #FFFFFF 相同（零变化），深色由 #FFFFFF → #111314，与空态、pane 底一致。
+   真机里访客页首帧之前画的是 Electron guest 自己的默认白底（属另一层合成，CSS 盖不住）；
+   本轮只改这一层，那一层留到 beta 上实测确认后再决定要不要加遮板。 */
+.preview-pane-webview {
+  width: 100%;
+  /* 不再写 height: 100%：body 是 flex 列，百分比高度会忽略底部日志区，把它盖住。
+     flex 拉伸到剩余空间，没有日志区时行为与 height: 100% 完全一致。 */
+  flex: 1 1 auto;
+  min-height: 0;
+  border: none;
+  background: var(--lewis-bg-conversation);
+}
+
+.preview-pane-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  background: var(--lewis-bg-inspector);
+  color: var(--lewis-text-default);
+}
+
+/* 面板错误/退出态的文本恢复按钮（preview error「重新加载」、terminal exited
+   「重启终端」、remote forward error「重试」）：非 24×24 图标钮，走实底主按
+   钮（desktop 下取 --lewis-action-primary：炭黑底白字 / dark 浅灰底深字） */
+.preview-pane-error .preview-pane-button,
+.terminal-pane-exited .preview-pane-button,
+.preview-pane-forward-error .preview-pane-button {
+  width: auto;
+  white-space: nowrap;
+}
+
+/* ---- Split-view panes (FR-032~036) ---- */
+
+/* Vertical stack of pane rows (at most two); fills the chat area next to the
+   sidebar and anchors the drop-zone overlay. */
+.desktop-pane-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Row of chat panes; each pane flex-shares the width, floored at its inline
+   min-width (360px) — the row scrolls horizontally rather than squeezing. */
+.desktop-pane-row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Resize handle between the two pane rows; overlays the row border.
+   静态态 = 1px 实线（设计师 1113 评论：「并排打开过多、第二排出现对话窗口时
+   缺少上描边的分割线」）。横向这条缝原来完全空着 —— pane 之间靠 .desktop-pane
+   的 border-right 有竖线，而 pane 没有 border-top/bottom，两排之间只剩 separator
+   的 5px 命中区减 2×2px 负边距后的那 1px 空隙，什么也没画。
+   线画在 ::after 上而不是给 pane 补 border-top：separator 的负边距让它正好压住那
+   1px 缝，加边框会多吃 1px、把两排的 50/50 比例推歪。
+   颜色与 pane 竖线同源（--lewis-border-light），不是另调一档灰。
+   hover / 拖动时才换成 0916 评论③定下的 2px 渐变高亮（与 .panel-slot-drag-handle
+   同一档：中间深两端浅 8% 淡出、核心走 --lewis-text-secondary）；5px 命中区整条保留，
+   拖拽手感与逻辑零改动。 */
+.desktop-row-separator {
+  --pane-drag-line: var(
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
+  );
+  position: relative;
+  z-index: 6;
+  flex: 0 0 5px;
+  margin: -2px 0;
+  cursor: row-resize;
+}
+
+.desktop-row-separator::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  pointer-events: none;
+  background: var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  transition:
+    height 120ms ease,
+    margin-top 120ms ease,
+    background 120ms ease;
+}
+
+.desktop-row-separator:hover::after,
+.desktop-row-separator--active::after {
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--pane-drag-line) 8%, transparent) 0%,
+    var(--pane-drag-line) 20%,
+    var(--pane-drag-line) 80%,
+    color-mix(in srgb, var(--pane-drag-line) 8%, transparent) 100%
+  );
+}
+
+/* Translucent overlay over the half of a single-row layout where a drop
+   would split it into two rows. */
+.desktop-pane-dropzone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  z-index: 7;
+  pointer-events: none;
+  background: var(--lewis-editor-group-drop-bg, rgba(0, 122, 204, 0.18));
+  border: 1px dashed var(--lewis-border-focus, #007fd4);
+}
+
+.desktop-pane-dropzone--above {
+  top: 0;
+}
+
+.desktop-pane-dropzone--below {
+  bottom: 0;
+}
+
+/* Resize handle between adjacent panes; overlays the pane border.
+   与上一条同档（0916 评论③）：可见线画在 ::after（2px 竖向渐变），5px 命中区
+   原样保留 —— 拖动几何、MIN_PANE_WIDTH 守卫、col-resize 逻辑均未改动。 */
+.desktop-pane-separator {
+  --pane-drag-line: var(
+    --lewis-text-secondary,
+    var(--lewis-border-focus, #007fd4)
+  );
+  position: relative;
+  z-index: 6;
+  flex: 0 0 5px;
+  margin: 0 -2px;
+  cursor: col-resize;
+}
+
+.desktop-pane-separator::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pane-drag-line) 8%, transparent) 0%,
+    var(--pane-drag-line) 20%,
+    var(--pane-drag-line) 80%,
+    color-mix(in srgb, var(--pane-drag-line) 8%, transparent) 100%
+  );
+}
+
+.desktop-pane-separator:hover::after,
+.desktop-pane-separator--active::after {
+  opacity: 1;
+}
+
+/* Insertion marker shown while dragging a pane header to reorder. */
+.desktop-pane-drop-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 7;
+  background: var(--lewis-border-focus, #007fd4);
+  pointer-events: none;
+}
+
+.desktop-pane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+}
+
+/* The pane fills the chat-container's parent; chat-container is flex:1 already,
+   but inside a pane it must not impose the global 100vh desktop-layout rule. */
+.desktop-pane .chat-container {
+  height: 100%;
+  min-width: 0;
+}
+
+/* The pane header is the reorder drag handle once a second pane exists
+   (data-draggable) — a sole pane has nothing to reorder and shows no grab
+   cursor. Interactive children (buttons, popup menu items) keep their own
+   cursor. */
+.desktop-pane[data-draggable="true"] .chat-header {
+  cursor: grab;
+}
+
+.desktop-pane[data-draggable="true"] .chat-header:active {
+  cursor: grabbing;
+}
+
+/* Focused pane indicator: a 2px top accent bar, matching editor tab styling. */
+.desktop-pane--focused::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Pane close button lives inside the header's button row (flex, vertically
+   centered like every other header button) — threaded in via ChatApp's
+   headerActions slot. 24×24 功能按钮规格（Figma「关闭」13440:12465 官方
+   24 artboard icon，与其余 header 功能按钮同规格同色）。 */
+.desktop-pane-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desktop-pane-close i.header-icon.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* ---- Conversation-level panel group: message column + side panels ----
+   The header spans the full pane width; below it the message column sits
+   left of the checked panels (preview → diff → terminal). */
+
+.desktop-chat-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  /* 行宽装不下「对话列 360 + 面板 202」时，两列各守下限、由这里裁掉面板右侧溢出
+     部分（spec desktop-right-panel.md 场景 4）。裁切而非继续压缩：对话列完整可读，
+     面板左缘的拖拽抓手始终落在可视区内。 */
+  overflow: hidden;
+}
+
+.desktop-chat-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* 360px 硬下界（与 ChatApp.tsx 的 CHAT_MAIN_MIN_WIDTH 同值，改一处必须改另一处）。
+     原来是 min-width:0 —— 窗口缩小时每一像素都从对话列扣，最终压成「一个字一行」。
+     窗口缩小的压力只能落在面板一侧（spec desktop-right-panel.md 场景 4）。 */
+  min-width: 360px;
+  height: 100%;
+}
+
+/* preview guest 常驻层（spec desktop-right-panel.md「preview guest 跨会话保活」）：
+   guest 的 DOM 归属不随会话/槽位变动，否则切会话时槽位子树被摘掉会连坐销毁
+   <webview>（页面自身状态一起丢）。层本身不参与布局（绝对定位、无背景、
+   pointer-events:none），只提供 guest 的定位上下文。
+
+   可见态：盖住「槽位里标签条之下的面板 body」——右缘与槽位同宽同右缘，顶部从
+   标签条底部开始。面板宽度拖拽 → ChatApp 把新的 panelWidth 写进内联 width，这
+   里跟着变；全屏时槽位铺满，可见 guest 随之铺满（见下方 preview-fullscreen 规则）。
+
+   停靠态：保尺寸但不显示。保留尺寸是有意的——把 guest 缩到 0 会让页面按 0 宽
+   重排（响应式布局错乱），保尺寸则缩放基准和页面布局都不动，切回来即可用。 */
+.preview-guest-layer {
+  position: absolute;
+  inset: 0;
+  /* 面板 chrome 之下：拖拽把手 / forward 重试占位是 z-index 10，分屏浮层是
+     5/6/7；空态入口等槽位内容在层下方，靠层的 pointer-events:none 保持可点。 */
+  z-index: 2;
+  pointer-events: none;
+}
+
+.preview-guest {
+  position: absolute;
+  /* 槽位里「标签条之下」的位置 = 标签条高度 + 槽位自身的顶部下让量（欢迎页的浮层
+     头部；见 DesktopPanelTabs.css :root）。 */
+  top: calc(var(--desktop-panel-tabs-height) + var(--desktop-panel-top-offset));
+  right: 0;
+  bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preview-guest[data-parked="false"] {
+  visibility: visible;
+  /* 可见 guest 自己打开命中：它是一整块可交互的 web contents。 */
+  pointer-events: auto;
+}
+
+/* 常驻层里的 pane 不再是 .desktop-panel-stack 的孩子，那条 height:100% 不适用。 */
+.preview-guest > .preview-pane {
+  height: 100%;
+}
+
+/* 全屏：槽位 flex:1 铺满，可见 guest 跟着铺满。
+
+   guest 的内联 width 是**分栏宽度**（ChatApp 的 panelWidth），全屏时它不再适用
+   ——只补 left 会让 guest 仍停在 420px 左右，pane / <webview>（两者都是 100%）
+   跟着渲染成左侧一条窄带、右侧留白（PM bug 3498214411376896）。所以这里必须
+   用 !important 覆盖内联 width，让 guest 自己先铺满常驻层；pane 的 100% 覆盖
+   规则见下方同名段。停靠 guest（data-parked="true"）刻意保留原宽度，不在此列。 */
+.desktop-chat-body.preview-fullscreen .preview-guest[data-parked="false"] {
+  left: 0;
+  width: 100% !important;
+}
+.desktop-chat-body.preview-fullscreen
+  .preview-guest[data-parked="false"]
+  > .preview-pane {
+  width: 100% !important;
+}
+
+/* Preview fullscreen (spec: 预览面板全屏): the conversation column is hidden
+   and the preview pane fills the content area. The pane's inline width is
+   overridden with !important — the pane keeps its controlled-width prop for
+   the restored layout, only this scoped rule widens it. An empty preview
+   wraps the pane in .preview-pane-empty-wrap (inline panelWidth), so that
+   wrapper needs the same override to let the blank tab stretch. */
+.desktop-chat-body.preview-fullscreen .desktop-panel-slot {
+  flex: 1;
+}
+.desktop-chat-body.preview-fullscreen .preview-pane,
+.desktop-chat-body.preview-fullscreen .preview-pane-empty-wrap {
+  width: 100% !important;
+}
+
+/* 全屏时对话列**保持挂载**，但缩成底部居中的悬浮 AI 对话框（spec
+   desktop-preview.md 场景 7/8/9，需求八原型「全屏预览右下角的悬浮对话框」）：
+   它既是全屏下加标注的落点，也是全屏下发消息的入口——所以不能整块卸载（卸载会
+   连坐销毁 <MessageInput>，草稿与滚动位置一起丢，见场景 7），也不能另起一个输入
+   框实例（两份草稿互相打架）。消息列表、任务清单、消息队列区在全屏里不显示。 */
+.desktop-chat-body.preview-fullscreen .desktop-chat-main {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: 420px;
+  max-width: calc(100% - 48px);
+  /* 浮动卡按内容收窄，不受对话列 360px 硬下界约束（窄窗时 max-width 更小）。 */
+  min-width: 0;
+  height: auto;
+  /* 基础样式给的是 flex:1 / height:100%（对话列铺满），浮动盒要按内容收高。 */
+  flex: none;
+  /* 盖在 preview guest 常驻层（z-index 2）之上，点击落在输入卡上。 */
+  z-index: 20;
+}
+
+/* 空会话（欢迎页还在）时对话列的孩子是 <WelcomeView> 的根节点，它自带内联
+   display: flex —— 内联样式压过选择器，不加 !important 这条规则命中却不生效，
+   浮卡顶部就多出一行 Lewis 字标（24px 字标 + 40px gap）。 */
+.desktop-chat-body.preview-fullscreen
+  .desktop-chat-main
+  > :not(.input-area-container) {
+  display: none !important;
+}
+
+/* 浮动卡只留输入框本身：任务清单与消息队列是对话列的陪衬，浮在预览页上会挡内容
+   （spec 场景 8「任务清单与消息队列区不显示」）。保持挂载，只是不显示。 */
+.desktop-chat-body.preview-fullscreen .desktop-chat-main .task-list-inline,
+.desktop-chat-body.preview-fullscreen
+  .desktop-chat-main
+  .queued-message-list-container {
+  display: none;
+}
+
+/* 输入卡自己的两块底色（.input-area-container / .input-container 都是
+   panel.background）在浮动形态里要去掉，否则浮起来的是一个面板色方块。 */
+.desktop-chat-body.preview-fullscreen .desktop-chat-main .input-area-container,
+.desktop-chat-body.preview-fullscreen .desktop-chat-main .input-container {
+  padding: 0;
+  background: transparent;
+}
+
+/* 浮动时给输入卡一层投影（聚焦时的通用阴影见 MessageInput.css :focus-within）。 */
+.desktop-chat-body.preview-fullscreen .desktop-chat-main .input-content {
+  box-shadow: 0 10px 28px var(--lewis-widget-shadow, rgba(16, 24, 40, 0.16));
+}
+
+/* 这一轮还在跑：输入卡让位给「正在工作」药丸（同一位置、同一视觉节奏）。 */
+.desktop-chat-body.preview-fullscreen.preview-working .desktop-chat-main {
+  display: none;
+}
+
+.preview-floating-working {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 273px;
+  height: 59px;
+  padding: 0 26px;
+  background: var(
+    --lewis-editor-widget-bg,
+    var(--lewis-bg-conversation)
+  );
+  border: 2px solid var(--lewis-border-light, rgba(16, 24, 40, 0.12));
+  border-radius: 30px;
+  box-shadow: 0 8px 22px var(--lewis-widget-shadow, rgba(16, 24, 40, 0.07));
+  color: var(--lewis-text-description, #8a8d93);
+}
+
+.preview-floating-working-dots {
+  display: grid;
+  grid-template-columns: repeat(2, 6px);
+  gap: 3px;
+  flex: none;
+}
+
+.preview-floating-working-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: previewWorkingPulse 1.1s ease-in-out infinite;
+}
+
+.preview-floating-working-dots i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.preview-floating-working-dots i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.preview-floating-working-dots i:nth-child(4) {
+  animation-delay: 0.42s;
+}
+
+@keyframes previewWorkingPulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.preview-floating-working-text {
+  font-size: 16px;
+}
+
+/* Tabbed panel slot (spec「面板 tab 化」): the single slot hosts the tab strip
+   (DesktopPanelTabs) above the active panel body. Inline width from ChatApp
+   drives the slot; fullscreen (below) widens it via flex.
+
+   position:relative anchors the absolutely-positioned .panel-slot-drag-handle
+   (left:-3px, its first child) to THIS slot's left edge — the divider between
+   the conversation column and the panel. Without it the containing block
+   degrades to .desktop-chat-body and the divider renders at the far left of
+   the whole row (regression from PR #2083's handle hoist). */
+.desktop-panel-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 0;
+  height: 100%;
+  /* 宽度由 ChatApp 的派生值（clamp(记忆宽度, 202, 行宽 − 360)）给，但内容不得反向
+     把槽位撑宽：极窄行宽下槽位被行级裁切，自身也不许溢出给自己。 */
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Shared empty/placeholder body for panel stubs. */
+.desktop-panel-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--lewis-text-description, #999);
+}
+
+/* Panel empty state (spec「面板空态」): shown when the panel is expanded but no
+   tab is open — a guide to the five panel capabilities. Border-left mirrors the
+   open-pane separator (.preview-pane border-left) so the empty panel is still
+   visually split from the chat column. */
+.desktop-panel-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  /* 左右 16px / 上下 24px（设计师 0917 评论「这里左右的边距也相同的改成 16px」，
+     与输入区 Welcome 态同一档）。⚠️ 本元素的 container query 断点是量内容盒的：
+     左右 24 → 16 使内容盒宽 +16，单列断点对应的槽宽从 356px 上移到 340px ——
+     槽宽落在 340~355px 时空态入口会从单列变双列（见下方 @container）。 */
+  padding: 24px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.2));
+  /* Narrow-slot empty state: entry buttons collapse to a single column
+     (spec「面板空态」场景 10). Container query on the empty panel's own
+     content width — the slot width is drag-controlled, so the panel flexes
+     with it and needs no JS to observe the resize. */
+  container-type: inline-size;
+}
+
+.desktop-panel-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lewis-text-default);
+}
+
+.desktop-panel-empty-sub {
+  font-size: 13px;
+  color: var(--lewis-text-description, #999);
+  margin-bottom: 10px;
+}
+
+.desktop-panel-empty-grid {
+  display: grid;
+  /* Two columns need >= 2*150px + 8px gap = 308px of content width; below
+     that (see the container query under .desktop-panel-empty) the entries
+     collapse to one column. The 150px floor keeps this grid's minimum in
+     sync with that breakpoint. */
+  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+}
+
+/* Narrow slot (dragged toward the 320px minimum): the five entries lay out
+   in a single full-width column, keeping their DOM order and shortcuts. */
+@container (max-width: 307px) {
+  .desktop-panel-empty-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.desktop-panel-empty-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--lewis-border-light, rgba(128, 128, 128, 0.35));
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.desktop-panel-empty-item:hover:not(:disabled) {
+  background: var(--lewis-toolbar-hover-bg, rgba(128, 128, 128, 0.15));
+}
+
+.desktop-panel-empty-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+i.codicon.desktop-panel-empty-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.desktop-panel-empty-shortcut {
+  margin-left: auto;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+/* 确认卡住消息流里（spec ui/confirm-ui.md），不再是输入区的子节点，也不再有
+   「输入区可缩 → 卡片可缩 → 主体内部滚」那条收缩链；这里不留任何副本。 */

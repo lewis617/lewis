@@ -1,0 +1,172 @@
+.workflow-run-row {
+  font-size: 12px;
+  color: var(--lewis-text-description);
+}
+
+.workflow-run-label {
+  color: #569cd6;
+}
+
+.workflow-run-script {
+  font-family: var(--lewis-font-mono, monospace);
+  word-break: break-all;
+}
+
+.workflow-run-section {
+  margin-top: 12px;
+}
+
+.workflow-run-section-title {
+  font-size: 12px;
+  color: #4ec9b0;
+  margin-bottom: 4px;
+}
+
+.workflow-run-oversized {
+  color: var(--lewis-editor-warning, #d18616);
+}
+
+.workflow-run-error {
+  color: #f48771;
+  word-break: break-all;
+}
+
+.workflow-run-failure {
+  color: #f48771;
+  margin-left: 8px;
+  margin-bottom: 2px;
+  word-break: break-all;
+}
+
+.workflow-run-phase {
+  margin-left: 8px;
+  margin-bottom: 2px;
+}
+
+.workflow-run-phase-title {
+  color: #569cd6;
+}
+
+.workflow-run-logs {
+  background: var(--lewis-bg-code, rgba(0, 0, 0, 0.15));
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: var(--lewis-font-mono, monospace);
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+/* ---- agent 列表与 agent 卡片（spec「查看单个 agent 的执行详情」）----
+   行是一个按钮：点它切到该 agent 的卡片，所以外观按行做、但保留键盘可达性。 */
+.workflow-agent-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-left: 8px;
+  margin-bottom: 2px;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.workflow-agent-row:hover {
+  background: var(--lewis-fill-hover, rgba(255, 255, 255, 0.08));
+}
+
+.workflow-agent-row:focus-visible {
+  outline: 1px solid var(--lewis-border-focus, #007acc);
+}
+
+.workflow-agent-index {
+  color: #569cd6;
+}
+
+.workflow-agent-meta {
+  color: var(--lewis-text-description);
+}
+
+.workflow-agent-card-title {
+  font-size: 12px;
+  color: #4ec9b0;
+  margin-bottom: 4px;
+}
+
+.workflow-agent-empty {
+  font-size: 12px;
+  color: var(--lewis-text-description);
+  margin-left: 8px;
+}
+
+.workflow-agent-back {
+  margin-top: 12px;
+  background: none;
+  border: 1px solid var(--lewis-button-border, transparent);
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+/* ---- 桌面 · 后台任务面板：接 token ----
+   角色口径同 BackgroundTasksPane.css：行 = 辅助 12/20；Logs = 代码 13/20
+   （`--lewis-font-size-code` 跟宿主编辑器字号，`--lewis-font-size-*` 没有 13 这档）；
+   段落标题跟面板既有的 `.background-task-block-title` 同档（12/20/600 + 描述灰）。 */
+:root .background-tasks-pane .workflow-run-row {
+  font-size: var(--lewis-font-size-sm, 12px);
+  line-height: var(--lewis-line-height-sm, 20px);
+}
+
+/* 字段名用站内强调蓝（浅 5.61 / 深 7.6，两档都过 AA），替换原暗色板的
+   #569cd6（浅色面上只有 2.95）。 */
+:root .background-tasks-pane .workflow-run-label,
+:root .background-tasks-pane .workflow-run-phase-title {
+  color: var(--lewis-text-link, #2f5edb);
+}
+
+:root .background-tasks-pane .workflow-run-section-title {
+  font-size: var(--lewis-font-size-sm, 12px);
+  font-weight: var(--lewis-font-weight-semibold, 600);
+  line-height: var(--lewis-line-height-sm, 20px);
+  color: var(--lewis-text-description);
+}
+
+/* 错误 / 失败项 → 语义层 `--lewis-state-failed`，与列表状态点、错误输出块同源
+   （浅 #D92D20 4.83 / 深 #F19B95 8.75）。 */
+:root .background-tasks-pane .workflow-run-error,
+:root .background-tasks-pane .workflow-run-failure {
+  color: var(--lewis-state-failed, #d92d20);
+}
+
+/* 规模提醒那一行是**字面信息**（128 agents / 1.4M tokens），按
+   desktop-theme-bridge.md「信号色不自动等于可读文字色：字面信息用既有
+   primary/regular，状态语义交给带标签的图标」——文字回描述灰（6.29 / 7.49），
+   橙色只留在 ⚠ 这个图形上（3.12 ≥ 非文本 3:1）。同 0915-F-03 版本胶囊的旧账。 */
+:root .background-tasks-pane .workflow-run-oversized {
+  color: var(--lewis-text-description);
+}
+
+:root
+  .background-tasks-pane
+  .workflow-run-oversized
+  span[role="img"] {
+  color: var(--lewis-editor-warning, #d18616);
+}
+:root .background-tasks-pane .workflow-run-logs {
+  box-sizing: border-box;
+  border: 1px solid var(--lewis-blockquote-border, rgba(128, 128, 128, 0.2));
+  border-radius: var(--lewis-radius-lg, 12px);
+  padding: 12px;
+  background: var(--lewis-bg-code, rgba(0, 0, 0, 0.15));
+  font-size: var(--lewis-font-size-code, 13px);
+  line-height: var(--lewis-line-height-sm, 20px);
+}

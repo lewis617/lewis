@@ -1,0 +1,267 @@
+/* Mermaid Renderer Component Styles */
+.mermaid-renderer {
+  border: 1px solid var(--lewis-border-light);
+  overflow: hidden;
+  background: var(--lewis-bg-inspector);
+  margin: 12px 0;
+}
+
+/* Tab Navigation */
+.mermaid-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--lewis-border-light);
+  position: relative;
+}
+
+.mermaid-tabs .tab-button {
+  border: none;
+  font-family: var(--lewis-font-sans);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.mermaid-tabs .tab-button.active {
+  border-bottom-color: var(
+    --lewis-tab-active-border,
+    var(--lewis-border-focus)
+  );
+}
+
+/* Tab Content */
+.mermaid-content {
+  min-height: 200px;
+  position: relative;
+}
+
+/* Preview Tab Styles */
+.mermaid-preview {
+  padding: 16px;
+  text-align: center;
+  background: var(--lewis-bg-inspector);
+  position: relative;
+}
+
+/* Action Buttons */
+.mermaid-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 10;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.mermaid-preview:hover .mermaid-actions {
+  opacity: 1;
+}
+
+.action-button {
+  background: transparent;
+  color: var(--lewis-text-default);
+  border: none;
+  border-radius: 3px;
+  padding: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.action-button:hover {
+  background: var(--lewis-toolbar-hover-bg);
+  color: var(--lewis-text-default);
+}
+
+.action-button i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
+}
+
+.action-button:active {
+  transform: translateY(1px);
+}
+
+.mermaid-container {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+}
+
+.mermaid-container:hover {
+  opacity: 1;
+}
+
+.mermaid-container svg {
+  max-width: 100%;
+  height: auto;
+  background: transparent;
+}
+
+/* Source Tab Styles */
+.mermaid-source {
+  padding: 0;
+}
+
+.source-code {
+  margin: 0;
+  padding: 16px;
+  background: var(--lewis-bg-code);
+  color: var(--lewis-editor-foreground);
+  font-family: var(
+    --lewis-font-mono,
+    "Menlo",
+    "Monaco",
+    "Courier New",
+    monospace
+  );
+  font-size: var(--lewis-font-size-code, 13px);
+  line-height: 1.6;
+  overflow-x: auto;
+  border: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* Loading State */
+.mermaid-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: var(--lewis-text-default);
+  font-family: var(--lewis-font-sans);
+  font-size: 14px;
+}
+
+.loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--lewis-progress-bg);
+  border-top: none;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: 8px;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Error State */
+.mermaid-error {
+  padding: 16px;
+  background: var(--lewis-validation-error-bg);
+  color: var(--lewis-validation-error-fg);
+  border-left: 4px solid var(--lewis-validation-error-border);
+  font-family: var(--lewis-font-sans);
+}
+
+.error-icon {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.error-message {
+  font-size: 13px;
+}
+
+.error-message strong {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.error-message pre {
+  margin: 0 0 12px 0;
+  padding: 8px;
+  background: var(--lewis-bg-code);
+  border-radius: 4px;
+  font-family: var(
+    --lewis-font-mono,
+    "Menlo",
+    "Monaco",
+    "Courier New",
+    monospace
+  );
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* Empty State */
+.mermaid-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--lewis-text-description);
+  font-family: var(--lewis-font-sans);
+}
+
+.mermaid-empty p {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+}
+
+/* Improved Source Tab */
+.mermaid-source {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+}
+
+.source-code {
+  margin: 0;
+  padding: 16px;
+  background: var(--lewis-bg-code);
+  color: var(--lewis-editor-foreground);
+  font-family: var(
+    --lewis-font-mono,
+    "Menlo",
+    "Monaco",
+    "Courier New",
+    monospace
+  );
+  font-size: var(--lewis-font-size-code, 13px);
+  line-height: 1.6;
+  overflow-x: auto;
+  border: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  flex: 1;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+  .mermaid-preview {
+    padding: 12px;
+  }
+
+  .source-code {
+    padding: 12px;
+    font-size: 12px;
+  }
+
+  .tab-button {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+}
+
+/* High contrast theme support */

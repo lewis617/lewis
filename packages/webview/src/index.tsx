@@ -1,0 +1,68 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { DesktopApp } from "./components/DesktopApp";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import "./styles/globals.css";
+import "./styles/host-desktop.css";
+import "@vscode/codicons/dist/codicon.css";
+
+// window.acquireVsCodeApi / window.lewisHostType are declared in types/index.ts.
+const vscode = window.acquireVsCodeApi();
+
+// The webview is desktop-only: if the preload did not inject the host global,
+// default it to "desktop" so host-gated helpers (utils/platform) take the
+// desktop branch instead of falling into a non-existent editor branch.
+if (!window.lewisHostType) {
+  window.lewisHostType = "desktop";
+}
+
+// 滚动条三态（Figma 5809:55691）：默认 8% 最浅、
+// 鼠标在滚动区域内 24%、鼠标在轨道上/操作滚动条 50% 最深。Chrome 不响应
+// scrollbar 伪元素的 :hover，改由 mousemove 委托在滚动容器上设 inline
+// --lewis-fill-scrollbar-active，host-desktop.css 的 thumb 引用该变量实时重绘。
+let lastScrollEl: HTMLElement | null = null;
+document.addEventListener("mousemove", (e) => {
+  const target = e.target as HTMLElement | null;
+  if (!target || !target.closest) return;
+  let el: HTMLElement | null = target;
+  while (el && el !== document.documentElement) {
+    const s = getComputedStyle(el);
+    const canV =
+      (s.overflowY === "auto" || s.overflowY === "scroll") &&
+      el.scrollHeight > el.clientHeight;
+    const canH =
+      (s.overflowX === "auto" || s.overflowX === "scroll") &&
+      el.scrollWidth > el.clientWidth;
+    if (canV || canH) break;
+    el = el.parentElement;
+  }
+  if (!el) {
+    lastScrollEl?.style.removeProperty("--lewis-fill-scrollbar-active");
+    lastScrollEl = null;
+    return;
+  }
+  if (el !== lastScrollEl) {
+    lastScrollEl?.style.removeProperty("--lewis-fill-scrollbar-active");
+    lastScrollEl = el;
+  }
+  const r = el.getBoundingClientRect();
+  const overTrack =
+    (e.clientX >= r.right - 20 && el.scrollHeight > el.clientHeight) ||
+    (e.clientY >= r.bottom - 20 && el.scrollWidth > el.clientWidth);
+  el.style.setProperty(
+    "--lewis-fill-scrollbar-active",
+    overTrack
+      ? "var(--lewis-fill-scrollbar-hover)"
+      : "var(--lewis-fill-scrollbar-container-hover)",
+  );
+});
+
+// Create root and render React app
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+root.render(
+  // 边界包在根上：任何一处渲染期抛错，原本都会卸载整棵树变成纯白页，用户除了
+  // 重启客户端没有别的动作。
+  <ErrorBoundary>
+    <DesktopApp vscode={vscode} />
+  </ErrorBoundary>,
+);

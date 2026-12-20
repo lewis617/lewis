@@ -1,0 +1,604 @@
+/* DiffPane Component Styles — workspace git-diff accordion (desktop) */
+
+.diff-pane-body {
+  flex: 1;
+  /* The diff column scrolls, not the body: the sidebar has to stay put. */
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+}
+
+.diff-pane-layout {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diff-pane-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* Sidebar: file tree, with the commit list under it. */
+.diff-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 240px;
+  min-height: 0;
+}
+
+.diff-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Viewing range: the two named ranges, shared chip look with the view switch. */
+.diff-scope {
+  display: flex;
+  flex-shrink: 0;
+  padding: 6px 8px;
+}
+
+.diff-tree + .diff-scope {
+  border-top: 1px solid var(--lewis-border-light);
+}
+
+.diff-scope .diff-view-switch {
+  flex: 1;
+}
+
+.diff-scope .diff-view-option {
+  flex: 1;
+  padding: 3px 6px;
+  text-align: center;
+}
+
+.diff-commits {
+  flex-shrink: 0;
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-top: 1px solid var(--lewis-border-light);
+}
+
+.diff-commits-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--lewis-text-description);
+}
+
+.diff-commits-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-commit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--lewis-text-default);
+  font-size: 11px;
+  text-align: left;
+}
+
+.diff-commit:hover {
+  background: var(--lewis-fill-hover);
+}
+
+.diff-commit.is-selected {
+  background: var(--lewis-fill-pressed);
+}
+
+.diff-commit-sha {
+  flex-shrink: 0;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+  color: var(--lewis-link-fg, #3794ff);
+}
+
+.diff-commit-subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-tree-dir,
+.diff-tree-file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.diff-tree-dir:hover,
+.diff-tree-file:hover {
+  background: var(--lewis-fill-hover);
+}
+
+.diff-tree-dir i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.diff-tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-tree-file.is-selected {
+  background: var(--lewis-fill-pressed);
+}
+:root .diff-tree {
+  /* 与文件树的行容器同内衬（`.file-tree-rows` 是 0 4 6），行宽随之收到 232。 */
+  padding: 0 4px 6px;
+}
+:root .diff-tree-dir,
+:root .diff-tree-file {
+  height: 28px;
+  padding: 0 4px; /* 左右内衬同文件树；padding-left 由行内 style 给（6 + depth*12） */
+  border-radius: 6px;
+  color: var(--lewis-text-primary, #1f2329);
+  font-size: 14px;
+}
+/* 目录名字色与文件行一样（文件树不靠字色区分目录 / 文件，靠图标） */
+:root .diff-tree-dir .diff-tree-name {
+  color: inherit;
+}
+:root[data-theme="light"] .diff-tree-dir:hover,
+:root[data-theme="light"] .diff-tree-file:hover {
+  background: #eef0f3;
+}
+:root[data-theme="dark"] .diff-tree-dir:hover,
+:root[data-theme="dark"] .diff-tree-file:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="light"] .diff-tree-file.is-selected,
+:root[data-theme="light"] .diff-tree-file.is-selected:hover {
+  background: #ebedf0;
+  color: var(--lewis-text-primary, #1f2329);
+}
+:root[data-theme="dark"] .diff-tree-file.is-selected,
+:root[data-theme="dark"] .diff-tree-file.is-selected:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--lewis-text-primary, #1f2329);
+}
+/* 箭头 / 图标：与文件树同色（--lewis-text-secondary）同盒（16×16） */
+:root i.codicon.diff-tree-caret,
+:root i.codicon.diff-tree-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lewis-text-secondary, #6c7076);
+}
+:root .diff-pane-layout {
+  flex-direction: row-reverse;
+}
+:root .diff-sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--lewis-border, #ebeef5);
+}
+:root .preview-pane.diff-pane {
+  background: var(--lewis-bg-inspector, var(--lewis-bg-conversation));
+}
+
+/* ═══ 工具条控制件贴右（1029 评论第八批）═══════════════════════════════════
+   评论：`button.preview-pane-button`（刷新）「操作按钮放在右侧」、树开关
+   「和文件保持一致（选中变蓝），也放在右侧」。参照件 = 文件面板工具条：标题
+   撑满、按钮簇贴在右缘（按钮右缘 = 面板右缘 - 12px 工具条内衬）。
+   做法：三颗控制件（树开关 / 统一·并排 / 刷新）收进 `.diff-toolbar-actions`，
+   桌面端给它 `margin-left: auto`。这样「差异 + 范围 + 统计」这组只读信息仍在
+   左侧，且**不依赖统计是否渲染**（统计只在有文件时出现，用兄弟选择器算距离
+   会在空列表时失效）。
+   群组内间距仍是工具条的 8px（与原先并排时逐像素一致），只改水平位置。
+   ⚠️ 本该进 host-desktop.css，理由同上一节（该文件被另一个窗口占用）。
+   回退：删掉 `margin-left` 那条；`.diff-toolbar-actions` 本身保持不动也不影响
+   布局（只是分组）。 */
+.diff-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+:root .diff-toolbar-actions {
+  margin-left: auto;
+}
+/* 「选中变蓝」不需要额外规则：树开关用文件面板同一颗 codicon（list-tree），
+   `currentColor` 会继承按钮前景 ⇒ 活动态自然落到 `--lewis-text-link`
+   （浅 #2F5EDB / 深 #4DAAFC），与文件面板那颗逐值相同。 */
+
+/* Toolbar: read-only range on the left, controls on the right. */
+.diff-pane .desktop-panel-toolbar-title {
+  flex: 0 0 auto;
+}
+
+.diff-range {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--lewis-text-description);
+}
+
+/* Only the base name may shrink away; `→ 工作树` (or the commit short sha) stays
+   readable at any slot width — the full base value is in the title. */
+.diff-range-lead {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-range-target {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.diff-totals {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+  font-size: 11px;
+}
+
+/* Keep `+A` `−D` intact when the slot is squeezed; the file count is the piece
+   that ellipsizes instead (otherwise the totals box would overflow its gap). */
+.diff-totals .diff-file-stats-add,
+.diff-totals .diff-file-stats-del {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.diff-file-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lewis-text-description);
+}
+
+.diff-view-switch {
+  display: flex;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.diff-view-option {
+  cursor: pointer;
+}
+
+/* ═══ 差异面板的两处分段 = 弹窗分段 tab 的小号版（1029 评论第十一 / 十二批）══
+   评论一：`div.diff-view-switch`「统一并排」——「这个样式参考弹窗tab的样式，但是
+   可以小一些 整体和图标的大小保持一致」。
+   评论二：`button.diff-view-option.is-active`「全部改动」——「这个tab也一样改」
+   ⇒ 侧栏「全部改动 / 未提交」那个分段收进同一节，两处同形制、同取值。
+   参照件 = 新建市场弹窗的分段 tab（`.settings-modal-seg` 一族，设置页插件筛选
+   `.settings-plugin-filters` 同族）：静态轨道 = `--lewis-fill` + 内衬；激活段 =
+   `--lewis-bg-segment-active` 面 + `--lewis-text-segment-active` 字 + 600 字重；段内
+   hover 只提文字色、不叠第二层面。
+   小一号的口径：那两处是 32px 轨道 / 26px 段 / 14px 字，这里要「和图标的大小
+   一致」——工具条两颗图标按钮是 24×24、图形 16×16，所以轨道 24px、段 20px
+   （上下内衬各 2px）、字 12/20。圆角沿用同族比例：外壳 8px、内层 = 8 − 内衬 2
+   = 6px；工具条那处横向内衬收到 6px（整组 70 → 78，右缘不动）。
+   侧栏那处沿用 base 的 `flex: 1`（两段等分 224px 宽）与 `text-align: center`，
+   只换形态：轨道高度仍是 24px ⇒ 下方「提交」列表零位移。
+   未选中段的字色取参照件同一个角色 `--lewis-text-description`
+   （桌面实测浅 #606060 / 深 #A0A5A8）。**不用** `--lewis-text-secondary`（浅
+   #6C7076）：它压在 `--lewis-fill` 轨道上只有 4.44:1，低于 12px 正文的 4.5:1；
+   参照件这一档是 5.61:1 / 5.9:1。
+   回退：删掉这一节，回到「1px 描边胶囊 + 两段拼成整块」的 base 形态。 */
+:root .diff-view-switch {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 2px;
+  gap: 2px;
+  border: 0;
+  border-radius: var(--lewis-radius-md, 8px);
+  background: var(--lewis-fill, #f0f2f5);
+}
+:root .diff-view-option {
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lewis-text-description, var(--lewis-text-secondary, #6c7076));
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: var(--lewis-font-weight-medium, 500);
+}
+:root .diff-view-option:hover:not(.is-active) {
+  background: transparent;
+  color: var(--lewis-text-primary, #1f2329);
+}
+:root .diff-view-option.is-active {
+  background: var(--lewis-bg-segment-active, var(--lewis-action-primary));
+  color: var(--lewis-text-segment-active, var(--lewis-action-primary-text));
+  font-weight: 600;
+}
+
+/* Degradation notice: the range is too large to expand a file by default. */
+.diff-notice {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--lewis-text-description);
+  border-bottom: 1px solid var(--lewis-border-light);
+}
+
+.diff-pane .codicon-modifier-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.diff-file {
+  border-bottom: 1px solid var(--lewis-border-light);
+}
+
+.diff-file-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--lewis-text-default);
+  font-size: 12px;
+}
+
+.diff-file-header:hover {
+  background: var(--lewis-fill-hover);
+}
+
+/* 折叠/展开按钮仍占满整行（整行热区、以及「各文件的 +A −D 竖直对齐」都靠它），
+   「打开文件」绝对定位浮在这行的右端 —— 不把 header 挤窄。 */
+.diff-file-header-row {
+  position: relative;
+}
+
+.diff-file-header-row > .diff-file-header {
+  /* 右侧给那颗按钮留一列；**每一行**都留（删除的改动不渲染按钮也留），否则
+     统计列会错开一颗按钮的宽度。 */
+  box-sizing: border-box;
+  padding-inline-end: 34px;
+}
+
+/* Tooltip 会给它的子元素套一层 `position: relative` 的 span（`.tooltip-container`）：
+   要定位的是**这一层**，不是按钮本身 —— 否则按钮会相对那层 span 再定位一次，
+   跑到行外去。 */
+.diff-file-header-row > .tooltip-container {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.diff-file-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  color: var(--lewis-text-description);
+  cursor: pointer;
+}
+
+.diff-file-open:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.15));
+  color: var(--lewis-text-default);
+}
+
+.diff-file-open:focus-visible {
+  outline: 1px solid var(--lewis-border-focus, #007fd4);
+  outline-offset: -1px;
+}
+
+.diff-file-open i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.diff-file-header i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.diff-file-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+}
+
+.diff-file-status-added {
+  color: var(--lewis-git-added, #73c991);
+}
+
+.diff-file-status-modified {
+  color: var(--lewis-git-modified, #e2c08d);
+}
+
+.diff-file-status-deleted {
+  color: var(--lewis-git-deleted, #f85149);
+}
+
+.diff-file-status-renamed {
+  color: var(--lewis-git-renamed, #73c991);
+}
+
+.diff-file-status-untracked {
+  color: var(--lewis-git-untracked, #73c991);
+}
+
+.diff-file-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.diff-file-stats {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+  font-size: 11px;
+}
+
+.diff-file-stats-add {
+  color: var(--lewis-git-added, #73c991);
+}
+
+.diff-file-stats-del {
+  color: var(--lewis-git-deleted, #f85149);
+}
+
+.diff-file-body {
+  border-top: 1px solid var(--lewis-border-light);
+  overflow-x: auto;
+  padding: 4px 0;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* Hunk header (@@ ... @@) */
+.diff-line-hunk {
+  color: var(--lewis-text-description);
+  padding: 2px 8px;
+  user-select: none;
+  font-style: italic;
+}
+
+/* Comment entries are a right-click menu and a selection button (no gutter
+   button), so the row only needs a hair of left padding: the line number and
+   the +/- marker sit as close to the edge as the file pane's own numbers.
+   Scoped to .diff-pane so the shared message-rendered diff blocks are
+   unaffected. */
+.diff-pane .diff-line {
+  position: relative;
+  padding-left: 4px;
+}
+
+/* Positioning context for those entries: they are absolutely placed in content
+   coordinates of the expanded file's body, so they stay glued to the line they
+   belong to while the pane scrolls. */
+.diff-rows {
+  position: relative;
+}
+
+/* Line numbers are rendered by the pane's own row model (the shared
+   message-diff block has no line numbers). */
+.diff-pane .diff-line-number {
+  flex-shrink: 0;
+  width: 32px;
+  padding-right: 6px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--lewis-editor-line-number);
+  user-select: none;
+}
+
+/* Side-by-side view: old column left, new column right, one row per pair. */
+.diff-split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.diff-split-row > .diff-line-removed {
+  border-right: 1px solid var(--lewis-border-light);
+}
+
+/* Missing half of an unpaired line: blank, and deliberately untinted so it is
+   never read as a change of its own. */
+.diff-split-empty {
+  min-height: 18px;
+  padding: 2px 0;
+  border-right: 1px solid var(--lewis-border-light);
+}
+
+/* The comment box belongs to the pair, so it spans both columns. */
+.diff-split-row .line-comment-box {
+  grid-column: 1 / -1;
+}

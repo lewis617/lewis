@@ -1,0 +1,192 @@
+/* Comment UI shared by the diff pane and the file pane: the box itself
+   (LineCommentBox.tsx) and the entries that open it.
+
+   Three entries, all of them on the line itself (spec「文件面板评论」场景 1/2/10、
+   「差异面板行评论」场景 1/2/6): the ＋ that a row reveals while hovered, a
+   right-click menu, and a button that follows a text selection. None of them is
+   laid out in the gutter — the ＋ floats over the gutters's left inset — so the
+   line-number column keeps its width and sits flush against the left edge. */
+
+/* Hover-revealed ＋ on a commentable line (spec「差异面板行评论」场景 6、
+   「文件面板评论」场景 10). 16×16 rounded square in the accent colour, like the
+   ＋ Claude's file viewer and diff pane put beside a line: it is a *floating*
+   square, so nothing is reserved for it — the line number and the +/- marker do
+   not move while the pointer travels across rows. Reveal, hide and the fact
+   that it is not clickable while invisible are all CSS; the row owns the
+   `:hover`. */
+.line-comment-add {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: var(--lewis-text-link, var(--lewis-link-fg, #3794ff));
+  color: var(--lewis-bg-inspector, #1e1e1e);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s;
+  z-index: 2;
+}
+
+.line-comment-add:hover {
+  background: var(--lewis-text-link, var(--lewis-link-fg, #3794ff));
+  filter: brightness(1.15);
+}
+
+.diff-line:hover > .line-comment-add,
+.line-comment-add:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The file pane draws the ＋ itself (CodeMirror owns the rows), so its
+   visibility is the panel's own state rather than a CSS `:hover`, and its
+   `top` already is the line's position — no self-centering to undo. */
+.line-comment-add.is-hovering {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* The button that follows a text selection. Placed just under the end of the
+   selection (the host view supplies the content coordinates), small enough not
+   to cover the text it refers to. */
+.code-comment-chip {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0 4px;
+  padding: 0;
+  border: 1px solid var(--lewis-link-fg, #3794ff);
+  border-radius: 4px;
+  background: var(--lewis-bg-inspector, #1e1e1e);
+  color: var(--lewis-link-fg, #3794ff);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.code-comment-chip:hover {
+  background: var(--lewis-link-fg, #3794ff);
+  color: var(--lewis-bg-inspector, #1e1e1e);
+}
+
+i.codicon.code-comment-chip-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  color: inherit;
+}
+
+/* 悬停提示的包裹层（Tooltip）：`display: contents` 让它不生成盒子 —— 按钮是
+   `position: absolute` + 行内 `left/top`，包裹层一旦有盒子就会变成按钮的包含块，
+   坐标全部跑偏。提示的锚点由 `anchorRef` 直接取按钮的 rect，所以这里不需要盒。 */
+:root .code-comment-chip-tooltip {
+  display: contents;
+}
+
+/* Right-click menu on a line. Same shape as the tab strip's menu so the two
+   read as one family. */
+.code-comment-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.4));
+  border-radius: 4px;
+  background: var(--lewis-dropdown-bg, #252526);
+  box-shadow: 0 2px 8px var(--lewis-widget-shadow, rgba(0, 0, 0, 0.4));
+}
+
+.code-comment-menu-item {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--lewis-text-default);
+  cursor: pointer;
+}
+
+.code-comment-menu-item:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.15));
+}
+
+/* Inline comment box rendered under the commented line. */
+.line-comment-box {
+  margin: 4px 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.line-comment-input {
+  width: 100%;
+  min-height: 40px;
+  resize: vertical;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  outline: none;
+}
+
+.line-comment-box-footer {
+  display: flex;
+  align-items: center;
+}
+
+.line-comment-box-tag {
+  flex: 1;
+  font-family: var(
+    --lewis-font-mono,
+    "Consolas",
+    "Monaco",
+    monospace
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line-comment-box-cancel {
+  cursor: pointer;
+}
+
+.line-comment-box-send {
+  background: transparent;
+  color: var(--lewis-link-fg, var(--lewis-text-default));
+  border: 1px solid var(--lewis-border-light);
+  cursor: pointer;
+}
+
+.line-comment-box-send:hover:not(:disabled) {
+  background: var(--lewis-fill-hover);
+  border-color: var(--lewis-border-focus);
+}
+
+.line-comment-box-send:disabled {
+  cursor: default;
+}
