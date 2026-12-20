@@ -163,7 +163,6 @@
   flex-shrink: 0;
   /* 左右缩进：sidebar 12px + 本行 8px = logo 左缘 20px（Figma sidebar-brand-row
      padding-left 8px，与分组头文字左缘对齐） */
-  padding: 4px 0 8px 8px;
   margin-top: 4px;
 }
 
@@ -173,7 +172,6 @@
 .desktop-sidebar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
 .desktop-sidebar-more-btn {
@@ -183,7 +181,6 @@
   background-color: transparent;
   color: var(--vscode-foreground);
   border: none;
-  border-radius: 6px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -214,8 +211,6 @@
   background: transparent;
   color: var(--vscode-foreground);
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
   text-align: left;
 }
 
@@ -353,7 +348,7 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
    为什么不用伪元素/阴影：`inset box-shadow` 画在背景层、会被滚动内容盖住；
    `sticky` 伪元素虽压在最上层，却会和滚到顶那行字的字头重叠、线糊在字形上。
    本条元素在滚动容器**之外**，滚动内容被容器裁在它下方，线永远是干净的 1px。 */
-[data-host="desktop"] .desktop-session-tree-divider {
+:root .desktop-session-tree-divider {
   flex: 0 0 1px;
   height: 1px;
   /* 通栏：抵消 .desktop-sidebar 的左右 12px 内衬 */
@@ -365,11 +360,11 @@ html[data-theme="dark"] .desktop-sidebar-new-chat.is-active {
   background: var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
 }
 
-[data-host="desktop"][data-theme="light"] .desktop-session-tree-divider {
+:root[data-theme="light"] .desktop-session-tree-divider {
   background: #ebeef5;
 }
 
-[data-host="desktop"] .desktop-session-tree.is-scrollable {
+:root .desktop-session-tree.is-scrollable {
   /* 抵掉上面那条 1px 线占的高度，首行位置不动 */
   padding-top: 3px;
 }
@@ -539,12 +534,6 @@ i.codicon.desktop-session-group-chevron {
   white-space: nowrap;
 }
 
-/* 2026-12-14：目录名不再单独抬回 1 级字色 —— 整段组头（目录名 + 主机名）统一跟
-   titlebar 的次级灰 + 13/400 走，与 CC 组头「一段 text-muted」的观感一致。
-   （原先是 1029 评论（第三批）「项目标题的文案要和创作集、插件市场对齐」定下的
-   浅 #1F2329 / 深 #E6E6E6 + 400，本轮按用户「换个浅一点的颜色」改口径；
-   回退：把那两条 html[data-host][data-theme] .desktop-session-group-name 规则加回来。） */
-
 .desktop-session-items {
   list-style: none;
   margin: 0;
@@ -569,7 +558,6 @@ i.codicon.desktop-session-group-chevron {
   padding: 0;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
   line-height: 22px;
   color: #1f2329;
 }
@@ -586,12 +574,6 @@ i.codicon.desktop-session-group-chevron {
    Figma「对话-选中可多选都显示背景」— 多 pane 中显示即同样浅底（标题不加粗）。 */
 .desktop-session-item--visible {
   background: #ebedf0;
-}
-
-.desktop-session-item--current .desktop-session-title {
-  /* 选中会话标题不加粗（0916 第 2 轮：选中态字重与未选中一致 400；
-     原为 Figma 14/500，用户走查改） */
-  font-weight: 400;
 }
 
 /* 会话标题与组头同一套截断：放不下就淡出，不画「…」（CC 侧栏里过长的会话标题
@@ -659,13 +641,10 @@ i.codicon.desktop-session-group-chevron {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
   padding: 0;
   border: none;
   border-radius: 6px;
   background: none;
-  color: #565a60;
   /* Hidden via opacity + pointer-events (not display:none) so the button stays
      focusable in the Tab order; focusing it reveals it (see below). */
   opacity: 0;
@@ -756,14 +735,6 @@ i.codicon.desktop-sidebar-more-btn-icon,
 
 /* Dark theme（Figma 无深色帧，与全桌面端同体系：hover/选中 = 半透明白，文字 #E6E6E6、
    次级图标 #9A9EA5） */
-html[data-theme="dark"] .desktop-session-group-header {
-  /* 与浅色档同义：比会话标题（#E6E6E6）更浅一档的次级灰，dark 下取 #858B8F。 */
-  color: #858b8f;
-}
-
-html[data-theme="dark"] .desktop-session-group-titlebar:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
 
 html[data-theme="dark"] i.codicon.desktop-session-group-chevron {
   color: #9a9ea5;
@@ -771,23 +742,6 @@ html[data-theme="dark"] i.codicon.desktop-session-group-chevron {
 
 html[data-theme="dark"] .desktop-session-item {
   color: #e6e6e6;
-}
-
-html[data-theme="dark"] .desktop-session-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="dark"] .desktop-session-item--current,
-html[data-theme="dark"] .desktop-session-item--visible {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-html[data-theme="dark"] .desktop-session-more-btn {
-  color: #9a9ea5;
-}
-
-html[data-theme="dark"] .desktop-session-more-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
 }
 
 html[data-theme="dark"] .desktop-session-status-slot {
@@ -801,11 +755,7 @@ html[data-theme="dark"] .desktop-session-status-slot {
    overflow:hidden. */
 .desktop-session-menu {
   background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
   border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px var(--vscode-widget-shadow);
-  padding: 4px;
   z-index: 10000;
   font-size: 12px;
   box-sizing: border-box;
@@ -814,33 +764,12 @@ html[data-theme="dark"] .desktop-session-status-slot {
 .desktop-session-menu-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 4px;
   cursor: pointer;
-  color: inherit;
   white-space: nowrap;
 }
 
-.desktop-session-menu-item:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-
 .desktop-session-menu-item i.codicon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  font-size: 14px;
-  line-height: 1;
-  color: inherit;
   opacity: 0.8;
-}
-
-.desktop-session-menu-item--danger {
-  color: var(--vscode-errorForeground, #f14c4c);
 }
 
 /* 菜单顶部的说明行（创作集「修改分类」：已选 N 个文件移至分类…）。
@@ -962,29 +891,16 @@ html[data-theme="dark"] .desktop-session-status-slot {
   min-width: 0;
 }
 
-.desktop-branch-active .desktop-workdir-menu-name {
-  font-weight: 600;
-}
-
 .desktop-worktree-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--vscode-foreground);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
 
 .desktop-worktree-checkbox input[type="checkbox"] {
-  margin: 0;
-  cursor: pointer;
   accent-color: var(--vscode-button-background);
-}
-
-.desktop-worktree-checkbox input[type="checkbox"]:disabled {
-  cursor: default;
 }
 
 .desktop-worktree-creating {
@@ -1047,12 +963,6 @@ html[data-theme="dark"] .desktop-session-status-slot {
   white-space: nowrap;
 }
 
-/* ---- Workdir dropdown (inside the message input, top-left) ----
-   Custom dropdown mirroring the permission-mode dropdown in MessageInput:
-   a relative container holds the trigger + an absolutely-positioned menu.
-   Expands upward (bottom:100%) since the input sits at the bottom of the
-   viewport; a native <select> popup would be clipped in JCEF. */
-
 .desktop-workdir-container {
   position: relative;
   display: inline-flex;
@@ -1062,17 +972,10 @@ html[data-theme="dark"] .desktop-session-status-slot {
 .desktop-workdir-trigger {
   display: flex;
   align-items: center;
-  gap: 6px;
   max-width: 100%;
   cursor: pointer;
   border-radius: 4px;
   padding: 2px 6px;
-  font-size: 12px;
-  color: var(--vscode-foreground);
-}
-
-.desktop-workdir-trigger:hover {
-  background: var(--vscode-list-hoverBackground);
 }
 
 .desktop-workdir-name {
@@ -1098,19 +1001,6 @@ i.codicon.desktop-branch-icon {
   font-size: 16px;
   line-height: 1;
   color: var(--vscode-icon-foreground);
-}
-
-i.codicon.desktop-workdir-caret {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 8px;
-  height: 8px;
-  opacity: 0.6;
-  font-size: 12px;
-  line-height: 1;
-  color: inherit;
-  flex-shrink: 0;
 }
 
 /* ---- 新会话「先指定文件夹」引导气泡 ----
@@ -1266,40 +1156,21 @@ i.codicon.desktop-workdir-guide-close-icon {
   bottom: 100%;
   left: 0;
   margin-bottom: 4px;
-  min-width: 220px;
-  max-width: 340px;
   /* 菜单向上展开（bottom:100%）且锚在输入框上方，条目多时必须自己封顶并滚动，
      否则会一路撑出窗口顶部。再叠一层 40vh —— 新会话是空态时输入框在分屏里垂直
      居中，触发键上方只剩半个窗口，固定 340 在小窗口里仍会顶出窗口。 */
   max-height: min(340px, 40vh);
   overflow-y: auto;
-  padding: 4px 0;
   background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
   border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
   z-index: 10000;
   font-size: 12px;
-}
-
-.desktop-workdir-menu-label {
-  padding: 4px 12px 2px;
-  font-size: 11px;
-  opacity: 0.6;
 }
 
 .desktop-workdir-menu-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px 5px 12px;
   cursor: pointer;
-  color: var(--vscode-dropdown-foreground);
-}
-
-.desktop-workdir-menu-item:hover {
-  background: var(--vscode-list-hoverBackground);
 }
 
 /* 不可选的主机项：置灰 + 不响应 hover，右侧给原因文案。
@@ -1407,17 +1278,10 @@ i.codicon.desktop-workdir-guide-close-icon {
 .desktop-host-trigger {
   display: flex;
   align-items: center;
-  gap: 6px;
   max-width: 140px;
   cursor: pointer;
   border-radius: 4px;
   padding: 2px 6px;
-  font-size: 12px;
-  color: var(--vscode-foreground);
-}
-
-.desktop-host-trigger:hover {
-  background: var(--vscode-list-hoverBackground);
 }
 
 .desktop-host-name {
@@ -1448,9 +1312,6 @@ i.codicon.desktop-workdir-guide-close-icon {
    「面板空态」场景 9). Spans the full slot height, tab strip included (评论：拖拽
    区域未覆盖标签区域 → top:0 from the slot top keeps the strip draggable). */
 .panel-slot-drag-handle {
-  /* 指示线取色（设计师 0916 选定「B」档）：桌面端 = --cc-text-secondary ——
-     浅色 #6C7076（次级灰，比炭黑柔和）、深色 #A0A5A8（与原 --cc-border-focus
-     同值，故深色观感不变）；插件端无 --cc-* 层，回落 host 焦点色。 */
   --panel-drag-line: var(
     --cc-text-secondary,
     var(--vscode-focusBorder, #007fd4)
@@ -1559,7 +1420,6 @@ body.is-panel-resizing webview {
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: 3px;
   background: transparent;
   color: var(--vscode-foreground);
   cursor: pointer;
@@ -1622,7 +1482,6 @@ body.is-panel-resizing webview {
   overflow-y: auto;
   font-size: 14px;
   color: var(--vscode-descriptionForeground, #999);
-  background: var(--vscode-editor-background);
 }
 
 /* 图标不再压 0.4 透明度（设计师 2026-10-30 空态体检报告第 1 条：全仓唯一挂
@@ -1676,7 +1535,6 @@ body.is-panel-resizing webview {
   height: 24px;
   padding: 0;
   border: none;
-  border-radius: 4px;
   background: transparent;
   color: var(--vscode-foreground);
   cursor: pointer;
@@ -1839,19 +1697,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
 .terminal-pane-exited .preview-pane-button,
 .preview-pane-forward-error .preview-pane-button {
   width: auto;
-  padding: 4px 12px;
   white-space: nowrap;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground, #ffffff);
-}
-
-.preview-pane-error .preview-pane-button:hover,
-.terminal-pane-exited .preview-pane-button:hover,
-.preview-pane-forward-error .preview-pane-button:hover {
-  background: var(
-    --vscode-button-hoverBackground,
-    var(--vscode-button-background)
-  );
 }
 
 /* ---- Split-view panes (FR-032~036) ---- */
@@ -2040,7 +1886,6 @@ i.codicon.desktop-workdir-menu-remove-icon {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--vscode-focusBorder, #007fd4);
   z-index: 5;
   pointer-events: none;
 }
@@ -2054,17 +1899,11 @@ i.codicon.desktop-workdir-menu-remove-icon {
   height: 24px;
   padding: 0;
   background-color: transparent;
-  color: var(--vscode-foreground);
   border: none;
-  border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.desktop-pane-close:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
 }
 
 .desktop-pane-close i.header-icon.codicon {
@@ -2392,9 +2231,7 @@ i.codicon.desktop-workdir-menu-remove-icon {
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
-  border-radius: 6px;
   background: transparent;
-  color: var(--vscode-foreground);
   font-size: 14px;
   cursor: pointer;
   text-align: left;

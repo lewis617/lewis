@@ -53,14 +53,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
   padding: 0 8px;
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #6c7076;
   font-size: 14px;
-  font-weight: 500;
   cursor: pointer;
 }
 
@@ -73,11 +70,6 @@
   flex-shrink: 0;
   font-size: 16px;
   line-height: 1;
-  color: inherit;
-}
-
-.desktop-page-back:hover {
-  background: #f0f2f5;
 }
 
 /* 侧栏收起时顶栏左侧的「展开侧边栏」icon-button（Figma 24×24，图标 16px 居中；
@@ -132,12 +124,12 @@
 
 /* ---- 深色主题（桌面端面板惯例：12% 白边框 / 白 6-10% 填充） ---- */
 
-[data-host="desktop"][data-theme="dark"] .desktop-page {
+:root[data-theme="dark"] .desktop-page {
   background: var(--vscode-panel-background, #1e1e1e);
   color: #e6e6e6;
 }
 
-[data-host="desktop"][data-theme="dark"] .desktop-page-toolbar {
+:root[data-theme="dark"] .desktop-page-toolbar {
   /* 下沿描边与对话顶栏（.chat-header 的 --vscode-widget-border）取同一 token：
      顶栏底色对齐后，原来那层 12% 白（落在 #111314 上实测 #2E3031）比对话顶栏的
      #34393C 淡一档（设计师 0921 评论「顶栏下沿的分隔线也一起对齐」）。 */
@@ -149,29 +141,29 @@
    1 级色 `var(--vscode-foreground)`（深色档由 dark 块映射成 #E5E7E8）。codicon 箭头
    随按钮文字一起提亮（颜色由 host-desktop.css 的 `.desktop-page-back .codicon` 给）。
    几何/字重/浅色档取值见 host-desktop.css 的 0923 块。 */
-[data-host="desktop"][data-theme="dark"] .desktop-page-back {
+:root[data-theme="dark"] .desktop-page-back {
   color: var(--vscode-foreground);
 }
 
 /* hover 只留底（与 `.settings-back` 同行为）：原 `color: #ffffff` 已去，悬停字色
    不再变化（静止与悬停同为 #E5E7E8）。 */
-[data-host="desktop"][data-theme="dark"] .desktop-page-back:hover {
+:root[data-theme="dark"] .desktop-page-back:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
-[data-host="desktop"][data-theme="dark"] .desktop-page-icon-btn {
+:root[data-theme="dark"] .desktop-page-icon-btn {
   color: #9a9ea5;
 }
 
-[data-host="desktop"][data-theme="dark"] .desktop-page-icon-btn:hover {
+:root[data-theme="dark"] .desktop-page-icon-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #e6e6e6;
 }
 
-[data-host="desktop"][data-theme="dark"] .desktop-page-toolbar-divider {
+:root[data-theme="dark"] .desktop-page-toolbar-divider {
   background: rgba(255, 255, 255, 0.12);
 }
 
-[data-host="desktop"][data-theme="dark"] .desktop-page-title {
+:root[data-theme="dark"] .desktop-page-title {
   color: #e6e6e6;
 }

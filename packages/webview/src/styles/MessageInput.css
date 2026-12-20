@@ -1,11 +1,9 @@
 /* Input Area */
 .input-container {
-  padding: 10px 0;
   background-color: var(--vscode-panel-background);
 }
 
 .input-wrapper {
-  max-width: 800px;
   margin: 0 auto;
   width: 100%;
   position: relative;
@@ -43,7 +41,6 @@
    composer focus) — the brand red stays reserved for blocking confirmations. */
 .input-content:focus-within {
   border-color: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
-  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.2));
 }
 
 /* Desktop host, new-session state: quiet context bar pinned to the BOTTOM of
@@ -52,17 +49,13 @@
    dropdowns expand upward, escaping the card like the toolbar menus. */
 .input-workdir-row {
   display: flex;
-  align-items: center;
   gap: 8px;
-  padding: 6px 12px;
   min-width: 0;
   border-top: 1px solid
     var(
       --vscode-panel-border,
       var(--vscode-widget-border, rgba(128, 128, 128, 0.2))
     );
-  border-radius: 0 0 16px 16px;
-  background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
 }
 
 .message-input {
@@ -71,11 +64,7 @@
   background-color: transparent;
   color: var(--vscode-input-foreground);
   border: none;
-  padding: 12px;
   font-family: var(--vscode-font-family);
-  font-size: 12px;
-  line-height: 16px;
-  min-height: 40px;
   max-height: 112px;
   overflow-y: auto;
   word-break: break-word;
@@ -96,9 +85,6 @@
 }
 
 /* Position anchor for absolutely positioned children of the input card. */
-.input-content {
-  position: relative;
-}
 
 /* 参数提示（spec ui/slash-commands.md「参数提示」）：选中带 `argumentHint` 的命令
    后，灰字跟在 `/命令 ` 后面，用户一打字就消失。
@@ -162,7 +148,17 @@
 
 /* Send/abort: neutral dark square (prototype — red is NOT a button), 32x32
    with an 8px radius; colors map to the theme's button tokens. */
-.ai-send-btn,
+.ai-send-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
 .ai-abort-btn {
   width: 32px;
   height: 32px;
@@ -187,12 +183,7 @@
 }
 
 .ai-send-btn:disabled {
-  opacity: 0.4;
   cursor: default;
-}
-
-.ai-send-btn:disabled:hover {
-  background: var(--vscode-button-background);
 }
 
 i.codicon.ai-send-icon,
@@ -221,26 +212,13 @@ i.codicon.ai-send-icon,
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 12px;
 }
-
-/* ── 底栏「空间不足 → 图标档」（1023 评论）─────────────────────────────
-   「这里最小时会有重叠的情况，可以参考 codex，在空间不足时，模型和权限都只
-     显示图标，点击图标进行切换，模型可以用类似大脑那种图标」
-   判定由 MessageInput 按实际内容量宽后写在行上的 `.is-compact` 触达（纯 CSS 判不了
-   「模型名多长时放不下」）。这里只放**两个宿主都一样**的结构规则；图标档的尺寸按宿主
-   密度分档：桌面端 32×32（host-desktop.css）、插件端 22×22（本文件下方
-   `desktop host` 那组，与 + / / 的 `.toolbar-icon-button` 同档）。
-   `.is-measuring` 只在量宽那一帧存在（子项解除收缩），不会绘制到屏幕。 */
 .input-buttons-row.is-measuring > * {
   flex-shrink: 0;
 }
 .input-buttons-row.is-compact .permission-mode-label {
   display: none;
 }
-/* 插件端的权限按钮自带一个下拉箭头（桌面端不画，见 host-desktop.css）；图标档只剩
-   图标，箭头留在 22px 里会被挤出来，一并藏掉。 */
 .input-buttons-row.is-compact .permission-mode-caret {
   display: none;
 }
@@ -255,10 +233,6 @@ i.codicon.ai-send-icon,
   left: auto;
   right: 0;
 }
-
-/* 图标档 · 插件端尺寸（图标按钮 22×22，与 `.toolbar-icon-button` 同档）。
-   `editor` = 插件端宿主；不叫 ide（会和产品名 Lewis IDE 混），也不叫 plugin（那词留给插件市场）。 */
-
 
 .button-spacer {
   flex: 1;
@@ -278,14 +252,9 @@ i.codicon.ai-send-icon,
 .permission-mode-select {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--vscode-descriptionForeground);
   cursor: pointer;
-  padding: 4px 6px;
   /* 键盘聚焦提示走浏览器原生焦点环（与其余按钮/复选框一致），不在此关掉
      outline；hover/focus 底色由下方 / desktop host 层各自定义 */
   font-family: inherit;
@@ -318,11 +287,13 @@ i.codicon.permission-mode-caret {
   color: inherit;
 }
 
-.permission-mode-select:hover,
+.permission-mode-select:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
 .permission-mode-select:focus {
   background-color: var(--vscode-toolbar-hoverBackground);
   color: var(--vscode-foreground);
-  border-color: var(--vscode-focusBorder);
 }
 
 /* Context-usage indicator — ring progress glyph + percentage number, matching
@@ -341,7 +312,6 @@ i.codicon.permission-mode-caret {
   color: var(--vscode-foreground);
   background: none;
   border: none;
-  padding: 4px 6px;
   cursor: pointer;
   flex-shrink: 0;
   white-space: nowrap;
@@ -351,27 +321,21 @@ i.codicon.permission-mode-caret {
    否则 16px 的环带单侧 4px padding 会缩成一条窄边、点击区也跟着歪。桌面端再按
    底栏那排图标按钮的 32×32 定宽（host-desktop.css）。 */
 .compress-context-button.is-icon-only {
-  justify-content: center;
   padding-inline: 0;
 }
 
 .compress-context-ring {
-  width: 14px;
-  height: 14px;
   flex-shrink: 0;
 }
 
 .compress-context-ring-track {
   fill: none;
-  stroke: var(--vscode-descriptionForeground);
-  stroke-opacity: 0.4;
   stroke-width: 2.6;
   stroke-linecap: round;
 }
 
 .compress-context-ring-fill {
   fill: none;
-  stroke: currentColor;
   stroke-width: 2.6;
   stroke-linecap: round;
 }
@@ -388,32 +352,8 @@ i.codicon.permission-mode-caret {
 }
 
 .compress-context-pct {
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-
-.permission-mode-select.mode-default {
-  color: var(--vscode-testing-iconPassed, #73c991);
-}
-
-.permission-mode-select.mode-acceptEdits {
-  color: var(--vscode-list-warningForeground, #e5ba7d);
-}
-
-.permission-mode-select.mode-plan {
-  color: var(--vscode-textLink-foreground, #48a0c7);
-}
-
-.permission-mode-select.mode-bypassPermissions {
-  color: var(--vscode-errorForeground, #f48771);
-  font-weight: bold;
-}
-
-/* Custom permission dropdown — expands upward (bottom:100%) so it is not clipped at
-   the bottom of the webview viewport in JCEF, where a native <select> popup expands
-   downward and gets cut off. */
 .permission-mode-menu {
   position: absolute;
   bottom: 100%;
@@ -421,52 +361,13 @@ i.codicon.permission-mode-caret {
   margin-bottom: 4px;
   list-style: none;
   margin-top: 0;
-  padding: 2px 0;
-  background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
-  border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
   z-index: 10000;
-  min-width: 140px;
   white-space: nowrap;
-  font-size: 12px;
 }
-
-/* 菜单项 = 图标 + 文案一行。**必须显式 flex + 居中**：不写 display 时 `<li>` 是
-   list-item，16/20px 的图标与 12/14px 的文案就按基线排，图标底边压在文字基线上、
-   圆心比文字中心高 5px（远控页 390 宽实测：图标中心 654 / 文字中心 659），看起来
-   「图标浮在文字上面」；gap 也没有，字形盒紧贴文字。桌面端一直是对的 —— 它自己在
-   host-desktop.css 声明了 `display:flex; align-items:center; gap:8px`，所以只有插件端
-   与远控页（走这条 base 规则）错位。gap 取 8px，与桌面下拉项、`.more-menu-item` 同档。 */
 .permission-mode-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
   cursor: pointer;
-  color: var(--vscode-dropdown-foreground);
 }
-
-.permission-mode-item:hover,
-.permission-mode-item.selected {
-  background: var(--vscode-list-hoverBackground);
-  color: var(--vscode-list-activeSelectionForeground);
-}
-
-.permission-mode-item.selected {
-  background: var(--vscode-list-activeSelectionBackground);
-}
-
-/* Toolbar icon buttons ("+" and "/") — 22px square, 16px icon.
-   图标色与圆角统一由 `--cc-composer-icon*` 决定：插件端/远控页不声明，回落到图标
-   token / 4px；桌面端自己声明成 Figma 图标色与 8px（host-desktop.css）。图标档的模型
-   与权限按钮也取这两个变量 —— 它们跟这两个按钮是同一类控件（只有图标），不能一个用
-   图标 token、另一个继承模型按钮的文字色，也不能一个 hover 只加底色、另一个还要冒出一
-   圈 focusBorder 蓝框（见 ModelPicker.css `.is-compact` 那段）。 */
 .toolbar-icon-button {
-  width: 22px;
-  height: 22px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -496,9 +397,6 @@ i.codicon.toolbar-icon {
     var(--vscode-toolbar-hoverBackground)
   );
 }
-
-/* "+" add menu — expands upward (bottom:100%) so it is not clipped at the bottom of
-   the webview viewport in JCEF. Reuses the permission dropdown visual language. */
 .plus-menu-container {
   position: relative;
   display: flex;
@@ -512,31 +410,15 @@ i.codicon.toolbar-icon {
   margin-top: 0;
   list-style: none;
   padding: 8px;
-  background: var(--vscode-menu-background);
-  color: var(--vscode-menu-foreground);
-  border: 1px solid var(--vscode-widget-border);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
   z-index: 10000;
-  width: 160px;
   white-space: nowrap;
 }
 
 .plus-menu-item {
   display: flex;
   align-items: center;
-  height: 24px;
-  padding: 0 12px;
-  border-radius: 4px;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
   color: var(--vscode-menu-foreground);
-}
-
-.plus-menu-item:hover {
-  background: var(--vscode-list-hoverBackground);
-  color: var(--vscode-list-activeSelectionForeground);
 }
 /* Selection Tag */
 .selection-tag {
@@ -621,7 +503,6 @@ i.codicon.toolbar-icon {
 
 .queued-edit-chip {
   color: var(--vscode-textLink-foreground);
-  font-size: 12px;
   font-weight: 500;
   user-select: none;
   cursor: default;

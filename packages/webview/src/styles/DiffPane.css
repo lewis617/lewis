@@ -30,14 +30,12 @@
   flex-shrink: 0;
   width: 240px;
   min-height: 0;
-  border-right: 1px solid var(--vscode-panel-border);
 }
 
 .diff-tree {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 0;
 }
 
 /* Viewing range: the two named ranges, shared chip look with the view switch. */
@@ -130,12 +128,9 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  padding: 3px 8px;
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--vscode-foreground);
-  font-size: 12px;
   text-align: left;
 }
 
@@ -155,10 +150,6 @@
   flex-shrink: 0;
 }
 
-.diff-tree-dir .diff-tree-name {
-  color: var(--vscode-descriptionForeground);
-}
-
 .diff-tree-name {
   flex: 1;
   min-width: 0;
@@ -170,38 +161,12 @@
 .diff-tree-file.is-selected {
   background: var(--vscode-list-activeSelectionBackground);
 }
-
-/* ═══ 差异面板的文件树 ↔ 文件面板的文件树：逐项对齐（1029 评论第六批）═══════
-   评论（点 `div.diff-tree`）：「和文件的文件树样式保持一致」⇒ 参照件 =
-   FilePane 的目录树（`[data-host="desktop"] .file-tree-row` 那一族，见
-   host-desktop.css 的 1029 第五~十四轮）。改前 / 改后实测（如图所见，浅色档）：
-
-     项目          差异树（改前）                 文件树（基准）
-     行高          22（目录）/ 20（文件）         28
-     圆角          0                              6
-     字号          12                             14
-     字色（浅）    #202020                        #1F2329（--cc-text-primary）
-     目录名字色    #606060（description 一档）    与文件行同为 primary
-     hover（深）   #303436                        rgba(255,255,255,.08)
-     选中（浅）    #E7E9ED                        #EBEDF0
-     选中（深）    #393E41                        rgba(255,255,255,.12)
-     箭头字形      codicon 字形（#606060/#CCC）    ChevronIcon 矢量（#6C7076/#A0A5A8）
-     图标          无                             文件夹 FolderIcon / 文件 PanelKindIcon，16×16
-     行左距        8 + 每级 12                     6 + 每级 12
-
-   做法：图标与箭头在 DiffFileTree.tsx 里走 `isDesktopHost()` 分叉（插件端保持原样，
-   与 FileTree.tsx 同一口径）；本文件只补**桌面端**的几何与配色，base 那几条
-   （12px / 22px / VS Code 底色）留给插件端。
-   ⚠️ 本该进 host-desktop.css（文件树那族住那儿），但那个文件当前有另一个窗口在改，
-   先落在本组件样式里；`.diff-tree-*` 只在桌面面板里渲染，加前缀后即便将来在别的
-   宿主出现也不会误伤。
-   回退：删掉本节 + 把 DiffFileTree.tsx 的 `isDesktopHost()` 分叉去掉。 */
-[data-host="desktop"] .diff-tree {
+:root .diff-tree {
   /* 与文件树的行容器同内衬（`.file-tree-rows` 是 0 4 6），行宽随之收到 232。 */
   padding: 0 4px 6px;
 }
-[data-host="desktop"] .diff-tree-dir,
-[data-host="desktop"] .diff-tree-file {
+:root .diff-tree-dir,
+:root .diff-tree-file {
   height: 28px;
   padding: 0 4px; /* 左右内衬同文件树；padding-left 由行内 style 给（6 + depth*12） */
   border-radius: 6px;
@@ -209,30 +174,30 @@
   font-size: 14px;
 }
 /* 目录名字色与文件行一样（文件树不靠字色区分目录 / 文件，靠图标） */
-[data-host="desktop"] .diff-tree-dir .diff-tree-name {
+:root .diff-tree-dir .diff-tree-name {
   color: inherit;
 }
-[data-host="desktop"][data-theme="light"] .diff-tree-dir:hover,
-[data-host="desktop"][data-theme="light"] .diff-tree-file:hover {
+:root[data-theme="light"] .diff-tree-dir:hover,
+:root[data-theme="light"] .diff-tree-file:hover {
   background: #eef0f3;
 }
-[data-host="desktop"][data-theme="dark"] .diff-tree-dir:hover,
-[data-host="desktop"][data-theme="dark"] .diff-tree-file:hover {
+:root[data-theme="dark"] .diff-tree-dir:hover,
+:root[data-theme="dark"] .diff-tree-file:hover {
   background: rgba(255, 255, 255, 0.08);
 }
-[data-host="desktop"][data-theme="light"] .diff-tree-file.is-selected,
-[data-host="desktop"][data-theme="light"] .diff-tree-file.is-selected:hover {
+:root[data-theme="light"] .diff-tree-file.is-selected,
+:root[data-theme="light"] .diff-tree-file.is-selected:hover {
   background: #ebedf0;
   color: var(--cc-text-primary, #1f2329);
 }
-[data-host="desktop"][data-theme="dark"] .diff-tree-file.is-selected,
-[data-host="desktop"][data-theme="dark"] .diff-tree-file.is-selected:hover {
+:root[data-theme="dark"] .diff-tree-file.is-selected,
+:root[data-theme="dark"] .diff-tree-file.is-selected:hover {
   background: rgba(255, 255, 255, 0.12);
   color: var(--cc-text-primary, #1f2329);
 }
 /* 箭头 / 图标：与文件树同色（--cc-text-secondary）同盒（16×16） */
-[data-host="desktop"] i.codicon.diff-tree-caret,
-[data-host="desktop"] i.codicon.diff-tree-icon {
+:root i.codicon.diff-tree-caret,
+:root i.codicon.diff-tree-icon {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -243,40 +208,14 @@
   line-height: 1;
   color: var(--cc-text-secondary, #6c7076);
 }
-
-/* ═══ 差异面板的文件树挪到正文右侧（1029 评论第七批）═══════════════════════
-   评论（点 `div.diff-tree`）：「树移动到右侧和文件保持一致」。参照件 = 文件面板
-   （host-desktop.css 的 `[data-host="desktop"] .file-pane-layout { row-reverse }`，
-   1028 那一轮）：**正文在左、紧挨对话，树挂在最右**。
-   只反转视觉顺序，DOM 顺序不变（`diff-sidebar` 仍排在 `diff-pane-main` 之前）
-   ⇒ 读屏 / Tab 顺序、以及「树 → 范围开关 → 提交列表」的纵向堆叠都不受影响，
-   也不涉及拖拽方向（差异树宽度固定 240，没有 splitter）。
-   分界线跟着换边：原来按「树在左」写成 `border-right`，现在树在最右，改用
-   `border-left` 落在「正文 / 树」的界上；色值同步换成文件树那一列用的
-   `--cc-border`（浅 #DCDFE6 / 深 #414649），原来是 `--cc-border-light`
-   （浅 #E4E7ED / 深 #34393C）—— 两处要并排看，取深一档。
-   ⚠️ 本该进 host-desktop.css，理由同上（该文件被另一个窗口占用）。
-   回退：删掉本节两条规则（树回到左侧、分界线回 border-right 与 border-light）。 */
-[data-host="desktop"] .diff-pane-layout {
+:root .diff-pane-layout {
   flex-direction: row-reverse;
 }
-[data-host="desktop"] .diff-sidebar {
+:root .diff-sidebar {
   border-right: 0;
   border-left: 1px solid var(--cc-border, #ebeef5);
 }
-
-/* ═══ 差异面板底色改纯白（1029 评论第十一批）═══════════════════════════════
-   评论（点 `div.diff-pane-main`）：「背景色改为纯白，和文件保持一致，目录也是」。
-   参照件 = 文件面板（host-desktop.css 的
-   `[data-host="desktop"] .preview-pane.file-pane { background: var(--cc-bg-inspector) }`，
-   1028 那一轮）——同一条判据：原来落到 `.preview-pane` 的
-   `--vscode-sideBar-background` = `--cc-bg-navigation`（浅 #F7F8FB，**导航/侧栏面**），
-   套在右 pane 上就把整块读成侧栏灰。改成内容面角色 `--cc-bg-inspector`：
-   浅 #FFFFFF（#F7F8FB → #FFFFFF）、深 #181A1B（与现值逐值相同 ⇒ 深色零变化）。
-   只圈 pane 最外层：正文列、树列、提交列表、提交/范围区一律透明，跟着这一层走
-   ——「目录也是」就是靠这个继承，不需要给 `.diff-sidebar` 单独上色。
-   回退：删掉这一条（底色回到 --vscode-sideBar-background）。 */
-[data-host="desktop"] .preview-pane.diff-pane {
+:root .preview-pane.diff-pane {
   background: var(--cc-bg-inspector, var(--vscode-panel-background));
 }
 
@@ -298,7 +237,7 @@
   flex: 0 0 auto;
   gap: 8px;
 }
-[data-host="desktop"] .diff-toolbar-actions {
+:root .diff-toolbar-actions {
   margin-left: auto;
 }
 /* 「选中变蓝」不需要额外规则：树开关用文件面板同一颗 codicon（list-tree），
@@ -369,30 +308,11 @@
 .diff-view-switch {
   display: flex;
   flex-shrink: 0;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
   overflow: hidden;
 }
 
 .diff-view-option {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 2px 6px;
   cursor: pointer;
-  color: var(--vscode-foreground);
-  font-size: 11px;
-}
-
-.diff-view-option:hover:not(.is-active) {
-  background: var(--vscode-list-hoverBackground);
-}
-
-.diff-view-option.is-active {
-  background: var(
-    --vscode-list-activeSelectionBackground,
-    rgba(128, 128, 128, 0.3)
-  );
 }
 
 /* ═══ 差异面板的两处分段 = 弹窗分段 tab 的小号版（1029 评论第十一 / 十二批）══
@@ -415,7 +335,7 @@
    #6C7076）：它压在 `--cc-fill` 轨道上只有 4.44:1，低于 12px 正文的 4.5:1；
    参照件这一档是 5.61:1 / 5.9:1。
    回退：删掉这一节，回到「1px 描边胶囊 + 两段拼成整块」的 base 形态。 */
-[data-host="desktop"] .diff-view-switch {
+:root .diff-view-switch {
   box-sizing: border-box;
   height: 24px;
   padding: 2px;
@@ -424,7 +344,7 @@
   border-radius: var(--cc-radius-md, 8px);
   background: var(--cc-fill, #f0f2f5);
 }
-[data-host="desktop"] .diff-view-option {
+:root .diff-view-option {
   height: 20px;
   padding: 0 6px;
   border: 0;
@@ -436,11 +356,11 @@
   line-height: 20px;
   font-weight: var(--cc-font-weight-medium, 500);
 }
-[data-host="desktop"] .diff-view-option:hover:not(.is-active) {
+:root .diff-view-option:hover:not(.is-active) {
   background: transparent;
   color: var(--cc-text-primary, #1f2329);
 }
-[data-host="desktop"] .diff-view-option.is-active {
+:root .diff-view-option.is-active {
   background: var(--cc-bg-segment-active, var(--vscode-button-background));
   color: var(--cc-text-segment-active, var(--vscode-button-foreground));
   font-weight: 600;

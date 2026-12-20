@@ -1,6 +1,5 @@
 /* Confirmation Dialog Styles */
 .confirmation-dialog {
-  background-color: var(--vscode-panel-background);
   /* 横向内衬归零：这层原本是钉在输入区上方那块浮层的「容器壁」，卡进消息流后
      它只剩几何效果 —— 卡面比消息列与输入框左右各窄 16px（桌面端实测 342 vs
      327）。现在卡面直接吃满列宽，三者左缘对齐；纵向 12px 留着，它是卡与上下
@@ -10,23 +9,10 @@
   /* The container receives programmatic focus on open (tabIndex=-1) so the
      initial focus never lands on the primary action; no focus ring. */
   outline: none;
-  /* 确认区的容器查询锚点：卡片宽度不跟视口走（侧栏 / 分屏 / 远控页各不同），
-     地板高度那一档（见下方 @container）按「卡片自己多宽」判。宽度来自父级的
-     stretch，与内容无关，可以当容器。 */
   container-type: inline-size;
 }
 
 .confirmation-dialog-inner {
-  /* 卡片高度跟内容走，不再封顶、也不再留地板（spec ui/confirm-ui.md「卡片整体
-     跟内容、卡内各区自滚」）：它现在是消息流的一行，超高由列表那根滚动条带走，
-     卡内的差异区/命令区/计划区各自限高自滚。原先的 `min(70vh, 560px)` 与
-     `--approval-dock-floor`（144 / 窄容器 208px）都是为了「钉在底部的一整块
-     固定高度」服务的，卡进流后它们只剩副作用：把一行消息撑成半屏。
-
-     宽度也一样：原先还有一条 `max-width: 640px; margin: 0 auto`（浮层时代的
-     上限），它让卡面在宽窗口里居中收窄 —— 插件端 / 远控页没有桌面端那条 768
-     覆盖，1280 宽的远控页实测卡面 640、消息列 780，左右各空 70px。它现在是
-     消息流的一行，宽度就该跟列走，跟消息、输入框同一套。 */
   width: 100%;
   box-sizing: border-box;
   display: flex;
@@ -55,7 +41,6 @@
 .confirmation-header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .confirmation-header-top {
@@ -67,9 +52,7 @@
 }
 
 .confirmation-title {
-  font-size: 13px;
   font-weight: 600;
-  line-height: 18px;
   color: var(--vscode-editor-foreground);
 }
 
@@ -77,8 +60,6 @@
    主操作（提交回答 / 批准并继续）因此仍排在 Tab 循环最前。 */
 .confirmation-header-actions {
   position: absolute;
-  top: 8px;
-  right: 12px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -93,9 +74,7 @@
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
   background: transparent;
-  color: var(--vscode-descriptionForeground);
   cursor: pointer;
 }
 
@@ -207,20 +186,6 @@
   container-type: inline-size;
 }
 
-/* 滚动条那一列**按需**让出来（0923 评论「进度条和文案不能右侧也拉齐吗」）：
-   列表溢出时题头 / 进度条内衬一列，与收窄后的卡片右缘对齐；不溢出时不留空列，
-   和卡片一起铺满。滚动条会不会出现只有量了才知道 —— 纯 CSS 只能恒留
-   （scrollbar-gutter）或恒不留，前者短题目右缘空一列，后者题头比卡片窄一列
-   —— 所以由组件测溢出挂 is-list-scrollable
-   （ConfirmationDialog.tsx 的 questionsListScrollable）。
-   这一列 = **滚动条那一列自身**（列宽对齐轨道宽、内衬 0 ⇒ 选项行右缘正好落在
-   轨道左缘）。base 的值 16px 是 **插件端**的量（它走 globals.css 的 16px 轨道）；
-   桌面端轨道 8px（见 host-desktop.css 设计层），另有一套 12px 的收窄值 ⇒ 那一档写在
-   下面的 `[data-host="desktop"]` 块里（0924 第七轮设计师「只在桌面端改」）。 */
-.question-item.is-list-scrollable {
-  padding-right: 16px;
-}
-
 .question-header-row {
   display: flex;
   align-items: flex-start;
@@ -230,9 +195,6 @@
 }
 
 .question-header-chip {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
   color: var(--vscode-foreground);
   flex: 1;
   min-width: 0;
@@ -241,9 +203,6 @@
 }
 
 .question-text {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
@@ -267,20 +226,11 @@
 /* 溢出时：列表盒伸进 .question-item 让出的那一列内衬，自身的 16px 滚动条正好落回
    这一列 —— 与改动前 .confirmation-body 的滚动条同 x，卡片宽度不变（718）。
    不溢出时两边都不动，卡片铺满 734。 */
-.question-item.is-list-scrollable .options-list {
-  margin-right: -16px;
-}
-
-/* 桌面端（8px 轨道 / 6px 胶囊）那一档：让出的列收到 12px，多出的 4px 就是
-   **选项行右缘 → 胶囊左缘**的间距（与侧栏会话树第四轮定稿同值 4px）。
-   题头 / 进度条 / 卡片右缘三者一起收 4px、仍逐值对齐；胶囊与轨道位置不变
-   （列右缘仍在容器右缘 = 轨道右缘）。仅桌面端 ——插件端继续用上面 base 的
-   16px 列（对齐它自己的 16px 轨道，与 main 逐字相同）。 */
-[data-host="desktop"] .question-item.is-list-scrollable {
+:root .question-item.is-list-scrollable {
   padding-right: 12px;
 }
 
-[data-host="desktop"] .question-item.is-list-scrollable .options-list {
+:root .question-item.is-list-scrollable .options-list {
   margin-right: -12px;
   padding-right: 4px;
 }
@@ -302,15 +252,6 @@
   flex: 1 1 auto;
   min-height: 0;
 }
-
-/* 预览态的两种形态按容器宽 480px（CC 的 30rem）分档，直接抄 CC 桌面端的
-   AskUserQuestion 组件（~/github/claude-ai/shared-5-CA2c2Bqw.js）：
-     `flex flex-col gap-1.5 @[30rem]:flex-row`     ← 窄档堆叠、宽档并排
-     `min-w-0 @[30rem]:w-2/5 @[30rem]:shrink-0`    ← 选项列：窄档自然高度、宽档 40%
-   窄档（插件端侧栏、桌面端分屏、760×600 这类窗口）选项在上、预览在下，预览吃掉
-   剩余高度并自己滚。**选项列走自然高度（flex: 0 1 auto）是关键**：早前那版用
-   45% 硬切高度，第二个选项被裁掉 33px、看着像被预览面板盖住 —— 错在切法，不在
-   堆叠，所以这里不切，只让预览领剩余额度。 */
 .question-body.is-preview {
   display: flex;
   flex-direction: column;
@@ -393,25 +334,12 @@
   border: 1px solid var(--vscode-widget-border);
   /* 内容面板档（design-system.md「Content panel radius: 8px」）；base 原先是 4px
      —— 系统里只有行内 code chip 用这个档，带描边的面板没有第二个 4px。 */
-  border-radius: 8px;
   /* 预览里放的多是版式稿与代码片段：比例字体下各行列位置对不上。 */
   font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
   font-size: 12px;
   line-height: 18px;
 }
-
-/* 桌面端：圆角与描边都跟同列的选项卡同源（.option-item 那两条都定在
-   host-desktop.css 的 1023 契约段里）。
-   圆角 4px 在 12px 的卡片旁边是族外孤儿 ⇒ r12。
-   描边：base 那条走 `--vscode-widget-border`，桌面桥接把它指到
-   `--cc-border-light`（#E4E7ED / #34393C，quiet lines 档），而选项卡在 1023 那轮
-   已经挪到 `--cc-border`（#DCDEE6 / #414649，强边界档）—— 于是并排的两个 1px 盒子
-   是两条深浅不同的线：浅色差 8/255、深色差 13/255（实测 #E4E7ED vs #DCDEE6、
-   #34393C vs #414649），深色下肉眼就能看出面板那圈更虚。这里补回同一档，
-   「选项 → 备注输入框 → 预览面板」三块竖着排下来是同一条线。
-   插件端与远控不写：那两个宿主没有 `--cc-*` 层，base 的 `--vscode-widget-border`
-   本来就与选项卡同值（实测都是 #313131 / #E2E2E5），改了反而错。 */
-[data-host="desktop"] .option-preview {
+:root .option-preview {
   border-radius: 12px;
   border-color: var(--cc-border, #dcdfe6);
 }
@@ -457,31 +385,16 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
   padding: 8px 12px;
-  border-radius: 6px;
   border: 1px solid var(--vscode-widget-border);
   cursor: pointer;
   transition:
     background-color 0.1s ease,
     border-color 0.1s ease;
-  background-color: transparent;
 }
 
 .option-item:focus {
-  outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
-}
-
-.option-item.selected {
-  /* Neutral pressed-gray selection (prototype fill), not the blue list
-     active-selection — keeps the dialog quiet; label color unchanged. */
-  background-color: color-mix(
-    in srgb,
-    var(--vscode-foreground) 10%,
-    transparent
-  );
-  border-color: transparent;
 }
 
 .option-input-hidden {
@@ -494,7 +407,6 @@
 .option-row {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 
 .option-indicator {
@@ -511,41 +423,21 @@
 }
 
 .option-label {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-  color: var(--vscode-foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
-}
-
-.option-item.selected .option-label {
-  /* Neutral selection: keep the normal foreground (the old blue-selection
-     foreground would be unreadable on the light gray fill). */
-  color: var(--vscode-foreground);
 }
 
 .recommended-tag {
-  font-size: 11px;
   color: var(--vscode-charts-green);
   margin-left: 6px;
-  font-weight: normal;
 }
 
 .option-description {
-  padding-left: 24px;
-  font-size: 12px;
   font-weight: 400;
-  line-height: 16px;
-  color: var(--vscode-descriptionForeground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
-}
-
-.option-item.selected .option-description {
-  color: var(--vscode-foreground);
 }
 
 .option-other-body {
@@ -558,24 +450,14 @@
 
 .other-text-input {
   width: 100%;
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
   border: 1px solid var(--vscode-input-border);
   padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 16px;
   margin-top: 4px;
   box-sizing: border-box;
   font-family: inherit;
   min-height: 26px;
   max-height: 160px;
   height: auto;
-  /* Grows with the content up to max-height, then scrolls internally. Pure CSS
-     on purpose: measuring in JS (write height + read scrollHeight) forces a
-     synchronous layout on every keystroke. Needs Chromium 123+, so on older
-     engines (JCEF of the JetBrains 2024.2 baseline) the box simply stays at
-     min-height and scrolls. */
   field-sizing: content;
   overflow-y: auto;
   resize: none;
@@ -647,13 +529,6 @@
 .confirmation-diff-viewer {
   width: 100%;
 }
-
-/* 计划正文（对话框内承载计划全文）。目前唯一的使用者是远控 Web 页：桌面端把它放进
-   右栏 Plan 面板、插件端由宿主另开计划标签页，两端都在 ChatApp 里把它从对话框剥掉
-   （见 specs/core/plan-mode.md 场景 13）。
-   独立滚动区 + 上限高度，避免计划把对话框撑到操作按钮看不见；正文本身复用消息
-   markdown 的 `.markdown-content` 排版。不给 tabIndex：焦点环样式只存在于桌面层，
-   页面是触屏 —— 凭白多一个 Tab 停靠点（WCAG 2.4.3 噪声）。 */
 .plan-content-preview {
   background-color: var(--vscode-editor-background);
   border: 1px solid var(--vscode-panel-border);
@@ -683,7 +558,6 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
 }
 
 .confirmation-btn {
@@ -694,7 +568,6 @@
   min-width: 64px;
   padding: 7px 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
@@ -736,11 +609,6 @@
   font-size: 13px;
   resize: none;
   box-sizing: border-box;
-}
-
-.feedback-textarea:focus {
-  outline: 1px solid var(--vscode-focusBorder);
-  border-color: var(--vscode-focusBorder);
 }
 
 /* 提交键行靠右，DOM 顺序 = 视觉顺序 = Tab 顺序（取消 → 发送反馈）。 */
@@ -799,7 +667,6 @@
 }
 
 .confirmation-btn:focus {
-  outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 2px;
 }
 
@@ -819,9 +686,4 @@
    `.confirmation-dialog` 的 content box，内衬归零后它正好等于卡面宽，扣掉
    这 32px 触发点才跟改动前一致。 */
 @container (max-width: 348px) {
-  .confirmation-actions .confirmation-btn {
-    min-width: 0;
-    padding-left: 10px;
-    padding-right: 10px;
-  }
 }

@@ -226,9 +226,8 @@ const WorkflowRunProgress: React.FC<{
   // 原来这一整块是内联 style、颜色写死成 VS Code **暗色**调色板（标签 #569cd6 /
   // 段落标题 #4ec9b0 / 错误 #f48771），放到浅色面上分别只有 2.95 / 2.04 / 2.46，
   // 三个都过不了 AA 4.5。改成类名后样式集中在 styles/WorkflowRunProgress.css：
-  // 基档（无宿主前缀）逐值保留旧内联值 —— 这个组件也还长在插件端的任务对话框
-  // 里，那处不动，外观必须零变化；桌面端后台任务面板内的覆写才换 token
-  // （见该 CSS 的 `[data-host="desktop"] .background-tasks-pane` 段）。
+  // 基档逐值保留旧内联值；桌面端后台任务面板内的覆写才换 token
+  // （见该 CSS 的 `.background-tasks-pane` 段）。
 
   const elapsed = run.endTime
     ? run.endTime - run.startTime

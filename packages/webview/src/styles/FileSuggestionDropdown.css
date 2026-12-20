@@ -2,8 +2,6 @@
 .file-suggestion-dropdown {
   background: var(--vscode-dropdown-background);
   border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
   max-height: 300px;
   min-width: 300px;
   max-width: 500px;
@@ -46,7 +44,6 @@
 
 .suggestion-item.selected {
   background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
 }
 
 i.codicon.suggestion-icon,
@@ -73,7 +70,6 @@ span.codicon.suggestion-icon {
 
 .suggestion-name {
   color: var(--vscode-foreground);
-  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -91,7 +87,6 @@ span.codicon.suggestion-icon {
 .suggestion-highlight {
   background-color: var(--vscode-editor-findMatchHighlightBackground);
   color: var(--vscode-editor-findMatchHighlightForeground);
-  font-weight: bold;
   border-radius: 2px;
   padding: 0 1px;
 }
@@ -123,7 +118,6 @@ span.codicon.suggestion-icon {
 
 .suggestion-item.kb-option .suggestion-name {
   color: var(--vscode-button-secondaryForeground);
-  font-weight: 600;
 }
 
 .suggestion-item.kb-option .suggestion-path {

@@ -262,9 +262,8 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(sync).not.toMatch(/placeholder\.js/i);
     // Lewis host page shell with both theme variable sets inlined.
     expect(sync).toContain("<title>Lewis</title>");
-    expect(sync).toContain(
-      'lang="zh-CN" data-theme="dark" data-host="desktop"',
-    );
+    expect(sync).toContain('lang="zh-CN" data-theme="dark"');
+    expect(sync).not.toContain("data-host");
     expect(sync).toContain('<div id="root"></div>');
     expect(sync).toContain('<script src="./chat.js"></script>');
     expect(sync).toContain(':root[data-theme="${theme}"] {');

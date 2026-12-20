@@ -1,8 +1,3 @@
-/* 输入卡片底栏左侧的模型选择器（spec ui/model-command.md「输入卡片底栏切换
-   模型」）。底栏结构：+ / / 图标按钮 → 本控件 → spacer → 右侧控件，所以
-   触发按钮走图标按钮同档的尺寸与色板，菜单向上展开（与权限模式下拉一致，
-   避免被 JCEF 视口底部裁掉）。 */
-
 .model-picker-container {
   position: relative;
   display: flex;
@@ -13,25 +8,22 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 180px;
-  padding: 4px 6px;
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
   font-family: inherit;
-  font-size: 12px;
-  color: var(--vscode-descriptionForeground);
   cursor: pointer;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
 }
 
-.model-picker-trigger:hover,
+.model-picker-trigger:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
 .model-picker-trigger:focus {
   background-color: var(--vscode-toolbar-hoverBackground);
   color: var(--vscode-foreground);
-  border-color: var(--vscode-focusBorder);
 }
 
 .model-picker-trigger:disabled {
@@ -54,15 +46,8 @@ i.codicon.model-picker-caret {
   flex: 0 0 auto;
   font-size: 12px;
   line-height: 1;
-  opacity: 0.8;
   color: inherit;
 }
-
-/* ── 图标档（底栏放不下时：模型与权限都只留图标，见 MessageInput 的量宽与
-   MessageInput.css 的 `.is-compact` 段落）─────────────────────────────
-   文字档下这颗大脑图标不占位；主体规则两个宿主相同，尺寸按宿主密度分档：
-   桌面端 32×32（host-desktop.css）、插件端 22×22（本文件下方 `desktop host`，
-   与底栏 `.toolbar-icon-button` 同档）。 */
 i.codicon.model-picker-icon {
   display: none;
   width: 16px;
@@ -76,12 +61,6 @@ i.codicon.model-picker-icon {
   justify-content: center;
   font-size: 16px;
   line-height: 1;
-  /* 图标档下这颗大脑与「+」「/」是同一类控件（只有图标），必须同色：不显式指定时
-     它靠 `currentColor` 继承 `.model-picker-trigger` 的**文字**色
-     （`--vscode-descriptionForeground`），而那两个按钮用的是图标色
-     （`--vscode-icon-foreground`）——插件端/远控页会暗一档（实测 #9d9d9d vs
-     #cccccc），同一行里一眼看出两套亮度。桌面端自己把该变量定成 Figma 图标色
-     （#565a60 / 深色 #9a9ea5），与它本来给「+」「/」的值一致，故视觉不变。 */
   color: var(--cc-composer-icon, var(--vscode-icon-foreground));
 }
 .input-buttons-row.is-compact .model-picker-name,
@@ -91,15 +70,6 @@ i.codicon.model-picker-icon {
 .input-buttons-row.is-compact .model-picker-container {
   flex: 0 0 auto;
 }
-/* 图标档的交互面：收成图标后，这一行是四个「只有一个图标」的按钮，默认态/hover/按下
-   必须同一套。文字档给模型与权限按钮的 hover/focus 是「底色 + 1px focusBorder 蓝框」
-   （`.model-picker-trigger:hover`、`.permission-mode-select:hover`），那套是给带文字的
-   下拉控件做「这是个可点的字段」提示的；收成 22×22 图标后还留着那个蓝框，就和左边的
-   「+」「/」不是一类东西了（后者 hover 只加底色、圆角 4px）。所以图标档：去掉框、
-   圆角与 hover 底色都跟图标按钮同源（`--cc-composer-icon-radius` /
-   `--cc-composer-icon-hover`，插件端与远控页回落到原本的 toolbar-hoverBackground，
-   桌面端取它自己的两套 Figma 值）。
-   只作用于 `.is-compact`：文字档的带框 hover 是既有设计，不动。 */
 .input-buttons-row.is-compact .model-picker-trigger,
 .input-buttons-row.is-compact .permission-mode-select {
   border-color: transparent;
@@ -115,54 +85,22 @@ i.codicon.model-picker-icon {
   );
   border-color: transparent;
 }
-/* 图标档 · 插件端尺寸（22×22，与底栏的 `.toolbar-icon-button` 同档）。
-   `editor` = 插件端宿主；不叫 ide（会和产品名 Lewis IDE 混），也不叫 plugin（那词留给插件市场）。 */
-
-
-/* 向上展开：与 .permission-mode-menu 同因（原生 select 在 JCEF 会被裁）。 */
 .model-picker-menu {
   position: absolute;
   bottom: 100%;
   left: 0;
   margin: 0 0 4px;
-  padding: 2px 0;
   list-style: none;
-  min-width: 180px;
-  max-width: 320px;
   max-height: 320px;
   overflow-y: auto;
-  background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
-  border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
   z-index: 10000;
-  font-size: 12px;
 }
 
 .model-picker-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
   cursor: pointer;
-  /* 常态字色继承菜单壳（`.model-picker-menu`），不再自己写
-     `--vscode-dropdown-foreground`：桌面端菜单壳的字色是菜单族那一档
-     （浅 #565A60 / 深 #9A9EA5，深色本轮已抬到 #C4C7C9），而 dropdown-foreground
-     在两端都更亮（浅 #202020 / 深 #CCCCCC），于是模型菜单项成为整族里唯一更亮的一项。
-     插件端 / 编辑器端 / 远控页的菜单壳本身就取 dropdown-foreground，
-     继承结果与改前逐值相同。 */
   color: inherit;
-}
-
-.model-picker-item:hover {
-  background: var(--vscode-list-hoverBackground);
-  color: var(--vscode-list-activeSelectionForeground);
-}
-
-.model-picker-item.selected {
-  background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
 }
 
 .model-picker-item-name {
@@ -177,9 +115,6 @@ i.codicon.model-picker-icon {
   padding: 0 6px;
   border-radius: 8px;
   font-size: 11px;
-  line-height: 16px;
-  background: var(--vscode-badge-background, rgba(72, 160, 199, 0.15));
-  color: var(--vscode-badge-foreground, var(--vscode-textLink-foreground));
 }
 
 i.codicon.model-picker-check {
@@ -195,7 +130,7 @@ i.codicon.model-picker-check {
 
 /* ── 桌面端 ─────────────────────────────────────────────────────── */
 
-[data-host="desktop"] .model-picker-trigger {
+:root .model-picker-trigger {
   max-width: 220px;
   min-height: 32px;
   padding: 0 8px;
@@ -204,33 +139,33 @@ i.codicon.model-picker-check {
   color: #565a60;
 }
 
-[data-host="desktop"] .model-picker-trigger:hover {
+:root .model-picker-trigger:hover {
   background: #eef0f3;
   color: #1f2329;
   border-color: transparent;
 }
 
 /* 点击后按钮仍持 focus：与权限模式按钮一致，不常驻 hover 底色。 */
-[data-host="desktop"] .model-picker-trigger:focus {
+:root .model-picker-trigger:focus {
   background: transparent;
   border-color: transparent;
 }
 
 /* Right caret shares PermCaretIcon (codicon-chevron-down) with the workdir
    trigger: collapsed points down, expanded rotates 180deg up. */
-[data-host="desktop"] i.codicon.model-picker-caret {
+:root i.codicon.model-picker-caret {
   opacity: 1;
   transform: none;
   transition: transform 0.15s ease;
 }
 
-[data-host="desktop"]
+:root
   .model-picker-trigger[aria-expanded="true"]
   i.codicon.model-picker-caret {
   transform: rotate(180deg);
 }
 
-[data-host="desktop"] .model-picker-menu {
+:root .model-picker-menu {
   padding: 8px;
   min-width: 200px;
   max-width: 340px;
@@ -242,7 +177,7 @@ i.codicon.model-picker-check {
   font-size: 14px;
 }
 
-[data-host="desktop"] .model-picker-item {
+:root .model-picker-item {
   gap: 8px;
   min-height: 28px;
   padding: 0 8px;
@@ -253,38 +188,38 @@ i.codicon.model-picker-check {
    族里权限菜单与斜杠弹层都是「选中 #E7E9ED / hover #EEF0F3」，模型菜单原来两态
    同写 #EEF0F3 ⇒ 悬停和选中读起来是同一件事，选中项根本认不出来。这里把选中收到
    族主导的 fill-pressed 档，hover 保持 fill-hover。 */
-[data-host="desktop"] .model-picker-item:hover {
+:root .model-picker-item:hover {
   background: #eef0f3;
   color: #1f2329;
 }
 
-[data-host="desktop"] .model-picker-item.selected {
+:root .model-picker-item.selected {
   background: #e7e9ed;
   color: #1f2329;
 }
 
-[data-host="desktop"] .model-picker-vision {
+:root .model-picker-vision {
   color: var(--vscode-brand-primary, #c1292e);
   background: rgba(193, 41, 46, 0.08);
   line-height: 18px;
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-trigger {
+:root[data-theme="dark"] .model-picker-trigger {
   color: #9a9ea5;
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-trigger:hover {
+:root[data-theme="dark"] .model-picker-trigger:hover {
   background: rgba(255, 255, 255, 0.08);
   /* 深色 hover 字接 1 级 token（#E5E7E8），原来写死 #FFFFFF —— 比 primary 高
      半档；浅色档 hover 就是 primary（#1F2329），两侧轻重才对得齐 */
   color: var(--cc-text-primary, #e5e7e8);
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-trigger:focus {
+:root[data-theme="dark"] .model-picker-trigger:focus {
   background: transparent;
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-menu {
+:root[data-theme="dark"] .model-picker-menu {
   background: var(--cc-bg-overlay);
   border-color: rgba(255, 255, 255, 0.12);
   /* 菜单常态字接 1 级常规 token（深色 #C4C7C9）；菜单项靠 `.model-picker-item`
@@ -296,17 +231,17 @@ i.codicon.model-picker-check {
 /* 深色同样分两档：hover 8% 白、选中 12% 白（= 权限菜单 / 斜杠弹层的现行值）。
    分成两条而不是合写一句，是因为「悬停已选中项」要留在 12% —— 合并写法会让 hover
    把选中项压回 8%，两态又变成一样。 */
-[data-host="desktop"][data-theme="dark"] .model-picker-item:hover {
+:root[data-theme="dark"] .model-picker-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--cc-text-primary, #e5e7e8);
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-item.selected {
+:root[data-theme="dark"] .model-picker-item.selected {
   background: rgba(255, 255, 255, 0.12);
   color: var(--cc-text-primary, #e5e7e8);
 }
 
-[data-host="desktop"][data-theme="dark"] .model-picker-vision {
+:root[data-theme="dark"] .model-picker-vision {
   color: #f0a6a8;
   background: rgba(240, 166, 168, 0.14);
 }

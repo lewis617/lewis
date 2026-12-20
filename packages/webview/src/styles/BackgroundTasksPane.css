@@ -10,18 +10,11 @@
    1338 / 容器 811、滚动条不出现）。
    另外 `preview-pane-body` 那边靠 `flex:1; min-height:0` 才被容器压住高度，
    这里要自己补，否则 body 会被内容撑高、overflow 也不产生滚动。 */
-[data-host="desktop"] .background-tasks-pane .background-tasks-pane-body {
+:root .background-tasks-pane .background-tasks-pane-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
 }
-
-/* 面板底：不在这里定。1030 第五轮（host-desktop.css:7642）已把**所有**
-   `aside.preview-pane` 底统一到会话内容面 `--vscode-panel-background`
-   （浅 #FFFFFF / 深 #111314），选择器 `aside.preview-pane` = (0,3,1)，稳定压过
-   本条若写成 `[data-host="desktop"] .preview-pane.background-tasks-pane` 的 (0,3,0)。
-   1126 背景色审计实测：面板底 浅 #FFFFFF / 深 #111314 = 会话内容面，合规。
-   （原注释写的 `--cc-bg-inspector` 从未生效过，删掉声明免得后人以为面板底归这里管。） */
 
 /* ═══ 字号 / 行高 / 字重口径（1111 走查）═══
    契约 `conversation-typography.md`「文字角色表」+「实现边界：优先复用 --cc-* 既有
@@ -57,7 +50,7 @@
 }
 
 /* 空态对齐文件 / 计划面板：图标在上、文案在下竖排居中。 */
-[data-host="desktop"]
+:root
   .background-tasks-pane
   .background-tasks-placeholder-empty {
   position: absolute;
@@ -105,10 +98,6 @@
   flex-shrink: 0;
 }
 
-.background-tasks-back:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-
 i.codicon.background-tasks-back-icon {
   display: flex;
   align-items: center;
@@ -122,11 +111,11 @@ i.codicon.background-tasks-back-icon {
 }
 
 /* 桌面档 hover：与整页视图返回键逐值相同（1126 统一的那一档），深色 8% 白。 */
-[data-host="desktop"] .background-tasks-back:hover {
+:root .background-tasks-back:hover {
   background: var(--cc-fill-pressed, #e7e9ed);
 }
 
-[data-host="desktop"][data-theme="dark"] .background-tasks-back:hover {
+:root[data-theme="dark"] .background-tasks-back:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -177,21 +166,21 @@ i.codicon.background-tasks-back-icon {
    （深一档 ≈ 7/255）。参照的活动卡深色仍是 #27292B，本处按她的点名词单独压深；
    描边 12% 白与 hover 8% 白都不动，所以 hover 仍比默认亮一档、层级感不变。
    面板底实测 #111314，卡面 #202224 与它差 15/255，仍清晰浮起。 */
-[data-host="desktop"][data-theme="dark"] .background-task-row {
+:root[data-theme="dark"] .background-task-row {
   border-color: rgb(255 255 255 / 12%);
   background: #202224;
 }
 
-[data-host="desktop"][data-theme="dark"] .background-task-row:hover {
+:root[data-theme="dark"] .background-task-row:hover {
   background: rgb(255 255 255 / 8%);
   box-shadow: none;
 }
 
 /* 卡片自身就是 `role="button"` + `tabIndex=0` 的键盘可达元素，焦点环也照契约来
-   （focus-visible 与选中分离、2px + 外扩 2px）。token `--cc-border-focus` 浅色 = 
+   （focus-visible 与选中分离、2px + 外扩 2px）。token `--cc-border-focus` 浅色 =
    `--cc-action-primary` #1F2329、深色 = #A0A5A8（「user-approved 焦点环 / 去蓝」）。
    改前这里只有浏览器默认的 1px auto 蓝环。 */
-[data-host="desktop"] .background-task-row:focus-visible {
+:root .background-task-row:focus-visible {
   outline: 2px solid var(--cc-border-focus, #a0a5a8);
   outline-offset: 2px;
 }
@@ -226,20 +215,20 @@ i.codicon.background-tasks-back-icon {
    不会被按钮压住。
    ★选择器必须带 `.background-task-row >`：详情页 head 里那颗停止键同名同 class，
      直接选 `.background-task-stop` 会把它从 head 里拽出来。 */
-[data-host="desktop"] .background-task-row > .background-task-stop {
+:root .background-task-row > .background-task-stop {
   position: absolute;
   right: 12px;
   bottom: 12px;
 }
 
-[data-host="desktop"] .background-task-row-desc,
-[data-host="desktop"] .background-task-row-command,
-[data-host="desktop"] .background-task-row-meta {
+:root .background-task-row-desc,
+:root .background-task-row-command,
+:root .background-task-row-meta {
   padding-right: 62px;
 }
 
 /* 极短内容（只有 head 一行）时也保证卡片装得下右下角那颗键。 */
-[data-host="desktop"] .background-task-row-main {
+:root .background-task-row-main {
   min-height: 28px;
 }
 
@@ -326,16 +315,6 @@ i.codicon.background-tasks-back-icon {
 .background-task-stop {
   flex-shrink: 0;
   align-self: center;
-  padding: 3px 8px;
-  border: 1px solid
-    var(
-      --vscode-button-border,
-      var(--vscode-panel-border, rgba(128, 128, 128, 0.4))
-    );
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
   cursor: pointer;
 }
 
@@ -352,11 +331,11 @@ i.codicon.background-tasks-back-icon {
    深色中性面按本仓家族口径（hover 8% 白 / 按下 12% 白）。
    契约：`common-components.md` §Buttons「Compact 28px actions … retain 14px labels and
    a usable hit area」；字重取 400（1109 她裁定 medium 500 让位给正文）。
-   改前（上面的 base 规则，仅 IDE 宿主还在用）实测两档都是：42×25 / r4 / 12px·normal /
+   改前实测两档都是：42×25 / r4 / 12px·normal /
    **Arial**（`<button>` 不继承页面字体）/ 描边吃 `--vscode-button-border` 桥接值 ——
    浅色档是 #0069CC 品牌蓝、深色档是 7% 白（几乎看不见）；hover 与按下**零变化**；
    键盘焦点是浏览器默认 1px auto 蓝环。 */
-[data-host="desktop"] .background-task-stop {
+:root .background-task-stop {
   box-sizing: border-box;
   height: 28px;
   padding: 0 12px;
@@ -370,33 +349,33 @@ i.codicon.background-tasks-back-icon {
   line-height: var(--cc-line-height-md, 22px);
 }
 
-[data-host="desktop"] .background-task-stop:not(:disabled):hover {
+:root .background-task-stop:not(:disabled):hover {
   background: var(--cc-fill-hover, #eef0f3);
   border-color: var(--cc-border-light, #e4e7ed);
   color: var(--cc-text-primary, var(--vscode-foreground));
 }
 
-[data-host="desktop"] .background-task-stop:not(:disabled):active {
+:root .background-task-stop:not(:disabled):active {
   background: var(--cc-fill-pressed, #e7e9ed);
   border-color: var(--cc-border-light, #e4e7ed);
   color: var(--cc-text-primary, var(--vscode-foreground));
 }
 
-[data-host="desktop"] .background-task-stop:focus-visible {
+:root .background-task-stop:focus-visible {
   outline: 2px solid var(--cc-border-focus, #a0a5a8);
   outline-offset: 2px;
 }
 
-[data-host="desktop"][data-theme="dark"] .background-task-stop {
+:root[data-theme="dark"] .background-task-stop {
   border-color: var(--cc-border-light, #34393c);
 }
 
-[data-host="desktop"][data-theme="dark"]
+:root[data-theme="dark"]
   .background-task-stop:not(:disabled):hover {
   background: rgb(255 255 255 / 8%);
 }
 
-[data-host="desktop"][data-theme="dark"]
+:root[data-theme="dark"]
   .background-task-stop:not(:disabled):active {
   background: rgb(255 255 255 / 12%);
 }
@@ -475,9 +454,7 @@ i.codicon.background-tasks-back-icon {
   box-sizing: border-box;
   max-height: 200px;
   margin: 0;
-  padding: 8px;
   border: 1px solid var(--vscode-textBlockQuote-border, rgba(128, 128, 128, 0.2));
-  border-radius: 6px;
   background: var(
     --cc-bg-code,
     var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.15))
@@ -495,28 +472,8 @@ i.codicon.background-tasks-back-icon {
   max-height: 150px;
   color: var(--cc-state-failed, #d92d20);
 }
-
-/* ═══ 1126 第二轮评论：详情区「带背景处」的圆角按规范来 ═══
-   她点 `div.background-task-detail`「●[bash_bg_1] shellrunning停止命令:…」「这边
-   带背景处的圆角也按规范来」，随后回「一起补齐」把两条待裁一起落：
-   ① 圆角；② 内衬。先扫了一遍这个详情区（18 条任务逐条点进去，浅/深各一遍）里
-   所有「有底色或有描边」的元素，共 4 类：
-     · `.background-task-stop`「停止」  r8 —— 1111 已按按钮契约收口（compact 28 /
-       r8 / `--cc-border-light` 描边），合规，不动；
-     · `.background-task-command`  r6、`.background-task-output`（含 `--error`）
-       r6 —— 带 1px 描边 + 代码面底，属「带边框有底色的内容块」这一族；
-     · `.workflow-run-logs` 日志块 r6（在 WorkflowRunProgress.css:181，本文件外）。
-   规范给这一族的档位是 12（`--cc-radius-lg`）：对话流里同族的 `.markdown-content
-   pre` / `.write-preview-box` / `.diff-viewer-container` / 表格，1109 起就统一在 12
-   （见 host-desktop.css:7829 那段的收口记录）。⇒ 桌面端圆角 6 → 12。
-   内衬同时 8 → 12：那族参照物本来就是「r12 + 内衬 12」（Message.css:1160），圆角
-   到 12 而内衬仍 8 会让首字贴住弧线；代价是命令块 38 → 46 高、输出块可见行数
-   少约 0.4 行（max-height 200 不变）。
-   base 的 6 与内衬 8 保留给 IDE 与远控宿主（沿用旧密度档，本轮只落桌面）。
-   注：`--cc-radius-*` 在本仓库没有定义处，各处都靠 `var(--cc-radius-lg, 12px)`
-   的兜底取值（与 ConfirmDialog.css:141 等写法一致），故这里同样带兜底。 */
-[data-host="desktop"] .background-task-command,
-[data-host="desktop"] .background-task-output {
+:root .background-task-command,
+:root .background-task-output {
   padding: 12px;
   border-radius: var(--cc-radius-lg, 12px);
 }

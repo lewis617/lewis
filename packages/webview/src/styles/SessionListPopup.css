@@ -10,10 +10,7 @@
   max-width: calc(100% - 24px);
   padding: 8px;
   box-sizing: border-box;
-  background-color: var(--vscode-menu-background);
   border: 1px solid var(--vscode-widget-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
 }
 
 /* Desktop `/resume` variant: a centered dialog rather than a dropdown, because
@@ -92,18 +89,6 @@
   flex-direction: column;
   gap: 2px;
 }
-
-.session-list-item:hover,
-.session-list-item--selected {
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.session-list-item--current {
-  background-color: var(--vscode-list-activeSelectionBackground);
-}
-
-/* 标题行：标题占满、状态标记（远控页专用）贴右端。标记只在那条有话说时才渲染
-   （见 SessionList.sessionStatusMarker），所以其余宿主这里只有标题一个孩子。 */
 .session-list-item-head {
   display: flex;
   align-items: center;
@@ -113,8 +98,6 @@
 .session-list-item-title {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
-  font-weight: 500;
   color: var(--vscode-foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -139,9 +122,6 @@ html[data-theme="dark"] .session-list-item-status {
   color: var(--vscode-textLink-foreground);
   font-weight: 500;
 }
-
-/* 目录缺失（desktop `/resume`）：红点 + 「目录不存在」。与上面那个状态槽是两件事
-   —— 状态槽是远控页的「待确认 / 运行中」，这里说的是会话的目录在磁盘上没了。 */
 .session-list-item-folder-missing {
   display: flex;
   align-items: center;

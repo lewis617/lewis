@@ -98,7 +98,7 @@ i.codicon.code-comment-chip-icon {
 /* 悬停提示的包裹层（Tooltip）：`display: contents` 让它不生成盒子 —— 按钮是
    `position: absolute` + 行内 `left/top`，包裹层一旦有盒子就会变成按钮的包含块，
    坐标全部跑偏。提示的锚点由 `anchorRef` 直接取按钮的 rect，所以这里不需要盒。 */
-[data-host="desktop"] .code-comment-chip-tooltip {
+:root .code-comment-chip-tooltip {
   display: contents;
 }
 
@@ -137,17 +137,8 @@ i.codicon.code-comment-chip-icon {
 /* Inline comment box rendered under the commented line. */
 .line-comment-box {
   margin: 4px 8px;
-  padding: 6px;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
-  background: var(--vscode-input-background);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.line-comment-box:focus-within {
-  border-color: var(--vscode-focusBorder);
 }
 
 .line-comment-input {
@@ -156,7 +147,6 @@ i.codicon.code-comment-chip-icon {
   resize: vertical;
   box-sizing: border-box;
   background: transparent;
-  color: var(--vscode-input-foreground);
   border: none;
   padding: 0;
   font: inherit;
@@ -166,45 +156,29 @@ i.codicon.code-comment-chip-icon {
 .line-comment-box-footer {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
 
 .line-comment-box-tag {
   flex: 1;
-  color: var(--vscode-textLink-foreground, var(--vscode-foreground));
   font-family: var(
     --vscode-editor-font-family,
     "Consolas",
     "Monaco",
     monospace
   );
-  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .line-comment-box-cancel {
-  background: transparent;
-  color: var(--vscode-foreground);
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 3px;
-  font-size: 11px;
-  padding: 2px 10px;
   cursor: pointer;
-}
-
-.line-comment-box-cancel:hover {
-  background: var(--vscode-list-hoverBackground);
 }
 
 .line-comment-box-send {
   background: transparent;
   color: var(--vscode-textLink-foreground, var(--vscode-foreground));
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 3px;
-  font-size: 11px;
-  padding: 2px 10px;
   cursor: pointer;
 }
 
@@ -214,6 +188,5 @@ i.codicon.code-comment-chip-icon {
 }
 
 .line-comment-box-send:disabled {
-  opacity: 0.4;
   cursor: default;
 }

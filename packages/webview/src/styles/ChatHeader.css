@@ -4,7 +4,6 @@
   height: 44px;
   padding: 0 12px;
   border-bottom: 1px solid var(--vscode-widget-border);
-  background-color: var(--vscode-panel-background);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -19,29 +18,15 @@
   flex: 0 1 auto;
   margin-right: auto;
   min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
   color: var(--vscode-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 顶栏图标按钮组：这是四端共用的基类，插件端维持 22×22 盒 + 4px 间距的原档位
-   （插件端的尺寸不跟桌面设计稿走）。桌面端的 8px 间距在 host-desktop.css，与
-   盒宽 24×24 那条覆盖放在一起 —— 取值对齐品牌行图标组
-   （`.desktop-sidebar-actions`，Figma 17097 itemSpacing 8：两处都是 24×24 盒 +
-   16px 图标的独立操作按钮，同一档 `--cc-space-2`）。 */
 .header-buttons {
   display: flex;
-  gap: 4px;
   align-items: center;
 }
-
-/* 会话标题就地编辑（spec session-management.md「会话重命名入口：CLI 与插件端
-   插件」场景 8/9）：标题本身是入口，hover 给一点反馈暗示可点击；编辑态用同样
-   的字号/行高，标题位置不跳动（面板布局不变）。 */
 .header-title-editable {
   cursor: text;
   border-radius: 4px;
@@ -100,13 +85,9 @@
 }
 
 .header-button {
-  width: 22px;
-  height: 22px;
   padding: 0;
   background-color: transparent;
-  color: var(--vscode-foreground);
   border: none;
-  border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -127,11 +108,6 @@
 
 .header-button.active {
   background-color: var(--vscode-toolbar-activeBackground);
-  color: var(--vscode-button-background);
-}
-
-.header-button:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
 }
 
 .button-badge {
@@ -148,7 +124,6 @@
   align-items: center;
   justify-content: center;
   padding: 0 2px;
-  font-weight: bold;
 }
 
 .header-button:disabled {

@@ -4,7 +4,6 @@
 .diff-viewer-container {
   margin: 4px 0;
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
   overflow: hidden;
   background-color: var(--vscode-editor-background);
   max-height: 300px;
@@ -22,8 +21,6 @@
     "Monaco",
     monospace
   );
-  font-size: 12px;
-  line-height: 1.2;
 }
 
 /* Diff changes container */
@@ -48,7 +45,6 @@
   flex-shrink: 0;
   width: 20px;
   text-align: center;
-  font-weight: bold;
   user-select: none;
   padding: 2px 0;
 }
@@ -135,21 +131,12 @@
   padding: 2px 28px;
   font-style: italic;
   user-select: none;
-  font-size: 11px;
 }
 
 /* Scrollbar styling */
-.diff-viewer-content::-webkit-scrollbar {
-  width: 10px;
-}
-
-.diff-viewer-content::-webkit-scrollbar-track {
-  background: var(--vscode-scrollbar-shadow);
-}
 
 .diff-viewer-content::-webkit-scrollbar-thumb {
   background: var(--vscode-scrollbarSlider-background);
-  border-radius: 5px;
 }
 
 .diff-viewer-content::-webkit-scrollbar-thumb:hover {
@@ -167,7 +154,6 @@
   flex-shrink: 0;
   width: 20px;
   text-align: center;
-  font-weight: bold;
   user-select: none;
   padding-top: 2px;
 }

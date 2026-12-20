@@ -1,15 +1,3 @@
-/**
- * 全屏缩放查看器的样式：滚轮缩放 / 拖拽平移 / 重置 / ESC 关闭。
- *
- * 原先是 `MermaidRenderer.css` 里 Mermaid 图独占的一份。图片大图（`FilePane`
- * 里点击图片，spec desktop-file-panel.md 场景 27）复用同一套手势与控件后整段搬到
- * 这里，由 `ZoomPanViewer.tsx` 引入。
- *
- * 类名 `.fullscreen-*` / `.zoom-info` / `.control-btn` 沿用旧名不动：
- * `host-desktop.css`（桌面端字重档）与 `desktop host styles`（远控页字号档）都按这些
- * 类名定档，改名会静默漏掉那两处覆写。只有根节点从 `.mermaid-fullscreen-modal`
- * 改成 `.zoom-viewer-modal`（不再只服务 mermaid，且没有跨文件引用）。
- */
 /* Fullscreen Modal Styles */
 .zoom-viewer-modal {
   position: fixed;
@@ -70,7 +58,6 @@
   border-radius: 12px;
   font-size: 11px;
   font-family: var(--vscode-font-family);
-  font-weight: 600;
   min-width: 50px;
   text-align: center;
 }
@@ -82,7 +69,6 @@
   border-radius: 4px;
   padding: 8px 12px;
   font-size: 14px;
-  font-weight: bold;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -147,22 +133,8 @@
 }
 
 /* Dark theme adjustments for fullscreen */
-.vscode-dark .fullscreen-diagram svg {
-  background: var(--vscode-editor-background);
-}
 
 /* High contrast theme support for fullscreen */
-.vscode-high-contrast .zoom-viewer-modal {
-  border: 2px solid var(--vscode-contrastBorder);
-}
-
-.vscode-high-contrast .fullscreen-header {
-  border-bottom: 2px solid var(--vscode-contrastBorder);
-}
-
-.vscode-high-contrast .fullscreen-diagram svg {
-  border: 2px solid var(--vscode-contrastBorder);
-}
 
 /* Responsive adjustments for fullscreen */
 @media (max-width: 768px) {

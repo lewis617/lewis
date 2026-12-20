@@ -6,15 +6,9 @@
 
 .tooltip-box {
   position: fixed;
-  background-color: var(--vscode-editorWidget-background);
-  color: var(--vscode-editorWidget-foreground);
-  padding: 4px 8px;
-  border-radius: 2px;
-  font-size: 12px;
   white-space: nowrap;
   z-index: 10000;
   pointer-events: none;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   border: 1px solid var(--vscode-editorWidget-border);
 
   /* 初始隐藏状态 */

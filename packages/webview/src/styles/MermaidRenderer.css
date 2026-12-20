@@ -1,7 +1,6 @@
 /* Mermaid Renderer Component Styles */
 .mermaid-renderer {
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
   overflow: hidden;
   background: var(--vscode-editor-background);
   margin: 12px 0;
@@ -10,36 +9,23 @@
 /* Tab Navigation */
 .mermaid-tabs {
   display: flex;
-  background: var(--vscode-editorGroupHeader-tabsBackground);
   border-bottom: 1px solid var(--vscode-panel-border);
   position: relative;
 }
 
 .mermaid-tabs .tab-button {
-  background: transparent;
   border: none;
-  padding: 8px 16px;
-  font-size: 12px;
   font-family: var(--vscode-font-family);
-  color: var(--vscode-tab-inactiveForeground);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
   transition: all 0.2s ease;
   position: relative;
 }
 
-.mermaid-tabs .tab-button:hover {
-  background: var(--vscode-tab-hoverBackground);
-  color: var(--vscode-tab-activeForeground);
-}
-
 .mermaid-tabs .tab-button.active {
-  color: var(--vscode-tab-activeForeground);
   border-bottom-color: var(
     --vscode-tab-activeBorder,
     var(--vscode-focusBorder)
   );
-  background: var(--vscode-tab-activeBackground);
 }
 
 /* Tab Content */
@@ -66,11 +52,6 @@
   z-index: 10;
   opacity: 0;
   transition: opacity 0.2s ease;
-  background: var(--vscode-editor-background);
-  padding: 2px;
-  border-radius: 4px;
-  border: 1px solid var(--vscode-panel-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .mermaid-preview:hover .mermaid-actions {
@@ -129,7 +110,6 @@
 /* Source Tab Styles */
 .mermaid-source {
   padding: 0;
-  background: var(--vscode-textCodeBlock-background);
 }
 
 .source-code {
@@ -241,7 +221,6 @@
 /* Improved Source Tab */
 .mermaid-source {
   padding: 0;
-  background: var(--vscode-textCodeBlock-background);
   display: flex;
   flex-direction: column;
   min-height: 200px;
@@ -286,14 +265,3 @@
 }
 
 /* High contrast theme support */
-.vscode-high-contrast .mermaid-renderer {
-  border: 2px solid var(--vscode-contrastBorder);
-}
-
-.vscode-high-contrast .tab-button.active {
-  border-bottom-width: 3px;
-}
-
-.vscode-high-contrast .mermaid-container svg {
-  filter: none;
-}

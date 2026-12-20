@@ -48,6 +48,6 @@
    面板口径一致；终端面板本轮不动（评论未点名）。
    ⚠️ 本该写进 host-desktop.css 的面板段（:1809 一带），那个文件当前有另一个窗口
    在改，先落本文件；回退：删掉下面这一条即恢复（底色回到 --vscode-sideBar-background）。 */
-[data-host="desktop"] .preview-pane.plan-pane {
+:root .preview-pane.plan-pane {
   background: var(--cc-bg-inspector, var(--vscode-panel-background));
 }

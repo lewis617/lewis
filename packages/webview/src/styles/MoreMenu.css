@@ -5,26 +5,14 @@
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   width: 160px;
   box-sizing: border-box;
-  padding: 8px;
-  background-color: var(--vscode-menu-background);
   border: 1px solid var(--vscode-widget-border);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
 }
 
 .more-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 24px;
-  padding: 0 12px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--vscode-foreground);
   cursor: pointer;
 }
 
@@ -48,15 +36,6 @@
 /* 危险动作：危险色 + 上分隔线。 */
 .more-menu-separator {
   height: 1px;
-  margin: 4px 0;
-  background-color: var(
-    --vscode-menu-separatorBackground,
-    rgba(128, 128, 128, 0.3)
-  );
-}
-
-.more-menu-item--danger {
-  color: var(--vscode-errorForeground, #f14c4c);
 }
 
 /* 带副标题的条目：两行文本，条目由定高 24px 改为随内容长高。 */
@@ -85,7 +64,6 @@
 
 .more-menu-item--danger:hover {
   background-color: var(--vscode-list-hoverBackground);
-  color: var(--vscode-errorForeground, #f14c4c);
 }
 
 i.codicon.more-menu-item-icon {

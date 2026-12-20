@@ -125,8 +125,6 @@
   padding: 0;
   border: 0;
   background: none;
-  /* 颜色全部落在既有的 --cc-text-* 档位上（浅/深各一档），非桌面宿主回落到
-     --vscode-* 同名机制。 */
   color: var(--cc-text-secondary, var(--vscode-descriptionForeground));
   opacity: 0;
   transition: opacity 0.18s ease;
@@ -216,10 +214,6 @@
   width: var(--outline-tick-w, 6px);
   height: 2px;
   border-radius: 1px;
-  /* 常态 = 既有「禁用档」文字色（浅 #BEC1C6 / 深 #62686B）：不再用
-     `--vscode-descriptionForeground × 0.45` 拼一个不存在的中间色，浅色档也因此
-     从 VS Code 的原始值落到桌面端的设计变量上。非桌面宿主回落到 --vscode-*。
-     深色档由 `.outline-ticks` 上的 `--outline-tick-idle` 覆写压暗（见下方注释）。 */
   background: var(
     --outline-tick-idle,
     var(--cc-text-disabled, var(--vscode-descriptionForeground))
@@ -240,7 +234,7 @@
    特异性 (0,3,1) 会盖掉后面的 `--in-view` / `--active`（(0,1,1) / (0,2,1)），把
    hover、在视口内、当前这一轮一起压成同一个灰 —— 实测过。
    浅色档不动（白面上「更暗」= 更显眼，与「别抢眼」相反）。 */
-[data-host="desktop"][data-theme="dark"] .outline-ticks {
+:root[data-theme="dark"] .outline-ticks {
   --outline-tick-idle: var(--cc-border, var(--vscode-descriptionForeground));
 }
 
@@ -308,17 +302,6 @@
     animation: none;
   }
 }
-
-/* 悬停预览卡：**皮肤整套照 Tooltip 走**（设计师 1110：「hover 气泡的样式包括里面的
-   文本参考 tooltip」）。取值逐项对 `host-desktop.css` 里 `[data-host="desktop"]
-   .tooltip-box` 那一档（skill references/dark-theme.md:38：Tooltip = bg-overlay、
-   text-primary、border、shadow-popover；same surface family as menus）：
-     面 --cc-bg-overlay（浅 #FFFFFF / 深 #232526）、边 --cc-border、字 --cc-text-primary、
-     圆角 8、内衬 4/12、字 12/20、阴影 --cc-shadow-popover。
-   改前用的是 `--vscode-dropdown-*` + 6px 圆角 + `0 4px 12px` 投影 + 8/10 内衬，
-   与 tooltip 不是同一套。非桌面宿主没有 --cc-* 定义，回落到 tooltip 的 base 取值
-   （editorWidget 三色 / 2px 圆角骨架由 --cc-radius-md 的 8px 兜底）。
-   几何不动的部分：left 30（贴最长那条短横右缘）、宽度按列宽夹取（TSX 内联 maxWidth）。 */
 .outline-card {
   position: absolute;
   /* 28（命中盒宽）+ 6：卡片贴在「最长那条短横」的右缘外，不再按按钮宽度算——

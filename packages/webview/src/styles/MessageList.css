@@ -37,7 +37,6 @@
    (the pinned user-message bar) would stick to it instead of the scrollport. */
 .messages-column {
   box-sizing: border-box;
-  max-width: 800px;
   width: 100%;
   margin: 0 auto;
   padding: 10px;
@@ -78,8 +77,6 @@
      column's 10px padding insets it), so negative horizontal margins cancel
      that padding and the bar covers the column edge-to-edge with no
      left/right gutters. */
-  margin-left: -10px;
-  margin-right: -10px;
   align-self: stretch;
   z-index: 20;
 }
@@ -105,8 +102,6 @@
     var(--vscode-chat-requestBubbleBackground),
     var(--vscode-chat-requestBubbleBackground)
   );
-  border-radius: 6px;
-  padding: 6px 10px;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -212,8 +207,6 @@
      the column edges whenever the pane is narrower than the 800px column.
      Inset both sides instead so rows stay inside the padding, matching the
      input area's 10px gutters. */
-  left: 10px;
-  right: 10px;
   box-sizing: border-box;
   /* `.virtual-canvas` is pointer-events: none; rows bring their own back. */
   pointer-events: auto;
@@ -259,7 +252,6 @@
   content: "";
   position: absolute;
   /* Centered under the 6px dot (dot center x = 3px, line width 1px). */
-  left: 2.5px;
   top: 0;
   bottom: 0;
   width: 1px;
@@ -268,15 +260,6 @@
   background: var(--vscode-widget-border);
   opacity: 0.5;
   z-index: 0;
-}
-
-.messages-container--virtual .timeline-run--start .timeline-row--first::after {
-  top: 18px;
-}
-
-.messages-container--virtual .timeline-run--end .timeline-row--last::after {
-  bottom: auto;
-  height: 18px;
 }
 
 /* single run 不画竖线：这条规则必须只落在**行自己**上（直接子级），不能用后代
@@ -329,30 +312,10 @@
    因此落在卡头行上，这一行的 `--first` 命中不到「从节点中心起笔」，线会从行顶
    开始、比节点中心高 18px。补这一刀；卡内的中间行满高、最后一行照常由
    `--end` 收口，都与普通视图同款。 */
-.messages-container--virtual
-  .timeline-run--lead
-  > [data-message-id]
-  > .timeline-row--first::after {
-  top: 18px;
-}
 
 /* 与 `--lead` 对称：run 的末行可能是卡外的轮尾答复（不画节点），线要在卡内
    最后一个活动行上收口 —— 从行顶到自己的节点（与 `--end` 同一档，所以这里
    把 `top` 也归零：这一行若同时是单块行，`--first` 会让它从节点往下起笔）。 */
-.messages-container--virtual
-  .timeline-run--tail
-  > [data-message-id]
-  > .timeline-row--last::after,
-/* 压缩进行中的临时块折进卡里时，「卡内最后一条活动」也可能是它（这一轮已经
-   等到轮尾答复、卡外还有一行答复）：收口同样落在它身上。 */
-.messages-container--virtual
-  .timeline-run--tail
-  > [data-compaction-hint]
-  > .timeline-row--last::after {
-  top: 0;
-  bottom: auto;
-  height: 18px;
-}
 
 /* ---------- 「回到最新」入口 ---------- */
 /* 视口离内容末尾超过 200px 时浮在输入框上方居中（spec: 离开底部时的「回到最
@@ -420,12 +383,6 @@
     var(--vscode-panel-background)
   );
   color: var(--vscode-foreground);
-  /* 浮层阴影走 token（设计师 2026-11-10：「阴影用变量，可以用浅一些的」）。
-     桌面端取 `--cc-shadow-popover` —— 契约 design-system.md:118 给它的角色就是
-     「Menus, popovers and desktop Tooltips」，也是仓库里唯一为桌面端定义过的浅档
-     浮层阴影（浅色 0 0 12px 12%；原来这里是 0 2px 10px 35%，明显压重）。
-     插件端这套 `--cc-*` token 不存在（只有 desktop 的 host-desktop.css 定义），
-     回落到原来那条字面值 ⇒ IDE / 插件端逐像素不变。 */
   box-shadow: var(--cc-shadow-popover, 0 2px 10px rgba(0, 0, 0, 0.35));
   cursor: pointer;
   pointer-events: none;
@@ -433,13 +390,6 @@
 
 .jump-to-bottom-layer[data-visible="true"] .jump-to-bottom-button {
   pointer-events: auto;
-}
-
-.jump-to-bottom-button:hover {
-  background-color: var(
-    --vscode-toolbar-hoverBackground,
-    var(--vscode-editorWidget-background)
-  );
 }
 
 .jump-to-bottom-button:focus-visible {
@@ -459,41 +409,26 @@
   line-height: 1;
   color: var(--vscode-icon-foreground);
 }
-
-/* 流式中的三点（只有桌面端会渲染出来，见 MessageList.tsx）。默认不显示：
-   非流式、以及所有插件端宿主都保持原来那颗下箭头。 */
 .jump-to-bottom-dots {
   display: none;
 }
-
-/* ── 「回到最新」按钮：桌面端按「线形按钮」的交互口径（设计师 2026-11-09 点
-   `button.jump-to-bottom-button`：「现在 hover 是变透明，希望参考线形按钮的交互
-   样式来处理」）。改前 hover 取 `--vscode-toolbar-hoverBackground` =
-   rgba(0, 0, 0, .12)（深色 rgba(90, 93, 94, .31)）—— 那是一层带 alpha 的覆盖色，
-   它把按钮原本不透明的面换掉，下面那条 56px 渐隐与正文就透上来，观感即「变透明」。
-   契约 common-components.md:19（Secondary outlined：hover fill-hover / pressed
-   fill-pressed / keep text-primary）：这里换成实心面，按下再深一档；字形另写一条
-   是因为 globals.css:64-72 的 `.codicon { color: var(--vscode-icon-foreground) }`
-   是直接声明，会盖掉从按钮继承下来的颜色，不显式指到字形就提不亮。几何（34×34、
-   circle、1px 边框、投影）、显隐逻辑、焦点环一律不动；插件端不带 data-host，仍是
-   上面那套原样规则。 */
-[data-host="desktop"] .jump-to-bottom-button:hover {
+:root .jump-to-bottom-button:hover {
   background-color: var(--cc-fill-hover);
   color: var(--cc-text-primary);
 }
 
-[data-host="desktop"] .jump-to-bottom-button:hover .codicon,
-[data-host="desktop"] .jump-to-bottom-button:hover .jump-to-bottom-icon {
+:root .jump-to-bottom-button:hover .codicon,
+:root .jump-to-bottom-button:hover .jump-to-bottom-icon {
   color: var(--cc-text-primary);
 }
 
-[data-host="desktop"] .jump-to-bottom-button:active {
+:root .jump-to-bottom-button:active {
   background-color: var(--cc-fill-pressed);
   color: var(--cc-text-primary);
 }
 
-[data-host="desktop"] .jump-to-bottom-button:active .codicon,
-[data-host="desktop"] .jump-to-bottom-button:active .jump-to-bottom-icon {
+:root .jump-to-bottom-button:active .codicon,
+:root .jump-to-bottom-button:active .jump-to-bottom-icon {
   color: var(--cc-text-primary);
 }
 
@@ -521,13 +456,13 @@
    圆心只偏 0.1px；三点盒 `21.5×4.5`，仍在 34px 圆钮内居中、零位移。
    不再往回调到 4px（8 个设备像素）——她要的是「比 5 小一点」，而 4px 正是她上一轮
    嫌小的那一档。 */
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]
   .jump-to-bottom-icon {
   display: none;
 }
 
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]
   .jump-to-bottom-dots {
   display: flex;
@@ -536,7 +471,7 @@
   color: var(--vscode-icon-foreground);
 }
 
-[data-host="desktop"] .jump-to-bottom-dots i {
+:root .jump-to-bottom-dots i {
   width: 4.5px;
   height: 4.5px;
   border-radius: 50%;
@@ -544,11 +479,11 @@
   animation: jumpToBottomDotPulse 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
 }
 
-[data-host="desktop"] .jump-to-bottom-dots i:nth-child(2) {
+:root .jump-to-bottom-dots i:nth-child(2) {
   animation-delay: 0.15s;
 }
 
-[data-host="desktop"] .jump-to-bottom-dots i:nth-child(3) {
+:root .jump-to-bottom-dots i:nth-child(3) {
   animation-delay: 0.3s;
 }
 
@@ -565,19 +500,19 @@
 }
 
 /* hover / 键盘聚焦 ⇒ 切回下箭头（键盘用户没有 hover，只能靠 focus-visible）。 */
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]:hover
   .jump-to-bottom-icon,
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]:focus-visible
   .jump-to-bottom-icon {
   display: flex;
 }
 
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]:hover
   .jump-to-bottom-dots,
-[data-host="desktop"]
+:root
   .jump-to-bottom-button[data-streaming="true"]:focus-visible
   .jump-to-bottom-dots {
   display: none;
@@ -585,7 +520,7 @@
 
 /* 系统开了「减少动态效果」就停在静止的三点上（形状仍在表达「还在输出」）。 */
 @media (prefers-reduced-motion: reduce) {
-  [data-host="desktop"] .jump-to-bottom-dots i {
+  :root .jump-to-bottom-dots i {
     animation: none;
   }
 }

@@ -531,9 +531,9 @@ export const FilePane: React.FC<FilePaneProps> = ({
   treeWidthRef.current = treeWidth;
   const bodyWidthRef = useRef(bodyWidth);
   bodyWidthRef.current = bodyWidth;
-  // 桌面端的树挂在正文（文件预览）**右侧**（host-desktop.css：
-  // `[data-host="desktop"] .file-pane-layout { flex-direction: row-reverse }`，
-  // 设计师 1028 评论「整个树 包括搜索放在预览区域右侧」），所以横向拖拽的
+  // 桌面端的树挂在正文（文件预览）**右侧**（host-desktop.css 的
+  // `.file-pane-layout { flex-direction: row-reverse }`，设计师 1028 评论
+  // 「整个树 包括搜索放在预览区域右侧」），所以横向拖拽的
   // 方向要反过来：往左拖才是变宽、往右拖是变窄。命中区宽度与夹取逻辑不变。
   const treeOnRight = isDesktopHost();
   const treeDragWidthRef = useRef<number | null>(null);

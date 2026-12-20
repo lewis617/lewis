@@ -132,9 +132,6 @@
   color: inherit;
   white-space: inherit;
 }
-
-/* 按 markdown 渲染的那一档（远控页按需读来的文件内容）：同样是弹窗内的滚动
-   区，只是正文交给 .markdown-content 的排版与代码高亮，不用等宽预格式化。 */
 .ide-context-preview-doc {
   padding: 12px;
   overflow: auto;

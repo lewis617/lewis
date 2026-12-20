@@ -25,12 +25,7 @@
 .timeline-row::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 16px;
-  width: 6px;
-  height: 6px;
   border-radius: 50%;
-  background: var(--dot-color, #cccccc);
   z-index: 1;
 }
 
@@ -65,14 +60,11 @@
   overflow-wrap: break-word; /* 长词自动换行 */
   /* Full-width quiet bar (prototype .design-user-message): the bubble spans
      the whole column instead of shrink-to-fit. */
-  width: 100%;
   box-sizing: border-box;
 }
 
 .user-text-block {
   background-color: var(--vscode-chat-requestBubbleBackground);
-  border-radius: 8px;
-  padding: 8px 12px;
   transition: background-color 0.2s ease;
 }
 
@@ -109,7 +101,6 @@
 .message-actions {
   position: absolute;
   top: -12px;
-  right: 8px;
   display: none;
   gap: 4px;
   z-index: 10;
@@ -127,14 +118,6 @@
 .message.assistant .message-actions {
   top: 8px;
 }
-
-/* 悬停才出现：用户消息上的回滚、助手消息上的「转后台」共用同一条规则——
- * 两颗是同一类动作（spec: task-background-execution.md 场景 6），位置、形状、
- * 显隐方式都不该因为挂在哪种角色上而不同。
- * 触控档（手机 / 远控页）也是这条：`:hover` 在那里由 tap 建立（粘滞 hover），
- * 点一下消息就出按钮、再点按钮才生效。曾经试过在触控档常显（`@media (hover: none)`
- * 里 `display: flex`），代价是页面上永远挂着这些按钮、还压在内容上——2026-11-01
- * 他判定不要，回到默认的「点一下再显示」。 */
 .message:hover .message-actions {
   display: flex;
 }
@@ -143,8 +126,6 @@
   background-color: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
-  padding: 2px 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -155,31 +136,14 @@
 .message-action-btn:hover {
   background-color: var(--vscode-button-secondaryHoverBackground);
 }
-
-/* 桌面端把这两颗收成「功能图标键」那一档：24×24 正方形 + 圆角 8 —— 与代码块复制键、
-   mermaid 动作键同一套几何（设计师 2026-11-10 第 20 轮：「图标尺寸和圆角参考其他功能
-   图标，现在甚至不是正方形」）。改前是 26×22 + 圆角 4：宽比高多 4px，靠内衬 2/4 撑出来的
-   非正方形盒子。与那两颗的唯一差别是这里保留实底与 1px 描边 —— 它压在当前轮正文的
-   右上角，透明底会跟正文糊在一起（同一条评论：「但是这里需要有背景色和描边」）。
-   底色 / 描边 / 字色都走 token：`--cc-action-secondary`（浅 #F0F0F1、深 #232526）、
-   `--cc-border-light`、`--cc-action-primary`，无字面色。
-   插件端不动：仍是 26×22 + 圆角 4（它不在桌面语义层里，`:root[data-host="desktop"]`
-   的桥接取不到 --cc-*）。 */
-[data-host="desktop"] .message-action-btn {
+:root .message-action-btn {
   box-sizing: border-box;
   width: 24px;
   height: 24px;
   padding: 0;
   border-radius: var(--cc-radius-md, 8px);
 }
-
-/* 桌面端把这组的右缘贴到内容右缘（设计师 2026-11-10 第 21 轮：「这两个图标都移到最
-   右侧，现在有点错位」）。改前 `right: 8px` 是相对各自 `.message` 量的，虽然两颗算出来
-   x 相同（1227.5），但比正文换行线 / 用户气泡右缘（1235.5）缩进 8px，看起来没贴住右边；
-   现在 `right: 0`，两颗的右缘正好落在内容右缘上。
-   只动水平：`top` 保持助手那颗 8px / 回滚那颗 -12px（2026-11-01 定的定位取舍）。
-   插件端仍是 `right: 8px`。 */
-[data-host="desktop"] .message-actions {
+:root .message-actions {
   right: 0;
 }
 
@@ -215,10 +179,9 @@
   visibility: hidden;
   /* 图标按钮的单侧内衬（padding + border）：时间那枚裸文本没有这一层，
      行尾那条 `margin-left` 要按它把空白补齐（见 `.message-reply-time`）。 */
-  --message-action-btn-inset: 5px;
 }
 
-[data-host="desktop"] .message-reply-actions {
+:root .message-reply-actions {
   /* 桌面档 24×24 盒 + 16px 图标：padding 0 + border 1，(24 − 16) / 2。 */
   --message-action-btn-inset: 4px;
 }
@@ -262,17 +225,6 @@
 .message-reply-actions .message-action-btn i.codicon {
   color: var(--vscode-descriptionForeground);
 }
-
-/* Fork 那颗图标左右两边的空白要等宽（2026-12-14：「fork 图标左边和右边的空白
-   距离不一样」，实测桌面档 15 / 9、插件端 17 / 10）。两侧邻接的东西不同：左边是
-   另一颗图标按钮，右边是裸文本的时间 —— 时间没有按钮盒，于是右侧少了一整份
-   「按钮内衬」。再叠上字形自身的留白（codicon 的 copy 墨迹在 16px 盒里偏左、右空
-   2px，repo-forked 左右各 1px，时间「1」左空 0），净差 = 按钮单侧内衬 + 2px。
-   补在时间这一侧（它右边没有东西、撑宽不会挤到谁），两侧刻意只按同一份公式算，
-   不写死 6px：换盒档或换字形时跟着 `--message-action-btn-inset` 走。
-
-   两颗图标都回到 codicon 字形后，盒内留白以实测为准：判据始终是两侧净空相等，
-   换字形时照着重测一次再决定要不要补。 */
 .message-reply-time {
   margin-left: var(--message-action-btn-inset, 5px);
   font-size: 11px;
@@ -308,7 +260,6 @@
 
 .message.assistant .error {
   color: var(--vscode-descriptionForeground);
-  font-style: italic;
   padding-top: 10px;
   max-height: 200px;
   overflow-y: auto;
@@ -405,11 +356,6 @@
   overflow: hidden;
 }
 
-.message-content {
-  font-family: var(--vscode-editor-font-family);
-  line-height: 1.4;
-}
-
 /* User message content styling - make pre look like normal text */
 .message-content.user-content {
   font-family: inherit; /* Use same font as parent */
@@ -439,8 +385,6 @@
   align-items: baseline;
   min-width: 0;
   color: var(--vscode-editor-foreground);
-  font-weight: 600;
-  font-size: 13px;
   /* 固定单行行高，吸收 streaming 时中英混排导致的字体度量差异（行框抖动） */
   line-height: 18px;
   height: 18px;
@@ -478,7 +422,6 @@
   /* 字号跟 `.compact-params` 同档（辅助信息刻度），不跟工具名那档：链接是粘在
      参数摘要后面的，比参数大一号就会在那行里跳出来。桌面端另有 12px 覆盖。 */
   font-family: inherit;
-  font-size: 11px;
   /* 工具行本体是 600 粗体：链接保持常规字重，才和工具名分得开 */
   font-weight: normal;
   cursor: pointer;
@@ -498,16 +441,7 @@
 
 .tool-error {
   color: var(--vscode-descriptionForeground);
-  font-style: italic;
   margin-top: 4px;
-  /* 与 short result 同档（用户 2026-11-01：「插前端也要修」）：错误信息是同一工具
-     名下的一行辅助说明，原先这里**没有 font-size**，于是从 body 继承正文 13px，
-     比它下面那行正常结果（`.result-raw` / `.tool-result-block` 11px）还大一号。
-     行高跟 `.tool-result-block` 的 1.4 走，同字号下节奏一致（11×1.4=15.4px）。
-     桌面端（`host-desktop.css` 12/20）与远控手机档（`desktop host styles` 13/18.2）
-     各有特异性更高的覆写，这里的值只落在插件端。 */
-  font-size: 11px;
-  line-height: 1.4;
   max-height: 200px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -528,7 +462,6 @@
 /* Reasoning blocks */
 .reasoning-block {
   color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
 }
 
 /* Timeline connector lives on the content area only (below the header dot),
@@ -550,8 +483,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 18px;
-  line-height: 18px;
   white-space: nowrap;
   overflow: hidden;
   margin-bottom: 4px;
@@ -564,12 +495,6 @@
 .reasoning-header--static {
   cursor: default;
 }
-
-/* F-11（WCAG 2.1.1 / 4.1.2）：折叠标题由 <div onClick> 改为
-   <button type="button" aria-expanded>，此处复位 button 的 UA 样式
-   （背景/边框/内边距/字体/宽度/对齐），使外观与原先的 div 一致；两个宿主
-   （插件端与桌面端）共用本规则，观感都不变。焦点可见样式在 host-desktop.css
-   桌面层用语义焦点环提供，故此处不复位 outline。 */
 button.reasoning-header {
   width: 100%;
   padding: 0;
@@ -590,8 +515,6 @@ button.reasoning-header {
 
 .reasoning-title {
   flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 600;
   color: var(--vscode-editor-foreground);
 }
 
@@ -641,8 +564,6 @@ i.codicon.reasoning-chevron {
 }
 
 .write-tool-label {
-  font-size: 13px;
-  font-weight: 600;
   color: var(--vscode-editor-foreground);
 }
 
@@ -652,9 +573,7 @@ i.codicon.reasoning-chevron {
   /* 顶部对齐（flex-start）下 12px 小字墨迹比 13px 工具名略高，微调 1px 使其光学齐平 */
   margin-top: 1px;
   font-family: Menlo, monospace;
-  font-size: 12px;
   color: var(--vscode-textLink-foreground, #48a0c7);
-  text-decoration: underline dotted;
   cursor: pointer;
   overflow-wrap: anywhere;
   line-height: 16px;
@@ -670,7 +589,6 @@ i.codicon.reasoning-chevron {
 
 .write-tool-stats {
   margin-top: 2px;
-  font-size: 11px;
   color: var(--vscode-descriptionForeground);
 }
 
@@ -679,7 +597,6 @@ i.codicon.reasoning-chevron {
   margin: 6px 0 0 0;
   background: var(--vscode-editor-background);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -692,8 +609,6 @@ i.codicon.reasoning-chevron {
   margin: 0;
   padding: 10px;
   font-family: Menlo, monospace;
-  font-size: 12px;
-  line-height: 16px;
   color: var(--vscode-foreground);
   white-space: pre-wrap;
   word-break: break-word;
@@ -717,16 +632,10 @@ i.codicon.reasoning-chevron {
   position: absolute;
   top: 5px;
   right: 5px;
-  width: 22px;
-  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border-radius: 4px;
-  background: var(--vscode-toolbar-hoverBackground);
-  border: 1px solid var(--vscode-editorGroup-border);
-  color: var(--vscode-foreground);
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -801,10 +710,7 @@ i.codicon.write-preview-open-icon {
 
 .compact-params {
   color: var(--vscode-descriptionForeground);
-  font-weight: normal;
-  font-size: 11px;
   /* 与父行 .tool-block 一致的固定行高，保证 inline 混排时基线/行框稳定 */
-  line-height: 18px;
   vertical-align: baseline;
 }
 
@@ -842,7 +748,6 @@ i.codicon.write-preview-open-icon {
   padding: 4px 8px;
   background-color: var(--vscode-textCodeBlock-background);
   font-size: 12px;
-  line-height: 1.2;
   border-radius: 6px;
   border: 1px solid var(--vscode-panel-border);
   max-height: var(--tool-code-max-height);
@@ -856,14 +761,12 @@ i.codicon.write-preview-open-icon {
   white-space: pre-wrap;
   word-break: break-word;
   flex: 1;
-  font-weight: normal;
 }
 
 /* Unified bash block for input + output */
 .bash-command-unified {
   position: relative;
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -871,7 +774,6 @@ i.codicon.write-preview-open-icon {
   margin-top: 0;
   border: none;
   border-radius: 0;
-  border-bottom: 1px solid var(--vscode-panel-border);
 }
 
 /* 输出还没到（脚本/命令刚跑起来）：卡片只有上半截，那条 bottom 本是两段之间的
@@ -896,23 +798,15 @@ i.codicon.write-preview-open-icon {
   border: 1px solid var(--vscode-panel-border);
   border-radius: 6px;
   font-size: 12px;
-  line-height: 1.2;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: var(--tool-code-max-height);
   overflow-y: auto;
-  font-weight: normal;
   font-family: var(--vscode-editor-font-family);
 }
 
 .bash-command-output a {
-  color: var(--vscode-textLink-foreground);
-  text-decoration: underline;
   cursor: pointer;
-}
-
-.bash-command-output a:hover {
-  color: var(--vscode-textLink-activeForeground);
 }
 
 /* ---- REPL 工具块 ----
@@ -935,13 +829,6 @@ i.codicon.write-preview-open-icon {
   color: var(--vscode-descriptionForeground);
   font-size: 11px;
 }
-
-/* ---- 终端颜色（ANSI SGR）----
-   命令输出不剥转义序列（specs/core/bash-tools.md「ANSI 颜色代码」），由
-   utils/ansiText.ts 渲染成 ansi-fg-* / ansi-bg-* / ansi-bold 等类。命名色跟随
-   宿主主题（VS Code 注入 --vscode-terminal-ansi*），桌面端与远控页取 VS Code
-   默认暗色调色板作为回退；扩展色（256 / truecolor）由渲染器写成 inline style。
-   变量挂在 :root 上：同一条渲染通道也用在消息列表之外（后台任务面板）。 */
 :root {
   --ansi-black: var(--vscode-terminal-ansiBlack, #000000);
   --ansi-red: var(--vscode-terminal-ansiRed, #cd3131);
@@ -1094,14 +981,10 @@ i.codicon.write-preview-open-icon {
   background-color: var(--vscode-textCodeBlock-background);
   color: var(--vscode-textPreformat-foreground);
   border: 1px solid var(--vscode-textBlockQuote-border);
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1.2;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 100px;
   overflow-y: auto;
-  font-weight: normal;
   font-family: var(--vscode-editor-font-family);
 }
 
@@ -1109,8 +992,6 @@ i.codicon.write-preview-open-icon {
   padding: 0;
   background-color: transparent;
   border: none;
-  font-size: 11px;
-  line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
   margin-top: 0;
@@ -1127,12 +1008,10 @@ i.codicon.write-preview-open-icon {
 
 .result-answer {
   color: var(--vscode-descriptionForeground);
-  font-size: 11px;
 }
 
 .result-raw {
   color: var(--vscode-descriptionForeground);
-  font-size: 11px;
   max-height: 100px;
   overflow-y: auto;
 }
@@ -1160,9 +1039,6 @@ i.codicon.write-preview-open-icon {
 
 .ask-user-result-q {
   color: var(--vscode-foreground);
-  font-weight: 500;
-  font-size: 12px;
-  line-height: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
@@ -1170,15 +1046,11 @@ i.codicon.write-preview-open-icon {
 
 .ask-user-result-a {
   color: var(--vscode-foreground);
-  font-weight: 500;
-  font-size: 12px;
-  line-height: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
   background: var(--vscode-editor-background);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
   padding: 10px;
   width: 100%;
   box-sizing: border-box;
@@ -1198,8 +1070,6 @@ i.codicon.write-preview-open-icon {
 
 .tool-result-inline {
   color: var(--vscode-descriptionForeground);
-  font-weight: normal;
-  font-size: 11px;
   margin-left: 4px;
 }
 
@@ -1217,33 +1087,11 @@ i.codicon.write-preview-open-icon {
 .markdown-content h6 {
   color: var(--vscode-editor-foreground);
   margin: 16px 0 8px 0;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.markdown-content h1 {
-  font-size: 1.8em;
-}
-.markdown-content h2 {
-  font-size: 1.5em;
-}
-.markdown-content h3 {
-  font-size: 1.3em;
-}
-.markdown-content h4 {
-  font-size: 1.1em;
-}
-.markdown-content h5 {
-  font-size: 1em;
-}
-.markdown-content h6 {
-  font-size: 0.9em;
 }
 
 /* Markdown Text Formatting */
 .markdown-content strong,
 .markdown-content b {
-  font-weight: 600;
   color: var(--vscode-editor-foreground);
 }
 
@@ -1270,28 +1118,17 @@ i.codicon.write-preview-open-icon {
   background-color: var(--vscode-textCodeBlock-background);
   color: var(--vscode-textPreformat-foreground);
   padding: 12px;
-  border-radius: 6px;
   border: 1px solid var(--vscode-textBlockQuote-border);
   overflow-x: auto;
   font-family: var(--vscode-editor-font-family);
-  font-size: 0.9em;
   margin: 8px 0;
-  line-height: 1.4;
 }
 
 .markdown-content pre code {
   background: none;
   padding: 0;
   border: none;
-  font-size: inherit;
 }
-
-/* ── 代码块右上角的复制按钮（spec: ui/message-rendering-system.md「助手消息代码
-   块的复制按钮」）──
-   按钮绝对定位在 `.md-code-block` 上：不随 `pre` 的横向滚动移动，也不占代码块
-   高度（虚拟窗口的行高估算不受影响）。显隐与消息右上角那组动作按钮同源——
-   悬停该代码块才淡入；没有 hover 的设备（远控页的手机触控）常显，否则触控
-   用户没有「悬停」这一步，永远拿不到入口。 */
 .md-code-block {
   position: relative;
 }
@@ -1304,36 +1141,17 @@ i.codicon.write-preview-open-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
   padding: 0;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
   background-color: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
   cursor: pointer;
-  /* 默认常显：没有 hover 的设备（远控页的手机触控）和认不出 `(hover: hover)`
-     的老运行时都走这一档——宁可常驻一颗按钮，也不能让入口永久消失。 */
   opacity: 1;
   transition: opacity 120ms ease-in;
-}
-
-.md-code-copy i.codicon,
-.md-code-copy span.codicon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  line-height: 1;
-  color: inherit;
 }
 
 .md-code-copy:hover {
   background-color: var(--vscode-button-secondaryHoverBackground);
 }
-
-/* 有 hover 的环境（桌面端 / VS Code / JetBrains / 远控页的鼠标档）才改成
-   「悬停代码块才淡入」，与消息右上角那组动作按钮同一个显隐时机。 */
 @media (hover: hover) {
   .md-code-copy {
     opacity: 0;
@@ -1350,15 +1168,6 @@ i.codicon.write-preview-open-icon {
 .md-code-block pre {
   padding-right: 44px;
 }
-
-/* Markdown Lists
-   padding 得容下序号本身：marker 是 outside，浏览器把它右对齐到列表文字的
-   左边界，宽度超出的部分往左长。序号盒宽 = 数字 + 数字后的间隔，随字体与
-   位数变 —— 13px 系统 sans 下「1.」14.6px、「10.」22.2px，远控页的等宽
-   字体（Menlo）下「1.」23.4px、「10.」31.2px。原来写 20px，十位序号就长到
-   正文左边界外面（远控页「10.」左缘到 −1.2px，整颗被切掉）。2.6em 按字号
-   缩放，13px → 33.8px，最宽的 31.2px 也留得出余量；ul 与 ol 同缩进，两种
-   列表的文字起点才对得齐。 */
 .markdown-content ul,
 .markdown-content ol {
   margin: 8px 0;
@@ -1375,7 +1184,6 @@ i.codicon.write-preview-open-icon {
 
 .markdown-content li {
   margin: 4px 0;
-  line-height: 1.4;
 }
 
 .markdown-content .task-list-item {
@@ -1412,14 +1220,8 @@ i.codicon.write-preview-open-icon {
 }
 
 /* Markdown Links */
-.markdown-content a {
-  color: var(--vscode-textLink-foreground);
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-}
 
 .markdown-content a:hover {
-  color: var(--vscode-textLink-activeForeground);
   border-bottom-color: var(--vscode-textLink-activeForeground);
 }
 
@@ -1429,14 +1231,12 @@ i.codicon.write-preview-open-icon {
    <code> they keep the code background; the anchor only recolors the text. */
 .markdown-content a.file-path-link {
   color: var(--vscode-textLink-foreground);
-  text-decoration: underline dotted;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .markdown-content a.file-path-link:hover {
   color: var(--vscode-textLink-activeForeground);
-  text-decoration: underline;
   border-bottom-color: transparent;
 }
 
@@ -1457,7 +1257,6 @@ i.codicon.write-preview-open-icon {
 /* Markdown Paragraphs */
 .markdown-content p {
   margin: 8px 0;
-  line-height: 1.5;
 }
 
 /* Markdown horizontal rule (---) */
@@ -1484,36 +1283,21 @@ i.codicon.write-preview-open-icon {
   color: var(--vscode-descriptionForeground, #8c8f94);
   font-style: italic;
 }
-
-/* Markdown Tables 的滚动容器：Message.tsx 的 renderer.table 把默认表格再包一层
-   .md-table-scroll，宽表由此在自身区域内横向滚动。
-   放在共用层（而不是某一宿主的密度层）是因为它兜的是「内容会不会丢」——对话列
-   `.messages-column` 是 `overflow-x: clip`，包裹层若不上 `overflow-x` 就等于把
-   溢出部分静默裁掉。此前这条只写在 `[data-host="desktop"]` 层，远控 Web 页与插件端
-   宿主都拿不到：2026-10-21 实测远控页 iPhone 视口（390）下 543px 宽表落在 358px
-   容器里，右侧 185px 的列看不见也滚不到（页面本身也不横滚）。间距、焦点环这类
-   观感仍归各宿主自己的层（桌面端见 host-desktop.css 的 F-06 段）。 */
 .md-table-scroll {
   max-width: 100%;
   overflow-x: auto;
-  /* 横向滚动区域内的 iOS 字号自动放大（Safari 的 text autosizing 会把「比视口宽
-     的块」里的正文再抬一档，与远控页的 15/16px 档位打架）：钉成 100% = 只按
-     本页 CSS 取值，不额外放大。 */
   -webkit-text-size-adjust: 100%;
 }
 
 .markdown-content table {
-  border-collapse: collapse;
   width: 100%;
   margin: 12px 0;
-  font-size: 0.9em;
   border: 1px solid var(--vscode-panel-border);
 }
 
 .markdown-content th,
 .markdown-content td {
   padding: 8px 12px;
-  border: 1px solid var(--vscode-panel-border);
 }
 
 .markdown-content th[align="left"],
@@ -1529,16 +1313,6 @@ i.codicon.write-preview-open-icon {
 .markdown-content th[align="right"],
 .markdown-content td[align="right"] {
   text-align: right;
-}
-
-.markdown-content th {
-  background-color: var(--vscode-editor-lineHighlightBackground);
-  font-weight: 600;
-}
-
-.markdown-content tr:nth-child(even) {
-  background-color: var(--vscode-editor-lineHighlightBackground);
-  opacity: 0.8;
 }
 
 .markdown-content p:first-child {
@@ -1595,17 +1369,9 @@ i.codicon.write-preview-open-icon {
   min-height: 40px;
   padding: 0 10px;
   border: 1px solid var(--vscode-commandCenter-border, rgba(128, 128, 128, 0.4));
-  border-radius: 6px;
   background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
   cursor: pointer;
 }
-
-.delivered-file:hover {
-  border-color: var(--vscode-focusBorder, #4daafc);
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.18));
-}
-
-
 
 /* 等宽 = 代码族，字号取代码角色 13/20（与行内 `code` 同档），不是卡片小字档。
    40px 行高够装 20px 文字行，行盒尺寸不变。 */
@@ -1619,21 +1385,9 @@ i.codicon.write-preview-open-icon {
   line-height: 20px;
 }
 
-/* 「打开」提示只在桌面端显形（那里才有 hover）——基础档直接不渲染盒子，
-   非桌面宿主的交付行维持原样。桌面端的规则见 host-desktop.css。 */
-.delivered-file-hint {
-  display: none;
-}
-
 /* Not clickable (e.g. a PDF): say so on the card instead of
  * looking pressable and doing nothing when tapped. */
 .delivered-file--plain {
   border-style: dashed;
   color: var(--vscode-descriptionForeground);
-  cursor: default;
-}
-
-.delivered-file--plain:hover {
-  border-color: var(--vscode-commandCenter-border, rgba(128, 128, 128, 0.4));
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
 }

@@ -81,9 +81,8 @@ import { isDesktopHost } from "../utils/platform";
 import "../styles/Message.css";
 // 语法高亮调色板与文件面板共用一份（见该文件的说明）。
 import "../styles/code-highlight.css";
-import "../styles/plugin-typography.css";
 
-// Configure marked for VS Code webview context
+// Configure marked for markdown rendering
 const renderTaskListitem = (text: string, task: boolean, checked: boolean) => {
   if (task) {
     return `<li class="task-list-item${checked ? " checked" : ""}">${text}</li>`;
@@ -691,10 +690,9 @@ export const createMessageMarkdownRenderer = (
   // 裁掉的宽内容。默认 code renderer 输出 `<pre><code …>`，此处只在 pre 开标签
   // 补 tabindex="0"，其余（语言类名、转义状态、<code> 子节点）逐字节沿用默认
   // 实现，不引入高亮或结构变化；焦点样式见 host-desktop.css 桌面层。
-  // **tabindex 只在桌面端注入**：聚焦环样式（`pre:focus-visible` 等）只写在
-  // `[data-host="desktop"]` 层，插件端注入后拿不到可见焦点，只会凭白多出
-  // Tab 停靠点（WCAG 2.4.3 噪声）。aria-label / aria-expanded / button 化这类
-  // 真正的无障碍改进不受此 gate 影响，两端都保留。
+  // 只在桌面端注入 tabindex，避免给不可见焦点增加无意义的 Tab 停靠点
+  // （WCAG 2.4.3 噪声）。aria-label / aria-expanded / button 化这类真正的
+  // 无障碍改进不受此 gate 影响。
   const defaultCode = marked.Renderer.prototype.code;
   renderer.code = (
     code: string,
@@ -1414,7 +1412,7 @@ export const Message: React.FC<MessageProps> = React.memo(
                   面板、其余 → 系统浏览器；插件端保持原生链接处理；路径走 openFile。 */}
               {/* tabIndex（F-10 / WCAG 2.1.1）：max-height 120 + overflow-y:auto
                   是可滚动区域，键盘用户需能聚焦后用方向键翻看完整输出。
-                  仅桌面端注入——焦点环样式只存在于 `[data-host="desktop"]` 层。 */}
+                  仅桌面端注入——焦点环样式见 host-desktop.css。 */}
               <div
                 className="bash-command-output"
                 tabIndex={isDesktopHost() ? 0 : undefined}

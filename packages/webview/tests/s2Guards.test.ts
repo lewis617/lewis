@@ -90,7 +90,7 @@ describe("S2 webview desktop subset guards", () => {
       /completionEnabled/,
       /nextEditEnabled/,
       /enableKnowledgeBase/,
-      /\[data-host="editor"\]/,
+      /data-host(?!-)/,
       /\[data-remote-page\]/,
     ];
     const hits: string[] = [];
@@ -103,6 +103,8 @@ describe("S2 webview desktop subset guards", () => {
     expect(hits).toEqual([]);
     for (const deleted of [
       "src/styles/remote-page.css",
+      "src/styles/plugin-controls.css",
+      "src/styles/plugin-typography.css",
       "src/styles/ArtifactsPage.css",
       "src/styles/AccountCard.css",
       "src/components/AccountCard.tsx",

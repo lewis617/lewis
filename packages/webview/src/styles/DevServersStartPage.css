@@ -113,9 +113,6 @@
   line-height: 18px;
   color: var(--cc-state-failed, var(--vscode-errorForeground, #d92d20));
 }
-
-/* 「用这个」与已配置行的「运行」：实底主按钮（都是「让这个服务跑起来」，同一件
-   事的两种入口，重量必须一致）。配色走产品层主按钮令牌，插件端回落宿主 button 色。 */
 .dev-servers-start-use,
 .dev-servers-start-run {
   flex-shrink: 0;

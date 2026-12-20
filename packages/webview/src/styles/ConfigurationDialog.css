@@ -219,10 +219,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 10px;
   background-color: var(--vscode-sideBar-background);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
 }
 
 /* 从连接器卡那一行点进来时，描一下「点的是这台」（spec ecosystem/mcp.md 场景
@@ -263,41 +261,13 @@
   flex-shrink: 0;
 }
 
-.mcp-status-connected {
-  color: var(--vscode-testing-iconPassed);
-}
-
-.mcp-status-connecting {
-  color: var(--vscode-charts-yellow);
-}
-
-.mcp-status-error {
-  color: var(--vscode-errorForeground);
-}
-
 /* 「需要授权」：状态机里它仍是 error（这一轮确实没连上），但可修——用提示色 + ▲，
    和真故障的红色 ✗ 区分开（对齐 CC 的 "▲ needs authentication"）。 */
-.mcp-status-auth {
-  color: var(--vscode-charts-yellow);
-}
-
-.mcp-status-disconnected {
-  color: var(--vscode-descriptionForeground);
-}
-
-.mcp-server-name {
-  font-weight: 600;
-  font-size: 13px;
-}
 
 .mcp-tool-count {
-  font-size: 11px;
   /* 1013-C-02：原此处还有一行 `color: var(--vscode-testing-iconPassed);`，被下一行
      同属性覆盖 ⇒ 死声明、任何宿主都不产生渲染效果，随 1013 色彩批一并删除。 */
-  background-color: var(--vscode-badge-background);
-  color: var(--vscode-badge-foreground);
   padding: 1px 6px;
-  border-radius: 3px;
 }
 
 .mcp-server-command {
@@ -308,13 +278,11 @@
 }
 
 .mcp-server-error {
-  font-size: 11px;
   color: var(--vscode-errorForeground);
   word-break: break-all;
 }
 
 .mcp-server-auth {
-  font-size: 11px;
   color: var(--vscode-charts-yellow);
   word-break: break-all;
 }
@@ -322,7 +290,6 @@
 /* 「这一行的 ${VAR} 没能展开」（spec ecosystem/mcp.md 设置页场景 7）。
    与 .mcp-server-auth 同一档：需要用户动手，但不是失败，所以用黄不用红。 */
 .mcp-server-warning {
-  font-size: 11px;
   color: var(--vscode-charts-yellow);
   word-break: break-all;
 }
@@ -369,18 +336,10 @@
 }
 
 .mcp-server-last-connected {
-  font-size: 11px;
   color: var(--vscode-descriptionForeground);
 }
-
-/* 列表行内的「说明文字」（标题下方的描述 / 命令 / 摘要）：**1013-T-03** 把原先散在四个
-   设置视图 TSX 里的内联 `style={{fontSize:'12px', color:'var(--vscode-descriptionForeground)'}}`
-   收到这里统一收口（`--break` 修饰符 = 原 `wordBreak: 'break-all'` 那一档）。
-   取值与内联写法**逐字节等价** ⇒ 插件端（非桌面）渲染结果零变化；桌面端把色改成
-   `--cc-text-secondary` 的那条在 host-desktop.css 的 1013 节里，仅 `[data-host="desktop"]` 命中。 */
 .mcp-server-meta {
   font-size: 12px;
-  color: var(--vscode-descriptionForeground);
 }
 
 .mcp-server-meta--break {
@@ -398,11 +357,7 @@
 .mcp-disconnect-btn {
   background-color: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
-  border: 1px solid var(--vscode-button-border, transparent);
-  padding: 4px 10px;
-  border-radius: 3px;
   cursor: pointer;
-  font-size: 11px;
   transition: background-color 0.15s ease;
   white-space: nowrap;
 }
@@ -437,6 +392,4 @@
    绝对定位弹层）：原样搬进弹窗会让弹窗本体塌成只剩标题与按钮的空壳、面板
    悬在弹窗外面，窄屏上还看不到它的头部。
    这里把它放回流内、撑满中间那块，列表自己滚。 */
-
-
 

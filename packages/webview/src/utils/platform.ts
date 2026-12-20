@@ -13,10 +13,9 @@ export const isMacHiddenTitlebar = (): boolean =>
   window.lewisPlatform === "darwin";
 
 /**
- * True inside the Electron desktop host. The desktop host is the single owner of
- * the `[data-host="desktop"]` layer in `host-desktop.css` (see `src/index.tsx`),
- * which is where the desktop-only visual affordances live — including the focus
- * rings that make newly focusable scroll regions discoverable.
+ * True inside the Electron desktop host. Desktop-only visual affordances live
+ * in `host-desktop.css`, including the focus rings that make newly focusable
+ * scroll regions discoverable.
  */
 export const isDesktopHost = (): boolean =>
   typeof window !== "undefined" && window.lewisHostType === "desktop";

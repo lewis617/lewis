@@ -3,12 +3,7 @@
   bottom: 100%; /* Anchor to the top of .input-wrapper (= top of the input box) */
   margin-bottom: 8px; /* Gap above the input */
   z-index: 1000;
-  background-color: var(--vscode-dropdown-background);
   border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  width: 100%;
-  max-width: 600px;
   min-width: 200px;
   box-sizing: border-box;
   /* 多轮追问之后内容更高：给足一屏，让「问题气泡 + 一段答案」通常完整可见，
@@ -16,8 +11,7 @@
   max-height: min(420px, 60vh);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  left: 0; /* Align with the input container */
+  overflow: hidden; /* Align with the input container */
 }
 
 .btw-panel-header {
@@ -26,18 +20,14 @@
   gap: 4px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--vscode-dropdown-border);
-  background-color: var(--vscode-editor-background);
-  font-size: 13px;
 }
 
 .btw-panel-prefix {
   color: var(--vscode-foreground);
-  font-weight: bold;
   white-space: nowrap;
 }
 
 .btw-panel-question {
-  color: var(--vscode-descriptionForeground);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -47,17 +37,8 @@
 .btw-panel-close {
   background: none;
   border: none;
-  padding: 2px;
   cursor: pointer;
-  color: var(--vscode-descriptionForeground);
   display: flex;
-  align-items: center;
-  border-radius: 3px;
-}
-
-.btw-panel-close:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
 }
 
 .btw-panel-close i.codicon {
@@ -77,8 +58,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--vscode-descriptionForeground);
-  font-size: 13px;
 }
 
 /* 在途态的提示只有「正在回答 + 流式尾部」两个静态信号：原来还挂一颗闪动的
@@ -86,7 +65,6 @@
 .btw-loading-text {
   flex-shrink: 0;
   white-space: nowrap;
-  color: var(--vscode-descriptionForeground);
 }
 
 /* Streaming tail after "正在回答" (last 30 chars of the in-flight btw answer,
@@ -96,7 +74,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--vscode-descriptionForeground);
   white-space: pre;
   user-select: text;
 }
@@ -129,31 +106,22 @@
   padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .btw-panel-empty {
   /* 面板里还没有任何一轮时的用法说明（spec「附带提问」场景 3）。 */
   padding: 4px 0;
-  color: var(--vscode-descriptionForeground);
-  font-size: 13px;
 }
 
 .btw-turn {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 /* 用户提的那一句靠右，像一枚气泡：与答案在视觉上分开，多轮时一眼能扫。
    底色在两套主题下都太接近面板底色，所以再给一道描边。 */
 .btw-turn-question {
   align-self: flex-end;
-  max-width: 85%;
-  padding: 4px 10px;
-  border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 10px;
-  background-color: var(--vscode-input-background, rgba(127, 127, 127, 0.12));
   color: var(--vscode-foreground);
   font-size: 14px;
   line-height: 22px;
@@ -179,7 +147,6 @@
   gap: 6px;
   padding: 8px 12px;
   border-top: 1px solid var(--vscode-dropdown-border);
-  background-color: var(--vscode-editor-background);
 }
 
 .btw-panel-input {
@@ -189,9 +156,7 @@
   max-height: 120px;
   padding: 4px 6px;
   border: 1px solid var(--vscode-dropdown-border);
-  border-radius: 4px;
   background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
@@ -205,7 +170,3 @@
 
 /* 禁用态给得出「现在不能发」的线索，而不只是「点了没反应」
    （.lewis/rules 的禁用态约定）。 */
-.btw-panel-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}

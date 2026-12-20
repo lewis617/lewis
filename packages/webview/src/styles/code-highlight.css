@@ -1,13 +1,3 @@
-/* Syntax-highlight palette (GitHub Dark / VS Code Dark+ style hues) driven by
-   --vscode semantic colors where available, static fallbacks otherwise.
-   挂四处：文件面板的代码视图、远控页预览弹层的代码档（`IdeContextPreview` 的
-   `codePath`）、对话流里的围栏代码块（`Message.tsx` 的 `renderer.code`）、
-   Bash 工具的命令行（`Message.tsx` 的 `renderShellIO`）——同一份配色，不是四套
-   主题。命令行与围栏代码块同源：同一份 hljs 注册表、同一套 hljs token 类名，
-   差别只在命令行不链接化、也不带语言类名。
-   单独成文件的理由：对话流与文件面板在插件端各自独立加载（VS Code 的 webview
-   里没有文件面板模块），配色若只写在 FilePane.css，消息代码块在那边就没有
-   颜色；两处 import 同一份，谁先加载都不缺。 */
 :is(
     .file-pane,
     .ide-context-preview,

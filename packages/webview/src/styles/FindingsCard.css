@@ -64,9 +64,6 @@
   background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.18));
 }
 
-/* 手机的点击目标按 40px 给（与远控页的交付卡片同一档）。 */
-
-
 .findings-card-empty {
   font-size: 12px;
   line-height: 20px;
@@ -128,8 +125,6 @@ button.findings-group-file:hover {
 .finding-row-head:hover {
   background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
 }
-
-
 
 /* 状态徽章：四档语气各一支颜色，只换前景与描边、不填实色 —— 一屏 30 枚实色
    徽章会把清单压成一排色块。 */

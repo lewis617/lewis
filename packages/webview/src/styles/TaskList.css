@@ -4,12 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 12px 12px;
-  background-color: var(--vscode-menu-background);
   border: 1px solid var(--vscode-widget-border);
-  border-radius: 8px;
   box-sizing: border-box;
-  max-width: 800px;
   margin: 0 auto;
   width: 100%;
 }
@@ -30,9 +26,7 @@
 }
 
 .task-list-title {
-  font-size: 12px;
   font-weight: 500;
-  line-height: 16px;
   color: var(--vscode-foreground);
   white-space: nowrap;
 }
@@ -57,10 +51,7 @@
 }
 
 .task-list-stat-text {
-  font-size: 12px;
   font-weight: 400;
-  line-height: 16px;
-  color: var(--vscode-editor-foreground);
   white-space: nowrap;
 }
 
@@ -85,7 +76,6 @@ i.codicon.task-list-chevron {
   flex-direction: column;
   gap: 10px;
   /* 最多同时显示 4 个任务（行高 18px + 10px 间距），其余滚动查看 */
-  max-height: 102px;
   overflow-y: auto;
 }
 
@@ -131,9 +121,7 @@ i.codicon.task-status-svg.task-status-success {
 }
 
 .task-title {
-  font-size: 12px;
   font-weight: 400;
-  line-height: 16px;
   word-break: break-word;
   color: var(--vscode-editor-foreground);
 }
@@ -152,6 +140,5 @@ i.codicon.task-status-svg.task-status-success {
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--vscode-textLink-foreground, #48a0c7);
 }
 

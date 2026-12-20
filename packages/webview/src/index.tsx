@@ -4,7 +4,6 @@ import { DesktopApp } from "./components/DesktopApp";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles/globals.css";
 import "./styles/host-desktop.css";
-import "./styles/plugin-controls.css";
 import "@vscode/codicons/dist/codicon.css";
 
 // window.acquireVsCodeApi / window.lewisHostType are declared in types/index.ts.
@@ -16,10 +15,6 @@ const vscode = window.acquireVsCodeApi();
 if (!window.lewisHostType) {
   window.lewisHostType = "desktop";
 }
-
-// data-host 驱动 host-desktop.css 的桌面端中密度参数（同一套 --vscode-* token、
-// 两套取值：插件端高密度 / 桌面端中密度）。desktop 真机的 index.html 也静态声明。
-document.documentElement.dataset.host = "desktop";
 
 // 滚动条三态（Figma 5809:55691）：默认 8% 最浅、
 // 鼠标在滚动区域内 24%、鼠标在轨道上/操作滚动条 50% 最深。Chrome 不响应

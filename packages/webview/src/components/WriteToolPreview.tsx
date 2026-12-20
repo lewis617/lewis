@@ -104,7 +104,7 @@ export const WriteToolPreview: React.FC<WriteToolPreviewProps> = ({
       <div className="write-preview-box">
         {/* tabIndex（F-10 / WCAG 2.1.1）：max-height 120 + overflow-y:auto 是
             可滚动区域，键盘用户需能聚焦后用方向键翻看完整写入内容。
-            仅桌面端注入——焦点环样式只存在于 `[data-host="desktop"]` 层。 */}
+            仅桌面端注入——焦点环样式见 host-desktop.css。 */}
         <div
           className="write-preview-scroll"
           tabIndex={isDesktopHost() ? 0 : undefined}
