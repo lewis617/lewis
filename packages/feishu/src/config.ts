@@ -1,11 +1,24 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { resolveDaemonSocket } from "./bridge/daemonClient.js";
 
-/** Legacy default workdir preserved from the spike bridge. */
-export const DEFAULT_WORKDIR = "/home/liuyiqi/github/lewis";
+/**
+ * Fallback workdir when neither `LEWIS_BRIDGE_WORKDIR` nor the credentials
+ * file names one: the directory the bridge was started from, so the default is
+ * portable across machines.
+ */
+export function defaultWorkdir(): string {
+  try {
+    const cwd = process.cwd();
+    if (cwd) return cwd;
+  } catch {
+    // cwd is unreadable (e.g. the directory was removed after start).
+  }
+  return os.homedir();
+}
 
 export interface FeishuBridgeConfig {
   credsPath: string;
@@ -17,10 +30,30 @@ export interface FeishuBridgeConfig {
   turnTimeoutMs: number;
 }
 
-function defaultLewisBin(): string {
-  // packages/feishu/src/config.ts -> packages/ -> packages/cli/bin/lewis.js
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "..", "cli", "bin", "lewis.js");
+/**
+ * Resolve the sibling CLI entry point: `packages/cli/bin/lewis.js` in this
+ * repo (also accepts the historical `packages/lewis/bin/lewis.js` layout).
+ *
+ * Works from source (`packages/feishu/src/config.ts` under tsx) and from the
+ * bundle (`packages/feishu/dist/index.js` under plain node): walk up from the
+ * module directory and return the first sibling package that has
+ * `bin/lewis.js`. Falls back to the historical `../../lewis/bin/lewis.js`
+ * path relative to the module when neither sibling exists.
+ */
+export function defaultLewisBin(
+  moduleDir: string = path.dirname(fileURLToPath(import.meta.url)),
+): string {
+  let dir = moduleDir;
+  while (true) {
+    for (const packageDirName of ["cli", "lewis"]) {
+      const candidate = path.join(dir, packageDirName, "bin", "lewis.js");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(moduleDir, "..", "..", "lewis", "bin", "lewis.js");
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {
@@ -38,9 +71,9 @@ export function loadConfig(
   const rawSocket = env.LEWIS_DAEMON_SOCKET || path.join(lewisDir, "daemon.sock");
   const daemonSocket = resolveDaemonSocket(process.platform, rawSocket);
   const workdir =
-    env.LEWIS_BRIDGE_WORKDIR ||
+    (env.LEWIS_BRIDGE_WORKDIR && env.LEWIS_BRIDGE_WORKDIR.trim()) ||
     (credsWorkdir && credsWorkdir.trim() ? credsWorkdir.trim() : "") ||
-    DEFAULT_WORKDIR;
+    defaultWorkdir();
   return {
     credsPath: env.LEWIS_FEISHU_CREDS || path.join(lewisDir, "feishu.json"),
     sessionsPath:

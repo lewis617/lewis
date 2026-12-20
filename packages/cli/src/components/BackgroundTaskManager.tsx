@@ -1,7 +1,8 @@
 import React, { useEffect, useReducer, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { useChat } from "../contexts/useChat.js";
-import { getLastLines } from "../core/index.js";
+import { useTerminalSize } from "../contexts/useTerminalSize.js";
+import { TASK_OUTPUT_TAIL_LINES } from "../core/index.js";
 import {
   backgroundTaskManagerReducer,
   type BackgroundTaskManagerState,
@@ -11,6 +12,8 @@ import WorkflowRunDetail, {
   formatTime,
 } from "./WorkflowRunDetail.js";
 import WorkflowAgentDetail from "./WorkflowAgentDetail.js";
+import { ScrolledContent } from "./ScrolledContent.js";
+import { LOG_BLOCK_CHROME_ROWS, TaskLogViewport } from "./TaskLogViewport.js";
 import { initialWorkflowAgentView } from "../reducers/workflowAgentView.js";
 import {
   sortBackgroundTasks,
@@ -35,6 +38,22 @@ const oneLineCommand = (command: string): string => {
     ? folded.slice(0, COMMAND_ROW_MAX_CHARS - 1) + "…"
     : folded;
 };
+
+/**
+ * Rows the detail panel spends outside its body viewport: the root box's top
+ * border and `paddingTop` row (2), the title line (1), the two `gap={1}` rows
+ * around the body (2), and the footer line (1).
+ */
+export const DETAIL_FRAME_ROWS = 6;
+/** Rows a workflow save dialog takes when it is open (title, name, scope,
+ *  error, plus its gap row). */
+export const SAVE_DIALOG_ROWS = 5;
+/** Smallest body the detail view lays out, whatever the terminal height. */
+export const DETAIL_MIN_BODY_ROWS = 3;
+
+/** The body viewport clips instead of scrolling (no pager keys), so the
+ *  measured-rows callback has nothing to drive. */
+const NOOP_MEASURED_ROWS = () => {};
 
 export interface BackgroundTaskManagerProps {
   onCancel: () => void;
@@ -73,6 +92,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
   } as BackgroundTaskManagerState);
   const [saveDialog, setSaveDialog] = useState<SaveDialogState | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const { rows: terminalRows, columns: terminalColumns } = useTerminalSize();
 
   // Handle pending effects
   useEffect(() => {
@@ -265,6 +285,45 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
         ? ((selectedRun.agents ?? [])[agentView.openIndex] ?? null)
         : null;
 
+    // Height budget. The detail view used to grow with its output: 10 stdout
+    // lines plus a single stderr line already made a 41-row frame on a 24-row
+    // terminal, and Ink answers an over-tall frame by clearing the screen and
+    // redrawing it every frame. So the rows left after the frame and any open
+    // dialog become a hard ceiling for the body viewport, and everything inside
+    // is sized from what remains after the metadata: the shell log blocks split
+    // it, the workflow lists and log blocks shrink themselves to it.
+    // Each extra root child costs its rows plus the `gap={1}` row above it.
+    const dialogRows =
+      (saveDialog ? SAVE_DIALOG_ROWS : 0) + (saveNotice ? 2 : 0);
+    const detailBodyRows = Math.max(
+      DETAIL_MIN_BODY_ROWS,
+      terminalRows - DETAIL_FRAME_ROWS - dialogRows,
+    );
+    // Metadata rows: type, description, command, and for a shell task the
+    // status / started / log-file trio. A wrapped command or description is not
+    // counted — the viewport clip is the backstop for that.
+    const metaRows =
+      1 +
+      (task.description ? 1 : 0) +
+      (task.command ? 1 : 0) +
+      (selectedRun ? 0 : 2 + (task.outputPath ? 1 : 0));
+    // Rows left for the content under the metadata.
+    const contentRows = Math.max(1, detailBodyRows - metaRows);
+    const logBlocks =
+      (detailOutput.stdout ? 1 : 0) + (detailOutput.stderr ? 1 : 0);
+    const shellLogRows =
+      logBlocks === 0
+        ? 0
+        : Math.max(
+            1,
+            Math.min(
+              TASK_OUTPUT_TAIL_LINES,
+              Math.floor(
+                (contentRows - logBlocks * LOG_BLOCK_CHROME_ROWS) / logBlocks,
+              ),
+            ),
+          );
+
     return (
       <Box
         flexDirection="column"
@@ -282,108 +341,125 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
           </Text>
         </Box>
 
-        <Box flexDirection="column" gap={1}>
-          <Box>
-            <Text>
-              <Text color="blue">Type:</Text> {task.type}
-            </Text>
-          </Box>
-          {task.description && (
-            <Box>
-              <Text>
-                <Text color="blue">Description:</Text> {task.description}
-              </Text>
-            </Box>
-          )}
-          {task.command && (
-            <Box>
-              <Text>
-                <Text color="blue">Command:</Text> $ {foldCommand(task.command)}
-              </Text>
-            </Box>
-          )}
-          {/* With the run block below, the task's own status and start time
-              would repeat it — the run is the authority on how far the
-              workflow got. The header keeps only what identifies the task. */}
-          {!selectedRun && (
-            <>
+        {/* The body viewport clips at the row budget above; it is not bound
+            to scroll keys, so metadata and content share one ceiling and the
+            frame never grows past the terminal. */}
+        <ScrolledContent
+          visibleRows={detailBodyRows}
+          scrollOffset={0}
+          onMeasuredRows={NOOP_MEASURED_ROWS}
+        >
+          <Box flexDirection="column">
+            <Box flexDirection="column">
               <Box>
                 <Text>
-                  <Text color="blue">Status:</Text> {task.status}
-                  {task.exitCode !== undefined &&
-                    ` (exit code: ${task.exitCode})`}
+                  <Text color="blue">Type:</Text> {task.type}
                 </Text>
               </Box>
-              <Box>
-                <Text>
-                  <Text color="blue">Started:</Text>{" "}
-                  {formatTime(task.startTime)}
-                  {task.runtime !== undefined && (
-                    <Text>
-                      {" "}
-                      | <Text color="blue">Runtime:</Text>{" "}
-                      {formatDuration(task.runtime)}
-                    </Text>
-                  )}
-                </Text>
-              </Box>
-              {task.outputPath && (
+              {task.description && (
                 <Box>
                   <Text>
-                    <Text color="blue">Log File:</Text> {task.outputPath}
+                    <Text color="blue">Description:</Text> {task.description}
                   </Text>
                 </Box>
               )}
-            </>
-          )}
-        </Box>
-
-        {openAgent && selectedRun ? (
-          // 每次换 agent / 换 run / 它换状态都重挂载：卡片首帧的日志尾巴是在
-          // `useState` 初始化器里读的，重挂载就是「重读一次」—— 与原先那个
-          // effect 在同样的三种变化上重跑等价（也保住了 agent 停下时补读一次
-          // 最终那段日志）。
-          <WorkflowAgentDetail
-            key={`${selectedRun.runId}\u0000${openAgent.index}\u0000${openAgent.status}`}
-            runId={selectedRun.runId}
-            agent={openAgent}
-          />
-        ) : selectedRun ? (
-          <WorkflowRunDetail
-            run={selectedRun}
-            agentSelectionIndex={
-              (selectedRun.agents ?? []).length > 0
-                ? agentView.selectedIndex
-                : undefined
-            }
-          />
-        ) : (
-          <>
-            {detailOutput.stdout && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text color="green" bold>
-                  OUTPUT (last 10 lines):
-                </Text>
-                <Box borderStyle="single" borderColor="green" padding={1}>
-                  <Text>{getLastLines(detailOutput.stdout, 10)}</Text>
-                </Box>
-              </Box>
-            )}
-
-            {detailOutput.stderr && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text color="red" bold>
-                  ERRORS:
-                </Text>
-                <Box borderStyle="single" borderColor="red" padding={1}>
-                  <Text color="red">
-                    {getLastLines(detailOutput.stderr, 10)}
+              {task.command && (
+                <Box>
+                  <Text>
+                    <Text color="blue">Command:</Text> ${" "}
+                    {foldCommand(task.command)}
                   </Text>
                 </Box>
+              )}
+              {/* With the run block below, the task's own status and start time
+              would repeat it — the run is the authority on how far the
+              workflow got. The header keeps only what identifies the task. */}
+              {!selectedRun && (
+                <>
+                  <Box>
+                    <Text>
+                      <Text color="blue">Status:</Text> {task.status}
+                      {task.exitCode !== undefined &&
+                        ` (exit code: ${task.exitCode})`}
+                    </Text>
+                  </Box>
+                  <Box>
+                    <Text>
+                      <Text color="blue">Started:</Text>{" "}
+                      {formatTime(task.startTime)}
+                      {task.runtime !== undefined && (
+                        <Text>
+                          {" "}
+                          | <Text color="blue">Runtime:</Text>{" "}
+                          {formatDuration(task.runtime)}
+                        </Text>
+                      )}
+                    </Text>
+                  </Box>
+                  {task.outputPath && (
+                    <Box>
+                      <Text>
+                        <Text color="blue">Log File:</Text> {task.outputPath}
+                      </Text>
+                    </Box>
+                  )}
+                </>
+              )}
+            </Box>
+
+            {openAgent && selectedRun ? (
+              // 每次换 agent / 换 run / 它换状态都重挂载：卡片首帧的日志尾巴是在
+              // `useState` 初始化器里读的，重挂载就是「重读一次」—— 与原先那个
+              // effect 在同样的三种变化上重跑等价（也保住了 agent 停下时补读一次
+              // 最终那段日志）。
+              <Box flexDirection="column">
+                <WorkflowAgentDetail
+                  key={`${selectedRun.runId}\u0000${openAgent.index}\u0000${openAgent.status}`}
+                  runId={selectedRun.runId}
+                  agent={openAgent}
+                  maxRows={contentRows}
+                />
               </Box>
+            ) : selectedRun ? (
+              <Box flexDirection="column">
+                <WorkflowRunDetail
+                  run={selectedRun}
+                  maxRows={contentRows}
+                  agentSelectionIndex={
+                    (selectedRun.agents ?? []).length > 0
+                      ? agentView.selectedIndex
+                      : undefined
+                  }
+                />
+              </Box>
+            ) : (
+              <>
+                {detailOutput.stdout && (
+                  <TaskLogViewport
+                    text={detailOutput.stdout}
+                    columns={terminalColumns}
+                    maxRows={shellLogRows}
+                    title="OUTPUT (last 10 lines):"
+                    titleColor="green"
+                    borderColor="green"
+                  />
+                )}
+
+                {detailOutput.stderr && (
+                  <TaskLogViewport
+                    text={detailOutput.stderr}
+                    columns={terminalColumns}
+                    maxRows={shellLogRows}
+                    title="ERRORS:"
+                    titleColor="red"
+                    borderColor="red"
+                    textColor="red"
+                  />
+                )}
+              </>
             )}
-          </>
-        )}
+          </Box>
+        </ScrolledContent>
 
         {saveDialog && (
           <Box flexDirection="column">
@@ -399,7 +475,7 @@ export const BackgroundTaskManager: React.FC<BackgroundTaskManagerProps> = ({
 
         {saveNotice && <Text color="green">{saveNotice}</Text>}
 
-        <Box marginTop={1}>
+        <Box>
           <Text dimColor>
             {saveDialog
               ? "Enter save · Tab scope · Esc cancel"

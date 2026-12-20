@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
+  clipLineFromLeft,
+  formatByteSize,
   getLastLines,
   parseCustomHeaders,
   recoverTruncatedJson,
   removeCodeBlockWrappers,
+  tailForDisplay,
+  TASK_OUTPUT_TAIL_BYTES,
+  TASK_OUTPUT_TAIL_LINES,
 } from "@core/utils/stringUtils.js";
 
 describe("getLastLines", () => {
@@ -57,6 +62,114 @@ describe("getLastLines", () => {
     expect(getLastLines(input, 2)).toBe("\nline 1");
     expect(getLastLines(input, 3)).toBe("\n\nline 1");
     expect(getLastLines(input, 4)).toBe("\n\nline 1");
+  });
+});
+
+describe("tailForDisplay", () => {
+  const ANSI_RED = "\u001b[31m";
+
+  it("returns nothing for empty input", () => {
+    const result = tailForDisplay("");
+    expect(result).toEqual({
+      lines: [],
+      text: "",
+      sourceBytes: 0,
+      truncated: false,
+    });
+  });
+
+  it("keeps the last maxLines lines and reports what it dropped", () => {
+    const input = Array.from({ length: 50 }, (_, i) => `line ${i}`).join("\n");
+    const result = tailForDisplay(input);
+    expect(TASK_OUTPUT_TAIL_LINES).toBe(10);
+    expect(result.lines).toHaveLength(10);
+    expect(result.lines[0]).toBe("line 40");
+    expect(result.lines[9]).toBe("line 49");
+    expect(result.truncated).toBe(true);
+    expect(result.sourceBytes).toBe(Buffer.byteLength(input, "utf8"));
+  });
+
+  it("is not truncated when everything fits", () => {
+    const result = tailForDisplay("a\nb\nc");
+    expect(result.lines).toEqual(["a", "b", "c"]);
+    expect(result.truncated).toBe(false);
+  });
+
+  it("ignores trailing empty lines", () => {
+    expect(tailForDisplay("a\nb\n\n").lines).toEqual(["a", "b"]);
+  });
+
+  it("caps a single gigantic line by bytes, keeping the tail", () => {
+    const input = `HEAD ${"x".repeat(TASK_OUTPUT_TAIL_BYTES * 4)} TAIL`;
+    const result = tailForDisplay(input);
+    expect(result.truncated).toBe(true);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0].endsWith("TAIL")).toBe(true);
+    // The kept text never exceeds the byte window (minus the dropped partial line).
+    expect(Buffer.byteLength(result.lines[0], "utf8")).toBeLessThanOrEqual(
+      TASK_OUTPUT_TAIL_BYTES,
+    );
+    expect(result.lines[0]).not.toContain("HEAD");
+  });
+
+  it("resolves carriage returns to what the terminal shows last", () => {
+    const result = tailForDisplay("0%\r50%\r100%\nnext");
+    expect(result.lines).toEqual(["100%", "next"]);
+  });
+
+  it("keeps CRLF lines intact", () => {
+    const result = tailForDisplay("a\r\nb\r\n");
+    expect(result.lines).toEqual(["a", "b"]);
+  });
+
+  it("strips ANSI escapes before counting lines and width", () => {
+    const result = tailForDisplay(`${ANSI_RED}red${"\u001b[0m"} text`, {
+      maxColumns: 9,
+    });
+    expect(result.lines).toEqual(["red text"]);
+    expect(result.truncated).toBe(false);
+  });
+
+  it("clips an over-wide line from the left, keeping its tail", () => {
+    const result = tailForDisplay("abcdefghijklmnop", { maxColumns: 6 });
+    expect(result.truncated).toBe(true);
+    expect(result.lines[0]).toBe("…lmnop");
+    expect(result.lines[0].startsWith("…")).toBe(true);
+    expect(result.lines[0].endsWith("p")).toBe(true);
+  });
+
+  it("counts wide (CJK) characters as two columns", () => {
+    const result = tailForDisplay("中文中文中文", { maxColumns: 7 });
+    // "…" (1) + three CJK chars (6) = 7 columns: the last three of 中文中文中文.
+    expect(result.lines[0]).toBe("…文中\u6587");
+  });
+
+  it("collapses tabs and drops other control characters", () => {
+    const result = tailForDisplay("a\tb\u0007c");
+    expect(result.lines).toEqual(["a bc"]);
+  });
+});
+
+describe("clipLineFromLeft", () => {
+  it("leaves a line that fits untouched", () => {
+    expect(clipLineFromLeft("short", 10)).toEqual({
+      line: "short",
+      clipped: false,
+    });
+  });
+
+  it("keeps the tail behind an ellipsis", () => {
+    const { line, clipped } = clipLineFromLeft("0123456789", 5);
+    expect(clipped).toBe(true);
+    expect(line).toBe("…6789");
+  });
+});
+
+describe("formatByteSize", () => {
+  it("uses B, KB and MB", () => {
+    expect(formatByteSize(512)).toBe("512B");
+    expect(formatByteSize(2048)).toBe("2.0KB");
+    expect(formatByteSize(3 * 1024 * 1024)).toBe("3.0MB");
   });
 });
 

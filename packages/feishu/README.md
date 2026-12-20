@@ -14,8 +14,11 @@
 
 ```bash
 pnpm install
-pnpm run build        # 生成 packages/cli/dist/bundle/lewis.mjs，packages/cli/bin/lewis.js 依赖它
+pnpm run build        # 生成 packages/cli/dist/bundle/lewis.mjs 和 packages/feishu/dist/index.js
 ```
+
+`packages/cli/bin/lewis.js` 依赖前者，`pnpm --filter @lewis617/feishu-bridge start`
+依赖后者。
 
 ## 准备凭据
 
@@ -32,7 +35,7 @@ chmod 600 ~/.lewis/feishu.json
 ```
 
 可选字段 `workdir` 可作为工作目录的兜底（优先级：`LEWIS_BRIDGE_WORKDIR` > 凭据里的
-`workdir` > 默认 `/home/liuyiqi/github/lewis`）。
+`workdir` > 启动 bridge 时的当前目录 `process.cwd()`）。
 
 飞书应用需要开启「机器人」能力，事件订阅选「使用长连接接收事件」并订阅
 `im.message.receive_v1`。出站上传图片/文件还需要应用拥有 `im:resource` 或
@@ -40,11 +43,30 @@ chmod 600 ~/.lewis/feishu.json
 
 ## 启动
 
+日常常驻推荐直接用 `node` 起打包后的单文件（只有 1 个 node 进程，无
+pnpm/tsx/esbuild 进程链；实测 RSS 约 100 MB，tsx 进程链约 425 MB）：
+
 ```bash
 # 在仓库根目录
+pnpm --filter @lewis617/feishu-bridge build   # 生成 packages/feishu/dist/index.js（首次/改源码后）
+node packages/feishu/bin/lewis-feishu-bridge.js   # 薄壳 bin，加载 dist/index.js
+node packages/feishu/dist/index.js                # 也可以直接跑构建产物
+# 或等价写法
 pnpm --filter @lewis617/feishu-bridge start
 # 或
 cd packages/feishu && pnpm start
+```
+
+`main` 指向 `dist/index.js`，`bin` 提供 `lewis-feishu-bridge` 薄壳命令；在
+`packages/feishu` 下执行 `pnpm link --global` 后可以把 `lewis-feishu-bridge` 当全局命令用。
+
+`start` 直接执行 `node bin/lewis-feishu-bridge.js`（加载 `dist/index.js`），不会自动重新打包；修改
+`packages/feishu/src` 后需重新执行 `pnpm --filter @lewis617/feishu-bridge build`
+（在仓库根目录跑 `pnpm run build` 也会一起打包）。临时调试可直接用 tsx 跑源码，
+内存占用明显更高，不建议常驻：
+
+```bash
+cd packages/feishu && pnpm dev   # tsx src/index.ts
 ```
 
 启动后飞书长连接就绪，收到的文本、图片和文件消息会映射到
@@ -60,8 +82,8 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
-| `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js` | 自动拉起 daemon 时执行的脚本 |
-| `LEWIS_BRIDGE_WORKDIR` | `/home/liuyiqi/github/lewis` | 会话工作目录 |
+| `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js`（向上查找同级的 `packages/cli` / `packages/lewis` 布局，当前仓库为 `packages/cli`） | 自动拉起 daemon 时执行的脚本 |
+| `LEWIS_BRIDGE_WORKDIR` | 启动 bridge 时的当前目录（`process.cwd()`） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「❌ lewis 超时（N 秒），已中断」 |
 | `LEWIS_FEISHU_CREDS` | `~/.lewis/feishu.json` | 凭据文件路径 |
@@ -88,11 +110,14 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 - **流式推送**：回合输出由 daemon 的 JSON-RPC 通知驱动（`assistantMessageAdded` /
   `assistantContentUpdated` / `toolBlockUpdated` / `noticeAdded` /
   `assistantMessageDiscarded` / `loadingChange`），不再按固定间隔拉取
-  `getMessages`；文本增量先缓冲，工具块参数就绪（`running` / `end` 或可解析的
-  `parameters`）时立即发送工具行并冲掉前置文本，`loadingChange(false)` 时收尾。
+  `getMessages`；文本增量先缓冲，工具块等到非 streaming 的权威帧（`running` / `end`，
+  或非流式路径的 `start`）到达时立即发送工具行并冲掉前置文本，`loadingChange(false)`
+  时收尾。
   流式降级作废半截消息（`assistantMessageDiscarded`）时会丢弃该消息尚未发出的缓冲。
-- **工具行**：只在工具开始时发一行 `**<tool>** <description>`（只取参数里的
-  `description`），没有 description 时只发 `**<tool>**`，不发工具结果。
+- **工具行**：每个工具只发一行 `**<tool>** <摘要>`，不发工具结果。摘要优先用 daemon
+  下发的 `compactParams`，没有时回落到参数里的 `description`，两者都没有则只发
+  `**<tool>**`。因为 `compactParams` 只在参数收全后随权威帧（`running` / `end`）下发，
+  工具行会等这类非 streaming 帧到达后再发（streaming 增量帧不带 `compactParams`）。
 - **打断（latest-wins）**：正在回复时又收到新消息，会中止旧回合（旧回合剩余的缓冲不再
   发出），立刻用新消息开始新回合；新消息的图片/文件会替换尚未开始的旧消息附件，对应
   daemon 的 `sendMessage { text, images?, force: true }`。

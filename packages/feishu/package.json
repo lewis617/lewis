@@ -4,8 +4,14 @@
   "private": true,
   "description": "Feishu bridge for lewis daemon sessions",
   "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "lewis-feishu-bridge": "bin/lewis-feishu-bridge.js"
+  },
   "scripts": {
-    "start": "tsx src/index.ts",
+    "build": "node scripts/bundle.mjs",
+    "start": "node bin/lewis-feishu-bridge.js",
+    "dev": "tsx src/index.ts",
     "type-check": "tsrs --noEmit",
     "lint": "oxlint --type-aware --threads 1",
     "test": "vitest run"
@@ -17,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
     "oxlint": "^1.94.0",
     "tsrs": "7.1.0-rc.1",
     "tsx": "^4.20.4",

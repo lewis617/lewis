@@ -1,4 +1,4 @@
-import { TurnRenderer } from "./turnRenderer.js";
+import { TurnRenderer, formatNotice } from "./turnRenderer.js";
 import { collapseWhitespace } from "./render.js";
 import type { SessionStore } from "./sessions.js";
 import type {
@@ -546,6 +546,9 @@ export class ChatBridge {
     turn.aborted = true;
     turn.finished = true;
     this.clearTurnTimers(turn);
+    // Drop any still-buffered partial text; notices were already emitted in
+    // real time and never sit in the renderer's buffer.
+    turn.renderer.finish({ aborted: true });
     this.log("turn aborted", turn.chatId, `turn=${turn.id}`);
   }
 
@@ -790,11 +793,26 @@ export class ChatBridge {
 
   private onNoticeAdded(params: unknown, sessionId?: string): void {
     if (this.stopped) return;
-    const turn = this.activeTurnForSession(sessionId);
-    if (!turn) return;
     const notice = params as NoticeUpdate | undefined;
     if (!notice || typeof notice !== "object") return;
-    turn.renderer.onNoticeAdded(notice);
+    const state = this.chatForSession(sessionId);
+    if (!state) return;
+    const turn = state.activeTurn;
+    if (turn && !turn.finished && !turn.aborted) {
+      const outgoing = turn.renderer.onNoticeAdded(notice);
+      if (outgoing.length > 0) {
+        // Notices are real-time user-facing events: an abort must not suppress
+        // one that was queued just before the turn was aborted.
+        this.queueOutgoing(turn, outgoing, { surviveAbort: true });
+      }
+      return;
+    }
+    // Late notice for an ended or aborted turn (e.g. the daemon's abort notice
+    // arriving after the bridge already ended the turn on timeout/liveness
+    // failure, or after a latest-wins abort cleared the active turn). With no
+    // turn buffering text there is nothing to flush; format and send directly.
+    const text = formatNotice(notice.level, notice.content);
+    if (text) void this.sendSafe(state.chatId, text);
   }
 
   private onCompactionStateChange(params: unknown, sessionId?: string): void {
@@ -927,14 +945,21 @@ export class ChatBridge {
     }
   }
 
-  private queueOutgoing(turn: Turn, texts: string[]): void {
+  private queueOutgoing(
+    turn: Turn,
+    texts: string[],
+    options: { surviveAbort?: boolean } = {},
+  ): void {
+    const surviveAbort = options.surviveAbort === true;
     for (const raw of texts) {
       const text = raw?.trim();
       if (!text) continue;
-      if (turn.aborted || this.stopped) break;
+      if (this.stopped) break;
+      if (turn.aborted && !surviveAbort) break;
       turn.sentAnything = true;
       turn.sendChain = turn.sendChain.then(async () => {
-        if (turn.aborted || this.stopped) return;
+        if (this.stopped) return;
+        if (turn.aborted && !surviveAbort) return;
         await this.sendSafe(turn.chatId, text);
       });
     }
