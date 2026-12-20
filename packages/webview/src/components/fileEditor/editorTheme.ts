@@ -186,18 +186,18 @@ export const chrome = (dark: boolean) =>
       "&": {
         height: "100%",
         backgroundColor: "transparent",
-        color: "var(--vscode-editor-foreground, #cccccc)",
+        color: "var(--lewis-editor-foreground, #cccccc)",
         fontSize: "12px",
       },
       ".cm-scroller": {
         fontFamily:
-          "var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace)",
+          "var(--lewis-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace)",
         lineHeight: "20px",
         overflow: "auto",
       },
       ".cm-content": {
         padding: "0 0 120px 0",
-        caretColor: "var(--vscode-editor-foreground, #cccccc)",
+        caretColor: "var(--lewis-editor-foreground, #cccccc)",
       },
       ".cm-gutters": {
         // Opaque on purpose: the gutter is pinned over the scrolling content, so
@@ -205,8 +205,8 @@ export const chrome = (dark: boolean) =>
         // line numbers (spec「文件面板」场景 11 asks for the number column to
         // stay put, which only reads correctly if the code slides *under* it).
         backgroundColor:
-          "var(--vscode-sideBar-background, var(--vscode-panel-background))",
-        color: "var(--vscode-editorLineNumber-foreground, #858585)",
+          "var(--lewis-sideBar-background, var(--lewis-panel-background))",
+        color: "var(--lewis-editorLineNumber-foreground, #858585)",
         border: "none",
         userSelect: "none",
       },
@@ -218,20 +218,20 @@ export const chrome = (dark: boolean) =>
       },
       ".cm-activeLine": {
         backgroundColor:
-          "var(--vscode-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
+          "var(--lewis-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
       },
       ".cm-activeLineGutter": {
         backgroundColor:
-          "var(--vscode-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
-        color: "var(--vscode-editorLineNumber-activeForeground, #c6c6c6)",
+          "var(--lewis-editor-lineHighlightBackground, rgba(255,255,255,0.04))",
+        color: "var(--lewis-editorLineNumber-activeForeground, #c6c6c6)",
       },
       ".cm-cursor": {
-        borderLeftColor: "var(--vscode-editor-foreground, #cccccc)",
+        borderLeftColor: "var(--lewis-editor-foreground, #cccccc)",
       },
       ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, .cm-content ::selection":
         {
           backgroundColor:
-            "var(--vscode-editor-selectionBackground, rgba(38,79,120,0.7))",
+            "var(--lewis-editor-selectionBackground, rgba(38,79,120,0.7))",
         },
       "&.cm-focused": { outline: "none" },
     },

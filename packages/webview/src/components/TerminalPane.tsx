@@ -51,18 +51,18 @@ export function prefetchTerminalLib(): void {
   loadTerminalLib().catch(() => {});
 }
 
-/** Terminal colors follow the app theme via --vscode-* variables. */
+/** Terminal colors follow the app theme via --lewis-* variables. */
 const readTerminalTheme = () => {
   const background =
-    readRootCssVar("--vscode-panel-background") ||
-    readRootCssVar("--vscode-editor-background", "#1e1e1e");
-  const foreground = readRootCssVar("--vscode-foreground", "#cccccc");
+    readRootCssVar("--lewis-panel-background") ||
+    readRootCssVar("--lewis-editor-background", "#1e1e1e");
+  const foreground = readRootCssVar("--lewis-foreground", "#cccccc");
   return {
     background,
     foreground,
-    cursor: readRootCssVar("--vscode-editorCursor-foreground", foreground),
+    cursor: readRootCssVar("--lewis-editorCursor-foreground", foreground),
     selectionBackground: readRootCssVar(
-      "--vscode-editor-selectionBackground",
+      "--lewis-editor-selectionBackground",
       "rgba(255, 255, 255, 0.25)",
     ),
   };
@@ -196,7 +196,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
         if (disposed || !containerRef.current) return;
         const term = new lib.Terminal({
           fontFamily: readRootCssVar(
-            "--vscode-editor-font-family",
+            "--lewis-editor-font-family",
             'Menlo, Monaco, "Courier New", monospace',
           ),
           fontSize: 12,

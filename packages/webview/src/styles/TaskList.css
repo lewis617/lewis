@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   box-sizing: border-box;
   margin: 0 auto;
   width: 100%;
@@ -27,7 +27,7 @@
 
 .task-list-title {
   font-weight: 500;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: nowrap;
 }
 
@@ -63,7 +63,7 @@ i.codicon.task-list-chevron {
   height: 16px;
   font-size: 16px;
   line-height: 1;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   transition: transform 0.15s ease;
 }
 
@@ -123,16 +123,16 @@ i.codicon.task-status-svg.task-status-success {
 .task-title {
   font-weight: 400;
   word-break: break-word;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .task-title.completed {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   text-decoration: line-through;
 }
 
 .task-title.deleted {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   text-decoration: line-through;
 }
 

@@ -8,20 +8,20 @@
    卡片壳那套 .session-rail-row 已经给了 cursor: pointer 与 hover 底，这里只
    补键盘焦点环：负 inset 让轮廓落在行的内衬上，不外扩 4px 的 hover 底色边界。 */
 .session-rail-servers-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -1px;
 }
 
 /* 失败是这一列里唯一需要用户动手的信号，单独染红（与连接器卡的失败态同色同源）。 */
 .session-rail-servers-row[data-status="failed"] .session-rail-servers-status {
-  color: var(--vscode-errorForeground, #f14c4c);
+  color: var(--lewis-errorForeground, #f14c4c);
 }
 
 /* 已退出 / 未运行的行把服务名压成次要色：这两档是「现在没它什么事」，不该和跑着的
    服务抢同一档亮度。启动失败**不**压暗 —— 它恰恰要看。 */
 .session-rail-servers-row[data-status="exited"] .session-rail-row-primary,
 .session-rail-servers-row[data-status="stopped"] .session-rail-row-primary {
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 /* 行尾「停止」：22px 热区装 12px 文字，与卡头那组图标按钮同一套四档色（静止
@@ -55,6 +55,6 @@
 }
 
 .session-rail-servers-stop:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -1px;
 }

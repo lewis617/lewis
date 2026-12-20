@@ -132,80 +132,80 @@ const readPalette = (): Record<string, string> => {
   // 与 `--cc-fill`（#25292B）几乎同色，禁用键会看不出边界。
   const dark = document.documentElement.dataset.theme === "dark";
   return {
-    accent: readRootCssVar("--vscode-button-background", "#0e639c"),
-    accentForeground: readRootCssVar("--vscode-button-foreground", "#ffffff"),
+    accent: readRootCssVar("--lewis-button-background", "#0e639c"),
+    accentForeground: readRootCssVar("--lewis-button-foreground", "#ffffff"),
     // 元素高亮框用链接蓝：取 --cc-text-link（Figma cc 蓝 #2f5edb/#4daafc），
-    // 缺失时回退 --vscode-textLink-foreground。
+    // 缺失时回退 --lewis-textLink-foreground。
     // 桌面主按钮已被中性化成炭黑，若沿用 accent（button-background）
     // 选取框会变黑（评论跟进：不用 vscode focusBorder 色、与 link 一致）。
     accentOutline:
       readRootCssVar("--cc-text-link") ||
-      readRootCssVar("--vscode-textLink-foreground", "#0069cc"),
-    foreground: readRootCssVar("--vscode-foreground", "#cccccc"),
+      readRootCssVar("--lewis-textLink-foreground", "#0069cc"),
+    foreground: readRootCssVar("--lewis-foreground", "#cccccc"),
     background:
-      readRootCssVar("--vscode-panel-background") ||
-      readRootCssVar("--vscode-editor-background", "#1e1e1e"),
+      readRootCssVar("--lewis-panel-background") ||
+      readRootCssVar("--lewis-editor-background", "#1e1e1e"),
     border: readRootCssVar(
-      "--vscode-panel-border",
+      "--lewis-panel-border",
       "rgba(128, 128, 128, 0.35)",
     ),
-    inputBackground: readRootCssVar("--vscode-input-background", "#3c3c3c"),
-    inputForeground: readRootCssVar("--vscode-input-foreground", "#cccccc"),
+    inputBackground: readRootCssVar("--lewis-input-background", "#3c3c3c"),
+    inputForeground: readRootCssVar("--lewis-input-foreground", "#cccccc"),
     // ── 表单规范那一组（1029 评论「根据表单规范优化这个弹窗」）─────────────
     // 卡片 = 浮层面，字段与按钮各走 skill 的 `--cc-field-*` / 主按钮档；
-    // 没有 `--cc-*` 时回落到 `--vscode-*`，行为与改动前一致。
+    // 没有 `--cc-*` 时回落到 `--lewis-*`，行为与改动前一致。
     cardBg:
       readRootCssVar("--cc-bg-overlay") ||
-      readRootCssVar("--vscode-editorWidget-background", "#252526"),
+      readRootCssVar("--lewis-editorWidget-background", "#252526"),
     cardBorder:
       readRootCssVar("--cc-border-lighter") ||
-      readRootCssVar("--vscode-panel-border", "rgba(128, 128, 128, 0.35)"),
+      readRootCssVar("--lewis-panel-border", "rgba(128, 128, 128, 0.35)"),
     cardShadow:
       readRootCssVar("--cc-shadow-popover") ||
-      readRootCssVar("--vscode-widget-shadow", "0 4px 16px rgba(0, 0, 0, 0.4)"),
+      readRootCssVar("--lewis-widget-shadow", "0 4px 16px rgba(0, 0, 0, 0.4)"),
     fieldBg:
       readRootCssVar("--cc-field-bg") ||
-      readRootCssVar("--vscode-input-background", "#3c3c3c"),
+      readRootCssVar("--lewis-input-background", "#3c3c3c"),
     fieldBorder:
       readRootCssVar("--cc-field-border") ||
-      readRootCssVar("--vscode-input-border") ||
-      readRootCssVar("--vscode-widget-border", "rgba(128, 128, 128, 0.35)"),
+      readRootCssVar("--lewis-input-border") ||
+      readRootCssVar("--lewis-widget-border", "rgba(128, 128, 128, 0.35)"),
     fieldBorderHover:
       readRootCssVar("--cc-field-border-hover") ||
-      readRootCssVar("--vscode-input-border") ||
-      readRootCssVar("--vscode-focusBorder", "#007fd4"),
+      readRootCssVar("--lewis-input-border") ||
+      readRootCssVar("--lewis-focusBorder", "#007fd4"),
     fieldBorderFocus:
       readRootCssVar("--cc-field-border-focus") ||
-      readRootCssVar("--vscode-focusBorder", "#007fd4"),
+      readRootCssVar("--lewis-focusBorder", "#007fd4"),
     fieldText:
       readRootCssVar("--cc-field-text") ||
-      readRootCssVar("--vscode-input-foreground", "#cccccc"),
+      readRootCssVar("--lewis-input-foreground", "#cccccc"),
     fieldPlaceholder:
       readRootCssVar("--cc-field-placeholder") ||
-      readRootCssVar("--vscode-input-placeholderForeground", "#a6a6a6"),
+      readRootCssVar("--lewis-input-placeholderForeground", "#a6a6a6"),
     tagText:
       readRootCssVar("--cc-text-secondary") ||
-      readRootCssVar("--vscode-descriptionForeground", "#8b8b8b"),
+      readRootCssVar("--lewis-descriptionForeground", "#8b8b8b"),
     actionBg:
       readRootCssVar("--cc-action-primary") ||
-      readRootCssVar("--vscode-button-background", "#0e639c"),
+      readRootCssVar("--lewis-button-background", "#0e639c"),
     actionBgHover:
       readRootCssVar("--cc-action-primary-hover") ||
-      readRootCssVar("--vscode-button-hoverBackground", "#1177bb"),
+      readRootCssVar("--lewis-button-hoverBackground", "#1177bb"),
     actionBgActive:
       readRootCssVar("--cc-action-primary-active") ||
-      readRootCssVar("--vscode-button-background", "#0e639c"),
+      readRootCssVar("--lewis-button-background", "#0e639c"),
     actionText:
       readRootCssVar("--cc-action-primary-text") ||
-      readRootCssVar("--vscode-button-foreground", "#ffffff"),
+      readRootCssVar("--lewis-button-foreground", "#ffffff"),
     disabledBg: dark
       ? "rgba(255, 255, 255, 0.08)"
       : readRootCssVar("--cc-fill") ||
-        readRootCssVar("--vscode-button-secondaryBackground", "transparent"),
+        readRootCssVar("--lewis-button-secondaryBackground", "transparent"),
     disabledText: dark
       ? "rgba(255, 255, 255, 0.45)"
       : readRootCssVar("--cc-text-disabled") ||
-        readRootCssVar("--vscode-disabledForeground", "#8b8b8b"),
+        readRootCssVar("--lewis-disabledForeground", "#8b8b8b"),
     // ── 卡片里多行输入框的滚动条（1123）──
     // 卡片在访客页的 shadow DOM 里，访客页自己的滚动条规则会渗进来（带底、
     // 粗细不对）；宿主把设计层的两档填充值发过去，让卡片按 8px lane / 透明

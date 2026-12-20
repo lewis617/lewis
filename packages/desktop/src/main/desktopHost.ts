@@ -444,7 +444,7 @@ worktreeRecoveryTimer: NodeJS.Timeout | null = null;
 
 /**
    * Posted to the renderer whenever the effective appearance flips so it can
-   * swap the `data-theme` attribute and the inlined `--vscode-*` variable set
+   * swap the `data-theme` attribute and the inlined `--lewis-*` variable set
    * without a reload (FR-018). The appearance is either the OS appearance
    * ("system") or the user's fixed preference from the settings page
    * (浅色/深色) — both resolve through nativeTheme.themeSource.

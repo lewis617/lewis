@@ -17,15 +17,15 @@
 }
 
 .session-rail-output-add {
-  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+  color: var(--lewis-gitDecoration-addedResourceForeground, #73c991);
 }
 
 .session-rail-output-del {
-  color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149);
+  color: var(--lewis-gitDecoration-deletedResourceForeground, #f85149);
 }
 
 .session-rail-output-name {
-  font-family: var(--vscode-editor-font-family, monospace);
+  font-family: var(--lewis-editor-font-family, monospace);
 }
 
 /* 行首的文件类型图标：盒 16 与文件树一行同档（`.file-type-icon` 只管配色，尺寸与

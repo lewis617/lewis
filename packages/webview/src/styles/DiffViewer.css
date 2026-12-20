@@ -3,9 +3,9 @@
 /* Main container */
 .diff-viewer-container {
   margin: 4px 0;
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--lewis-panel-border);
   overflow: hidden;
-  background-color: var(--vscode-editor-background);
+  background-color: var(--lewis-editor-background);
   max-height: 300px;
   display: flex;
   flex-direction: column;
@@ -16,7 +16,7 @@
   flex: 1;
   overflow-y: auto;
   font-family: var(
-    --vscode-editor-font-family,
+    --lewis-editor-font-family,
     "Consolas",
     "Monaco",
     monospace
@@ -59,60 +59,60 @@
 /* Added lines (green) */
 .diff-line-added {
   background-color: var(
-    --vscode-diffEditor-insertedTextBackground,
+    --lewis-diffEditor-insertedTextBackground,
     rgba(0, 255, 0, 0.1)
   );
 }
 
 .diff-line-added .diff-prefix {
-  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+  color: var(--lewis-gitDecoration-addedResourceForeground, #73c991);
 }
 
 /* Removed lines (red) */
 .diff-line-removed {
   background-color: var(
-    --vscode-diffEditor-removedTextBackground,
+    --lewis-diffEditor-removedTextBackground,
     rgba(255, 0, 0, 0.1)
   );
 }
 
 .diff-line-removed .diff-prefix {
-  color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149);
+  color: var(--lewis-gitDecoration-deletedResourceForeground, #f85149);
 }
 
 /* Context lines (unchanged) */
 .diff-line-context .diff-prefix {
-  color: var(--vscode-editorLineNumber-foreground);
+  color: var(--lewis-editorLineNumber-foreground);
 }
 
 /* Word-level diff highlighting */
 .diff-word-added {
   background-color: var(
-    --vscode-diffEditor-insertedTextBackground,
+    --lewis-diffEditor-insertedTextBackground,
     rgba(0, 255, 0, 0.3)
   );
-  color: var(--vscode-diffEditor-insertedTextForeground);
+  color: var(--lewis-diffEditor-insertedTextForeground);
 }
 
 .diff-word-removed {
   background-color: var(
-    --vscode-diffEditor-removedTextBackground,
+    --lewis-diffEditor-removedTextBackground,
     rgba(255, 0, 0, 0.3)
   );
-  color: var(--vscode-diffEditor-removedTextForeground);
+  color: var(--lewis-diffEditor-removedTextForeground);
   text-decoration: line-through;
 }
 
 .diff-word-unchanged {
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 /* Error state */
 .diff-error {
   padding: 12px;
-  color: var(--vscode-errorForeground);
-  background-color: var(--vscode-inputValidation-errorBackground);
-  border: 1px solid var(--vscode-inputValidation-errorBorder);
+  color: var(--lewis-errorForeground);
+  background-color: var(--lewis-inputValidation-errorBackground);
+  border: 1px solid var(--lewis-inputValidation-errorBorder);
   border-radius: 4px;
   margin: 4px;
 }
@@ -121,13 +121,13 @@
 .diff-empty {
   padding: 20px;
   text-align: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-style: italic;
 }
 
 /* Ellipsis line for truncated context */
 .diff-line-ellipsis {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   padding: 2px 28px;
   font-style: italic;
   user-select: none;
@@ -136,11 +136,11 @@
 /* Scrollbar styling */
 
 .diff-viewer-content::-webkit-scrollbar-thumb {
-  background: var(--vscode-scrollbarSlider-background);
+  background: var(--lewis-scrollbarSlider-background);
 }
 
 .diff-viewer-content::-webkit-scrollbar-thumb:hover {
-  background: var(--vscode-scrollbarSlider-hoverBackground);
+  background: var(--lewis-scrollbarSlider-hoverBackground);
 }
 
 /* Legacy compatibility - keeping old chunk-based styles for backward compatibility */
@@ -168,28 +168,28 @@
 /* Added chunks (green) */
 .diff-chunk-added {
   background-color: var(
-    --vscode-diffEditor-insertedTextBackground,
+    --lewis-diffEditor-insertedTextBackground,
     rgba(0, 255, 0, 0.1)
   );
 }
 
 .diff-chunk-added .diff-chunk-prefix {
-  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+  color: var(--lewis-gitDecoration-addedResourceForeground, #73c991);
 }
 
 /* Removed chunks (red) */
 .diff-chunk-removed {
   background-color: var(
-    --vscode-diffEditor-removedTextBackground,
+    --lewis-diffEditor-removedTextBackground,
     rgba(255, 0, 0, 0.1)
   );
 }
 
 .diff-chunk-removed .diff-chunk-prefix {
-  color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149);
+  color: var(--lewis-gitDecoration-deletedResourceForeground, #f85149);
 }
 
 /* Unchanged chunks */
 .diff-chunk:not(.diff-chunk-added):not(.diff-chunk-removed) .diff-chunk-prefix {
-  color: var(--vscode-editorLineNumber-foreground);
+  color: var(--lewis-editorLineNumber-foreground);
 }

@@ -1,4 +1,5 @@
 import * as esbuild from "esbuild";
+import * as fs from "node:fs";
 import * as path from "node:path";
 
 const argv = process.argv.slice(2);
@@ -31,6 +32,27 @@ const frontendConfig = {
   outfile: out("chat.js"),
 };
 
+// xterm.css still references the legacy editor token prefix. Map it to the
+// Lewis token prefix at bundle time so the terminal chunk follows our theme
+// without modifying the third-party package on disk.
+const LEGACY_TOKEN_PREFIX = "--" + "vscode" + "-";
+const LEWIS_TOKEN_PREFIX = "--lewis-";
+const xtermTokenShim = {
+  name: "xterm-token-shim",
+  setup(build) {
+    build.onLoad(
+      { filter: /[\\/]@xterm[\\/]xterm[\\/]css[\\/]xterm\.css$/ },
+      async (args) => ({
+        contents: (await fs.promises.readFile(args.path, "utf8")).replaceAll(
+          LEGACY_TOKEN_PREFIX,
+          LEWIS_TOKEN_PREFIX,
+        ),
+        loader: "css",
+      }),
+    );
+  },
+};
+
 // Desktop-only terminal chunk (xterm.js), lazy-injected by TerminalPane.
 // Exposes window.LewisTerminal. Emits dist/terminal.js + dist/terminal.css.
 const terminalConfig = {
@@ -38,6 +60,7 @@ const terminalConfig = {
   entryPoints: ["src/terminal-entry.ts"],
   globalName: "LewisTerminal",
   outfile: out("terminal.js"),
+  plugins: [xtermTokenShim],
 };
 
 // Desktop-only code editor chunk (CodeMirror 6), lazy-injected by the file

@@ -54,9 +54,9 @@ const WelcomeView: React.FC<WelcomeViewProps> = ({ subtitle }) => {
             style={{
               fontSize: "13px",
               fontFamily:
-                '"PingFang SC", var(--vscode-font-family, sans-serif)',
+                '"PingFang SC", var(--lewis-font-family, sans-serif)',
               fontWeight: 600,
-              color: "var(--vscode-foreground, white)",
+              color: "var(--lewis-foreground, white)",
               lineHeight: "18px",
             }}
           >

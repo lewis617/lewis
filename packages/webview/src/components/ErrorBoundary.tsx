@@ -57,10 +57,10 @@ const WRAP: React.CSSProperties = {
   boxSizing: "border-box",
   padding: 24,
   textAlign: "center",
-  fontFamily: "var(--vscode-font-family, system-ui, sans-serif)",
+  fontFamily: "var(--lewis-font-family, system-ui, sans-serif)",
   fontSize: 13,
-  color: "var(--vscode-foreground, #1f1f1f)",
-  background: "var(--vscode-editor-background, #ffffff)",
+  color: "var(--lewis-foreground, #1f1f1f)",
+  background: "var(--lewis-editor-background, #ffffff)",
 };
 
 const BUTTON: React.CSSProperties = {
@@ -69,8 +69,8 @@ const BUTTON: React.CSSProperties = {
   borderRadius: 4,
   font: "inherit",
   cursor: "pointer",
-  color: "var(--vscode-button-foreground, #ffffff)",
-  background: "var(--vscode-button-background, #0e639c)",
+  color: "var(--lewis-button-foreground, #ffffff)",
+  background: "var(--lewis-button-background, #0e639c)",
 };
 
 // 出错原文留着但不抢眼：一是它多半是压缩后的 `e.slice` 之类，二是手机上报
@@ -80,7 +80,7 @@ const DETAIL: React.CSSProperties = {
   maxHeight: "30vh",
   margin: 0,
   overflow: "auto",
-  fontFamily: "var(--vscode-editor-font-family, monospace)",
+  fontFamily: "var(--lewis-editor-font-family, monospace)",
   fontSize: 11,
   lineHeight: 1.4,
   whiteSpace: "pre-wrap",

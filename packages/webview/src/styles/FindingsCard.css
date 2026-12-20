@@ -7,9 +7,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--vscode-commandCenter-border, rgba(128, 128, 128, 0.4));
+  border: 1px solid var(--lewis-commandCenter-border, rgba(128, 128, 128, 0.4));
   border-radius: 8px;
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.08));
+  background: var(--lewis-textCodeBlock-background, rgba(128, 128, 128, 0.08));
 }
 
 .findings-card-head {
@@ -24,7 +24,7 @@
   font-size: 13px;
   line-height: 20px;
   font-weight: 600;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 .findings-card-summary {
@@ -34,7 +34,7 @@
   text-overflow: ellipsis;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .findings-card-spacer {
@@ -56,18 +56,18 @@
   background: transparent;
   font-size: 12px;
   line-height: 18px;
-  color: var(--vscode-textLink-foreground, #3794ff);
+  color: var(--lewis-textLink-foreground, #3794ff);
   cursor: pointer;
 }
 
 .findings-card-action:hover {
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.18));
+  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.18));
 }
 
 .findings-card-empty {
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .findings-group {
@@ -86,7 +86,7 @@
   font-size: 12px;
   line-height: 20px;
   text-align: left;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -97,7 +97,7 @@ button.findings-group-file {
 }
 
 button.findings-group-file:hover {
-  color: var(--vscode-textLink-foreground, #3794ff);
+  color: var(--lewis-textLink-foreground, #3794ff);
   text-decoration: underline;
 }
 
@@ -118,12 +118,12 @@ button.findings-group-file:hover {
   background: transparent;
   font: inherit;
   text-align: left;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   cursor: pointer;
 }
 
 .finding-row-head:hover {
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
+  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.12));
 }
 
 /* 状态徽章：四档语气各一支颜色，只换前景与描边、不填实色 —— 一屏 30 枚实色
@@ -143,19 +143,19 @@ button.findings-group-file:hover {
 }
 
 .finding-badge-danger {
-  color: var(--vscode-errorForeground, #f48771);
+  color: var(--lewis-errorForeground, #f48771);
 }
 
 .finding-badge-warning {
-  color: var(--vscode-editorWarning-foreground, #cca700);
+  color: var(--lewis-editorWarning-foreground, #cca700);
 }
 
 .finding-badge-success {
-  color: var(--vscode-testing-iconPassed, #73c991);
+  color: var(--lewis-testing-iconPassed, #73c991);
 }
 
 .finding-badge-muted {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .finding-row-label {
@@ -166,7 +166,7 @@ button.findings-group-file:hover {
   text-overflow: ellipsis;
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 与 .reasoning-chevron / .focus-fold-chevron 同一套规则：16px 盒、本体朝右，
@@ -180,7 +180,7 @@ i.codicon.finding-row-chevron {
   font-size: 16px;
   line-height: 1;
   flex: none;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   transition: transform 0.15s ease;
 }
 
@@ -198,7 +198,7 @@ i.codicon.finding-row-chevron {
 .finding-detail-summary {
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   overflow-wrap: anywhere;
   /* 模型写的换行（问题… / Fix: …）原样保留，不摊成一段。 */
   white-space: pre-wrap;
@@ -207,7 +207,7 @@ i.codicon.finding-row-chevron {
 .finding-detail-scenario {
   font-size: 12px;
   line-height: 18px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -216,7 +216,7 @@ i.codicon.finding-row-chevron {
 .finding-detail-fix {
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -227,7 +227,7 @@ i.codicon.finding-row-chevron {
   border-radius: 3px;
   font-family: Menlo, monospace;
   font-size: 0.92em;
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.12));
+  background: var(--lewis-textCodeBlock-background, rgba(128, 128, 128, 0.12));
 }
 
 .finding-detail-location {
@@ -242,7 +242,7 @@ i.codicon.finding-row-chevron {
   font-family: Menlo, monospace;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-textLink-foreground, #3794ff);
+  color: var(--lewis-textLink-foreground, #3794ff);
   text-align: left;
 }
 

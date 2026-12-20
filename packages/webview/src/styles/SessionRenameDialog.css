@@ -18,21 +18,21 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background-color: var(--vscode-panel-background, #131415);
-  border: 1px solid var(--vscode-widget-border, #1f2021);
+  background-color: var(--lewis-panel-background, #131415);
+  border: 1px solid var(--lewis-widget-border, #1f2021);
   box-shadow: 0 4px 9px rgba(0, 0, 0, 0.42);
 }
 
 .session-rename-title {
   font-weight: 600;
-  color: var(--vscode-foreground, #bfbfbf);
+  color: var(--lewis-foreground, #bfbfbf);
 }
 
 .session-rename-input {
   height: 32px;
   box-sizing: border-box;
   padding: 0 8px;
-  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border: 1px solid var(--lewis-input-border, var(--lewis-widget-border));
   font-family: inherit;
 }
 
@@ -47,7 +47,7 @@
 .session-rename-error {
   font-size: 12px;
   line-height: 16px;
-  color: var(--vscode-errorForeground, #f14c4c);
+  color: var(--lewis-errorForeground, #f14c4c);
 }
 
 .session-rename-actions {
@@ -69,13 +69,13 @@
 }
 
 .session-rename-btn--ghost {
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 .session-rename-btn--ghost:hover {
-  background: var(--vscode-list-hoverBackground);
+  background: var(--lewis-list-hoverBackground);
 }
 
 .session-rename-btn--primary {
@@ -102,7 +102,7 @@
 /* 1023 评论（她：「`div.session-rename-dialog`「重命名 / 取消 / 保存」…… 这里的表单
    也看下」）：输入框改走 skill「Desktop form field colors and focus」那份**共享字段
    映射** `--cc-field-*`（host-desktop.css 根级声明，与设置页、侧栏搜索、创作集页头 /
-   弹层字段同一份），不再读宿主注入的 `--vscode-input-*`：
+   弹层字段同一份），不再读宿主注入的 `--lewis-input-*`：
      · 默认底 --cc-field-bg / 默认描边 --cc-field-border
      · hover 只改描边 → --cc-field-border-hover（不换底）
      · 聚焦描边 → --cc-field-border-focus，1px 就地变色、无外扩环、零位移
@@ -117,9 +117,9 @@
 :root .session-rename-input {
   border-radius: 8px;
   font-size: 14px;
-  border-color: var(--cc-field-border, var(--vscode-input-border, var(--vscode-widget-border)));
-  background-color: var(--cc-field-bg, var(--vscode-input-background));
-  color: var(--cc-field-text, var(--vscode-input-foreground, var(--vscode-foreground)));
+  border-color: var(--cc-field-border, var(--lewis-input-border, var(--lewis-widget-border)));
+  background-color: var(--cc-field-bg, var(--lewis-input-background));
+  color: var(--cc-field-text, var(--lewis-input-foreground, var(--lewis-foreground)));
 }
 
 /* 组内 4px：参考件实测「字段底 → 说明行盒顶」4.5px（12/20 行高）；本弹窗错误行是
@@ -133,20 +133,20 @@
 }
 
 :root .session-rename-input:focus {
-  border-color: var(--cc-field-border-focus, var(--vscode-focusBorder));
+  border-color: var(--cc-field-border-focus, var(--lewis-focusBorder));
 }
 
-/* 错误态：描边取产品危险红（桌面端 --vscode-errorForeground 已桥到 --cc-color-danger，
+/* 错误态：描边取产品危险红（桌面端 --lewis-errorForeground 已桥到 --cc-color-danger，
    与弹窗里那行错误文字同源同值）。放在 hover / focus 之后，且显式带 :hover / :focus
    两个组合 —— 否则 `:hover:not(:focus)` (0,4,0) 会把 (0,3,0) 的危险色盖掉
    （设置页那轮踩过同类坑）。 */
 :root .session-rename-input[aria-invalid="true"] {
-  border-color: var(--cc-color-danger, var(--vscode-errorForeground));
+  border-color: var(--cc-color-danger, var(--lewis-errorForeground));
 }
 
 :root .session-rename-input[aria-invalid="true"]:hover,
 :root .session-rename-input[aria-invalid="true"]:focus {
-  border-color: var(--cc-color-danger, var(--vscode-errorForeground));
+  border-color: var(--cc-color-danger, var(--lewis-errorForeground));
 }
 :root .session-rename-btn {
   height: 32px;
@@ -161,8 +161,8 @@
    branding, not routine primary actions」+ :85「The confirmation action's color tier
    follows the caller-declared operation category」：重命名是**普通确认**（非破坏），
    故保存键回到普通填充主按钮档（--cc-action-primary / -hover / -active），与
-   1014 确认弹窗的非破坏档同源同值。此前桌面端覆写成 --vscode-brand-primary 品牌红。
-   color 必须显式给：浅色档未桥接 --vscode-button-foreground（只有 dark 块桥了）。 */
+   1014 确认弹窗的非破坏档同源同值。此前桌面端覆写成 --lewis-brand-primary 品牌红。
+   color 必须显式给：浅色档未桥接 --lewis-button-foreground（只有 dark 块桥了）。 */
 :root .session-rename-btn--primary {
   border-color: transparent;
   background: var(--cc-action-primary, #1f2329);

@@ -32,7 +32,7 @@
                                    按「组件自有契约」保持 12/600，只补行高与 token）
      · 命令行 / 日志路径 / 命令块 / 输出块 → 代码角色 13 / 20 / 400 等宽。
        `--cc-font-size-*` 刻度里没有 13 这一档，代码角色按契约取 13，落在主题入口已有的
-       `--vscode-editor-font-size`（13px，跟随宿主的编辑器字号设置）；行高 20 复用
+       `--lewis-editor-font-size`（13px，跟随宿主的编辑器字号设置）；行高 20 复用
        `--cc-line-height-sm`。
      · 「停止」键 → md 14 / 22 / 400（已按按钮契约收口，这里只换成 token 引用）
    不动：`.background-task-dot` 的 10px（● 是装饰字形，不是文字角色）、
@@ -46,7 +46,7 @@
   padding: 10px 12px 12px;
   font-size: var(--cc-font-size-md, 14px);
   line-height: var(--cc-line-height-md, 22px);
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 /* 空态对齐文件 / 计划面板：图标在上、文案在下竖排居中。 */
@@ -59,14 +59,14 @@
   gap: 12px;
   font-size: var(--cc-font-size-md, 14px);
   line-height: var(--cc-line-height-md, 22px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .background-tasks-count {
   flex-shrink: 0;
   font-size: var(--cc-font-size-sm, 12px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* ═══ 详情态返回键（1126 评论：从纯图标键改成「图标 + 面板名」）═══
@@ -75,7 +75,7 @@
    会话」「参考这里」。
    参照物口径（0923 / 1126 那组定档，现由整页视图壳的 `.desktop-page-back` 承载）：
      inline-flex / gap 8 / 盒高 30 / 内衬 `0 8px` / 圆角 8 / 透明底 /
-     14px / 500 / `--vscode-foreground`（浅 #202020、深 #E5E7E8）/
+     14px / 500 / `--lewis-foreground`（浅 #202020、深 #E5E7E8）/
      hover 只出面（桌面浅 `--cc-fill-pressed` #E7E9ED、深 8% 白），字色不动。
    改前本键是 `.preview-pane-button`（24×24 纯图标，r4），面板名「后台任务」在它右边
    的标题位上；现在详情态把标题并进返回键 ⇒ 头部读作「‹图标› 后台任务」，点它回列表。
@@ -91,7 +91,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-size: var(--cc-font-size-md, 14px);
   font-weight: var(--cc-font-weight-medium, 500);
   cursor: pointer;
@@ -130,7 +130,7 @@ i.codicon.background-tasks-back-icon {
   font-size: var(--cc-font-size-md, 14px);
   font-weight: var(--cc-font-weight-regular, 400);
   line-height: var(--cc-line-height-md, 22px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 1111 评论（点 `.background-task-row`）：「这里，用卡片的形式，间距圆角等也都参考
@@ -265,7 +265,7 @@ i.codicon.background-tasks-back-icon {
   flex-shrink: 0;
   font-size: var(--cc-font-size-sm, 12px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 1111 评论：「描述只显示一行，超出时省略」⇒ 列表里的描述恒单行 + 尾部省略号。
@@ -280,7 +280,7 @@ i.codicon.background-tasks-back-icon {
   text-overflow: ellipsis;
   font-size: var(--cc-font-size-sm, 12px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 1111 评论（点 `span.background-task-row-command`）：「这里还是两行」⇒ 列表里的命令行
@@ -289,27 +289,27 @@ i.codicon.background-tasks-back-icon {
    用 nowrap + ellipsis 而不是 `-webkit-line-clamp: 1`：与描述同一套配方，不需要
    `-webkit-box` 那三个老属性。`overflow-wrap: anywhere` 随之删掉（nowrap 下它不生效）。
    代码角色按契约 13/20（原 12/normal）。13 不在 `--cc-font-size-*` 刻度里，取主题入口的
-   `--vscode-editor-font-size`；行高 20 复用 `--cc-line-height-sm`。 */
+   `--lewis-editor-font-size`；行高 20 复用 `--cc-line-height-sm`。 */
 .background-task-row-command {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
+  font-family: var(--lewis-editor-font-family, monospace);
+  font-size: var(--lewis-editor-font-size, 13px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .background-task-row-meta {
   font-size: var(--cc-font-size-sm, 12px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 规模预警标记（原先挂在独立的工作流对话框列表行上，面板合并后落到这里，
    与 `WorkflowRunProgress` 详情里那条警告同一套警示色）。 */
 .background-task-row-oversized {
-  color: var(--vscode-editorWarning-foreground, #cca700);
+  color: var(--lewis-editorWarning-foreground, #cca700);
 }
 
 .background-task-stop {
@@ -332,7 +332,7 @@ i.codicon.background-tasks-back-icon {
    契约：`common-components.md` §Buttons「Compact 28px actions … retain 14px labels and
    a usable hit area」；字重取 400（1109 她裁定 medium 500 让位给正文）。
    改前实测两档都是：42×25 / r4 / 12px·normal /
-   **Arial**（`<button>` 不继承页面字体）/ 描边吃 `--vscode-button-border` 桥接值 ——
+   **Arial**（`<button>` 不继承页面字体）/ 描边吃 `--lewis-button-border` 桥接值 ——
    浅色档是 #0069CC 品牌蓝、深色档是 7% 白（几乎看不见）；hover 与按下**零变化**；
    键盘焦点是浏览器默认 1px auto 蓝环。 */
 :root .background-task-stop {
@@ -342,7 +342,7 @@ i.codicon.background-tasks-back-icon {
   border-radius: 8px;
   border: 1px solid var(--cc-border-light, #e4e7ed);
   background: transparent;
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
   font-family: inherit;
   font-size: var(--cc-font-size-md, 14px);
   font-weight: var(--cc-font-weight-regular, 400);
@@ -352,13 +352,13 @@ i.codicon.background-tasks-back-icon {
 :root .background-task-stop:not(:disabled):hover {
   background: var(--cc-fill-hover, #eef0f3);
   border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
 }
 
 :root .background-task-stop:not(:disabled):active {
   background: var(--cc-fill-pressed, #e7e9ed);
   border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
 }
 
 :root .background-task-stop:focus-visible {
@@ -392,7 +392,7 @@ i.codicon.background-tasks-back-icon {
 .background-task-detail-desc {
   font-size: var(--cc-font-size-md, 14px);
   line-height: var(--cc-line-height-md, 22px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 元信息（启动时间 / 编号等）＝辅助档 12/20；路径是代码角色 13/20 等宽。
@@ -400,15 +400,15 @@ i.codicon.background-tasks-back-icon {
 .background-task-detail-meta {
   font-size: var(--cc-font-size-sm, 12px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow-wrap: anywhere;
 }
 
 .background-task-detail-path {
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
+  font-family: var(--lewis-editor-font-family, monospace);
+  font-size: var(--lewis-editor-font-size, 13px);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow-wrap: anywhere;
 }
 
@@ -417,7 +417,7 @@ i.codicon.background-tasks-back-icon {
   font-size: var(--cc-font-size-sm, 12px);
   font-weight: var(--cc-font-weight-semibold, 600);
   line-height: var(--cc-line-height-sm, 20px);
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 1111 评论：「检查这里的字体、色彩使用是否符合规范」⇒ 改前吃的是 `--cc-status-danger`，
@@ -437,14 +437,14 @@ i.codicon.background-tasks-back-icon {
    1126 评论（点 `pre.background-task-output`「检查这里填充的背景色 是否符合设计
    规范 是否绑定变量并优化」+ 点 `div.background-tasks-pane-body`「这个页面的背景色
    都检查」）—— 这两块的底原先只写宿主桥接
-   `var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.15))`：
+   `var(--lewis-textCodeBlock-background, rgba(0, 0, 0, 0.15))`：
      · 桌面端值本来就对（host-desktop.css:113/:256 把这枚桥接指到 `--cc-bg-code`
        = 浅 #F7F8FA / 深 #1B1D1E，即规范「代码面」角色），但**产品代码直连的是宿主
        变量**，宿主没桥接/桥错时静默落到 15% 黑（浅色 = #D9D9D9 一档死灰）；同族的
        产物面板（desktop panel styles:146）早就直引 `--cc-bg-code`。⇒ 改成先取产品 token、
        桥接降为回落，桌面端像素零变化，其余宿主行为不变。
      · 桌面端两块**没有描边**，而对话流里的代码块（`.markdown-content pre`，
-       Message.css:1162）是「`--cc-bg-code` 底 + 1px `--vscode-textBlockQuote-border`
+       Message.css:1162）是「`--cc-bg-code` 底 + 1px `--lewis-textBlockQuote-border`
        + 圆角」。落在白色任务卡上时，底与卡面只差 ΔE76 2.7 ⇒ 浅色几乎看不出块边界
        （深色 #1B1D1E 对 #202224 卡面同样只有 2.6 的差）。⇒ 补同一条 1px 描边
        （桌面端 = `--cc-border` 浅 #DCDFE6 / 12% 白深），与对话流代码块同源同语言。
@@ -454,13 +454,13 @@ i.codicon.background-tasks-back-icon {
   box-sizing: border-box;
   max-height: 200px;
   margin: 0;
-  border: 1px solid var(--vscode-textBlockQuote-border, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--lewis-textBlockQuote-border, rgba(128, 128, 128, 0.2));
   background: var(
     --cc-bg-code,
-    var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.15))
+    var(--lewis-textCodeBlock-background, rgba(0, 0, 0, 0.15))
   );
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
+  font-family: var(--lewis-editor-font-family, monospace);
+  font-size: var(--lewis-editor-font-size, 13px);
   line-height: var(--cc-line-height-sm, 20px);
   white-space: pre-wrap;
   overflow: auto;

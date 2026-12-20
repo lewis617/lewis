@@ -87,7 +87,7 @@ const BackgroundTaskManager: React.FC<
       case "killed":
         return "#dcdcaa";
       default:
-        return "var(--vscode-descriptionForeground)";
+        return "var(--lewis-descriptionForeground)";
     }
   };
 
@@ -134,7 +134,7 @@ const BackgroundTaskManager: React.FC<
                     <div
                       style={{
                         fontSize: "12px",
-                        color: "var(--vscode-descriptionForeground)",
+                        color: "var(--lewis-descriptionForeground)",
                       }}
                     >
                       {selectedTask.description}
@@ -147,9 +147,9 @@ const BackgroundTaskManager: React.FC<
                     <div
                       style={{
                         fontSize: "12px",
-                        color: "var(--vscode-descriptionForeground)",
+                        color: "var(--lewis-descriptionForeground)",
                         fontFamily:
-                          "var(--vscode-editor-font-family, monospace)",
+                          "var(--lewis-editor-font-family, monospace)",
                         wordBreak: "break-all",
                         maxHeight: "200px",
                         overflow: "auto",
@@ -166,7 +166,7 @@ const BackgroundTaskManager: React.FC<
                     <div
                       style={{
                         fontSize: "12px",
-                        color: "var(--vscode-descriptionForeground)",
+                        color: "var(--lewis-descriptionForeground)",
                       }}
                     >
                       Started: {formatTime(selectedTask.startTime)}
@@ -178,9 +178,9 @@ const BackgroundTaskManager: React.FC<
                     <div
                       style={{
                         fontSize: "12px",
-                        color: "var(--vscode-descriptionForeground)",
+                        color: "var(--lewis-descriptionForeground)",
                         fontFamily:
-                          "var(--vscode-editor-font-family, monospace)",
+                          "var(--lewis-editor-font-family, monospace)",
                         wordBreak: "break-all",
                       }}
                     >
@@ -224,11 +224,11 @@ const BackgroundTaskManager: React.FC<
                   <pre
                     style={{
                       background:
-                        "var(--vscode-textCodeBlock-background, rgba(0,0,0,0.15))",
+                        "var(--lewis-textCodeBlock-background, rgba(0,0,0,0.15))",
                       padding: "8px",
                       borderRadius: "4px",
                       fontSize: "12px",
-                      fontFamily: "var(--vscode-editor-font-family, monospace)",
+                      fontFamily: "var(--lewis-editor-font-family, monospace)",
                       maxHeight: "200px",
                       overflow: "auto",
                       whiteSpace: "pre-wrap",
@@ -262,13 +262,13 @@ const BackgroundTaskManager: React.FC<
                       <pre
                         style={{
                           background:
-                            "var(--vscode-textCodeBlock-background, rgba(0,0,0,0.15))",
+                            "var(--lewis-textCodeBlock-background, rgba(0,0,0,0.15))",
                           padding: "8px",
                           borderRadius: "4px",
                           fontSize: "12px",
                           color: "#f48771",
                           fontFamily:
-                            "var(--vscode-editor-font-family, monospace)",
+                            "var(--lewis-editor-font-family, monospace)",
                           maxHeight: "150px",
                           overflow: "auto",
                           whiteSpace: "pre-wrap",
@@ -323,7 +323,7 @@ const BackgroundTaskManager: React.FC<
                           <div
                             style={{
                               fontSize: "12px",
-                              color: "var(--vscode-descriptionForeground)",
+                              color: "var(--lewis-descriptionForeground)",
                             }}
                           >
                             {task.description}
@@ -333,9 +333,9 @@ const BackgroundTaskManager: React.FC<
                           <div
                             style={{
                               fontSize: "12px",
-                              color: "var(--vscode-descriptionForeground)",
+                              color: "var(--lewis-descriptionForeground)",
                               fontFamily:
-                                "var(--vscode-editor-font-family, monospace)",
+                                "var(--lewis-editor-font-family, monospace)",
                               wordBreak: "break-all",
                             }}
                           >
@@ -345,7 +345,7 @@ const BackgroundTaskManager: React.FC<
                         <div
                           style={{
                             fontSize: "12px",
-                            color: "var(--vscode-descriptionForeground)",
+                            color: "var(--lewis-descriptionForeground)",
                           }}
                         >
                           Started: {formatTime(task.startTime)}

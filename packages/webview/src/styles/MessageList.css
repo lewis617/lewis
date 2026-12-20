@@ -12,7 +12,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   width: 100%;
-  background-color: var(--vscode-panel-background);
+  background-color: var(--lewis-panel-background);
   position: relative;
   /* The virtualizer compensates for every geometry change itself (prepended
      page, streaming growth, width change, restored position). Chromium's own
@@ -97,10 +97,10 @@
   /* Opaque panel-background base so the card fully masks scrolling content
        behind it, with the (translucent) request-bubble tint layered on top to
        match the normal user message bubble color. */
-  background-color: var(--vscode-panel-background);
+  background-color: var(--lewis-panel-background);
   background-image: linear-gradient(
-    var(--vscode-chat-requestBubbleBackground),
-    var(--vscode-chat-requestBubbleBackground)
+    var(--lewis-chat-requestBubbleBackground),
+    var(--lewis-chat-requestBubbleBackground)
   );
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -116,18 +116,18 @@
   margin-top: -10px;
   height: 16px;
   margin-bottom: -6px;
-  background-color: var(--vscode-panel-background);
+  background-color: var(--lewis-panel-background);
 }
 
 .sticky-user-message:hover {
   background-image: linear-gradient(
-    var(--vscode-chat-requestBubbleHoverBackground),
-    var(--vscode-chat-requestBubbleHoverBackground)
+    var(--lewis-chat-requestBubbleHoverBackground),
+    var(--lewis-chat-requestBubbleHoverBackground)
   );
 }
 
 .sticky-user-content {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -156,8 +156,8 @@
   height: 40px;
   background: linear-gradient(
     to bottom,
-    var(--vscode-panel-background) 0%,
-    var(--vscode-panel-background) 20%,
+    var(--lewis-panel-background) 0%,
+    var(--lewis-panel-background) 20%,
     transparent 100%
   );
   pointer-events: none;
@@ -232,7 +232,7 @@
   padding: 8px 0;
   font-size: 12px;
   line-height: 14px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow-wrap: break-word;
 }
 
@@ -257,7 +257,7 @@
   width: 1px;
   /* The prototype's connector is a faint hairline (--cc-border-subtle on
      white); fade the widget border so it reads as light as that. */
-  background: var(--vscode-widget-border);
+  background: var(--lewis-widget-border);
   opacity: 0.5;
   z-index: 0;
 }
@@ -361,7 +361,7 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    var(--vscode-panel-background)
+    var(--lewis-panel-background)
   );
 }
 
@@ -376,13 +376,13 @@
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   border-radius: 50%;
   background-color: var(
-    --vscode-editorWidget-background,
-    var(--vscode-panel-background)
+    --lewis-editorWidget-background,
+    var(--lewis-panel-background)
   );
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   box-shadow: var(--cc-shadow-popover, 0 2px 10px rgba(0, 0, 0, 0.35));
   cursor: pointer;
   pointer-events: none;
@@ -393,11 +393,11 @@
 }
 
 .jump-to-bottom-button:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--lewis-focusBorder);
   outline-offset: 2px;
 }
 
-/* 回到最新：箭头是 codicon 字形；静止色沿用 `--vscode-icon-foreground`，悬停与
+/* 回到最新：箭头是 codicon 字形；静止色沿用 `--lewis-icon-foreground`，悬停与
    按下两档在下方桌面块里跟按钮正文一起提到一级字色。 */
 .jump-to-bottom-button i.codicon.jump-to-bottom-icon {
   display: flex;
@@ -407,7 +407,7 @@
   height: 16px;
   font-size: 16px;
   line-height: 1;
-  color: var(--vscode-icon-foreground);
+  color: var(--lewis-icon-foreground);
 }
 .jump-to-bottom-dots {
   display: none;
@@ -441,7 +441,7 @@
    几何（第二轮，设计师 2026-11-10「动效可不可以在活泼一些，三个点之间距离再大一点」）：
    **间距 2 → 4px**（中心距 = 点径 + 4）。盒高恰是点径，比箭头（16×16）矮，但按钮内容
    居中、且 34px 圆钮两侧各余 7px，故切换时钮内既无裁切也没有任何位移。点色沿用箭头的
-   `--vscode-icon-foreground`，hover 时那两颗字形一起提亮（上面两条规则已覆盖
+   `--lewis-icon-foreground`，hover 时那两颗字形一起提亮（上面两条规则已覆盖
    `.jump-to-bottom-icon`）。
 
    第三轮（设计师 2026-11-10「现在跳动的幅度太大了，感觉三个点不居中了，可以小一点，
@@ -468,7 +468,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--vscode-icon-foreground);
+  color: var(--lewis-icon-foreground);
 }
 
 :root .jump-to-bottom-dots i {

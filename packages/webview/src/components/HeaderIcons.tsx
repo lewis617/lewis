@@ -370,7 +370,7 @@ export const LoadingRingIcon: React.FC<{
       height: size,
       fontSize: size,
       lineHeight: 1,
-      color: "var(--loading-ring-head, var(--vscode-icon-foreground))",
+      color: "var(--loading-ring-head, var(--lewis-icon-foreground))",
     }}
   />
 );

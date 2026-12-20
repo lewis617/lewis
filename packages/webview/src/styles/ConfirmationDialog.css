@@ -5,7 +5,7 @@
      327）。现在卡面直接吃满列宽，三者左缘对齐；纵向 12px 留着，它是卡与上下
      消息之间的间距。 */
   padding: 12px 0;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
   /* The container receives programmatic focus on open (tabIndex=-1) so the
      initial focus never lands on the primary action; no focus ring. */
   outline: none;
@@ -19,12 +19,12 @@
   flex-direction: column;
   gap: 8px;
   position: relative;
-  background-color: var(--vscode-menu-background);
-  border: 1px solid var(--vscode-widget-border);
+  background-color: var(--lewis-menu-background);
+  border: 1px solid var(--lewis-widget-border);
   /* Prototype approval-dialog: 12px radius, large soft drop shadow. */
   border-radius: 12px;
   padding: 8px 12px 16px;
-  box-shadow: 0 12px 40px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  box-shadow: 0 12px 40px var(--lewis-widget-shadow, rgba(0, 0, 0, 0.36));
 }
 
 /* 卡体包裹层：卡片高度跟内容、各分区各自限高（见 confirm-ui.md「卡片整体跟内容、
@@ -53,7 +53,7 @@
 
 .confirmation-title {
   font-weight: 600;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 /* 头部尾部按钮组（提问卡的关闭键），钉在弹窗右上角。放在 DOM 最后一段，
@@ -79,8 +79,8 @@
 }
 
 .confirmation-close-btn:hover {
-  background: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 .confirmation-close-btn i.codicon {
@@ -96,13 +96,13 @@
 }
 
 .confirmation-command {
-  background-color: var(--vscode-textCodeBlock-background);
+  background-color: var(--lewis-textCodeBlock-background);
   padding: 6px 10px;
   border-radius: 4px;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
   font-size: 12px;
-  color: var(--vscode-editor-foreground);
-  border: 1px solid var(--vscode-panel-border);
+  color: var(--lewis-editor-foreground);
+  border: 1px solid var(--lewis-panel-border);
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 120px;
@@ -110,13 +110,13 @@
 }
 
 .confirmation-mcp-params {
-  background-color: var(--vscode-textCodeBlock-background);
+  background-color: var(--lewis-textCodeBlock-background);
   padding: 8px 10px;
   border-radius: 4px;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
   font-size: 12px;
-  color: var(--vscode-editor-foreground);
-  border: 1px solid var(--vscode-panel-border);
+  color: var(--lewis-editor-foreground);
+  border: 1px solid var(--lewis-panel-border);
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 200px;
@@ -140,12 +140,12 @@
   flex-shrink: 0;
   width: 40px;
   font-weight: 400;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .confirmation-file-path {
-  color: var(--vscode-textLink-foreground);
-  font-family: var(--vscode-editor-font-family);
+  color: var(--lewis-textLink-foreground);
+  font-family: var(--lewis-editor-font-family);
   word-break: break-all;
 }
 
@@ -154,7 +154,7 @@
   margin-top: 8px;
   font-size: 12px;
   line-height: 16px;
-  color: var(--vscode-editorWarning-foreground, #cca700);
+  color: var(--lewis-editorWarning-foreground, #cca700);
   word-break: break-all;
 }
 
@@ -195,7 +195,7 @@
 }
 
 .question-header-chip {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   flex: 1;
   min-width: 0;
   white-space: pre-wrap;
@@ -329,11 +329,11 @@
      横向滚动统一由这里承担（见下方 .option-preview-body 的两条规则）。 */
   overflow: auto;
   padding: 8px 10px;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   /* 内容面板档（design-system.md「Content panel radius: 8px」）；base 原先是 4px
      —— 系统里只有行内 code chip 用这个档，带描边的面板没有第二个 4px。 */
   /* 预览里放的多是版式稿与代码片段：比例字体下各行列位置对不上。 */
-  font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+  font-family: var(--lewis-editor-font-family, ui-monospace, monospace);
   font-size: 12px;
   line-height: 18px;
 }
@@ -372,7 +372,7 @@
 
 /* 空态是辅助信息（12/20）：面板不再声明根行高，这里单独给紧凑刻度。 */
 .option-preview-empty {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 12px;
   line-height: 20px;
   font-style: italic;
@@ -383,7 +383,7 @@
   flex-direction: column;
   justify-content: center;
   padding: 8px 12px;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   cursor: pointer;
   transition:
     background-color 0.1s ease,
@@ -426,7 +426,7 @@
 }
 
 .recommended-tag {
-  color: var(--vscode-charts-green);
+  color: var(--lewis-charts-green);
   margin-left: 6px;
 }
 
@@ -447,7 +447,7 @@
 
 .other-text-input {
   width: 100%;
-  border: 1px solid var(--vscode-input-border);
+  border: 1px solid var(--lewis-input-border);
   padding: 4px 8px;
   margin-top: 4px;
   box-sizing: border-box;
@@ -461,7 +461,7 @@
 }
 
 .other-text-input:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--lewis-focusBorder);
   outline-offset: -1px;
 }
 
@@ -482,24 +482,24 @@
   height: 6px;
   border: none;
   border-radius: 3px;
-  background-color: var(--vscode-input-border, rgba(128, 128, 128, 0.35));
+  background-color: var(--lewis-input-border, rgba(128, 128, 128, 0.35));
   transition: background-color 0.15s ease;
   cursor: pointer;
   box-sizing: border-box;
 }
 
 .question-progress-seg:hover {
-  background-color: var(--vscode-input-border, rgba(128, 128, 128, 0.6));
+  background-color: var(--lewis-input-border, rgba(128, 128, 128, 0.6));
 }
 
 .question-progress-seg.done {
   /* Theme focus color (config-tab active semantics), not the brand red —
      answered is an interaction state, red stays reserved for the CTA. */
-  background-color: var(--vscode-focusBorder, #0078d4);
+  background-color: var(--lewis-focusBorder, #0078d4);
 }
 
 .question-progress-seg.done:hover {
-  background-color: var(--vscode-focusBorder, #0078d4);
+  background-color: var(--lewis-focusBorder, #0078d4);
 }
 
 .question-navigation {
@@ -514,7 +514,7 @@
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--vscode-panel-border);
+  border-top: 1px solid var(--lewis-panel-border);
 }
 
 /* 按钮按行内余量等比铺开：单题时「提交回答」几乎占满整条操作条，多题时
@@ -527,8 +527,8 @@
   width: 100%;
 }
 .plan-content-preview {
-  background-color: var(--vscode-editor-background);
-  border: 1px solid var(--vscode-panel-border);
+  background-color: var(--lewis-editor-background);
+  border: 1px solid var(--lewis-panel-border);
   border-radius: 4px;
   padding: 12px;
   max-height: 300px;
@@ -539,7 +539,7 @@
   font-size: 13px;
   margin-top: 0;
   margin-bottom: 8px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* Actions: 卡片的最后一行，靠右对齐。
@@ -597,9 +597,9 @@
 .feedback-textarea {
   width: 100%;
   min-height: 32px;
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-input-foreground);
+  border: 1px solid var(--lewis-input-border);
   padding: 6px 8px;
   border-radius: 4px;
   font-family: inherit;
@@ -625,21 +625,21 @@
 }
 
 .confirmation-btn-apply {
-  background-color: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+  background-color: var(--lewis-button-background);
+  color: var(--lewis-button-foreground);
 }
 
 .confirmation-btn-apply:hover:not(:disabled) {
-  background-color: var(--vscode-button-hoverBackground);
+  background-color: var(--lewis-button-hoverBackground);
 }
 
 .confirmation-btn-reject,
 .confirmation-btn-auto,
 .confirmation-btn-reject,
 .confirmation-btn-secondary {
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  border-color: var(--vscode-input-border);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
+  border-color: var(--lewis-input-border);
 }
 
 /* 「提供反馈」= 否决侧的静音档：透明底、不占视觉重量，排在批准侧左边（旧形态，
@@ -649,18 +649,18 @@
   height: 24px;
   background-color: transparent;
   border-color: transparent;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .confirmation-btn-feedback:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background-color: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 .confirmation-btn-auto:hover,
 .confirmation-btn-reject:hover,
 .confirmation-btn-secondary:hover {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 
 .confirmation-btn:focus {

@@ -933,7 +933,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                     color={
                       scheduledTasksBadge === "needsInput"
                         ? "#E6A23C"
-                        : "var(--vscode-errorForeground, #c83c3c)"
+                        : "var(--lewis-errorForeground, #c83c3c)"
                     }
                     label=""
                   />

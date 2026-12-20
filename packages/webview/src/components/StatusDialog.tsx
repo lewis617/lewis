@@ -64,8 +64,8 @@ const StatusDialog: React.FC<
       <div
         style={{
           fontSize: "13px",
-          color: "var(--vscode-descriptionForeground)",
-          fontFamily: "var(--vscode-editor-font-family, monospace)",
+          color: "var(--lewis-descriptionForeground)",
+          fontFamily: "var(--lewis-editor-font-family, monospace)",
           wordBreak: "break-all",
           padding: "4px 0",
         }}
@@ -97,8 +97,8 @@ const StatusDialog: React.FC<
                   alignItems: "center",
                   gap: "8px",
                   fontSize: "13px",
-                  color: "var(--vscode-descriptionForeground)",
-                  fontFamily: "var(--vscode-editor-font-family, monospace)",
+                  color: "var(--lewis-descriptionForeground)",
+                  fontFamily: "var(--lewis-editor-font-family, monospace)",
                   wordBreak: "break-all",
                   padding: "4px 0",
                 }}

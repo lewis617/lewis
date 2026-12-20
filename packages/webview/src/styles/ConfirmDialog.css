@@ -68,13 +68,13 @@ i.codicon.confirm-dialog-icon {
 
 .confirm-dialog-btn-cancel:hover {
   background-color: var(
-    --vscode-button-secondaryHoverBackground,
+    --lewis-button-secondaryHoverBackground,
     rgba(255, 255, 255, 0.1)
   );
 }
 
 .confirm-dialog-btn-confirm:hover:not(:disabled) {
-  background-color: var(--vscode-button-hoverBackground, #2690c7);
+  background-color: var(--lewis-button-hoverBackground, #2690c7);
 }
 
 :root .confirm-dialog {
@@ -84,8 +84,8 @@ i.codicon.confirm-dialog-icon {
   max-width: calc(100vw - 32px);
   padding: var(--cc-space-6, 24px);
   gap: var(--cc-space-6, 24px);
-  background-color: var(--cc-bg-modal, var(--vscode-panel-background, #131415));
-  border: 1px solid var(--cc-border, var(--vscode-widget-border, #1f2021));
+  background-color: var(--cc-bg-modal, var(--lewis-panel-background, #131415));
+  border: 1px solid var(--cc-border, var(--lewis-widget-border, #1f2021));
   border-radius: var(--cc-radius-lg, 12px);
   box-shadow: var(--cc-shadow-overlay, 0 12px 36px rgb(31 35 41 / 16%));
 }
@@ -174,7 +174,7 @@ i.codicon.confirm-dialog-icon {
 :root .confirm-dialog-btn-cancel {
   background-color: transparent;
   border: 1px solid var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
 }
 :root .confirm-dialog-btn-cancel:not(:disabled):hover {
   background-color: var(--cc-fill-hover, #eef0f3);

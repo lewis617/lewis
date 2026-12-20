@@ -50,7 +50,7 @@ i.codicon.session-rail-task-kind-icon {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--cc-text-secondary, var(--vscode-descriptionForeground, #999));
+  color: var(--cc-text-secondary, var(--lewis-descriptionForeground, #999));
   cursor: pointer;
 }
 
@@ -111,6 +111,6 @@ i.codicon.session-rail-task-spinner {
    「跑完了所以变次要」的一行。 */
 .session-rail-finished-tasks .session-rail-finished-tasks-failed {
   flex-shrink: 0;
-  color: var(--cc-color-danger, var(--vscode-errorForeground, #d93025));
+  color: var(--cc-color-danger, var(--lewis-errorForeground, #d93025));
   font-variant-numeric: tabular-nums;
 }

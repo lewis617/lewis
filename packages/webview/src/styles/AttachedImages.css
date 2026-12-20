@@ -11,8 +11,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--vscode-badge-background);
-  border: 1px solid var(--vscode-badge-foreground, transparent);
+  background-color: var(--lewis-badge-background);
+  border: 1px solid var(--lewis-badge-foreground, transparent);
   border-radius: 4px;
   padding: 4px 6px;
   font-size: 11px;
@@ -26,13 +26,13 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  background-color: var(--vscode-button-secondaryBackground);
+  background-color: var(--lewis-button-secondaryBackground);
   border-radius: 2px;
   flex-shrink: 0;
 }
 
 .image-type {
-  color: var(--vscode-button-secondaryForeground);
+  color: var(--lewis-button-secondaryForeground);
   font-size: 8px;
   font-weight: bold;
   text-align: center;
@@ -47,7 +47,7 @@
 }
 
 .image-name {
-  color: var(--vscode-badge-foreground);
+  color: var(--lewis-badge-foreground);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -56,14 +56,14 @@
 }
 
 .image-size {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 10px;
 }
 
 .remove-image-btn {
   background: none;
   border: none;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   cursor: pointer;
   font-size: 16px;
   line-height: 1;
@@ -79,13 +79,13 @@
 }
 
 .remove-image-btn:hover {
-  background-color: var(--vscode-inputValidation-errorBackground);
-  color: var(--vscode-inputValidation-errorForeground);
+  background-color: var(--lewis-inputValidation-errorBackground);
+  color: var(--lewis-inputValidation-errorForeground);
 }
 
 /* Paste hint */
 .paste-hint {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 11px;
   margin-top: 4px;
   opacity: 0.7;

@@ -1,7 +1,7 @@
 /* 预览面板空页里的「发现区」（spec desktop/desktop-dev-servers.md 场景 19-23）。
    它落在空页那块居中提示下面，所以自己是标题左对齐的局部区域，不参与空页的
    垂直居中 —— 发现结果可能有好几行，居中会让它随行数上下跳。
-   颜色沿用面板既有令牌（--vscode-* 为底，桌面端 --cc-* 覆盖），不引入新色系。 */
+   颜色沿用面板既有令牌（--lewis-* 为底，桌面端 --cc-* 覆盖），不引入新色系。 */
 
 .dev-servers-start {
   display: flex;
@@ -12,7 +12,7 @@
   box-sizing: border-box;
   /* 顶部一条分隔线：把「空页提示」与「发现结果」分开，否则两段文字会读成一段。 */
   padding-top: 12px;
-  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
+  border-top: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
   text-align: left;
 }
 
@@ -28,7 +28,7 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 /* 进行态压在标题右侧同一行：它只在识别的那几十毫秒里存在，占独立一行会让整块
@@ -38,7 +38,7 @@
   overflow: hidden;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #8b8b8b);
+  color: var(--lewis-descriptionForeground, #8b8b8b);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -57,11 +57,11 @@
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
   border-radius: 8px;
   background: var(
     --cc-bg-code,
-    var(--vscode-textCodeBlock-background, transparent)
+    var(--lewis-textCodeBlock-background, transparent)
   );
 }
 
@@ -78,7 +78,7 @@
   overflow: hidden;
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -90,7 +90,7 @@
 /* 框架与端口是补充信息，压到次要色：三段的层级靠浓度差，不靠字号差 —— 13px 再
    拆一档就太小了（面板正文最小 12，再往下读不清）。 */
 .dev-servers-start-row-meta {
-  color: var(--vscode-descriptionForeground, #8b8b8b);
+  color: var(--lewis-descriptionForeground, #8b8b8b);
 }
 
 /* 将执行的命令：等宽、单行省略。命令可能很长（npm run dev -- --port 5173 …），
@@ -98,10 +98,10 @@
 .dev-servers-start-row-command {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 12px);
+  font-family: var(--lewis-editor-font-family, monospace);
+  font-size: var(--lewis-editor-font-size, 12px);
   line-height: 18px;
-  color: var(--vscode-descriptionForeground, #8b8b8b);
+  color: var(--lewis-descriptionForeground, #8b8b8b);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -111,7 +111,7 @@
 .dev-servers-start-row-blocked {
   font-size: 12px;
   line-height: 18px;
-  color: var(--cc-state-failed, var(--vscode-errorForeground, #d92d20));
+  color: var(--cc-state-failed, var(--lewis-errorForeground, #d92d20));
 }
 .dev-servers-start-use,
 .dev-servers-start-run {
@@ -122,11 +122,11 @@
   border-radius: 6px;
   background: var(
     --cc-action-primary,
-    var(--vscode-button-background, #0e639c)
+    var(--lewis-button-background, #0e639c)
   );
   color: var(
     --cc-action-primary-text,
-    var(--vscode-button-foreground, #ffffff)
+    var(--lewis-button-foreground, #ffffff)
   );
   font-size: 12px;
   line-height: 1;
@@ -145,8 +145,8 @@
   background: var(
     --cc-action-primary-hover,
     var(
-      --vscode-button-hoverBackground,
-      var(--vscode-button-background, #0e639c)
+      --lewis-button-hoverBackground,
+      var(--lewis-button-background, #0e639c)
     )
   );
 }
@@ -155,7 +155,7 @@
 .dev-servers-start-run:focus-visible,
 .dev-servers-start-open:focus-visible,
 .dev-servers-start-ask-ai:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: 2px;
 }
 
@@ -178,7 +178,7 @@
   min-width: 0;
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #8b8b8b);
+  color: var(--lewis-descriptionForeground, #8b8b8b);
 }
 
 .dev-servers-start-ask-ai,
@@ -189,11 +189,11 @@
   border: 1px solid
     var(
       --cc-border-light,
-      var(--vscode-button-border, rgba(128, 128, 128, 0.4))
+      var(--lewis-button-border, rgba(128, 128, 128, 0.4))
     );
   border-radius: 6px;
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
@@ -202,12 +202,12 @@
 
 .dev-servers-start-ask-ai:hover,
 .dev-servers-start-open:hover {
-  background: var(--vscode-list-hoverBackground);
+  background: var(--lewis-list-hoverBackground);
 }
 
 /* 坏条目计数：纯灰字、无边框 —— 它是脚注，不是告警（场景 4 的口径）。 */
 .dev-servers-start-unavailable {
   font-size: 12px;
   line-height: 18px;
-  color: var(--vscode-descriptionForeground, #8b8b8b);
+  color: var(--lewis-descriptionForeground, #8b8b8b);
 }

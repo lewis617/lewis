@@ -55,7 +55,7 @@ export const workflowStatusColor = (status: string): string => {
     case "skipped":
       return "#dcdcaa";
     default:
-      return "var(--vscode-descriptionForeground)";
+      return "var(--lewis-descriptionForeground)";
   }
 };
 

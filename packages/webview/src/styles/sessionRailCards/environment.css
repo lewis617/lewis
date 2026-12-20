@@ -21,7 +21,7 @@
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 /* 图标统一走 codicon 字形，按 16px 原尺寸落地；flex 居中消掉字体基线间隙，
@@ -72,7 +72,7 @@
   overflow: hidden;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   white-space: nowrap;
 }
 

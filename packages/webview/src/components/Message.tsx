@@ -2093,7 +2093,7 @@ export const Message: React.FC<MessageProps> = React.memo(
           rendered = renderCompactBlock(block, index);
           wrap = true;
           dotColor =
-            "var(--vscode-textLink-foreground, var(--vscode-descriptionForeground))";
+            "var(--lewis-textLink-foreground, var(--lewis-descriptionForeground))";
           break;
         case "text": {
           const content = block.content || "";

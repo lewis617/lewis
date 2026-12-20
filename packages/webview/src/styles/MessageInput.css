@@ -1,6 +1,6 @@
 /* Input Area */
 .input-container {
-  background-color: var(--vscode-panel-background);
+  background-color: var(--lewis-panel-background);
 }
 
 .input-wrapper {
@@ -22,15 +22,15 @@
 .input-content {
   display: flex;
   flex-direction: column;
-  background-color: var(--vscode-input-background);
+  background-color: var(--lewis-input-background);
   /* Some themes (e.g. Visual Studio Light) don't define input.border, which would
        invalidate the whole shorthand — fall back through other border vars. */
   border: 1px solid
     var(
-      --vscode-input-border,
+      --lewis-input-border,
       var(
-        --vscode-panel-border,
-        var(--vscode-widget-border, rgba(128, 128, 128, 0.4))
+        --lewis-panel-border,
+        var(--lewis-widget-border, rgba(128, 128, 128, 0.4))
       )
     );
   border-radius: 16px;
@@ -40,7 +40,7 @@
 /* Focus state: neutral border emphasis + a soft popover shadow (prototype
    composer focus) — the brand red stays reserved for blocking confirmations. */
 .input-content:focus-within {
-  border-color: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+  border-color: color-mix(in srgb, var(--lewis-foreground) 35%, transparent);
 }
 
 /* Desktop host, new-session state: quiet context bar pinned to the BOTTOM of
@@ -53,8 +53,8 @@
   min-width: 0;
   border-top: 1px solid
     var(
-      --vscode-panel-border,
-      var(--vscode-widget-border, rgba(128, 128, 128, 0.2))
+      --lewis-panel-border,
+      var(--lewis-widget-border, rgba(128, 128, 128, 0.2))
     );
 }
 
@@ -62,9 +62,9 @@
   width: 100%;
   box-sizing: border-box;
   background-color: transparent;
-  color: var(--vscode-input-foreground);
+  color: var(--lewis-input-foreground);
   border: none;
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
   max-height: 112px;
   overflow-y: auto;
   word-break: break-word;
@@ -79,7 +79,7 @@
 .content-editable-input:empty:before,
 .content-editable-input[data-empty="true"]:before {
   content: attr(data-placeholder);
-  color: var(--vscode-input-placeholderForeground);
+  color: var(--lewis-input-placeholderForeground);
   pointer-events: none;
   display: block;
 }
@@ -107,7 +107,7 @@
 .send-button,
 .abort-button {
   background-color: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   border: none;
   padding: 4px;
   border-radius: 3px;
@@ -134,7 +134,7 @@
 
 .send-button:hover,
 .abort-button:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hoverBackground);
 }
 
 .send-button:disabled {
@@ -163,8 +163,8 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground, #fff);
+  background: var(--lewis-button-background);
+  color: var(--lewis-button-foreground, #fff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,8 +177,8 @@
 .ai-send-btn:hover:not(:disabled),
 .ai-abort-btn:hover {
   background: var(
-    --vscode-button-hoverBackground,
-    var(--vscode-button-background)
+    --lewis-button-hoverBackground,
+    var(--lewis-button-background)
   );
 }
 
@@ -202,7 +202,7 @@ i.codicon.ai-send-icon,
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  /* 与发送按钮图标同源（currentColor → 按钮 --vscode-button-foreground），
+  /* 与发送按钮图标同源（currentColor → 按钮 --lewis-button-foreground），
      勿硬编码 #fff，否则自定义/深色主题下与发送按钮不同色。 */
   background: currentColor;
 }
@@ -288,12 +288,12 @@ i.codicon.permission-mode-caret {
 }
 
 .permission-mode-select:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hoverBackground);
 }
 
 .permission-mode-select:focus {
-  background-color: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background-color: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 /* Context-usage indicator — ring progress glyph + percentage number, matching
@@ -309,7 +309,7 @@ i.codicon.permission-mode-caret {
   gap: 4px;
   font-size: 12px;
   font-family: inherit;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   background: none;
   border: none;
   cursor: pointer;
@@ -344,11 +344,11 @@ i.codicon.permission-mode-caret {
    与 rail 卡头那行百分比同一套阈值。环的描边是 `currentColor`，所以只改按钮的文字
    色就能把环与数字一起染色；normal 档不写规则，沿用底栏前景色。 */
 .compress-context-button.is-warning {
-  color: var(--vscode-list-warningForeground, #e5ba7d);
+  color: var(--lewis-list-warningForeground, #e5ba7d);
 }
 
 .compress-context-button.is-danger {
-  color: var(--vscode-errorForeground, #f48771);
+  color: var(--lewis-errorForeground, #f48771);
 }
 
 .compress-context-pct {
@@ -373,7 +373,7 @@ i.codicon.permission-mode-caret {
   align-items: center;
   justify-content: center;
   background-color: transparent;
-  color: var(--cc-composer-icon, var(--vscode-icon-foreground));
+  color: var(--cc-composer-icon, var(--lewis-icon-foreground));
   border: none;
   border-radius: var(--cc-composer-icon-radius, 4px);
   cursor: pointer;
@@ -394,7 +394,7 @@ i.codicon.toolbar-icon {
 .toolbar-icon-button:hover {
   background-color: var(
     --cc-composer-icon-hover,
-    var(--vscode-toolbar-hoverBackground)
+    var(--lewis-toolbar-hoverBackground)
   );
 }
 .plus-menu-container {
@@ -418,7 +418,7 @@ i.codicon.toolbar-icon {
   display: flex;
   align-items: center;
   cursor: pointer;
-  color: var(--vscode-menu-foreground);
+  color: var(--lewis-menu-foreground);
 }
 /* Selection Tag */
 .selection-tag {
@@ -438,14 +438,14 @@ i.codicon.toolbar-icon {
 }
 
 .selection-tag.enabled {
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
 }
 
 .selection-tag.disabled {
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-descriptionForeground);
-  border: 1px solid var(--vscode-input-border);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-descriptionForeground);
+  border: 1px solid var(--lewis-input-border);
   opacity: 0.7;
 }
 
@@ -502,7 +502,7 @@ i.codicon.toolbar-icon {
 }
 
 .queued-edit-chip {
-  color: var(--vscode-textLink-foreground);
+  color: var(--lewis-textLink-foreground);
   font-weight: 500;
   user-select: none;
   cursor: default;

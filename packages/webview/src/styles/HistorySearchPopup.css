@@ -1,5 +1,5 @@
 .history-search-popup {
-  border: 1px solid var(--vscode-dropdown-border);
+  border: 1px solid var(--lewis-dropdown-border);
   width: 100%;
   min-width: 200px;
   box-sizing: border-box;
@@ -27,8 +27,8 @@
 
 .history-search-input {
   flex: 1;
-  background-color: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
+  background-color: var(--lewis-input-background);
+  border: 1px solid var(--lewis-input-border);
   outline: none;
 }
 
@@ -61,7 +61,7 @@
 
 .history-item-time {
   font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .history-search-loading,

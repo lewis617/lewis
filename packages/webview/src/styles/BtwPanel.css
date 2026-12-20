@@ -3,7 +3,7 @@
   bottom: 100%; /* Anchor to the top of .input-wrapper (= top of the input box) */
   margin-bottom: 8px; /* Gap above the input */
   z-index: 1000;
-  border: 1px solid var(--vscode-dropdown-border);
+  border: 1px solid var(--lewis-dropdown-border);
   min-width: 200px;
   box-sizing: border-box;
   /* 多轮追问之后内容更高：给足一屏，让「问题气泡 + 一段答案」通常完整可见，
@@ -19,11 +19,11 @@
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--vscode-dropdown-border);
+  border-bottom: 1px solid var(--lewis-dropdown-border);
 }
 
 .btw-panel-prefix {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: nowrap;
 }
 
@@ -122,7 +122,7 @@
    底色在两套主题下都太接近面板底色，所以再给一道描边。 */
 .btw-turn-question {
   align-self: flex-end;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-size: 14px;
   line-height: 22px;
   white-space: pre-wrap;
@@ -146,7 +146,7 @@
   align-items: stretch;
   gap: 6px;
   padding: 8px 12px;
-  border-top: 1px solid var(--vscode-dropdown-border);
+  border-top: 1px solid var(--lewis-dropdown-border);
 }
 
 .btw-panel-input {
@@ -155,8 +155,8 @@
   min-height: 20px;
   max-height: 120px;
   padding: 4px 6px;
-  border: 1px solid var(--vscode-dropdown-border);
-  background-color: var(--vscode-input-background);
+  border: 1px solid var(--lewis-dropdown-border);
+  background-color: var(--lewis-input-background);
   font-family: inherit;
   font-size: 14px;
   line-height: 22px;
@@ -165,7 +165,7 @@
 }
 
 .btw-panel-input:focus {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--lewis-focusBorder);
 }
 
 /* 禁用态给得出「现在不能发」的线索，而不只是「点了没反应」

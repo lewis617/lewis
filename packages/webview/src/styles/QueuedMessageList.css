@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 12px 12px;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
   box-sizing: border-box;
   margin: 0 auto;
   width: 100%;
@@ -36,7 +36,7 @@
 
 .queued-message-list-title {
   font-weight: 500;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 .queued-items {
@@ -72,18 +72,18 @@
 }
 
 .queued-item:hover {
-  background-color: var(--vscode-list-hoverBackground);
+  background-color: var(--lewis-list-hoverBackground);
 }
 
 .queued-item.editing {
-  background-color: var(--vscode-list-activeSelectionBackground);
+  background-color: var(--lewis-list-activeSelectionBackground);
 }
 
 .queued-item-text {
   flex: 1;
   min-width: 0;
   font-weight: 400;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -112,8 +112,8 @@
 }
 
 .queued-action-button:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background-color: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 .queued-items-scrim {

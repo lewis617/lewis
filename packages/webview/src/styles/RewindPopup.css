@@ -3,7 +3,7 @@
   bottom: 100%; /* Anchor to the top of .input-wrapper (= top of the input box) */
   margin-bottom: 8px; /* Gap above the input */
   z-index: 1000;
-  border: 1px solid var(--vscode-dropdown-border);
+  border: 1px solid var(--lewis-dropdown-border);
   width: 100%;
   max-width: 600px;
   min-width: 200px;
@@ -18,8 +18,8 @@
 
 .rewind-popup-header {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--vscode-dropdown-border);
-  color: var(--vscode-descriptionForeground);
+  border-bottom: 1px solid var(--lewis-dropdown-border);
+  color: var(--lewis-descriptionForeground);
   font-size: 12px;
 }
 
@@ -34,7 +34,7 @@
 .rewind-popup-item {
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid var(--vscode-dropdown-border);
+  border-bottom: 1px solid var(--lewis-dropdown-border);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -48,7 +48,7 @@
 .rewind-popup-empty {
   padding: 20px;
   text-align: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 12px;
   display: flex;
   flex-direction: column;

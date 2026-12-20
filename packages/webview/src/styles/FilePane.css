@@ -105,7 +105,7 @@
   padding: 6px 16px;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 /* Markdown files reuse the message markdown look, padded for the panel. */
@@ -137,7 +137,7 @@
   margin: auto;
   padding: 24px 16px;
   font-size: 12px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 i.codicon.file-pane-status-icon {
@@ -146,7 +146,7 @@ i.codicon.file-pane-status-icon {
   justify-content: center;
   font-size: 18px;
   line-height: 1;
-  color: var(--vscode-errorForeground, #f14c4c);
+  color: var(--lewis-errorForeground, #f14c4c);
 }
 
 /* ---- 面板内编辑（spec desktop-file-panel.md「文件面板内编辑与保存」）----
@@ -189,15 +189,15 @@ i.codicon.file-pane-status-icon {
   gap: 6px;
   padding: 6px 10px;
   font-size: 12px;
-  color: var(--vscode-inputValidation-warningForeground, #cca700);
-  background: var(--vscode-inputValidation-warningBackground, #352a05);
-  border-bottom: 1px solid var(--vscode-inputValidation-warningBorder, #5c4a06);
+  color: var(--lewis-inputValidation-warningForeground, #cca700);
+  background: var(--lewis-inputValidation-warningBackground, #352a05);
+  border-bottom: 1px solid var(--lewis-inputValidation-warningBorder, #5c4a06);
 }
 
 .file-pane-banner--error {
-  color: var(--vscode-inputValidation-errorForeground, #f14c4c);
-  background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
-  border-bottom-color: var(--vscode-inputValidation-errorBorder, #be1100);
+  color: var(--lewis-inputValidation-errorForeground, #f14c4c);
+  background: var(--lewis-inputValidation-errorBackground, #5a1d1d);
+  border-bottom-color: var(--lewis-inputValidation-errorBorder, #be1100);
 }
 
 .file-pane-banner-icon {
@@ -259,7 +259,7 @@ i.codicon.file-pane-status-icon {
 }
 
 .file-pane-tree-edge:hover {
-  background: var(--vscode-focusBorder, #007fd4);
+  background: var(--lewis-focusBorder, #007fd4);
 }
 
 /* 面板太窄、树被迫让位时的工具条开关形态：留在原位但画成不可用。 */
@@ -290,12 +290,12 @@ i.codicon.file-pane-status-icon {
 
 /* 空态引导行：字号跟上面那行标题一致（14px，原来 12px —— 设计师 1029 评论
    「字号参考」指的是标题那一行）。字色与图标同源：都吃 .desktop-panel-placeholder
-   继承下来的 --vscode-descriptionForeground。桌面端不再单独指认 --cc-text-secondary
+   继承下来的 --lewis-descriptionForeground。桌面端不再单独指认 --cc-text-secondary
    （1030 空态体检第 4 条：那条指认让同一块里图标 #606060 / 文案 #6C7076 两种灰；
    浅色档补了 descriptionForeground 桥接后两者本来就同值，指认已多余）。 */
 .file-pane-placeholder-hint {
   font-size: 14px;
-  color: var(--vscode-descriptionForeground, #8b9099);
+  color: var(--lewis-descriptionForeground, #8b9099);
 }
 
 /* ─── 目录树 ─────────────────────────────────────────────────────────────── */
@@ -320,7 +320,7 @@ i.codicon.file-pane-status-icon {
 }
 
 .file-tree-filter:focus {
-  border-color: var(--vscode-focusBorder, #007fd4);
+  border-color: var(--lewis-focusBorder, #007fd4);
 }
 
 .file-tree-rows,
@@ -341,27 +341,27 @@ i.codicon.file-pane-status-icon {
 }
 
 .file-tree-row:hover {
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.15));
 }
 
 .file-tree-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -1px;
 }
 
 .file-tree-row--active {
   background: var(
-    --vscode-list-activeSelectionBackground,
+    --lewis-list-activeSelectionBackground,
     rgba(0, 127, 212, 0.3)
   );
-  color: var(--vscode-list-activeSelectionForeground, inherit);
+  color: var(--lewis-list-activeSelectionForeground, inherit);
 }
 
 /* 「在文件树中显示」命中后的一次高亮（spec「文件面板工作区目录树」场景 8）：
    目标行本来就是选中态，底色再变也读不出来，所以用一圈强调色描边闪一下——
    1.2s 后类名由组件摘掉（时长见 FileTree 的 REVEAL_FLASH_MS）。 */
 .file-tree-row--revealed {
-  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline: 2px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -2px;
 }
 
@@ -374,7 +374,7 @@ i.codicon.file-pane-status-icon {
 }
 
 i.codicon.file-tree-caret {
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   transition: transform 0.1s ease;
 }
 
@@ -388,7 +388,7 @@ i.codicon.file-tree-caret {
 }
 
 i.codicon.file-tree-icon {
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 .file-tree-name {
@@ -413,7 +413,7 @@ i.codicon.file-tree-icon {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--vscode-errorForeground, #f14c4c);
+  color: var(--lewis-errorForeground, #f14c4c);
 }
 
 .file-tree-note--error:hover {
@@ -492,7 +492,7 @@ i.codicon.file-tree-icon {
   display: flex;
   flex: none;
   flex-direction: column;
-  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border-bottom: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
 }
 
 .file-pane-find-row {
@@ -543,13 +543,13 @@ i.codicon.file-tree-icon {
 /* 命中高亮：包在语法高亮已经渲染好的文本节点上（见 wrapTextRange）。 */
 .file-pane-find-hit {
   background: var(
-    --vscode-editor-findMatchHighlightBackground,
+    --lewis-editor-findMatchHighlightBackground,
     rgba(234, 92, 0, 0.33)
   );
   color: inherit;
 }
 
 .file-pane-find-hit--current {
-  background: var(--vscode-editor-findMatchBackground, rgba(81, 92, 106, 0.7));
-  outline: 1px solid var(--vscode-editor-findMatchBorder, #f38518);
+  background: var(--lewis-editor-findMatchBackground, rgba(81, 92, 106, 0.7));
+  outline: 1px solid var(--lewis-editor-findMatchBorder, #f38518);
 }

@@ -18,12 +18,12 @@
 }
 
 .model-picker-trigger:hover {
-  background-color: var(--vscode-toolbar-hoverBackground);
+  background-color: var(--lewis-toolbar-hoverBackground);
 }
 
 .model-picker-trigger:focus {
-  background-color: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background-color: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 .model-picker-trigger:disabled {
@@ -61,7 +61,7 @@ i.codicon.model-picker-icon {
   justify-content: center;
   font-size: 16px;
   line-height: 1;
-  color: var(--cc-composer-icon, var(--vscode-icon-foreground));
+  color: var(--cc-composer-icon, var(--lewis-icon-foreground));
 }
 .input-buttons-row.is-compact .model-picker-name,
 .input-buttons-row.is-compact .model-picker-caret {
@@ -81,7 +81,7 @@ i.codicon.model-picker-icon {
 .input-buttons-row.is-compact .permission-mode-select:focus {
   background-color: var(
     --cc-composer-icon-hover,
-    var(--vscode-toolbar-hoverBackground)
+    var(--lewis-toolbar-hoverBackground)
   );
   border-color: transparent;
 }
@@ -199,7 +199,7 @@ i.codicon.model-picker-check {
 }
 
 :root .model-picker-vision {
-  color: var(--vscode-brand-primary, #c1292e);
+  color: var(--lewis-brand-primary, #c1292e);
   background: rgba(193, 41, 46, 0.08);
   line-height: 18px;
 }

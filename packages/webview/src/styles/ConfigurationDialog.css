@@ -18,9 +18,9 @@
 
 .configuration-dialog {
   position: relative;
-  background-color: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
-  border: 1px solid var(--vscode-dropdown-border);
+  background-color: var(--lewis-dropdown-background);
+  color: var(--lewis-dropdown-foreground);
+  border: 1px solid var(--lewis-dropdown-border);
   border-radius: 4px;
   padding: 16px;
   width: 90%;
@@ -37,19 +37,19 @@
 .configuration-dialog-header {
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--vscode-panel-border);
+  border-bottom: 1px solid var(--lewis-panel-border);
 }
 
 .configuration-dialog-header h3 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .empty-state {
   text-align: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   padding: 20px;
   font-style: italic;
 }
@@ -82,22 +82,22 @@
 .configuration-field label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .required-star {
-  color: var(--vscode-errorForeground);
+  color: var(--lewis-errorForeground);
   margin-left: 2px;
 }
 
 .configuration-field input,
 .configuration-field select {
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-input-foreground);
+  border: 1px solid var(--lewis-input-border);
   padding: 6px 8px;
   border-radius: 3px;
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
   font-size: 13px;
   min-height: 20px;
 }
@@ -106,7 +106,7 @@
 .configuration-field select:focus,
 .configuration-field textarea:focus {
   outline: none;
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--lewis-focusBorder);
 }
 
 .configuration-field input:disabled,
@@ -117,12 +117,12 @@
 }
 
 .configuration-textarea {
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-input-foreground);
+  border: 1px solid var(--lewis-input-border);
   padding: 6px 8px;
   border-radius: 3px;
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
   font-size: 13px;
   resize: vertical;
   min-height: 60px;
@@ -141,7 +141,7 @@
   gap: 6px;
   cursor: pointer;
   font-size: 13px;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .radio-label input[type="radio"] {
@@ -158,7 +158,7 @@
   justify-content: flex-end;
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--vscode-panel-border);
+  border-top: 1px solid var(--lewis-panel-border);
   flex-shrink: 0;
 }
 
@@ -174,21 +174,21 @@
 }
 
 .configuration-cancel-btn {
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
 }
 
 .configuration-cancel-btn:hover {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 
 .configuration-save-btn {
-  background-color: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+  background-color: var(--lewis-button-background);
+  color: var(--lewis-button-foreground);
 }
 
 .configuration-save-btn:hover {
-  background-color: var(--vscode-button-hoverBackground);
+  background-color: var(--lewis-button-hoverBackground);
 }
 
 .configuration-cancel-btn:disabled,
@@ -219,15 +219,15 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  background-color: var(--vscode-sideBar-background);
-  border: 1px solid var(--vscode-panel-border);
+  background-color: var(--lewis-sideBar-background);
+  border: 1px solid var(--lewis-panel-border);
 }
 
 /* 从连接器卡那一行点进来时，描一下「点的是这台」（spec ecosystem/mcp.md 场景
    36）：只换描边颜色、不加动画，布局与其它行完全一致。 */
 .mcp-server-item--focused {
-  border-color: var(--vscode-focusBorder, #007acc);
-  box-shadow: 0 0 0 1px var(--vscode-focusBorder, #007acc);
+  border-color: var(--lewis-focusBorder, #007acc);
+  box-shadow: 0 0 0 1px var(--lewis-focusBorder, #007acc);
 }
 
 /* 后台任务对话框的类型分组标题（Bash / 子 Agent / 工作流）：列表是 gap:8px 的
@@ -235,7 +235,7 @@
 .background-task-group-title {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .background-task-group-title:first-child {
@@ -265,32 +265,32 @@
    和真故障的红色 ✗ 区分开（对齐 CC 的 "▲ needs authentication"）。 */
 
 .mcp-tool-count {
-  /* 1013-C-02：原此处还有一行 `color: var(--vscode-testing-iconPassed);`，被下一行
+  /* 1013-C-02：原此处还有一行 `color: var(--lewis-testing-iconPassed);`，被下一行
      同属性覆盖 ⇒ 死声明、任何宿主都不产生渲染效果，随 1013 色彩批一并删除。 */
   padding: 1px 6px;
 }
 
 .mcp-server-command {
   font-size: 11px;
-  color: var(--vscode-descriptionForeground);
-  font-family: var(--vscode-editor-font-family, monospace);
+  color: var(--lewis-descriptionForeground);
+  font-family: var(--lewis-editor-font-family, monospace);
   word-break: break-all;
 }
 
 .mcp-server-error {
-  color: var(--vscode-errorForeground);
+  color: var(--lewis-errorForeground);
   word-break: break-all;
 }
 
 .mcp-server-auth {
-  color: var(--vscode-charts-yellow);
+  color: var(--lewis-charts-yellow);
   word-break: break-all;
 }
 
 /* 「这一行的 ${VAR} 没能展开」（spec ecosystem/mcp.md 设置页场景 7）。
    与 .mcp-server-auth 同一档：需要用户动手，但不是失败，所以用黄不用红。 */
 .mcp-server-warning {
-  color: var(--vscode-charts-yellow);
+  color: var(--lewis-charts-yellow);
   word-break: break-all;
 }
 
@@ -302,14 +302,14 @@
   gap: 6px;
   margin-top: 6px;
   padding: 8px;
-  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border: 1px solid var(--lewis-input-border, var(--lewis-panel-border));
   border-radius: 4px;
-  background-color: var(--vscode-input-background);
+  background-color: var(--lewis-input-background);
 }
 
 .mcp-server-paste-hint {
   font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   word-break: break-all;
 }
 
@@ -323,20 +323,20 @@
   flex: 1;
   min-width: 0;
   padding: 4px 8px;
-  border: 1px solid var(--vscode-input-border, transparent);
+  border: 1px solid var(--lewis-input-border, transparent);
   border-radius: 3px;
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-input-foreground);
   font-size: 11px;
 }
 
 .mcp-server-paste-input:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--lewis-focusBorder);
   outline-offset: -1px;
 }
 
 .mcp-server-last-connected {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 .mcp-server-meta {
   font-size: 12px;
@@ -355,8 +355,8 @@
 
 .mcp-connect-btn,
 .mcp-disconnect-btn {
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
   cursor: pointer;
   transition: background-color 0.15s ease;
   white-space: nowrap;
@@ -364,7 +364,7 @@
 
 .mcp-connect-btn:hover,
 .mcp-disconnect-btn:hover {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 
 .mcp-connect-btn:disabled,
@@ -375,15 +375,15 @@
 
 .mcp-hint {
   font-size: 12px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   margin-top: 4px;
 }
 
 .mcp-hint code {
-  background-color: var(--vscode-textCodeBlock-background);
+  background-color: var(--lewis-textCodeBlock-background);
   padding: 2px 4px;
   border-radius: 3px;
-  font-family: var(--vscode-editor-font-family, monospace);
+  font-family: var(--lewis-editor-font-family, monospace);
   font-size: 12px;
 }
 

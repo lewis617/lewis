@@ -159,7 +159,7 @@ i.codicon.desktop-search-palette-icon {
 
 /* 命中片段：沿用本仓既有的 find-match 口径（文件建议下拉等都用这一组 token）。 */
 .desktop-search-palette-mark {
-  background: var(--vscode-editor-findMatchHighlightBackground, #f8d486);
+  background: var(--lewis-editor-findMatchHighlightBackground, #f8d486);
   color: inherit;
   border-radius: 2px;
 }

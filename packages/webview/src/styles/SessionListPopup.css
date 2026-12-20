@@ -10,7 +10,7 @@
   max-width: calc(100% - 24px);
   padding: 8px;
   box-sizing: border-box;
-  border: 1px solid var(--vscode-widget-border);
+  border: 1px solid var(--lewis-widget-border);
 }
 
 /* Desktop `/resume` variant: a centered dialog rather than a dropdown, because
@@ -27,7 +27,7 @@
   max-width: calc(100vw - 64px);
   max-height: 70vh;
   padding: 12px;
-  background-color: var(--vscode-panel-background, #131415);
+  background-color: var(--lewis-panel-background, #131415);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
 
@@ -50,20 +50,20 @@
   box-sizing: border-box;
   padding: 0 12px;
   font-size: 12px;
-  background-color: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-widget-border);
+  background-color: var(--lewis-input-background);
+  color: var(--lewis-input-foreground);
+  border: 1px solid var(--lewis-widget-border);
   border-radius: 4px;
   outline: none;
 }
 
 .session-list-search:focus {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--lewis-focusBorder);
 }
 
 .session-list-label {
   font-size: 12px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   padding: 0 4px;
 }
 
@@ -98,7 +98,7 @@
 .session-list-item-title {
   flex: 1;
   min-width: 0;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -119,7 +119,7 @@ html[data-theme="dark"] .session-list-item-status {
 }
 
 .session-list-highlight {
-  color: var(--vscode-textLink-foreground);
+  color: var(--lewis-textLink-foreground);
   font-weight: 500;
 }
 .session-list-item-folder-missing {
@@ -128,7 +128,7 @@ html[data-theme="dark"] .session-list-item-status {
   gap: 4px;
   font-size: 11px;
   line-height: 16px;
-  color: var(--cc-color-danger, var(--vscode-errorForeground, #dc2626));
+  color: var(--cc-color-danger, var(--lewis-errorForeground, #dc2626));
 }
 
 .session-list-item-folder-missing-dot {
@@ -140,14 +140,14 @@ html[data-theme="dark"] .session-list-item-status {
 
 .session-list-item-time {
   font-size: 12px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* Project path under the label (desktop `/resume`: the list spans projects).
    Truncated at the tail; the full path is on the title attribute. */
 .session-list-item-project {
   font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -157,7 +157,7 @@ html[data-theme="dark"] .session-list-item-status {
 .session-list-empty {
   padding: 20px;
   text-align: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 12px;
   display: flex;
   flex-direction: column;

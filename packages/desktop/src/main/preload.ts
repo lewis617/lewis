@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld(
 
 // Apply the persisted theme before first paint (FR-019). The main process
 // resolves the effective theme synchronously; <html data-theme> then selects
-// the matching inlined --vscode-* variable set before React mounts, avoiding a
+// the matching inlined --lewis-* variable set before React mounts, avoiding a
 // light↔dark flash on launch. The preload runs before the DOM is parsed, so
 // <html> may not exist yet — defer to DOMContentLoaded in that case. The
 // static default `data-theme="dark"` in index.html covers the very first paint

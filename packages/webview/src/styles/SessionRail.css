@@ -14,7 +14,7 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
+  border-left: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.2));
   /* 不额外铺面：列直接坐在画布上，只靠左侧那条 1px 线与对话区分开（原来取
      sideBar-background，比画布灰一档，等于给这一列又加了一层壳）。 */
   background: transparent;
@@ -47,7 +47,7 @@
   font-size: 14px;
   line-height: 22px;
   font-weight: 600;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -83,7 +83,7 @@
 .session-rail-context-value {
   font-size: 12px;
   line-height: 18px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-variant-numeric: tabular-nums;
 }
 
@@ -91,5 +91,5 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }

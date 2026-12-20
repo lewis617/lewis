@@ -1,21 +1,21 @@
 /* Mermaid Renderer Component Styles */
 .mermaid-renderer {
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--lewis-panel-border);
   overflow: hidden;
-  background: var(--vscode-editor-background);
+  background: var(--lewis-editor-background);
   margin: 12px 0;
 }
 
 /* Tab Navigation */
 .mermaid-tabs {
   display: flex;
-  border-bottom: 1px solid var(--vscode-panel-border);
+  border-bottom: 1px solid var(--lewis-panel-border);
   position: relative;
 }
 
 .mermaid-tabs .tab-button {
   border: none;
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
@@ -23,8 +23,8 @@
 
 .mermaid-tabs .tab-button.active {
   border-bottom-color: var(
-    --vscode-tab-activeBorder,
-    var(--vscode-focusBorder)
+    --lewis-tab-activeBorder,
+    var(--lewis-focusBorder)
   );
 }
 
@@ -38,7 +38,7 @@
 .mermaid-preview {
   padding: 16px;
   text-align: center;
-  background: var(--vscode-editor-background);
+  background: var(--lewis-editor-background);
   position: relative;
 }
 
@@ -60,7 +60,7 @@
 
 .action-button {
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   border: none;
   border-radius: 3px;
   padding: 4px;
@@ -72,8 +72,8 @@
 }
 
 .action-button:hover {
-  background: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+  background: var(--lewis-toolbar-hoverBackground);
+  color: var(--lewis-foreground);
 }
 
 .action-button i.codicon {
@@ -115,16 +115,16 @@
 .source-code {
   margin: 0;
   padding: 16px;
-  background: var(--vscode-textCodeBlock-background);
-  color: var(--vscode-editor-foreground);
+  background: var(--lewis-textCodeBlock-background);
+  color: var(--lewis-editor-foreground);
   font-family: var(
-    --vscode-editor-font-family,
+    --lewis-editor-font-family,
     "Menlo",
     "Monaco",
     "Courier New",
     monospace
   );
-  font-size: var(--vscode-editor-font-size, 13px);
+  font-size: var(--lewis-editor-font-size, 13px);
   line-height: 1.6;
   overflow-x: auto;
   border: none;
@@ -138,16 +138,16 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-font-family);
+  color: var(--lewis-foreground);
+  font-family: var(--lewis-font-family);
   font-size: 14px;
 }
 
 .loading-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid var(--vscode-progressBar-background);
-  border-top: 2px solid var(--vscode-progressBar-foreground);
+  border: 2px solid var(--lewis-progressBar-background);
+  border-top: 2px solid var(--lewis-progressBar-foreground);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-right: 8px;
@@ -165,10 +165,10 @@
 /* Error State */
 .mermaid-error {
   padding: 16px;
-  background: var(--vscode-inputValidation-errorBackground);
-  color: var(--vscode-inputValidation-errorForeground);
-  border-left: 4px solid var(--vscode-inputValidation-errorBorder);
-  font-family: var(--vscode-font-family);
+  background: var(--lewis-inputValidation-errorBackground);
+  color: var(--lewis-inputValidation-errorForeground);
+  border-left: 4px solid var(--lewis-inputValidation-errorBorder);
+  font-family: var(--lewis-font-family);
 }
 
 .error-icon {
@@ -189,10 +189,10 @@
 .error-message pre {
   margin: 0 0 12px 0;
   padding: 8px;
-  background: var(--vscode-textCodeBlock-background);
+  background: var(--lewis-textCodeBlock-background);
   border-radius: 4px;
   font-family: var(
-    --vscode-editor-font-family,
+    --lewis-editor-font-family,
     "Menlo",
     "Monaco",
     "Courier New",
@@ -209,8 +209,8 @@
 .mermaid-empty {
   padding: 24px;
   text-align: center;
-  color: var(--vscode-descriptionForeground);
-  font-family: var(--vscode-font-family);
+  color: var(--lewis-descriptionForeground);
+  font-family: var(--lewis-font-family);
 }
 
 .mermaid-empty p {
@@ -229,16 +229,16 @@
 .source-code {
   margin: 0;
   padding: 16px;
-  background: var(--vscode-textCodeBlock-background);
-  color: var(--vscode-editor-foreground);
+  background: var(--lewis-textCodeBlock-background);
+  color: var(--lewis-editor-foreground);
   font-family: var(
-    --vscode-editor-font-family,
+    --lewis-editor-font-family,
     "Menlo",
     "Monaco",
     "Courier New",
     monospace
   );
-  font-size: var(--vscode-editor-font-size, 13px);
+  font-size: var(--lewis-editor-font-size, 13px);
   line-height: 1.6;
   overflow-x: auto;
   border: none;

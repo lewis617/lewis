@@ -17,8 +17,8 @@
    opaque (scrollbar rendering) but matched to the terminal theme background. */
 .terminal-pane-body .xterm .xterm-viewport {
   background-color: var(
-    --vscode-panel-background,
-    var(--vscode-editor-background)
+    --lewis-panel-background,
+    var(--lewis-editor-background)
   );
 }
 
@@ -26,7 +26,7 @@
 .terminal-pane-body > .desktop-panel-placeholder {
   position: absolute;
   inset: 0;
-  background: var(--vscode-panel-background, var(--vscode-editor-background));
+  background: var(--lewis-panel-background, var(--lewis-editor-background));
   z-index: 1;
 }
 

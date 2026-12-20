@@ -4,11 +4,11 @@
    tokens/desktop-dark-mapping.json（18 个 user-approved 核心 + derived）；
    light = lewis 现状值快照（个别 ≠ desktop 官方 token 值，勿反写 skill）。
    结构：每个模式一段 —— 先定义 --cc-* 语义变量，再把组件消费的
-   --vscode-* 桥接到语义变量。值档标注 user-approved / derived。
+   --lewis-* 桥接到语义变量。值档标注 user-approved / derived。
    ════════════════════════════════════════════════════════════════════ */
 
 /* ── 浅色：桌面语义值（现值快照；浅色桥接只替换既有覆盖，不新增）──
-   例外：1130 按评论补的 `--vscode-input-foreground` 桥 —— 深色块本来就有这条，
+   例外：1130 按评论补的 `--lewis-input-foreground` 桥 —— 深色块本来就有这条，
    浅色漏写导致字段前景落到基础主题，属补齐对称，不是新语义。 */
 :root:root[data-theme="light"] {
   /* 表面 */
@@ -65,7 +65,7 @@
   --cc-action-primary-hover: #34383f;
   --cc-action-primary-text: #ffffff;
   /* 次级实底（安静灰面）：消息动作键「回滚 / 转后台」那两颗的底色。深色档一直有
-     这一枚（#232526 = 浮层面），浅色档此前只把 `--vscode-button-secondaryBackground`
+     这一枚（#232526 = 浮层面），浅色档此前只把 `--lewis-button-secondaryBackground`
      直接写成字面 #f0f0f1 —— 两侧结构不对称，值也就没有语义可依。补上浅色档的同名
      token，取值 = 原来的字面值（零视觉变化），桥接改为消费它。 */
   --cc-action-secondary: #f0f0f1;
@@ -86,35 +86,35 @@
   --cc-shadow-composer: 0 0 12px rgb(31 35 41 / 12%);
   /* 焦点环（浅色档）：skill tokens.css:84 / desktop-colors.css:64 均为
      var(--cc-action-primary)。此前浅色档未定义本角色，只有深色档有，
-     于是 --vscode-focusBorder 桥接在浅色取不到值。 */
+     于是 --lewis-focusBorder 桥接在浅色取不到值。 */
   --cc-border-focus: var(--cc-action-primary);
   /* 桥接：组件消费的 host token → 语义值（值与上版字面一致，浅色零回归） */
-  --vscode-button-background: var(--cc-action-primary);
-  --vscode-button-hoverBackground: var(--cc-action-primary-hover);
-  --vscode-button-secondaryBackground: var(--cc-action-secondary);
-  --vscode-button-secondaryForeground: var(--cc-action-primary);
-  --vscode-button-secondaryHoverBackground: var(--cc-fill-pressed);
-  --vscode-chat-requestBubbleBackground: var(--cc-fill);
-  --vscode-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
-  --vscode-panel-background: var(--cc-bg-conversation);
-  --vscode-sideBar-background: var(--cc-bg-navigation);
-  --vscode-textCodeBlock-background: var(--cc-bg-code);
-  --vscode-textBlockQuote-background: var(--cc-fill);
-  --vscode-textBlockQuote-border: var(--cc-border);
-  --vscode-terminal-background: #ffffff; /* 对话内命令输出面（现值，保持） */
-  --vscode-panel-border: var(--cc-border-light);
-  --vscode-widget-border: var(--cc-border-light);
-  --vscode-input-border: var(--cc-border);
-  --vscode-input-foreground: var(--cc-text-primary);
+  --lewis-button-background: var(--cc-action-primary);
+  --lewis-button-hoverBackground: var(--cc-action-primary-hover);
+  --lewis-button-secondaryBackground: var(--cc-action-secondary);
+  --lewis-button-secondaryForeground: var(--cc-action-primary);
+  --lewis-button-secondaryHoverBackground: var(--cc-fill-pressed);
+  --lewis-chat-requestBubbleBackground: var(--cc-fill);
+  --lewis-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
+  --lewis-panel-background: var(--cc-bg-conversation);
+  --lewis-sideBar-background: var(--cc-bg-navigation);
+  --lewis-textCodeBlock-background: var(--cc-bg-code);
+  --lewis-textBlockQuote-background: var(--cc-fill);
+  --lewis-textBlockQuote-border: var(--cc-border);
+  --lewis-terminal-background: #ffffff; /* 对话内命令输出面（现值，保持） */
+  --lewis-panel-border: var(--cc-border-light);
+  --lewis-widget-border: var(--cc-border-light);
+  --lewis-input-border: var(--cc-border);
+  --lewis-input-foreground: var(--cc-text-primary);
 
   /* 0915-T-01：浅色补齐与深色档同族的三条中性角色桥接（desktop
      references/desktop-theme-bridge.md「Mapping by meaning」）——
      此前浅色沿用默认主题原值（半透明黑 / 蓝色），深色已桥接，
      同一组件在两模式取到不同值族。语义依次为：
      普通行 hover / 中性持久选中 / 键盘与控制焦点。 */
-  --vscode-list-hoverBackground: var(--cc-fill-hover);
-  --vscode-list-activeSelectionBackground: var(--cc-fill-pressed);
-  --vscode-focusBorder: var(--cc-border-focus);
+  --lewis-list-hoverBackground: var(--cc-fill-hover);
+  --lewis-list-activeSelectionBackground: var(--cc-fill-pressed);
+  --lewis-focusBorder: var(--cc-border-focus);
   --cc-text-link: #2f5edb;
 
   /* 状态语义三色 + soft 底：skill tokens.css 契约「color-* fg + color-*-soft
@@ -137,7 +137,7 @@
   --cc-shadow-overlay: 0 12px 36px rgb(31 35 41 / 16%);
   --cc-color-info: #2563eb;
   --cc-color-info-soft: #eff6ff;
-  --vscode-errorForeground: var(--cc-color-danger);
+  --lewis-errorForeground: var(--cc-color-danger);
   /* 状态色（F-08）：权威 = desktop theme/desktop-colors.css --cc-state-*
      浅色档（:78-83）。此前只在 lewis 侧硬编码（statusColors.ts 的 hex +
      任务状态 !important），运行时取不到 --cc-state-*，深色也没有对应档。
@@ -150,8 +150,8 @@
   --cc-state-failed: #d92d20;
 
   /* 桌面字号 */
-  --vscode-font-size: 14px;
-  --vscode-editor-font-size: 13px;
+  --lewis-font-size: 14px;
+  --lewis-editor-font-size: 13px;
 }
 
 /* ── 深色：桌面语义值（approved 核心 + derived，值档逐行标注）────── */
@@ -213,36 +213,36 @@
   --cc-shadow-composer: 0 0 12px rgb(0 0 0 / 40%);
 
   /* 桥接：组件消费的 host token → 语义值（desktop deep 全面覆盖） */
-  --vscode-button-background: var(--cc-action-primary);
-  --vscode-button-hoverBackground: var(--cc-action-primary-hover);
-  --vscode-button-foreground: var(
+  --lewis-button-background: var(--cc-action-primary);
+  --lewis-button-hoverBackground: var(--cc-action-primary-hover);
+  --lewis-button-foreground: var(
     --cc-action-primary-text
   ); /* 新增：浅灰底深字 */
-  --vscode-button-secondaryBackground: var(--cc-action-secondary);
-  --vscode-button-secondaryForeground: var(--cc-action-secondary-text);
-  --vscode-button-secondaryHoverBackground: var(--cc-action-secondary-hover);
-  --vscode-chat-requestBubbleBackground: var(--cc-fill);
-  --vscode-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
-  --vscode-panel-background: var(--cc-bg-conversation);
-  --vscode-sideBar-background: var(--cc-bg-navigation);
-  --vscode-editor-background: var(--cc-bg-inspector); /* 新增：右 pane 面 */
-  --vscode-textCodeBlock-background: var(--cc-bg-code);
-  --vscode-textBlockQuote-background: rgba(255, 255, 255, 0.06); /* 第三轮收 */
-  --vscode-textBlockQuote-border: rgba(255, 255, 255, 0.12); /* 第三轮收 */
-  --vscode-terminal-background: var(--cc-bg-code); /* 对话内命令输出 */
-  --vscode-panel-border: var(--cc-border-light);
-  --vscode-widget-border: var(--cc-border-light);
-  --vscode-input-border: var(--cc-border);
-  --vscode-foreground: var(--cc-text-primary); /* 新增：正文主字 */
-  --vscode-editor-foreground: var(--cc-text-primary);
-  --vscode-input-foreground: var(--cc-text-primary);
-  --vscode-input-placeholderForeground: var(--cc-text-placeholder);
-  --vscode-descriptionForeground: var(--cc-text-secondary);
-  --vscode-disabledForeground: var(--cc-text-disabled);
-  --vscode-list-activeSelectionBackground: var(--cc-fill-pressed); /* 去蓝 */
-  --vscode-list-activeSelectionForeground: var(--cc-text-primary);
-  --vscode-list-hoverBackground: var(--cc-fill-hover); /* 去蓝 */
-  --vscode-focusBorder: var(--cc-border-focus); /* 去蓝 */
+  --lewis-button-secondaryBackground: var(--cc-action-secondary);
+  --lewis-button-secondaryForeground: var(--cc-action-secondary-text);
+  --lewis-button-secondaryHoverBackground: var(--cc-action-secondary-hover);
+  --lewis-chat-requestBubbleBackground: var(--cc-fill);
+  --lewis-chat-requestBubbleHoverBackground: var(--cc-fill-pressed);
+  --lewis-panel-background: var(--cc-bg-conversation);
+  --lewis-sideBar-background: var(--cc-bg-navigation);
+  --lewis-editor-background: var(--cc-bg-inspector); /* 新增：右 pane 面 */
+  --lewis-textCodeBlock-background: var(--cc-bg-code);
+  --lewis-textBlockQuote-background: rgba(255, 255, 255, 0.06); /* 第三轮收 */
+  --lewis-textBlockQuote-border: rgba(255, 255, 255, 0.12); /* 第三轮收 */
+  --lewis-terminal-background: var(--cc-bg-code); /* 对话内命令输出 */
+  --lewis-panel-border: var(--cc-border-light);
+  --lewis-widget-border: var(--cc-border-light);
+  --lewis-input-border: var(--cc-border);
+  --lewis-foreground: var(--cc-text-primary); /* 新增：正文主字 */
+  --lewis-editor-foreground: var(--cc-text-primary);
+  --lewis-input-foreground: var(--cc-text-primary);
+  --lewis-input-placeholderForeground: var(--cc-text-placeholder);
+  --lewis-descriptionForeground: var(--cc-text-secondary);
+  --lewis-disabledForeground: var(--cc-text-disabled);
+  --lewis-list-activeSelectionBackground: var(--cc-fill-pressed); /* 去蓝 */
+  --lewis-list-activeSelectionForeground: var(--cc-text-primary);
+  --lewis-list-hoverBackground: var(--cc-fill-hover); /* 去蓝 */
+  --lewis-focusBorder: var(--cc-border-focus); /* 去蓝 */
 
   /* 链接蓝：Figma --cc-text-link 深色档 #4daafc（同浅色注释，供 host 取样） */
   --cc-text-link: #4daafc;
@@ -267,7 +267,7 @@
   --cc-color-info: #8bbcf0;
   --cc-color-info-soft: #1b2939;
   /* 桌面端错误/危险语义统一（同浅色档说明）：深色下 errorForeground = #FC4E52 */
-  --vscode-errorForeground: var(--cc-color-danger);
+  --lewis-errorForeground: var(--cc-color-danger);
   /* 状态色深色档（F-08）：权威 = desktop theme/desktop-colors.css --cc-state-*
      深色档（:173-178）。此前桌面端「深色沿用浅色值」（无 dark token），
      任务状态与时间线节点在深色画布上偏暗；接入后随主题自动切换。 */
@@ -279,25 +279,25 @@
   --cc-state-failed: #f19b95;
 
   /* 中密度字号 */
-  --vscode-font-size: 14px;
-  --vscode-editor-font-size: 13px;
+  --lewis-font-size: 14px;
+  --lewis-editor-font-size: 13px;
 }
 
-/* 字形色误用修补：三处组件把 --vscode-button-background 当文字/图标色用。
+/* 字形色误用修补：三处组件把 --lewis-button-background 当文字/图标色用。
    dark 主按钮反转成浅灰底 #E0E3E5 后，这些「深色文字」会变浅灰不可读 →
    桌面端统一改走中性正文色（foreground = --cc-text-primary） */
 :root .header-button.active {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root .todo-in_progress .todo-status-icon {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 /* 发送按钮禁用态：桌面端空输入 = 浅灰禁用（desktop composer 规范），
    不透明度不衰减，用底色区分而非透明度。 */
 :root .ai-send-btn:disabled {
-  background: var(--vscode-chat-requestBubbleBackground, #f0f2f5);
-  color: var(--vscode-text-disabled, #bec1c6);
+  background: var(--lewis-chat-requestBubbleBackground, #f0f2f5);
+  color: var(--lewis-text-disabled, #bec1c6);
   opacity: 1;
 }
 
@@ -312,7 +312,7 @@
 :root .desktop-pane--focused::before {
   background: var(
     --cc-field-border,
-    var(--vscode-widget-border, rgba(128, 128, 128, 0.5))
+    var(--lewis-widget-border, rgba(128, 128, 128, 0.5))
   );
 }
 
@@ -414,12 +414,12 @@
 :root
   .compress-context-button.is-warning
   .compress-context-ring-fill {
-  stroke: var(--vscode-list-warningForeground, #e5ba7d);
+  stroke: var(--lewis-list-warningForeground, #e5ba7d);
 }
 :root
   .compress-context-button.is-danger
   .compress-context-ring-fill {
-  stroke: var(--vscode-errorForeground, #f48771);
+  stroke: var(--lewis-errorForeground, #f48771);
 }
 :root .compress-context-pct {
   font-size: 14px;
@@ -648,12 +648,12 @@
   padding: 24px 12px 6px;
   border: none;
   border-radius: 0 0 16px 16px;
-  background: var(--vscode-fill-light, #f5f7fa);
+  background: var(--lewis-fill-light, #f5f7fa);
   /* 第十五轮：移除 resting 阴影（仅聚焦时输入卡出柔影，灰条与背景常态无影） */
   align-items: flex-end;
 }
 
-/* 深色模式：--vscode-fill-light 未定义会回退浅灰 #f5f7fa 突兀。
+/* 深色模式：--lewis-fill-light 未定义会回退浅灰 #f5f7fa 突兀。
    浅色条 #f5f7fa 是比画布白暗一档的「略灰」面；深色原先对称取 nav 面 #181A1B。
    设计师 2026-11-16 第二轮「（卡片与灰条）颜色调换一下」⇒ 灰条从 nav 面
    #181A1B 抬到浮层面 #232526（L* 14.5），卡片落回 nav 面（见上方 `.input-content`
@@ -1305,7 +1305,7 @@
 }
 :root .bash-command-unified .bash-command-input {
   border-bottom: none;
-  background: var(--vscode-chat-requestBubbleBackground);
+  background: var(--lewis-chat-requestBubbleBackground);
   font-size: 13px;
   padding: 8px 12px 4px;
 }
@@ -1393,10 +1393,10 @@
    · 条：`gap: 18px`、下边框 1px、自身透明底；
    · 页签 `.settings-tab`：14px / 22px / 400（选中 500）、左右内衬 2px、
      `justify-content: center`，**任何状态底色都透明**；
-   · 选中：字色升到 1 级（`--vscode-foreground`），底部 3px 高亮条走 `::after`
+   · 选中：字色升到 1 级（`--lewis-foreground`），底部 3px 高亮条走 `::after`
      （`bottom: -1px` 压住条本身的 1px 下边框，`border-radius: 1.5px 1.5px 0 0`）。
    base（`MermaidRenderer.css:15-49`）与之相悖：页签 12px / 内衬 8·16、选中态铺
-   `--vscode-tab-activeBackground`、hover 铺 `--vscode-tab-hoverBackground`，
+   `--lewis-tab-activeBackground`、hover 铺 `--lewis-tab-hoverBackground`，
    文字靠左内衬定位。这里按参考逐条改过来：底色全部去掉、字号 14/22、水平内衬
    收到 2px 让文字居中且高亮条与文字同宽、hover 只提字色。
    标签带自身的底色她第二轮点了（对齐 bash 命令区，见下面那条规则）；1px 下边框
@@ -1408,11 +1408,11 @@
   /* 标签带底色对齐工具块命令区（评论 1109：点 `div.mermaid-tabs`「背景色和」+
      点 `div.bash-command-input`「这里保持一致」）。
      参考实测 `.bash-command-input`：浅 #F0F2F5、深 #25292B，取值走
-     `--vscode-chat-requestBubbleBackground`（同一个 token，两端天然同色）。
-     改前这里是 base 的 `--vscode-editorGroupHeader-tabsBackground`：
+     `--lewis-chat-requestBubbleBackground`（同一个 token，两端天然同色）。
+     改前这里是 base 的 `--lewis-editorGroupHeader-tabsBackground`：
      浅 #FAFAFD（与块底 #FFFFFF 只差 Δ5,5,2）、深 #181818（块底 #18181B，Δ0,2,3）
      —— 等于没有带子。 */
-  background: var(--vscode-chat-requestBubbleBackground);
+  background: var(--lewis-chat-requestBubbleBackground);
 }
 
 :root .mermaid-tabs .tab-button {
@@ -1426,18 +1426,18 @@
   line-height: 22px;
   font-weight: 400;
   text-align: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* 悬停只提字色，不铺底色（参考里 `.settings-tab` 没有 hover 底色） */
 :root .mermaid-tabs .tab-button:hover {
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 :root .mermaid-tabs .tab-button.active {
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-weight: 500;
 }
 
@@ -1449,20 +1449,20 @@
   left: 0;
   height: 3px;
   border-radius: 1.5px 1.5px 0 0;
-  background: var(--vscode-foreground);
+  background: var(--lewis-foreground);
   content: "";
 }
 
 /* 源码视图底色跟块底走（评论 1109：点 `pre.source-code`「这里背景色也应该是
-   纯白」）。改前 base 给的是 `--vscode-textCodeBlock-background`：浅 #F7F8FA
+   纯白」）。改前 base 给的是 `--lewis-textCodeBlock-background`：浅 #F7F8FA
    （块底 #FFFFFF）、深 #1B1D1E（块底 #181A1B）—— 一条比块底更灰的底，看上去
-   像嵌了一块代码块。改成 `--vscode-editor-background`（就是块底那个 token）：
+   像嵌了一块代码块。改成 `--lewis-editor-background`（就是块底那个 token）：
    浅档实测纯白 #FFFFFF，深档 #181A1B，与预览页底色完全一致。
    `.mermaid-source` 包裹层与里面的 `pre.source-code` 两处都声明了同一个底色
    （base 两条规则），一起换掉，避免外层留着灰底露出一圈边。 */
 :root .mermaid-source,
 :root .mermaid-source .source-code {
-  background: var(--vscode-editor-background);
+  background: var(--lewis-editor-background);
 }
 
 /* 行内 code（非 pre 内）背景加深：light #eef0f3 / dark 8% 白 */
@@ -1473,7 +1473,7 @@
   background-color: rgba(255, 255, 255, 0.08);
 }
 :root .message-content {
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
 }
 
 /* ── G2 / G3 / G4：字号与行高绑定命名角色（F-02 / F-03 / F-04 / F-05）──
@@ -1558,7 +1558,7 @@
 /* ═══ F-07 + V-01：表格表头配色 / 圆角 / 去斑马纹 + 列宽按内容分配
    （用户 2026-09-10 指示）═══
    F-07 表头配色取 bash 命令区同一面（--cc-fill：light #F0F2F5 / dark #25292B
-   = --vscode-chat-requestBubbleBackground），与工具块统一；表格加 12px 圆角
+   = --lewis-chat-requestBubbleBackground），与工具块统一；表格加 12px 圆角
    （桌面大圆角规范）；保留描边；去掉 base `tr:nth-child(even)` 的斑马纹
    （其 opacity:0.8 曾使浅色行对比降到 3.52:1，用户亦认为非必须）。
    圆角实现：base 为 border-collapse:collapse，折叠边框不参与圆角绘制（实测
@@ -1803,7 +1803,7 @@
       避免同一「路径」概念在正文与代码里字形不一致。 */
 :root .markdown-content a.address-link,
 :root .markdown-content a.file-path-link {
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
   font-size: 13px;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -2084,7 +2084,7 @@
    设计师 1028 评论（div.file-pane-scroll，「当前对话的文件 …」列表）：「浅色模式
    这里和树 都用纯白背景，要按照设计规范绑定变量」。
    原值来自 `.preview-pane`（DesktopApp.css:1176）的
-   `--vscode-sideBar-background` = `--cc-bg-navigation`（浅 #F7F8FB 导航/侧栏面）——
+   `--lewis-sideBar-background` = `--cc-bg-navigation`（浅 #F7F8FB 导航/侧栏面）——
    那是**导航面**，套在右 pane 上就把整块（树列 + 正文列，两列都是透明）读成侧栏灰。
    改为内容面角色 `--cc-bg-inspector`（host-desktop.css:32 / :149「右 pane 内容面」：
    浅 #FFFFFF、深 #181A1B）；深色与现值同值 ⇒ 深色零视觉变化，浅色 #F7F8FB → #FFFFFF。
@@ -2092,7 +2092,7 @@
    子元素不需要各写一遍 —— 树列、正文列、列表卡片、toast 之外的一切都透明，
    只这一层会被画出来。 */
 :root .preview-pane.file-pane {
-  background: var(--cc-bg-inspector, var(--vscode-panel-background));
+  background: var(--cc-bg-inspector, var(--lewis-panel-background));
 }
 
 /* ═══ 文件面板：目录树 / 面板内文件标签 / 查找条（spec desktop-file-panel.md
@@ -2120,7 +2120,7 @@
 :root .file-pane-tree-splitter {
   --pane-drag-line: var(
     --cc-text-secondary,
-    var(--vscode-focusBorder, #007fd4)
+    var(--lewis-focusBorder, #007fd4)
   );
   position: relative;
 }
@@ -2238,7 +2238,7 @@
 }
 /* 键盘焦点：外移 1px 环、走 `--cc-border-focus`（同一行其它控件的既有语言） */
 :root .file-tree-filter-clear:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
   outline-offset: 1px;
 }
 /* 字号 12 → 14（1029 第五轮，设计师评论「这里也改14」指着目录树那一列）：
@@ -2282,7 +2282,7 @@
   color: var(--cc-text-primary);
 }
 /* 「在文件树中显示」的那一次高亮（spec「文件面板工作区目录树」场景 8）：桌面端的
-   `--vscode-focusBorder` 是用户拍过板的灰环（去蓝），落在本来就是灰底的选中行上
+   `--lewis-focusBorder` 是用户拍过板的灰环（去蓝），落在本来就是灰底的选中行上
    几乎看不出来；这一次性提示改用产品自己的链接蓝 token（浅/深各有一档，
    `--cc-text-link`），1.2s 后由组件摘掉，不构成新的稳态选中色。 */
 :root .file-tree-row--revealed {
@@ -2433,7 +2433,7 @@
 :root[data-theme="light"] .file-pane-status--error,
 :root[data-theme="light"] .file-pane-status--failed,
 :root[data-theme="light"] .file-pane-status--loading {
-  --vscode-descriptionForeground: var(--cc-text-secondary);
+  --lewis-descriptionForeground: var(--cc-text-secondary);
 }
 
 :root .file-pane-find-count,
@@ -2780,8 +2780,8 @@
    1109 评论（`div旧账户卡控件`「卡片要符合下拉菜单的样式规范，比如颜色、
    阴影、圆角等」）：账户卡用量浮层是 2026-11 改版新做的面（旧名
    `旧账户卡控件` 已无组件使用），当时没接进这一族，皮肤停在 base 的
-   vscode token —— 底色 `--vscode-menu-background`（浅 #FAFAFD / 深 #1F1F1F）、
-   边框 `--vscode-widget-border`、r8、`0 2px 8px / 36%` 深影、内衬 10px。
+   vscode token —— 底色 `--lewis-menu-background`（浅 #FAFAFD / 深 #1F1F1F）、
+   边框 `--lewis-widget-border`、r8、`0 2px 8px / 36%` 深影、内衬 10px。
    现按同一份菜单皮肤收口（底色 / 边框 / 圆角 / 阴影见上一条，内衬见本条）；
    浮层自有的 `overflow-y: auto`、定位与内容排版不动。
    内衬 10 → 8：内容宽 213 → 217，到期日原本就单行（变宽只会更宽松），
@@ -2974,7 +2974,7 @@
 /* 账户卡用量浮层只接菜单的**皮肤**，不接容器字色（1109）。
    族规则给菜单项定的 #565A60 / #9A9EA5 会顺着继承改掉浮层里没自带颜色的文字：
    API 维度的金额 `旧账户卡控件` 就是靠继承取色，改前与同行
-   「已用 / 剩余」标签同为 `--vscode-foreground`（浅 #202020 / 深 #E5E7E8）。
+   「已用 / 剩余」标签同为 `--lewis-foreground`（浅 #202020 / 深 #E5E7E8）。
    这里把容器字色还原成那个 token —— 浮层内 8 处带文字的节点前后逐值不变。
    特异性需同时盖过浅色 (0,2,0) 与深色 (0,3,0) 两条族规则，且在文件里位于其后。 */
 
@@ -3119,7 +3119,7 @@
 
 /* 搜索框：菜单族紧凑字段档 28px / r6 / 14·22（原 24 / r2 / 12）。描边与底走
    `--cc-field-*`（与「添加主机」inline 行、设置页字段同一份映射）：原来浅色吃
-   --vscode-input-border → --cc-border #DCDFE6 尚可、深色吃出来是 #A0A5A8 发亮；
+   --lewis-input-border → --cc-border #DCDFE6 尚可、深色吃出来是 #A0A5A8 发亮；
    底色深色原 #313131 比浮层面 #232526 还亮一档。 */
 :root .history-search-input {
   box-sizing: border-box;
@@ -3144,7 +3144,7 @@
   outline: none;
 }
 
-/* 列表底色随浮层（base 是 --vscode-dropdown-background：深色 #313131，在 #232526
+/* 列表底色随浮层（base 是 --lewis-dropdown-background：深色 #313131，在 #232526
    的浮层里亮出一块）。
    滚动条位置照任务列队（`.queued-items`）的做法：滚动容器负边距抵掉浮层 8px
    内衬，让滚动条贴到浮层内缘（实测距外缘 1px = 边框宽），内容再用 4px 右内衬
@@ -3328,7 +3328,7 @@
 :root[data-theme="light"] .confirmation-btn-auto {
   background-color: transparent;
   border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root[data-theme="light"] .confirmation-btn-auto:hover {
   background-color: #eef0f3;
@@ -3336,7 +3336,7 @@
 :root[data-theme="dark"] .confirmation-btn-auto {
   background-color: transparent;
   border-color: var(--cc-border-light, #34393c);
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root[data-theme="dark"] .confirmation-btn-auto:hover {
   background-color: rgb(255 255 255 / 8%);
@@ -3366,18 +3366,18 @@
 :root .confirmation-btn-reject:focus-visible,
 :root .confirmation-btn-secondary:focus-visible {
   outline: none;
-  border-color: var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
 }
 :root .confirmation-btn-apply:focus-visible,
 :root .confirmation-btn-feedback:focus-visible {
-  outline: 2px solid var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  outline: 2px solid var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
   outline-offset: 2px;
 }
 
 /* 反馈输入框未点名，保持原档（`--cc-border-focus` 落自身描边）。 */
 :root .feedback-textarea:focus {
   outline: none;
-  border-color: var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
 }
 
 /* ghost（提供反馈）：透明底 + 1 级字色（desktop approval-ghost）。 */
@@ -3432,13 +3432,13 @@
    只给键盘这三条契约口径不变。 */
 :root .option-item:focus-visible {
   outline: 2px solid
-    var(--cc-action-primary, var(--vscode-focusBorder, #1f2329));
+    var(--cc-action-primary, var(--lewis-focusBorder, #1f2329));
   outline-offset: -2px;
 }
 :root[data-theme="light"] .confirmation-btn-secondary {
   background-color: transparent;
   border-color: var(--cc-border-light, #e4e7ed);
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root[data-theme="light"] .confirmation-btn-secondary:hover {
   background-color: #eef0f3;
@@ -3446,7 +3446,7 @@
 :root[data-theme="dark"] .confirmation-btn-secondary {
   background-color: transparent;
   border-color: var(--cc-border-light, #34393c);
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root[data-theme="dark"] .confirmation-btn-secondary:hover {
   background-color: rgb(255 255 255 / 8%);
@@ -3463,7 +3463,7 @@
 :root[data-theme="dark"]
   .confirmation-btn-secondary:focus-visible {
   outline: none;
-  border-color: var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  border-color: var(--cc-border-focus, var(--lewis-focusBorder, #005fb8));
 }
 
 /* ③ 关闭按钮对齐：标题 16px/lh32 + 卡片 pad 16 → 标题行中心 = 32px，
@@ -3573,10 +3573,10 @@
 :root ::-webkit-scrollbar-thumb:active {
   background-color: var(--cc-fill-scrollbar-hover);
 }
-/* DiffViewer.css 有一整套 ::-webkit-scrollbar 特化（10px 宽 / 轨道 var(--vscode-scrollbar-shadow)
-   / thumb var(--vscode-scrollbarSlider-background) 的静态灰 / 5px 圆角 / 还有一条 :hover）。它的
+/* DiffViewer.css 有一整套 ::-webkit-scrollbar 特化（10px 宽 / 轨道 var(--lewis-scrollbar-shadow)
+   / thumb var(--lewis-scrollbarSlider-background) 的静态灰 / 5px 圆角 / 还有一条 :hover）。它的
    特异性 (0,1,1) 与本文件设计层 (0,1,1) 相同、但加载在之后，所以一直压着设计层：
-     · 浅色：diff 视图一直是「10px 深灰方块」（--vscode-scrollbarSlider-background 浅色 75% 灰 =
+     · 浅色：diff 视图一直是「10px 深灰方块」（--lewis-scrollbarSlider-background 浅色 75% 灰 =
        rgb(139,139,139)），而且它不读三态变量 → 鼠标移进去也不变色（设计师 0917 报
        「浅色 diff 中的滚动条颜色很奇怪而且也不会变色」）；
      · 深色：以前被 theme 里那条 scrollbar-color 压着看不出来，0917 删掉后立刻复活成 10px 纯黑轨道。
@@ -3585,7 +3585,7 @@
    滚动容器上。
    :hover / :active 两态也必须一起压（设计师 0917 报「拖拽滚动条时会变很粗」）：Chromium **确实**会
    命中滚动条伪元素的 :hover（实测悬停即命中，不需要按下），DiffViewer 那条
-   `-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground) }` (0,2,1) 与下面 base 规则
+   `-thumb:hover { background: var(--lewis-scrollbarSlider-hoverBackground) }` (0,2,1) 与下面 base 规则
    同分但加载在后 → 命中时它生效；而 `background` 简写会把 background-clip 重置回 border-box，
    于是本规则那 4px 透明边被涂满 → 8px 胶囊瞬间鼓成 16px 实心条（浅色实测 8px rgb(235,235,235)
    → 16px rgb(128,128,128)）。下面把两态按设计层重新声明一遍（(0,3,1) 稳定胜出），颜色仍只认三态变量。
@@ -3698,7 +3698,7 @@
 }
 
 /* 交互底/文字对齐 desktop settings.css（--cc-text-primary #1F2329 选中文字）；
-   base 用 `--vscode-*` token（hover 半透明黑、选中蓝）在桌面端违和。
+   base 用 `--lewis-*` token（hover 半透明黑、选中蓝）在桌面端违和。
    1126 评论（点 `nav.settings-navigation`「这里」+ `button.settings-back`「返回」）：
    「带背景色的 hover 统一」—— 设置左栏在导航面（--cc-bg-navigation #F7F8FB）上，
    原 hover #EEF0F3 对底 ΔE76 只有 2.9、几乎看不出，提到 --cc-fill-pressed #E7E9ED
@@ -3719,7 +3719,7 @@
 }
 /* 深色档只留底：字色同浅色档那条的 `var(--cc-text-primary)`，由 token 在深色
    解析成 #E5E7E8（原字面量 #FFFFFF；设计师 0917 裁定两档统一走变量后随之下调
-   一档，与同栏 `.settings-back` 的 `--vscode-foreground` 深色值同源）。 */
+   一档，与同栏 `.settings-back` 的 `--lewis-foreground` 深色值同源）。 */
 :root[data-theme="dark"] .settings-nav-item.is-active {
   background: rgba(255, 255, 255, 0.12);
 }
@@ -3744,16 +3744,16 @@
   border-radius: 8px;
 }
 :root .settings-back {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-weight: var(--cc-font-weight-medium, 500);
 }
 :root .settings-back i.codicon,
 :root[data-theme="dark"] .settings-back i.codicon {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root .desktop-page-back {
   height: 30px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   font-weight: var(--cc-font-weight-medium, 500);
 }
 :root .desktop-page-back:hover {
@@ -3769,12 +3769,12 @@
   background: var(--cc-fill-pressed, #e7e9ed);
 }
 /* 图标（codicon 左箭头）单列：globals.css:35 的 `.codicon { color:
-   var(--vscode-icon-foreground) }` 是**直接声明**，会盖掉从按钮继承来的颜色，
+   var(--lewis-icon-foreground) }` 是**直接声明**，会盖掉从按钮继承来的颜色，
    实测改前图标停在宿主图标色（浅 #606060 / 深 #CCCCCC）不随文字档位走。
    与上一条 `.settings-back i.codicon` 同形（两档选择器一组，避免深色档被同分顺序影响）。 */
 :root .desktop-page-back i.codicon,
 :root[data-theme="dark"] .desktop-page-back i.codicon {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 :root .settings-select-trigger,
 :root .settings-number-input,
@@ -3882,7 +3882,7 @@
 }
 
 /* 卡面语义化（用户 0904 拍板「这里面板的颜色重新计算」→ bg-panel 面板面）：
-   base 用 --vscode-menu-background（dark #1f1f1f 插件浮层灰，未入语义层），
+   base 用 --lewis-menu-background（dark #1f1f1f 插件浮层灰，未入语义层），
    与下方 composer 卡的画布色层级不匹配。对齐 desktop composer-task-list
    = --cc-bg-panel（light #fff / dark #181a1b = navigation 同级，比画布亮一档）
    + 强边框 --cc-border（light #dcdfe6 / dark #414649）。 */
@@ -4025,7 +4025,7 @@
   color: var(--cc-state-idle, #98a2b3);
 }
 
-/* 依赖行「依赖 #x」：桌面链接蓝（base var(--vscode-textLink-foreground)
+/* 依赖行「依赖 #x」：桌面链接蓝（base var(--lewis-textLink-foreground)
    light #0069cc 偏深蓝，不符合桌面链接规范；dark #4daafc 已对） */
 :root .task-dep {
   color: #2f5edb;
@@ -4035,7 +4035,7 @@
 }
 
 /* 队列卡其余控件颜色：① 两卡 header 展开 chevron 加入「控件图标统一灰」
-   （base var(--vscode-foreground) 黑 → #565a60，同第 38 轮 sidebar 分组
+   （base var(--lewis-foreground) 黑 → #565a60，同第 38 轮 sidebar 分组
    chevron / header 图标清单）；② queued-action-button（hover 编辑图标等）
    常态色 base icon-foreground #606060 → 图标灰 #565a60；hover 底色对齐
    行内操作按钮先例（session-more-btn hover：#e7e9ed 在浅灰行上仍可辨，
@@ -4228,10 +4228,10 @@
    「参考表单规范优化这里的样式」。契约：`desktop-skill`
    `references/common-components.md` §Input fields / 同节「Desktop form field colors
    and focus」（与设置页字段、行内评论框同一份口径）。
-   改前实测（浅 / 深，1440×960）：r4；描边跟着 `--vscode-input-border`
-   （浅 #DCDFE6 / 深 #414649）；面跟 `--vscode-input-background`（浅 #FFF / 深 #313131，
+   改前实测（浅 / 深，1440×960）：r4；描边跟着 `--lewis-input-border`
+   （浅 #DCDFE6 / 深 #414649）；面跟 `--lewis-input-background`（浅 #FFF / 深 #313131，
    比对话框底 #232526 还亮 ⇒ 凸出）；聚焦时描边整条染成 `--cc-border-focus`
-   （浅近黑 #1F2329，比卡片描边重一档）；占位符吃 `--vscode-input-placeholderForeground`
+   （浅近黑 #1F2329，比卡片描边重一档）；占位符吃 `--lewis-input-placeholderForeground`
    #757575。
    改后：r8（与卡片 r12、按钮 r8、设置页字段 r8 同族）；面 / 描边 / 字 / 占位四件套
    走 `--cc-field-*`；补 hover（只换描边、不动底）；聚焦改为字段档
@@ -4320,7 +4320,7 @@
   color: var(--cc-text-secondary, #6c7076);
 }
 
-/* 标题 = text-primary（契约口径）。浅色档宿主注入的 --vscode-foreground 是
+/* 标题 = text-primary（契约口径）。浅色档宿主注入的 --lewis-foreground 是
    #202020，与 --cc-text-primary #1F2329 不是同一值；选中项沿用同色，
    不因选中加深（契约「selection changes only the indicator」）。 */
 :root .option-label,
@@ -4377,8 +4377,8 @@
    颜色等检查是否符合规范」，锚点 .desktop-panel-empty-grid 五个空态入口）。
    Figma 无空态帧权威（spec-first 自研），经用户走查确认：圆角 base r6 偏小，
    与第 3 轮「其他模块圆角统一 12px」口径一致改 12px；border panel-border
-   （light #E4E7ED 已由 --vscode-panel-border 映射一致）保持；hover/focus-
-   visible 底色从 base spec-first 的 --vscode-toolbar-hoverBackground 蓝灰
+   （light #E4E7ED 已由 --lewis-panel-border 映射一致）保持；hover/focus-
+   visible 底色从 base spec-first 的 --lewis-toolbar-hoverBackground 蓝灰
    统一为 fill-hover #EEF0F3 / dark 8% 白——与 tab/add/全屏/close 等 0903
    控件一致。 */
 :root .desktop-panel-empty-item {
@@ -4396,7 +4396,7 @@
 /* ── 1030 评论（她点 `span.desktop-panel-empty-item-label`「预览」，参照物 =
    输入框左侧主机键 `span.desktop-host-name`「本地」）：「默认的图标和文本颜色
    要和这里保持一致，hover 时才变色」。
-   空态五个入口原先吃 base 的 `--vscode-foreground`（light #202020 / dark
+   空态五个入口原先吃 base 的 `--lewis-foreground`（light #202020 / dark
    #E5E7E8 = 1 级），且 hover 只换底色、字色不动。现改为：常态取主机键常态那档
    2 级灰（#565a60 / #9a9ea5），hover 才抬到 1 级（#1f2329 / #ffffff，与
    .desktop-host-trigger:hover 同值）。图标是 currentColor、快捷键跟着
@@ -4584,11 +4584,11 @@
   /* 中性默认面（无 type 时）：默认浮层底 + 常规前景，不给任何彩色语义。
      2026-10-15 她裁定「提示的背景应该是纯白色」⇒ 底改浮层族 token --cc-bg-overlay
      （浅 #FFFFFF 纯白 / 深 #232526，与 Tooltip、菜单、确认卡同族；改前浅 #FAFAFD
-     来自 base --vscode-menu-background，深 #1F1F1F）。语义色 toast--success/error/
+     来自 base --lewis-menu-background，深 #1F1F1F）。语义色 toast--success/error/
      info 仍走各自 soft 底，不受影响。 */
-  color: var(--vscode-foreground);
-  background: var(--cc-bg-overlay, var(--vscode-menu-background));
-  border: 1px solid var(--vscode-widget-border);
+  color: var(--lewis-foreground);
+  background: var(--cc-bg-overlay, var(--lewis-menu-background));
+  border: 1px solid var(--lewis-widget-border);
   font-size: 14px;
   line-height: 1.45;
   box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
@@ -4642,7 +4642,7 @@
   font-family: inherit;
   background: transparent;
   border: 1px solid var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
 }
 :root .toast-stack--top .toast-action:hover {
   background: var(--cc-fill-hover, #eef0f3);
@@ -4707,9 +4707,9 @@
   box-sizing: border-box;
   padding: 9px 8px 9px 12px;
   border-radius: 10px;
-  color: var(--vscode-foreground);
-  background: var(--cc-bg-overlay, var(--vscode-menu-background));
-  border: 1px solid var(--vscode-widget-border);
+  color: var(--lewis-foreground);
+  background: var(--cc-bg-overlay, var(--lewis-menu-background));
+  border: 1px solid var(--lewis-widget-border);
   font-size: 14px;
   line-height: 1.45;
   box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
@@ -4723,7 +4723,7 @@
   font-family: inherit;
   background: transparent;
   border: 1px solid var(--cc-border-light, #e4e7ed);
-  color: var(--cc-text-primary, var(--vscode-foreground));
+  color: var(--cc-text-primary, var(--lewis-foreground));
 }
 :root .toast-stack--bottomRight .toast-action:hover {
   background: var(--cc-fill-hover, #eef0f3);
@@ -4840,16 +4840,16 @@
 
    ① 默认色：侧栏收起态的 `.header-collapsed-leading .header-button`
    （展开侧边栏，24×24 @1793）**不在**第三十八轮「控件图标统一灰」清单里
-   （2427/2440 只列了 `.header-panel-toggle`），回落 base `--vscode-foreground`
+   （2427/2440 只列了 `.header-panel-toggle`），回落 base `--lewis-foreground`
    = 浅 #202020 / 深 #E5E7E8 —— 深色档确实过亮（实测相对亮度 0.796，同排面板
    开关 #9A9EA5 仅 0.34）。此处把整个 `.header-button` 族（含面板开关、收起态
    展开按钮，以及桌面端隐藏的 新建对话 / 历史 / 更多）统一到第三十八轮图标灰：
    浅 #565A60 / 深 #9A9EA5（= 同排 `.desktop-pane-close`、刷新按钮的静止色）。
-   `.header-button.active`（base 取 --vscode-foreground，见 228 行）特异性更高，
+   `.header-button.active`（base 取 --lewis-foreground，见 228 行）特异性更高，
    不受影响。
 
    ② hover 底：`.header-button:hover`（ChatHeader.css:78）与 `.desktop-pane-close:hover`
-   （DesktopApp.css:1436）取的都是 `--vscode-toolbar-hoverBackground`
+   （DesktopApp.css:1436）取的都是 `--lewis-toolbar-hoverBackground`
    （工具栏 token：浅 rgba(0,0,0,.12)、深 rgba(90,93,94,.31)），
    不是桌面 fill 角色；刷新按钮（`.preview-pane-button:hover` @1697-1710）用
    浅 #EEF0F3（--cc-fill-hover）/ 深 8% 白。此处按刷新按钮逐值对齐，
@@ -4965,7 +4965,7 @@
 }
 
 /* 0922 评论：插件市场行（.settings-plugin-row）hover 与左侧导航同档。
-   浅色档 base 走 `--vscode-list-hoverBackground` = `--cc-fill-hover` #eef0f3，
+   浅色档 base 走 `--lewis-list-hoverBackground` = `--cc-fill-hover` #eef0f3，
    与会话行 / 入口 / 分组标题的侧导航 hover 逐值相同（实测合成 #EEF0F3），无需覆盖。
    深色档 `--cc-fill-hover` 是实色 #303436，在「插件市场」近黑底（#111314）上比
    侧导航那层 8% 白重一档（8% 白合成 ≈ #242627），故按侧导航取值收淡。 */
@@ -5178,7 +5178,7 @@
 }
 
 :root .mcp-status-disconnected {
-  color: var(--cc-state-idle, var(--vscode-descriptionForeground));
+  color: var(--cc-state-idle, var(--lewis-descriptionForeground));
 }
 
 :root .mcp-tool-count {
@@ -5206,7 +5206,7 @@
   height: 28px;
   padding: 0 10px;
   background: none;
-  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.35));
   font-size: 12px;
 }
 
@@ -5214,7 +5214,7 @@
 :root .mcp-disconnect-btn:hover {
   background: var(
     --cc-fill-hover,
-    var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+    var(--lewis-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
   );
 }
 
@@ -5524,8 +5524,8 @@
 
 /* 图标 24px + 恢复它本该有的危险红。改前实测是 浅 #606060 / 深 #CCCCCC 的
    16px —— base 的 `.file-pane-status-icon`（FilePane.css:254）早写了 18px +
-   `--vscode-errorForeground`，但 `.codicon`（globals.css:64-72）同样声明了
-   `font-size: 16px` 与 `color: var(--vscode-icon-foreground)`，两条选择器同
+   `--lewis-errorForeground`，但 `.codicon`（globals.css:64-72）同样声明了
+   `font-size: 16px` 与 `color: var(--lewis-icon-foreground)`，两条选择器同
    特异性 (0,1,0) 且 globals.css 后加载 ⇒ 字号和颜色都被盖掉。这里用 (0,3,0)
    把两者一起拿回来；`--cc-color-danger` 即桌面端 danger 档（浅 #DC2626 /
    深 #FC4E52，2026-10-14「统一到 danger 档」，见本文件 111 / 230 行）。
@@ -5615,8 +5615,8 @@
 }
 :root .chat-header {
   background-color: var(
-    --vscode-sideBar-background,
-    var(--vscode-panel-background)
+    --lewis-sideBar-background,
+    var(--lewis-panel-background)
   );
 }
 
@@ -5624,7 +5624,7 @@
 :root[data-theme="dark"] aside.preview-pane,
 :root[data-theme="light"] .desktop-panel-tabs,
 :root[data-theme="dark"] .desktop-panel-tabs {
-  background: var(--vscode-panel-background);
+  background: var(--lewis-panel-background);
 }
 
 /* ═══ 1030 第六轮：预览空态块也取会话内容面 ═══
@@ -5633,13 +5633,13 @@
    + `div#messagesContainer`「重构 user 模块的接口错误处理…」「这里」。
    `.preview-tab-new` 是浏览器预览 pane 的空态占位，`position: absolute; inset: 0`
    铺满 pane 正文；base（DesktopApp.css:1517-1528）给它 `background:
-   var(--vscode-editor-background)` = 深色 #181A1B ⇒ 上一轮把 pane 底改成 #111314
+   var(--lewis-editor-background)` = 深色 #181A1B ⇒ 上一轮把 pane 底改成 #111314
    之后，这块空态反而比底更亮，成了「黑底上一块稍亮的板」。
    改前实测：浅 #FFFFFF / 深 #181A1B；会话内容面 浅 #FFFFFF / 深 #111314。
-   ⇒ 绑 `--vscode-panel-background`，与 `#messagesContainer` 同源。浅色两版同值
+   ⇒ 绑 `--lewis-panel-background`，与 `#messagesContainer` 同源。浅色两版同值
    ⇒ 浅色零变化（截图逐像素 0 差异）。文案色 / 图标 / 间距 / 字号一律不动。仅桌面端。 */
 :root .preview-tab-new {
-  background: var(--vscode-panel-background);
+  background: var(--lewis-panel-background);
 }
 
 /* SendUserFile 交付清单（桌面端）：圆角 12；描边三态恒等，hover / 按下只换面；
@@ -5653,7 +5653,7 @@
 :root .delivered-file:active {
   background: var(--cc-fill-hover, #eef0f3);
   /* 显式钉住 rest 值：base（Message.css:1547）那条 `:hover` 把描边换成
-     `--vscode-focusBorder`（浅 #1F2329 / 深 #A0A5A8），删掉提档后它会露出来，
+     `--lewis-focusBorder`（浅 #1F2329 / 深 #A0A5A8），删掉提档后它会露出来，
      hover 就又亮一道边——三态恒等的写法必须把这一档按回 `--cc-border`。 */
   border-color: var(--cc-border, #dcdfe6);
 }
@@ -5676,7 +5676,7 @@
 :root .delivered-file--plain:hover,
 :root .delivered-file--plain:active {
   border-color: var(--cc-border, #dcdfe6);
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+  background: var(--lewis-textCodeBlock-background, rgba(128, 128, 128, 0.1));
   cursor: default;
 }
 
@@ -5842,7 +5842,7 @@
      名字行高补到 22 后，28 = 3 + 22 + 3，与族内 `.file-tab-menu-item` 同一配平方式。
    · 水平内衬由 12 → 8，文字距面板内缘 20 → 16（= 容器 8 + 行 8），与族内菜单项一致；
      分组标题同步收到 8，保持「标题左缘 = 选项文字左缘」。
-   组标题字色另有一条：base 吃 `--vscode-descriptionForeground`，而浅色档**没有**把这枚
+   组标题字色另有一条：base 吃 `--lewis-descriptionForeground`，而浅色档**没有**把这枚
    变量桥到 `--cc-text-secondary`（原因见 1030 空态那条注释：全局桥会有 3 处控件掉到
    4.44:1），于是浅色落在宿主注入的 #606060、深色才是 #A0A5A8 —— 同一组件两档不同源。
    这里按菜单族显式绑 token：浅 #6C7076 / 深 #A0A5A8，压在白面 / #232526 上是
@@ -5874,7 +5874,7 @@
 :root .slash-command-name {
   line-height: 22px;
   /* 2026-11-18 评论（`div.slash-commands-popup`「按规范优化这个下拉菜单选项默认字体
-     颜色和 hover、选中时的字体颜色」）：这枚名字自己写 `--vscode-foreground`，把容器
+     颜色和 hover、选中时的字体颜色」）：这枚名字自己写 `--lewis-foreground`，把容器
      的字色盖住了 —— 浅色档该变量没桥到 token（落到宿主注入的 #202020，比容器
      --cc-text-regular #565A60 深一档）、深色档桥到 primary #E5E7E8（比容器 #C4C7C9
      亮一档）；两种情形下「常态」都等于「hover / 选中」的字色，三态只剩底色在变。
@@ -5884,7 +5884,7 @@
   color: inherit;
 }
 /* base（SlashCommandsPopup.css 的 `.slash-command-item.selected .slash-command-name`）
-   给选中项的名字单独取 `--vscode-list-activeSelectionForeground`：桌面端浅色解析成
+   给选中项的名字单独取 `--lewis-list-activeSelectionForeground`：桌面端浅色解析成
    #202020，与 item 的 #1F2329 差两个通道值。统一回继承，两主题都吃 item 的 1 级字。 */
 :root .slash-command-item.selected .slash-command-name {
   color: inherit;
@@ -5962,7 +5962,7 @@
 }
 
 /* 发送行跟着面板同面（她的第 2 条「颜色可以统一用发送那里的背景色」的另一半）：
-   这一行 base 吃 `--vscode-editor-background`（深色 #181A1B），是面板里唯一一块
+   这一行 base 吃 `--lewis-editor-background`（深色 #181A1B），是面板里唯一一块
    自己上色的分区，也就成了深色下「上半截 #111314、下半截 #181A1B」的来源。
    底面已换成 #181A1B（= `--cc-bg-panel`），这里把发送行改成 transparent，
    两段因此是同**一块**面（不是两块同值的面）；浅色原本就同值，零变化。 */
@@ -5982,7 +5982,7 @@
 /* ③ 头部 = 面板标题角色 14/22 600 一级字色（2026-11-12 评论「标题的文本也要
    符合规范，现在偏小」）。改前整行 12/20 按「辅助信息」处理是错的：这一行是面板
    的标题，同族是 `.desktop-panel-toolbar-title`（文件 / 计划 / 差异面板工具栏标题，
-   14px + 600 + `--vscode-foreground`，那是 2026-09 她本人点名过的口径：
+   14px + 600 + `--lewis-foreground`，那是 2026-09 她本人点名过的口径：
    「这里标题区域字号应该是 14px」「这个位置的标题都加粗」）。
    契约 conversation-typography.md:36「工具名称、任务标题、状态标题 14 / 22」。
    在途不是标题，仍是辅助信息 12/20（BTW-11）；空态见 ③-2。 */
@@ -6060,7 +6060,7 @@
 }
 
 /* ⑥ 问题气泡（BTW-13）：r8 + 8·12 内衬，底色取主对话用户气泡同一 token
-   `--vscode-chat-requestBubbleBackground`（浅 #F0F2F5 / 深 #25292B）。
+   `--lewis-chat-requestBubbleBackground`（浅 #F0F2F5 / 深 #25292B）。
    1112 第二轮（她的第 2 条「对话流的展示规范参考正式对话」）：这一枚对齐正式
    对话的用户消息 —— 实测 `.user-text-block` = r8 / 内衬 8·12 / 字重 **500** /
    无描边 / `width:fit-content; max-width:100%`。原面板是 400 + 1px 描边 +
@@ -6074,7 +6074,7 @@
   padding: 8px 12px;
   border: none;
   border-radius: var(--cc-radius-md, 8px);
-  background-color: var(--vscode-chat-requestBubbleBackground);
+  background-color: var(--lewis-chat-requestBubbleBackground);
   font-weight: var(--cc-font-weight-medium, 500);
   max-width: 100%;
 }
@@ -6147,15 +6147,15 @@
    改前：面板容器把字色压到 `--cc-text-regular`（浅 #565A60）/ `--cc-text-secondary`
    （深 #A0A5A8），答案正文、列表、表头、单元格全部继承这一档 ⇒ 同一段话在面板里
    是「次要信息」的灰，在正式对话里是 1 级字色（实测 `.markdown-content` 正文
-   浅 rgb(32,32,32) / 深 rgb(229,231,232) = `--vscode-editor-foreground`）。
-   改后：正文这一层直接吃 `--vscode-editor-foreground` —— 与正式对话**同一个变量**，
+   浅 rgb(32,32,32) / 深 rgb(229,231,232) = `--lewis-editor-foreground`）。
+   改后：正文这一层直接吃 `--lewis-editor-foreground` —— 与正式对话**同一个变量**，
    两处逐值相等（浅 #202020 / 深 #E5E7E8），不是抄一个近似的十六进制。
    只管「对话内容」这一层：面板自己的部件（头部提问、在途、空态、占位符）仍走
    辅助信息色 12/20，不去动它们。
    排除失败轮：⑦ 的 `--cc-color-danger` 与这条同特异性 (0,2,1)，放在后面才轮到它
    胜出；这里显式排除，免得以后调整顺序把错误色吃掉。 */
 :root .btw-panel-answer:not(.btw-panel-answer--failed) {
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 /* ── ① 文件面板编辑条：取消 = 描边次级，保存 = 主按钮，与行评论框 footer 同档 ──

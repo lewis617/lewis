@@ -17,7 +17,7 @@
 /* 只有「上一张与这一张都非空」时才画分隔线 —— 空卡由 `Children.toArray` 直接
    丢掉，这里只需要处理顺序邻居。 */
 .session-rail-card + .session-rail-card {
-  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.16));
+  border-top: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.16));
   padding-top: 10px;
 }
 
@@ -40,14 +40,14 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   cursor: pointer;
   text-align: left;
   border-radius: 4px;
 }
 
 .session-rail-card-toggle:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -80,7 +80,7 @@
   min-width: 0;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -108,7 +108,7 @@
   margin-top: 2px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   font-variant-numeric: tabular-nums;
 }
 
@@ -128,15 +128,15 @@
    - 静止墨色取 `--cc-composer-icon`（浅色 #565a60 / 深色 #9a9ea5 —— 令牌本身
      就带深色值，所以这里不再写 `[data-theme="dark"]` 的颜色覆盖）；
    - hover 底 `--cc-fill-hover` / 8% 白，同时把墨色提到 #1f2329 / #ffffff。
-   改前静止用 `--vscode-icon-foreground`（#606060 / #CCCCCC），hover 只用
-   `--vscode-toolbar-hoverBackground`（浅色合成 ≈ #E0E0E0、深色 31% 灰）铺底、
+   改前静止用 `--lewis-icon-foreground`（#606060 / #CCCCCC），hover 只用
+   `--lewis-toolbar-hoverBackground`（浅色合成 ≈ #E0E0E0、深色 31% 灰）铺底、
    不动墨色 —— 比列表悬停面重一档，看上去像「压了一层灰」而不是悬停，深色下
    更是「底提亮、字不提亮」，反馈几乎看不出来。
    深色 hover 取 8% 白那一档：12% 白（`--cc-fill-hover` 深色值）在本仓是选中档，
    hover 不应踩上去。 */
 .session-rail-card-more:hover {
   background: var(--cc-fill-hover, #eef0f3);
-  /* 墨色与参照物逐值相同（`--vscode-foreground` 浅色落到 #202020，与 #1f2329
+  /* 墨色与参照物逐值相同（`--lewis-foreground` 浅色落到 #202020，与 #1f2329
      差 1/255；这里直接取参照物的值，便于与面板工具条并排核对）。 */
   color: #1f2329;
 }
@@ -153,7 +153,7 @@
   min-width: 0;
   font-size: 13px;
   line-height: 20px;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 /* 卡里的一行（文件、任务、连接器…）：左边内容、右边次要信息，超长省略。
@@ -183,7 +183,7 @@
 }
 
 .session-rail-row:hover {
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.14));
+  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.14));
 }
 
 .session-rail-row--static {
@@ -214,7 +214,7 @@
   white-space: nowrap;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   font-variant-numeric: tabular-nums;
 }
 
@@ -224,7 +224,7 @@
   padding: 2px 4px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 /* 「还有 N 个」/「收起」那一行：它不只是提示，是折起来的行唯一的入口。
@@ -238,7 +238,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
   font: inherit;
   font-size: 12px;
   line-height: 20px;
@@ -248,11 +248,11 @@
 }
 
 .session-rail-expander:hover {
-  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.14));
+  background: var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.14));
 }
 
 .session-rail-expander:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #1676d2);
+  outline: 1px solid var(--lewis-focusBorder, #1676d2);
   outline-offset: -1px;
 }
 
@@ -295,7 +295,7 @@ i.codicon.session-rail-card-more-icon {
 }
 
 .session-rail-card-more:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -1px;
 }
 
@@ -325,12 +325,12 @@ i.codicon.session-rail-card-more-icon {
   border: 1px solid
     var(
       --cc-border-lighter,
-      var(--vscode-menu-border, rgba(128, 128, 128, 0.28))
+      var(--lewis-menu-border, rgba(128, 128, 128, 0.28))
     );
   border-radius: var(--cc-radius-lg, 12px);
   background: var(
     --cc-bg-overlay,
-    var(--vscode-menu-background, var(--vscode-panel-background))
+    var(--lewis-menu-background, var(--lewis-panel-background))
   );
   box-shadow: var(--cc-shadow-popover, 0 0 12px rgba(0, 0, 0, 0.12));
 }
@@ -352,7 +352,7 @@ i.codicon.session-rail-card-more-icon {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  color: var(--lewis-menu-foreground, var(--lewis-foreground));
   font-size: 14px;
   font-weight: 400;
   line-height: 22px;
@@ -364,19 +364,19 @@ i.codicon.session-rail-card-more-icon {
 .session-rail-card-menu-item:hover {
   background: var(
     --cc-fill-hover,
-    var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.14))
+    var(--lewis-list-hoverBackground, rgba(128, 128, 128, 0.14))
   );
 }
 
 .session-rail-card-menu-item:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: -1px;
 }
 
 /* 不可用的动作真置灰：HTML disabled（点不动）+ 这套观感。只写浅色不写 disabled 会
    变成「看着灰、点得动」的假置灰。 */
 .session-rail-card-menu-item:disabled {
-  color: var(--vscode-disabledForeground, rgba(128, 128, 128, 0.66));
+  color: var(--lewis-disabledForeground, rgba(128, 128, 128, 0.66));
   cursor: default;
 }
 
@@ -392,17 +392,17 @@ i.codicon.session-rail-card-more-icon {
   gap: 4px;
   flex-shrink: 0;
   padding: 6px 12px 8px;
-  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.16));
+  border-top: 1px solid var(--lewis-panel-border, rgba(128, 128, 128, 0.16));
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground, #999);
+  color: var(--lewis-descriptionForeground, #999);
 }
 
 .session-rail-hidden-restore {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--vscode-textLink-foreground, #3794ff);
+  color: var(--lewis-textLink-foreground, #3794ff);
   font-size: 12px;
   line-height: 20px;
   cursor: pointer;
@@ -413,6 +413,6 @@ i.codicon.session-rail-card-more-icon {
 }
 
 .session-rail-hidden-restore:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline: 1px solid var(--lewis-focusBorder, #007fd4);
   outline-offset: 1px;
 }

@@ -8,7 +8,7 @@
  * Both VS Code theme variable sets (theme-base-dark/light) are inlined with
  * `:root[data-theme="dark|light"]` selectors so the renderer can switch themes
  * by toggling the `data-theme` attribute on <html>. chat.css follows the
- * variable sets so `var(--vscode-*)` resolves against the active theme.
+ * variable sets so `var(--lewis-*)` resolves against the active theme.
  */
 import fs from "node:fs";
 import path from "node:path";

@@ -1,10 +1,10 @@
 /* Lewis webview global styles */
 
 body {
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size);
-  background-color: var(--vscode-panel-background);
-  color: var(--vscode-editor-foreground);
+  font-family: var(--lewis-font-family);
+  font-size: var(--lewis-font-size);
+  background-color: var(--lewis-panel-background);
+  color: var(--lewis-editor-foreground);
   margin: 0;
   padding: 0;
   /* 视口高度两行是同一件事的两档：dvh 是「跟随浏览器工具栏实时状态」的可视高度
@@ -31,7 +31,7 @@ body {
   font-style: normal;
   font-size: 16px;
   line-height: 1;
-  color: var(--vscode-icon-foreground);
+  color: var(--lewis-icon-foreground);
   display: inline-block;
 }
 
@@ -39,11 +39,11 @@ body {
    Pill thumb inside a wide transparent track, per the prototype's scrollbar
    spec: 16px track, 8px visual pill (4px transparent borders + padding-box
    clip), track always invisible. The three interaction shades map onto the
-   `--vscode-scrollbarSlider-*` tokens (default / hover / active) instead of the
+   `--lewis-scrollbarSlider-*` tokens (default / hover / active) instead of the
    prototype's fixed-opacity grays, so the theme owns the colors. */
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--vscode-scrollbarSlider-hoverBackground);
+  background-color: var(--lewis-scrollbarSlider-hoverBackground);
 }
 
 ::-webkit-scrollbar-corner {

@@ -1,13 +1,13 @@
 /* File Suggestion Dropdown Styles */
 .file-suggestion-dropdown {
-  background: var(--vscode-dropdown-background);
-  border: 1px solid var(--vscode-dropdown-border);
+  background: var(--lewis-dropdown-background);
+  border: 1px solid var(--lewis-dropdown-border);
   max-height: 300px;
   min-width: 300px;
   max-width: 500px;
   overflow-y: auto;
   z-index: 1000;
-  font-family: var(--vscode-font-family);
+  font-family: var(--lewis-font-family);
   /* 弹层列表文字 13 → 14（skill theme/element-plus.css:50 基线 --cc-font-size-md = 14px；
      同批的 .model-popup-item / .rewind-popup-item / .history-item-prompt 由桌面层
      host-desktop.css 已置 14px，此容器是漏网的一处） */
@@ -28,7 +28,7 @@
   align-items: center;
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid var(--vscode-list-inactiveSelectionBackground);
+  border-bottom: 1px solid var(--lewis-list-inactiveSelectionBackground);
   min-height: 40px;
   transition: background-color 0.1s ease;
 }
@@ -39,11 +39,11 @@
 
 .suggestion-item:hover,
 .suggestion-item.selected {
-  background: var(--vscode-list-hoverBackground);
+  background: var(--lewis-list-hoverBackground);
 }
 
 .suggestion-item.selected {
-  background: var(--vscode-list-activeSelectionBackground);
+  background: var(--lewis-list-activeSelectionBackground);
 }
 
 i.codicon.suggestion-icon,
@@ -57,7 +57,7 @@ span.codicon.suggestion-icon {
   justify-content: center;
   font-size: 16px;
   line-height: 1;
-  color: var(--vscode-icon-foreground);
+  color: var(--lewis-icon-foreground);
 }
 
 .suggestion-content {
@@ -69,14 +69,14 @@ span.codicon.suggestion-icon {
 }
 
 .suggestion-name {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .suggestion-path {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -85,14 +85,14 @@ span.codicon.suggestion-icon {
 }
 
 .suggestion-highlight {
-  background-color: var(--vscode-editor-findMatchHighlightBackground);
-  color: var(--vscode-editor-findMatchHighlightForeground);
+  background-color: var(--lewis-editor-findMatchHighlightBackground);
+  color: var(--lewis-editor-findMatchHighlightForeground);
   border-radius: 2px;
   padding: 0 1px;
 }
 
 .suggestion-empty {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-style: italic;
   cursor: default;
 }
@@ -103,24 +103,24 @@ span.codicon.suggestion-icon {
 
 /* Knowledge base option specific styles */
 .suggestion-item.kb-option {
-  border-bottom: 2px solid var(--vscode-panel-border);
-  background: var(--vscode-button-secondaryBackground);
+  border-bottom: 2px solid var(--lewis-panel-border);
+  background: var(--lewis-button-secondaryBackground);
 }
 
 .suggestion-item.kb-option:hover,
 .suggestion-item.kb-option.selected {
-  background: var(--vscode-button-secondaryHoverBackground);
+  background: var(--lewis-button-secondaryHoverBackground);
 }
 
 .suggestion-item.kb-option .suggestion-icon {
-  color: var(--vscode-button-secondaryForeground);
+  color: var(--lewis-button-secondaryForeground);
 }
 
 .suggestion-item.kb-option .suggestion-name {
-  color: var(--vscode-button-secondaryForeground);
+  color: var(--lewis-button-secondaryForeground);
 }
 
 .suggestion-item.kb-option .suggestion-path {
-  color: var(--vscode-button-secondaryForeground);
+  color: var(--lewis-button-secondaryForeground);
   opacity: 0.8;
 }

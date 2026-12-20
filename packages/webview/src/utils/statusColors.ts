@@ -19,7 +19,7 @@ export const TOOL_STATUS_COLORS = {
   /** 失败 */
   error: "var(--cc-state-failed, #D92D20)",
   /** 未知/中立（无状态标记的历史记录） */
-  idle: "var(--cc-state-idle, var(--vscode-descriptionForeground, #888))",
+  idle: "var(--cc-state-idle, var(--lewis-descriptionForeground, #888))",
 } as const;
 
 /** 工具块状态圆点颜色（流式橙 / 运行蓝 / 成功绿 / 失败红）。 */

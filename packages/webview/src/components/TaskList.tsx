@@ -146,7 +146,7 @@ export const TaskList: React.FC<TaskListProps> = ({
       count: completed,
       label: "已完成",
       cls: "is-succeeded",
-      color: "var(--vscode-testing-iconPassed, #73c991)",
+      color: "var(--lewis-testing-iconPassed, #73c991)",
     },
     {
       count: inProgress,
@@ -158,7 +158,7 @@ export const TaskList: React.FC<TaskListProps> = ({
       count: pending,
       label: "待执行",
       cls: "is-pending",
-      color: "var(--vscode-icon-foreground, #cccccc)",
+      color: "var(--lewis-icon-foreground, #cccccc)",
     },
   ];
 

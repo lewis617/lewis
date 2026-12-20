@@ -56,7 +56,7 @@
 }
 
 .message.user {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   overflow-wrap: break-word; /* 长词自动换行 */
   /* Full-width quiet bar (prototype .design-user-message): the bubble spans
      the whole column instead of shrink-to-fit. */
@@ -64,12 +64,12 @@
 }
 
 .user-text-block {
-  background-color: var(--vscode-chat-requestBubbleBackground);
+  background-color: var(--lewis-chat-requestBubbleBackground);
   transition: background-color 0.2s ease;
 }
 
 .message.user:hover .user-text-block {
-  background-color: var(--vscode-chat-requestBubbleHoverBackground);
+  background-color: var(--lewis-chat-requestBubbleHoverBackground);
 }
 
 .message.user.queued {
@@ -89,7 +89,7 @@
 
 .message.user.queued .message-content.user-content {
   font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .message.user.queued .context-tag {
@@ -123,9 +123,9 @@
 }
 
 .message-action-btn {
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  border: 1px solid var(--vscode-panel-border);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
+  border: 1px solid var(--lewis-panel-border);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -134,7 +134,7 @@
 }
 
 .message-action-btn:hover {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 :root .message-action-btn {
   box-sizing: border-box;
@@ -209,27 +209,27 @@
 }
 
 .message-reply-actions .message-action-btn:hover:not(:disabled) {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 
-/* 这一行的字形和行尾那枚时间用同一档墨色（`--vscode-descriptionForeground`）：
+/* 这一行的字形和行尾那枚时间用同一档墨色（`--lewis-descriptionForeground`）：
    它们是同一行里的同一类信息（操作 + 时间），图标比旁边的「刚刚」亮一档时，
    复制那颗静止态看起来就像已经悬停（2026-12-13：「复制回复的颜色太亮了，
    我觉得应该跟时间保持一样的颜色」）。右上角那组不动，仍是
-   `--vscode-icon-foreground` —— 它压在正文上面、带实底与描边，本来就要比正文
+   `--lewis-icon-foreground` —— 它压在正文上面、带实底与描边，本来就要比正文
    亮一档才分得开。
    必须直接点名 `i.codicon`：`globals.css` 的 `.codicon` 有直接 color 声明，
    只给按钮设 `color` 传不下去。桌面端悬停那条提亮规则（`host-desktop.css`
    的 `[data-theme] … :hover :is(svg, .codicon)`）特异性更高，悬停仍回亮档 ——
    这里只改静止态。 */
 .message-reply-actions .message-action-btn i.codicon {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 .message-reply-time {
   margin-left: var(--message-action-btn-inset, 5px);
   font-size: 11px;
   line-height: 16px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   cursor: default;
   user-select: none;
 }
@@ -254,12 +254,12 @@
   height: 16px;
   font-size: 16px;
   line-height: 1;
-  color: var(--vscode-icon-foreground);
+  color: var(--lewis-icon-foreground);
   flex-shrink: 0;
 }
 
 .message.assistant .error {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   padding-top: 10px;
   max-height: 200px;
   overflow-y: auto;
@@ -270,7 +270,7 @@
 /* A hook's status line (a `notice` at level `info`): one muted line for the
    human, never sent to the model (see NoticeBlock in the SDK). */
 .message.assistant .system-message {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 0.85em;
   padding-top: 6px;
   white-space: pre-wrap;
@@ -280,7 +280,7 @@
 /* `warning` keeps the same one-line shape, only warmer — nothing produces it
    yet; the level exists so a host does not need a new block type to add one. */
 .message.assistant .system-message.warning {
-  color: var(--vscode-editorWarning-foreground);
+  color: var(--lewis-editorWarning-foreground);
 }
 
 .message.assistant .error pre {
@@ -303,8 +303,8 @@
   /* 节点与竖线的颜色取压缩块那一档（与 `.compact-dot` 同源）。块内那颗 dot
      由 `.timeline-row .reasoning-dot` 隐藏，真正露出来的是 gutter 里这颗。 */
   --dot-color: var(
-    --vscode-textLink-foreground,
-    var(--vscode-descriptionForeground)
+    --lewis-textLink-foreground,
+    var(--lewis-descriptionForeground)
   );
 }
 
@@ -384,7 +384,7 @@
   display: flex;
   align-items: baseline;
   min-width: 0;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
   /* 固定单行行高，吸收 streaming 时中英混排导致的字体度量差异（行框抖动） */
   line-height: 18px;
   height: 18px;
@@ -418,7 +418,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--vscode-textLink-foreground);
+  color: var(--lewis-textLink-foreground);
   /* 字号跟 `.compact-params` 同档（辅助信息刻度），不跟工具名那档：链接是粘在
      参数摘要后面的，比参数大一号就会在那行里跳出来。桌面端另有 12px 覆盖。 */
   font-family: inherit;
@@ -435,12 +435,12 @@
 }
 
 .tool-background-task-link:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--lewis-focusBorder);
   outline-offset: 1px;
 }
 
 .tool-error {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   margin-top: 4px;
   max-height: 200px;
   overflow-y: auto;
@@ -461,7 +461,7 @@
 
 /* Reasoning blocks */
 .reasoning-block {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 /* Timeline connector lives on the content area only (below the header dot),
@@ -470,7 +470,7 @@
 .reasoning-content {
   margin-left: 3px;
   padding-left: 9px;
-  border-left: 1px solid var(--vscode-textBlockQuote-border);
+  border-left: 1px solid var(--lewis-textBlockQuote-border);
   max-height: 200px;
   overflow-y: auto;
 }
@@ -509,13 +509,13 @@ button.reasoning-header {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: var(--vscode-descriptionForeground);
+  background-color: var(--lewis-descriptionForeground);
   flex-shrink: 0;
 }
 
 .reasoning-title {
   flex-shrink: 0;
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 /* 生成中的尾部：与工具块 `.compact-params` 同一观感（11px、次要色、跟在标题
@@ -528,7 +528,7 @@ button.reasoning-header {
   font-size: 11px;
   font-weight: normal;
   line-height: 18px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 i.codicon.reasoning-chevron {
@@ -540,7 +540,7 @@ i.codicon.reasoning-chevron {
   font-size: 16px;
   line-height: 1;
   flex-shrink: 0;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   transition: transform 0.15s ease;
 }
 
@@ -551,8 +551,8 @@ i.codicon.reasoning-chevron {
 /* Compact block reuses reasoning layout; only the dot color differs (brand accent). */
 .compact-dot {
   background-color: var(
-    --vscode-textLink-foreground,
-    var(--vscode-descriptionForeground)
+    --lewis-textLink-foreground,
+    var(--lewis-descriptionForeground)
   );
 }
 
@@ -564,7 +564,7 @@ i.codicon.reasoning-chevron {
 }
 
 .write-tool-label {
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .write-tool-path {
@@ -573,7 +573,7 @@ i.codicon.reasoning-chevron {
   /* 顶部对齐（flex-start）下 12px 小字墨迹比 13px 工具名略高，微调 1px 使其光学齐平 */
   margin-top: 1px;
   font-family: Menlo, monospace;
-  color: var(--vscode-textLink-foreground, #48a0c7);
+  color: var(--lewis-textLink-foreground, #48a0c7);
   cursor: pointer;
   overflow-wrap: anywhere;
   line-height: 16px;
@@ -582,21 +582,21 @@ i.codicon.reasoning-chevron {
 /* 没有可打开去处的宿主：路径
    只当文本显示 —— 去掉链接色/虚下划线/手型光标，否则它看起来仍像入口。 */
 .write-tool-path--plain {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   text-decoration: none;
   cursor: default;
 }
 
 .write-tool-stats {
   margin-top: 2px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .write-preview-box {
   position: relative;
   margin: 6px 0 0 0;
-  background: var(--vscode-editor-background);
-  border: 1px solid var(--vscode-panel-border);
+  background: var(--lewis-editor-background);
+  border: 1px solid var(--lewis-panel-border);
   overflow: hidden;
 }
 
@@ -609,7 +609,7 @@ i.codicon.reasoning-chevron {
   margin: 0;
   padding: 10px;
   font-family: Menlo, monospace;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -623,7 +623,7 @@ i.codicon.reasoning-chevron {
   background: linear-gradient(
     to bottom,
     transparent,
-    var(--vscode-editor-background)
+    var(--lewis-editor-background)
   );
   pointer-events: none;
 }
@@ -666,8 +666,8 @@ i.codicon.write-preview-open-icon {
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--vscode-badge-background);
-  border: 1px solid var(--vscode-badge-foreground, transparent);
+  background-color: var(--lewis-badge-background);
+  border: 1px solid var(--lewis-badge-foreground, transparent);
   border-radius: 4px;
   padding: 6px 8px;
   font-size: 12px;
@@ -680,13 +680,13 @@ i.codicon.write-preview-open-icon {
   justify-content: center;
   width: 24px;
   height: 24px;
-  background-color: var(--vscode-button-secondaryBackground);
+  background-color: var(--lewis-button-secondaryBackground);
   border-radius: 3px;
   flex-shrink: 0;
 }
 
 .image-item-message .image-type {
-  color: var(--vscode-button-secondaryForeground);
+  color: var(--lewis-button-secondaryForeground);
   font-size: 9px;
   font-weight: bold;
   text-align: center;
@@ -701,7 +701,7 @@ i.codicon.write-preview-open-icon {
 }
 
 .image-item-message .image-name {
-  color: var(--vscode-badge-foreground);
+  color: var(--lewis-badge-foreground);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -709,7 +709,7 @@ i.codicon.write-preview-open-icon {
 }
 
 .compact-params {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   /* 与父行 .tool-block 一致的固定行高，保证 inline 混排时基线/行框稳定 */
   vertical-align: baseline;
 }
@@ -726,7 +726,7 @@ i.codicon.write-preview-open-icon {
    读起来像工具块自己的备注 —— 与 `.compact-params` 同一档字号与颜色，缩进
    对齐到圆点之后那一列。 */
 .tool-notice {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 11px;
   line-height: 18px;
   padding-left: 18px;
@@ -746,17 +746,17 @@ i.codicon.write-preview-open-icon {
   display: flex;
   align-items: flex-start;
   padding: 4px 8px;
-  background-color: var(--vscode-textCodeBlock-background);
+  background-color: var(--lewis-textCodeBlock-background);
   font-size: 12px;
   border-radius: 6px;
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--lewis-panel-border);
   max-height: var(--tool-code-max-height);
   overflow-y: auto;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
 }
 
 .bash-command {
-  color: var(--vscode-textPreformat-foreground);
+  color: var(--lewis-textPreformat-foreground);
   font-family: inherit;
   white-space: pre-wrap;
   word-break: break-word;
@@ -766,7 +766,7 @@ i.codicon.write-preview-open-icon {
 /* Unified bash block for input + output */
 .bash-command-unified {
   position: relative;
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--lewis-panel-border);
   overflow: hidden;
 }
 
@@ -791,18 +791,18 @@ i.codicon.write-preview-open-icon {
 .bash-command-output {
   padding: 4px 8px;
   background-color: var(
-    --vscode-terminal-background,
-    var(--vscode-editor-background)
+    --lewis-terminal-background,
+    var(--lewis-editor-background)
   );
-  color: var(--vscode-terminal-foreground, var(--vscode-editor-foreground));
-  border: 1px solid var(--vscode-panel-border);
+  color: var(--lewis-terminal-foreground, var(--lewis-editor-foreground));
+  border: 1px solid var(--lewis-panel-border);
   border-radius: 6px;
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: var(--tool-code-max-height);
   overflow-y: auto;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
 }
 
 .bash-command-output a {
@@ -820,32 +820,32 @@ i.codicon.write-preview-open-icon {
 }
 
 .repl-result-arrow {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   user-select: none;
 }
 
 .repl-notice {
   margin-top: 2px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 11px;
 }
 :root {
-  --ansi-black: var(--vscode-terminal-ansiBlack, #000000);
-  --ansi-red: var(--vscode-terminal-ansiRed, #cd3131);
-  --ansi-green: var(--vscode-terminal-ansiGreen, #0dbc79);
-  --ansi-yellow: var(--vscode-terminal-ansiYellow, #e5e510);
-  --ansi-blue: var(--vscode-terminal-ansiBlue, #2472c8);
-  --ansi-magenta: var(--vscode-terminal-ansiMagenta, #bc3fbc);
-  --ansi-cyan: var(--vscode-terminal-ansiCyan, #11a8cd);
-  --ansi-white: var(--vscode-terminal-ansiWhite, #e5e5e5);
-  --ansi-bright-black: var(--vscode-terminal-ansiBrightBlack, #666666);
-  --ansi-bright-red: var(--vscode-terminal-ansiBrightRed, #f14c4c);
-  --ansi-bright-green: var(--vscode-terminal-ansiBrightGreen, #23d18b);
-  --ansi-bright-yellow: var(--vscode-terminal-ansiBrightYellow, #f5f543);
-  --ansi-bright-blue: var(--vscode-terminal-ansiBrightBlue, #3b8eea);
-  --ansi-bright-magenta: var(--vscode-terminal-ansiBrightMagenta, #d670d6);
-  --ansi-bright-cyan: var(--vscode-terminal-ansiBrightCyan, #29b8db);
-  --ansi-bright-white: var(--vscode-terminal-ansiBrightWhite, #e5e5e5);
+  --ansi-black: var(--lewis-terminal-ansiBlack, #000000);
+  --ansi-red: var(--lewis-terminal-ansiRed, #cd3131);
+  --ansi-green: var(--lewis-terminal-ansiGreen, #0dbc79);
+  --ansi-yellow: var(--lewis-terminal-ansiYellow, #e5e510);
+  --ansi-blue: var(--lewis-terminal-ansiBlue, #2472c8);
+  --ansi-magenta: var(--lewis-terminal-ansiMagenta, #bc3fbc);
+  --ansi-cyan: var(--lewis-terminal-ansiCyan, #11a8cd);
+  --ansi-white: var(--lewis-terminal-ansiWhite, #e5e5e5);
+  --ansi-bright-black: var(--lewis-terminal-ansiBrightBlack, #666666);
+  --ansi-bright-red: var(--lewis-terminal-ansiBrightRed, #f14c4c);
+  --ansi-bright-green: var(--lewis-terminal-ansiBrightGreen, #23d18b);
+  --ansi-bright-yellow: var(--lewis-terminal-ansiBrightYellow, #f5f543);
+  --ansi-bright-blue: var(--lewis-terminal-ansiBrightBlue, #3b8eea);
+  --ansi-bright-magenta: var(--lewis-terminal-ansiBrightMagenta, #d670d6);
+  --ansi-bright-cyan: var(--lewis-terminal-ansiBrightCyan, #29b8db);
+  --ansi-bright-white: var(--lewis-terminal-ansiBrightWhite, #e5e5e5);
 }
 
 .ansi-fg-black {
@@ -964,10 +964,10 @@ i.codicon.write-preview-open-icon {
 /* 反显（SGR 7）：前景背景对调。主题不一定提供 terminal-background，回落必须是
    不透明底色——回落成 transparent 会让文字与底色同色，整段看起来是一块空白。 */
 .ansi-inverse {
-  background-color: var(--vscode-terminal-foreground, #cccccc);
+  background-color: var(--lewis-terminal-foreground, #cccccc);
   color: var(
-    --vscode-terminal-background,
-    var(--vscode-editor-background, #1f1f1f)
+    --lewis-terminal-background,
+    var(--lewis-editor-background, #1f1f1f)
   );
 }
 
@@ -978,14 +978,14 @@ i.codicon.write-preview-open-icon {
 
 .lsp-output {
   padding: 4px 8px;
-  background-color: var(--vscode-textCodeBlock-background);
-  color: var(--vscode-textPreformat-foreground);
-  border: 1px solid var(--vscode-textBlockQuote-border);
+  background-color: var(--lewis-textCodeBlock-background);
+  color: var(--lewis-textPreformat-foreground);
+  border: 1px solid var(--lewis-textBlockQuote-border);
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 100px;
   overflow-y: auto;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
 }
 
 .tool-result-block {
@@ -1007,11 +1007,11 @@ i.codicon.write-preview-open-icon {
 }
 
 .result-answer {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }
 
 .result-raw {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   max-height: 100px;
   overflow-y: auto;
 }
@@ -1038,19 +1038,19 @@ i.codicon.write-preview-open-icon {
 }
 
 .ask-user-result-q {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
 }
 
 .ask-user-result-a {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
-  background: var(--vscode-editor-background);
-  border: 1px solid var(--vscode-panel-border);
+  background: var(--lewis-editor-background);
+  border: 1px solid var(--lewis-panel-border);
   padding: 10px;
   width: 100%;
   box-sizing: border-box;
@@ -1060,7 +1060,7 @@ i.codicon.write-preview-open-icon {
 /* 预览题上用户填的备注。模型拿得到它，回显里也得有——否则用户回看历史会以为
    备注没提交上去。弱化成说明文字，不跟答案框抢同一档视觉重量。 */
 .ask-user-result-notes {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   font-size: 12px;
   line-height: 16px;
   white-space: pre-wrap;
@@ -1069,7 +1069,7 @@ i.codicon.write-preview-open-icon {
 }
 
 .tool-result-inline {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   margin-left: 4px;
 }
 
@@ -1085,14 +1085,14 @@ i.codicon.write-preview-open-icon {
 .markdown-content h4,
 .markdown-content h5,
 .markdown-content h6 {
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
   margin: 16px 0 8px 0;
 }
 
 /* Markdown Text Formatting */
 .markdown-content strong,
 .markdown-content b {
-  color: var(--vscode-editor-foreground);
+  color: var(--lewis-editor-foreground);
 }
 
 .markdown-content em,
@@ -1106,21 +1106,21 @@ i.codicon.write-preview-open-icon {
 
 /* Markdown Code */
 .markdown-content code {
-  background-color: var(--vscode-textCodeBlock-background);
-  color: var(--vscode-textPreformat-foreground);
+  background-color: var(--lewis-textCodeBlock-background);
+  color: var(--lewis-textPreformat-foreground);
   padding: 0 4px;
   border-radius: 3px;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
   font-size: 0.9em;
 }
 
 .markdown-content pre {
-  background-color: var(--vscode-textCodeBlock-background);
-  color: var(--vscode-textPreformat-foreground);
+  background-color: var(--lewis-textCodeBlock-background);
+  color: var(--lewis-textPreformat-foreground);
   padding: 12px;
-  border: 1px solid var(--vscode-textBlockQuote-border);
+  border: 1px solid var(--lewis-textBlockQuote-border);
   overflow-x: auto;
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--lewis-editor-font-family);
   margin: 8px 0;
 }
 
@@ -1142,15 +1142,15 @@ i.codicon.write-preview-open-icon {
   align-items: center;
   justify-content: center;
   padding: 0;
-  background-color: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  background-color: var(--lewis-button-secondaryBackground);
+  color: var(--lewis-button-secondaryForeground);
   cursor: pointer;
   opacity: 1;
   transition: opacity 120ms ease-in;
 }
 
 .md-code-copy:hover {
-  background-color: var(--vscode-button-secondaryHoverBackground);
+  background-color: var(--lewis-button-secondaryHoverBackground);
 }
 @media (hover: hover) {
   .md-code-copy {
@@ -1191,7 +1191,7 @@ i.codicon.write-preview-open-icon {
 }
 
 .markdown-content .task-list-item.checked {
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   text-decoration: line-through;
 }
 
@@ -1222,7 +1222,7 @@ i.codicon.write-preview-open-icon {
 /* Markdown Links */
 
 .markdown-content a:hover {
-  border-bottom-color: var(--vscode-textLink-activeForeground);
+  border-bottom-color: var(--lewis-textLink-activeForeground);
 }
 
 /* File-path links (specs/ui/file-path-links.md): clickable file paths inside
@@ -1230,13 +1230,13 @@ i.codicon.write-preview-open-icon {
    paths (.write-tool-path): link color + dotted underline + pointer. Inside
    <code> they keep the code background; the anchor only recolors the text. */
 .markdown-content a.file-path-link {
-  color: var(--vscode-textLink-foreground);
+  color: var(--lewis-textLink-foreground);
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .markdown-content a.file-path-link:hover {
-  color: var(--vscode-textLink-activeForeground);
+  color: var(--lewis-textLink-activeForeground);
   border-bottom-color: transparent;
 }
 
@@ -1244,9 +1244,9 @@ i.codicon.write-preview-open-icon {
 .markdown-content blockquote {
   margin: 8px 0;
   padding: 8px 12px;
-  border-left: 4px solid var(--vscode-textBlockQuote-border);
-  background-color: var(--vscode-textBlockQuote-background);
-  color: var(--vscode-editor-foreground);
+  border-left: 4px solid var(--lewis-textBlockQuote-border);
+  background-color: var(--lewis-textBlockQuote-background);
+  color: var(--lewis-editor-foreground);
   font-style: italic;
 }
 
@@ -1264,8 +1264,8 @@ i.codicon.write-preview-open-icon {
   border: none;
   border-top: 1px solid
     var(
-      --vscode-panel-border,
-      var(--vscode-widget-border, rgba(128, 128, 128, 0.35))
+      --lewis-panel-border,
+      var(--lewis-widget-border, rgba(128, 128, 128, 0.35))
     );
   margin: 12px 0;
 }
@@ -1280,7 +1280,7 @@ i.codicon.write-preview-open-icon {
    加载失败后就地换成 alt / 文件名，用弱化的行内文字呈现，读起来是「这里本来有
    张图」而不是正文的一部分。 */
 .markdown-content .md-image-broken {
-  color: var(--vscode-descriptionForeground, #8c8f94);
+  color: var(--lewis-descriptionForeground, #8c8f94);
   font-style: italic;
 }
 .md-table-scroll {
@@ -1292,7 +1292,7 @@ i.codicon.write-preview-open-icon {
 .markdown-content table {
   width: 100%;
   margin: 12px 0;
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--lewis-panel-border);
 }
 
 .markdown-content th,
@@ -1348,7 +1348,7 @@ i.codicon.write-preview-open-icon {
 .delivered-files-caption {
   font-size: 12px;
   line-height: 20px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
   overflow-wrap: anywhere;
 }
 
@@ -1359,7 +1359,7 @@ i.codicon.write-preview-open-icon {
  * `title`.
  *
  * It needs a fill, not just a hairline border: against the chat background a
- * 1px `--vscode-panel-border` reads as a row separator, i.e. as text with extra
+ * 1px `--lewis-panel-border` reads as a row separator, i.e. as text with extra
  * space rather than as something to press. */
 .delivered-file {
   display: flex;
@@ -1368,8 +1368,8 @@ i.codicon.write-preview-open-icon {
   min-width: 0;
   min-height: 40px;
   padding: 0 10px;
-  border: 1px solid var(--vscode-commandCenter-border, rgba(128, 128, 128, 0.4));
-  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+  border: 1px solid var(--lewis-commandCenter-border, rgba(128, 128, 128, 0.4));
+  background: var(--lewis-textCodeBlock-background, rgba(128, 128, 128, 0.1));
   cursor: pointer;
 }
 
@@ -1389,5 +1389,5 @@ i.codicon.write-preview-open-icon {
  * looking pressable and doing nothing when tapped. */
 .delivered-file--plain {
   border-style: dashed;
-  color: var(--vscode-descriptionForeground);
+  color: var(--lewis-descriptionForeground);
 }

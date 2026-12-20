@@ -22,7 +22,7 @@
   background: transparent;
   border: 0;
   border-radius: 4px;
-  color: var(--vscode-input-placeholderForeground, #858b8f);
+  color: var(--lewis-input-placeholderForeground, #858b8f);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -33,11 +33,11 @@
 }
 
 .focus-fold-head:hover {
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
 }
 
 .focus-fold-head:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #1676d2);
+  outline: 1px solid var(--lewis-focusBorder, #1676d2);
   outline-offset: 1px;
 }
 
@@ -80,7 +80,7 @@
 .focus-fold-meta {
   flex: none;
   font-size: inherit;
-  color: var(--vscode-descriptionForeground, #8a8a86);
+  color: var(--lewis-descriptionForeground, #8a8a86);
   opacity: 0.8;
   /* 往折叠图标那边收 5px：那颗图标是 16px 的盒子，而箭头图形只有 5.3px 宽、
      两侧各留 5.3px 空白（真机量：盒 243–259，图形 248.6–253.9）。盒子老老实实
@@ -113,7 +113,7 @@
   top: 0;
   white-space: nowrap;
   pointer-events: none;
-  color: var(--vscode-foreground);
+  color: var(--lewis-foreground);
   /* 盒子跟可见区同宽：文案比可见区更长时，若让这份复制文本撑开到自然宽度，
      光带的坐标系就成了「整段文案」—— 下面 mask 的 220% 与 keyframes 的位移
      都按行宽算，而可见区只是其中一小段：光带扫到右缘被硬切、亮度到峰值后
