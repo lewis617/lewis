@@ -127,7 +127,9 @@ export class TerminalManager {
     };
     try {
       if (host !== LOCAL_HOST) {
-        this.callbacks.onExit(termId, { error: "当前版本仅支持本机终端" });
+        this.callbacks.onExit(termId, {
+          error: "Remote terminals are not supported yet",
+        });
         return;
       }
       const proc = pty.spawn(shell.file, shell.args, {

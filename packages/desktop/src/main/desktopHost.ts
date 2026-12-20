@@ -13,6 +13,7 @@ import { ConfigStore } from "./configStore";
 import { NotificationService } from "./notificationService";
 import { DevServerManager } from "./devServers/manager";
 import { LOCAL_HOST } from "./sshHosts";
+import type { WslDistro } from "./wslHosts";
 import { hostLog } from "./hostLog";
 import { ScheduledTaskScheduler } from "./scheduledTasks/scheduler";
 import { TerminalManager } from "./terminal";
@@ -68,6 +69,24 @@ mainWindow: BrowserWindow | null = null;
 router: NotificationRouter | null = null;
 
 initPromise: Promise<void> | null = null;
+
+/**
+   * Per-remote-host daemon clients (SSH hosts and WSL distros), keyed by host
+   * id. The local host keeps using client / router above.
+   */
+  remoteHosts = new Map<
+    string,
+    {
+      client: DaemonTransport | null;
+      router: NotificationRouter | null;
+      /** Tears down tunnel / local endpoint proxy for this host. */
+      close: (() => void) | null;
+      initPromise: Promise<void>;
+    }
+  >();
+
+/** Probed WSL distros on this machine (empty off Windows or without WSL). */
+  wslDistros: WslDistro[] = [];
 
 /**
    * 上一条已弹过的宿主提示文案（`hostNotice`：配置解析失败等进程级提示）。
@@ -597,6 +616,9 @@ constructor(readonly configStore: ConfigStore) {
       },
       onStayedAwake: (notice) => this.showStayedAwakeNotice(notice),
     });
+    // Populate the SSH host library from configStore (importing ~/.ssh/config
+    // aliases once) before any picker state is pushed.
+    this.loadSshConnections();
   }
 }
 

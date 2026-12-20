@@ -6,7 +6,7 @@ import type {
   UserPreferenceSource,
   ViewMode,
 } from "@lewis617/lewis/host";
-import { LOCAL_HOST } from "./sshHosts";
+import { LOCAL_HOST, type SshConnection } from "./sshHosts";
 import type {
   NotificationChannel,
   NotificationLevel,
@@ -194,6 +194,10 @@ interface StoreData {
    * session index — see `PendingWorktreeRemoval`.
    */
   pendingWorktreeRemovals: PendingWorktreeRemoval[];
+  /** Saved SSH connections (the host picker's remote host library). */
+  sshConnections: SshConnection[];
+  /** True once ~/.ssh/config aliases were imported into sshConnections. */
+  sshConnectionsMigrated: boolean;
 }
 
 const MAX_RECENT_WORKDIRS = 10;
@@ -253,6 +257,8 @@ export class ConfigStore {
         pendingWorktreeRemovals: sanitizePendingWorktreeRemovals(
           parsed.pendingWorktreeRemovals,
         ),
+        sshConnections: sanitizeSshConnections(parsed.sshConnections),
+        sshConnectionsMigrated: parsed.sshConnectionsMigrated === true,
       };
     } catch {
       // Missing or corrupt file — start fresh.
@@ -268,6 +274,8 @@ export class ConfigStore {
         recentWorkdirs: [],
         sessions: [],
         pendingWorktreeRemovals: [],
+        sshConnections: [],
+        sshConnectionsMigrated: false,
       };
     }
   }
@@ -447,6 +455,28 @@ export class ConfigStore {
     this.data.recentWorkdirs = this.data.recentWorkdirs.filter(
       (d) => key(d) !== `${ref.host}\u0000${ref.path}`,
     );
+    this.save();
+  }
+
+  // ── SSH connections ─────────────────────────────────────────────
+
+  /** Saved SSH connections, in display order (copies — callers cannot mutate). */
+  getSshConnections(): SshConnection[] {
+    return this.data.sshConnections.map((connection) => ({ ...connection }));
+  }
+
+  /** True once ~/.ssh/config aliases were merged into the library. */
+  getSshConnectionsMigrated(): boolean {
+    return this.data.sshConnectionsMigrated;
+  }
+
+  /**
+   * Replace the connection library. "migrated" defaults to the stored flag so
+   * later edits do not undo the one-time ~/.ssh/config import.
+   */
+  setSshConnections(connections: SshConnection[], migrated?: boolean): void {
+    this.data.sshConnections = sanitizeSshConnections(connections);
+    if (migrated !== undefined) this.data.sshConnectionsMigrated = migrated;
     this.save();
   }
 
@@ -773,6 +803,49 @@ export function isNotificationLevelFor(
  * （`parseNotificationLevelsPatch`：坏项忽略、保留现值）对称。缺的类别补缺省
  * （新加类别时旧文件没有它），未知键丢弃。
  */
+/**
+ * Disk/read guard for the saved SSH connections: malformed entries are skipped
+ * rather than failing the load, duplicate ids are dropped, and an empty name
+ * falls back to the host. "port" must be an integer in 1-65535 and
+ * "identityFile" is trimmed (empty becomes absent).
+ */
+export function sanitizeSshConnections(value: unknown): SshConnection[] {
+  if (!Array.isArray(value)) return [];
+  const result: SshConnection[] = [];
+  const seenIds = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const record = raw as Record<string, unknown>;
+    const id = typeof record.id === "string" ? record.id.trim() : "";
+    const host = typeof record.host === "string" ? record.host.trim() : "";
+    if (!id || !host || seenIds.has(id)) continue;
+    seenIds.add(id);
+    const name =
+      typeof record.name === "string" && record.name.trim()
+        ? record.name.trim()
+        : host;
+    const port =
+      typeof record.port === "number" &&
+      Number.isInteger(record.port) &&
+      record.port >= 1 &&
+      record.port <= 65535
+        ? record.port
+        : undefined;
+    const identityFile =
+      typeof record.identityFile === "string" && record.identityFile.trim()
+        ? record.identityFile.trim()
+        : undefined;
+    result.push({
+      id,
+      name,
+      host,
+      ...(port === undefined ? {} : { port }),
+      ...(identityFile === undefined ? {} : { identityFile }),
+    });
+  }
+  return result;
+}
+
 function normalizeNotificationLevels(
   raw: unknown,
 ): Record<NotificationChannel, NotificationLevel> {

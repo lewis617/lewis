@@ -450,6 +450,27 @@ export interface DesktopHostOption {
   hint?: string;
 }
 
+/** One saved SSH connection entry, as stored by the desktop host. */
+export interface DesktopSshConnection {
+  id: string;
+  name: string;
+  /** user@hostname, a bare hostname, or a ~/.ssh/config alias. */
+  host: string;
+  /** Explicit port; unset = ssh decides (22 or the config file). */
+  port?: number;
+  /** Private key path; unset = ssh config / ssh-agent decides. */
+  identityFile?: string;
+}
+
+/** Fields the connection form submits (id absent = create). */
+export interface DesktopSshConnectionInput {
+  id?: string;
+  name?: string;
+  host?: string;
+  port?: number | string;
+  identityFile?: string;
+}
+
 export interface DesktopHostProps {
   type: "desktop";
   /** Current host: 'local', a saved SSH connection id, or `wsl:<distro>` (the focused pane's host). */
@@ -463,14 +484,28 @@ export interface DesktopHostProps {
    * 本地 + SSH 主机 groups from `host`/`hosts`.
    */
   hostOptions?: DesktopHostOption[];
+  /** Saved SSH connection library entries (edit dialog prefill). */
+  sshConnections?: DesktopSshConnection[];
   workdir?: string;
   recentWorkdirs: string[];
   onSelectWorkdir: () => void;
+  /** Remote-only: select a workdir by absolute path on the given host. */
+  onSelectRemotePath?: (path: string, host: string) => void;
+  /** Remote-only: request the subdirectory list of a path on the given host. */
+  onListRemoteDir?: (path: string, host: string, requestId: string) => void;
   /** `host` scopes the recents lookup to a specific host (defaults to the current one). */
   onSelectRecentWorkdir: (path: string, host?: string) => void;
   onRemoveRecentWorkdir: (path: string, host?: string) => void;
-  /** Switch the focused pane's host (本地 or an SSH connection). */
+  /** Switch the focused pane's host (local, a WSL distro or an SSH connection). */
   onSelectHost: (host: string) => void;
+  /** Save one SSH connection (create or edit); the host replies with
+   *  `desktopSshConnectionResult` carrying the same requestId. */
+  onSaveSshConnection?: (
+    input: DesktopSshConnectionInput,
+    requestId: string,
+  ) => void;
+  /** Delete one SSH connection; the host replies with the same requestId. */
+  onDeleteSshConnection?: (id: string, requestId: string) => void;
   /**
    * Sidebar session tree (FR-020): one group per recent directory with all of
    * its sessions. Pushed via the `desktopSessionTree` message.
@@ -665,6 +700,8 @@ export interface DesktopWorkdirState {
    * absent = old host, the picker rebuilds 本地 + SSH 主机 from `host`/`hosts`.
    */
   hostOptions?: DesktopHostOption[];
+  /** Saved SSH connection entries (name/host/port/key for the edit dialog). */
+  sshConnections?: DesktopSshConnection[];
   recentWorkdirs: string[];
 }
 

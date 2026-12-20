@@ -2804,6 +2804,64 @@
   opacity: 1;
   color: #6c7076;
 }
+/* Host menu group rows: indented under the group label; the three kinds all
+   carry a leading icon (8 padding + 16 icon + 8 gap = 32), so ssh/wsl rows
+   drop back to 8px and names line up across kinds. */
+:root .desktop-host-menu-items .desktop-workdir-menu-item {
+  padding-left: 32px;
+}
+:root
+  .desktop-host-menu-items
+  .desktop-workdir-menu-item[data-host-kind="ssh"],
+:root
+  .desktop-host-menu-items
+  .desktop-workdir-menu-item[data-host-kind="wsl"] {
+  padding-left: 8px;
+}
+/* Disabled row reason text inherits the disabled color without extra opacity. */
+:root
+  .desktop-workdir-menu-item-disabled
+  .desktop-host-item-hint {
+  opacity: 1;
+}
+/* "Edit connection" button joins the row-action family: 24x24 box, r8, 16px
+   icon, hover fill matching the light/dark row hover tokens. */
+:root .desktop-host-item-edit {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: var(--lewis-radius-md, 8px);
+  justify-content: center;
+  color: #565a60;
+}
+:root[data-theme="dark"] .desktop-host-item-edit {
+  color: #9a9ea5;
+}
+:root .desktop-host-item-edit i.codicon,
+:root .desktop-host-item-edit svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+:root .desktop-host-item-edit:hover {
+  background-color: #e7e9ed;
+  color: #1f2329;
+}
+:root[data-theme="dark"] .desktop-host-item-edit:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+:root .desktop-workdir-menu-item:hover .desktop-host-item-edit,
+:root
+  .desktop-workdir-menu-item:focus-visible
+  .desktop-host-item-edit,
+:root .desktop-host-item-edit:focus-visible {
+  opacity: 1;
+}
 :root .more-menu-item:hover,
 :root .panel-toggle-menu-item:hover,
 :root .desktop-session-menu-item:hover,

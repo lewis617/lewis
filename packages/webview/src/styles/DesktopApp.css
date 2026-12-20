@@ -1256,6 +1256,178 @@ i.codicon.desktop-workdir-guide-close-icon {
   background: var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
 }
 
+/* Remote directory browser (remote host workdir picker). Anchored like the
+   workdir menu above it: expands upward from the input's bottom-left. */
+.desktop-remote-browser {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  width: 320px;
+  max-height: min(340px, 40vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--lewis-dropdown-bg);
+  color: var(--lewis-dropdown-fg);
+  border: 1px solid var(--lewis-dropdown-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  z-index: 10000;
+  font-size: 12px;
+}
+
+.desktop-remote-browser-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+  user-select: none;
+}
+
+.desktop-remote-browser-crumb {
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.desktop-remote-browser-crumb:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+.desktop-remote-browser-crumb.active {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.desktop-remote-browser-crumb.active:hover {
+  background: transparent;
+}
+
+.desktop-remote-browser-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.desktop-remote-browser-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.desktop-remote-browser-item:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
+.desktop-remote-browser-item.selected {
+  background: var(--lewis-fill-pressed, rgba(0, 127, 212, 0.25));
+}
+
+.desktop-remote-browser-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-remote-browser-status {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  opacity: 0.8;
+  text-align: center;
+}
+
+.desktop-remote-browser-error {
+  color: var(--lewis-color-danger, #c42b1c);
+  opacity: 1;
+}
+
+.desktop-remote-browser-retry {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--lewis-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #0078d4);
+}
+
+.desktop-remote-browser-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+}
+
+.desktop-remote-browser-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--lewis-dropdown-border, rgba(128, 128, 128, 0.3));
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.desktop-remote-browser-input:focus {
+  border-color: var(--lewis-border-focus, #0078d4);
+}
+
+.desktop-remote-browser-mark {
+  background-color: var(--lewis-editor-find-match-highlight-bg, rgba(234, 92, 0, 0.33));
+  color: inherit;
+  font-weight: bold;
+  border-radius: 2px;
+  padding: 0 1px;
+  font-style: normal;
+}
+
+.desktop-remote-browser-select {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--lewis-action-primary-text, #ffffff);
+  background: var(--lewis-action-primary, #0078d4);
+}
+
+.desktop-remote-browser-select:hover:not(:disabled) {
+  background: var(--lewis-action-primary-hover, #106ebe);
+}
+
+.desktop-remote-browser-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.desktop-remote-browser-back {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+}
+
+.desktop-remote-browser-back:hover {
+  background: var(--lewis-fill-hover, rgba(128, 128, 128, 0.18));
+}
+
 /* Host dropdown — same pattern as the workdir dropdown above: relative
    container, trigger and an upward-expanding menu, rendered left of the
    workdir selector in the input-workdir-row. */
@@ -1266,11 +1438,86 @@ i.codicon.desktop-workdir-guide-close-icon {
   min-width: 0;
 }
 
-/* Host menu: upward-expanding dropdown menu. */
+/* Host menu: upward-expanding dropdown menu. Height-capped flex column: the
+   pinned Local row, group headers (WSL / SSH hosts) and the add entry stay
+   fixed; only the items inside each group scroll. */
 .desktop-host-menu {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* Pinned block (Local + separator) and group headers never shrink. */
+.desktop-host-menu-pinned,
+.desktop-host-menu-group > .desktop-workdir-menu-label {
+  flex: 0 0 auto;
+}
+
+/* One group: header + item list. Multi-group height allocation is driven by
+   fairShareHeights in the component (cap per item area) rather than flex
+   shrink, which would crush the shorter group when a long SSH list sits next
+   to a small WSL group. */
+.desktop-host-menu-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Groups with an allocated cap no longer flex (the cap already guarantees
+   everything fits; a second shrink pass would eat rows from short groups). */
+.desktop-host-menu-group-capped {
+  flex: 0 0 auto;
+}
+
+/* Host rows sit indented under the group label; desktop host-desktop.css
+   narrows this to 32px and to 8px for icon-bearing ssh/wsl rows. */
+.desktop-host-menu-items .desktop-workdir-menu-item {
+  padding-left: 34px;
+}
+
+/* The group item list is the scroll container (min-height:0 lets it shrink). */
+.desktop-host-menu-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Disabled row reason text ("WSL 1: not supported"), right-aligned. */
+.desktop-host-item-hint {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 11px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* "Edit connection" button on SSH rows: same reveal pattern as the recents
+   row remove button (hidden box stays in place, shown on row hover or when
+   keyboard focus lands on the row / button). */
+.desktop-host-item-edit {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--lewis-text-regular, #565a60);
+  opacity: 0;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+.desktop-workdir-menu-item:hover .desktop-host-item-edit,
+.desktop-workdir-menu-item:focus-visible .desktop-host-item-edit,
+.desktop-host-item-edit:focus-visible {
+  opacity: 0.5;
+}
+
+.desktop-host-item-edit:hover,
+.desktop-host-item-edit:focus-visible {
+  opacity: 1;
 }
 
 /* 钉住区（本地 + 分隔线）与分组标题都不参与收缩，菜单封顶时被压缩的只能是

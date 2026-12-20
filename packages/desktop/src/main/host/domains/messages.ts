@@ -7,6 +7,7 @@ import * as fs from "fs";
 import { MESSAGE_PAGE_SIZE } from "@lewis617/lewis/host";
 import type { Message, SessionMetadata, ConfiguredModel, MessageWindow, MessageWindowResult, BtwHistoryTurn, TranscriptOutlineEntry } from "@lewis617/lewis/host";
 import { LOCAL_HOST } from "../../sshHosts";
+import { RemoteHostUnreachableError } from "../../remoteHosts";
 import { NewSessionOutcome } from "../shared";
 import { StdioAgent } from "../../daemon/stdioAgent";
 
@@ -957,7 +958,22 @@ async handleSelectSession(
       // RPC) — it must run behind the overlay, not in front of the pane
       // switch, or the user waits for the probe before the "selected"
       // feedback (desktop-sessions.md「历史会话即时进入」scenario 2).
-      const exists = await this.pathExistsOn(host, targetDir);
+      let exists: boolean;
+      try {
+        exists = await this.pathExistsOn(host, targetDir);
+      } catch (error) {
+        if (error instanceof RemoteHostUnreachableError) {
+          // Host unreachable is not a verdict about the directory: cancel the
+          // restore overlay but keep the session index entry and recents.
+          if (this.pendingRestores.get(pid)?.sessionId === sessionId) {
+            this.pendingRestores.delete(pid);
+            await this.pushPaneSessionState(pid);
+          }
+          this.showToast({ message: error.message, type: "error" });
+          return;
+        }
+        throw error;
+      }
       // 目录没了：**本机会话照样进去**（「换文件夹继续」，desktop-sessions.md
       // 「会话目录缺失后的恢复」场景 2/3）——转录还在 `~/.lewis/projects` 下，
       // 历史读得到，界面把输入框换成恢复提示，让用户换个文件夹继续。索引条目、
@@ -1088,7 +1104,16 @@ async handleSelectSession(
     if (!this.panes.some((p) => p.paneId === pid)) return;
     const host = this.hostForPane(pid);
 
-    const exists = await this.pathExistsOn(host, workdir);
+    let exists: boolean;
+    try {
+      exists = await this.pathExistsOn(host, workdir);
+    } catch (error) {
+      if (error instanceof RemoteHostUnreachableError) {
+        this.showToast({ message: error.message, type: "error" });
+        return;
+      }
+      throw error;
+    }
     if (!exists && host !== LOCAL_HOST) {
       this.showToast({
         message: `该会话的目录已不存在：${workdir}`,

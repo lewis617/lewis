@@ -50,23 +50,12 @@ describe("S2 webview desktop subset guards", () => {
       /desktopArtifacts/,
       /uploadFilesToArtifacts/,
       /desktopRefreshAccountUsage/,
-      /desktopSaveSshConnection/,
-      /desktopDeleteSshConnection/,
-      /desktopListRemoteDir/,
-      /desktopSelectRemotePath/,
-      /desktop-host-item-edit/,
-      /desktop-host-item-hint/,
-      /desktop-host-add-input/,
-      /desktop-host-menu-group/,
-      /desktop-host-menu-pinned/,
       /desktop-session-group-host/,
-      /desktop-remote-browser/,
       /message-file-card/,
       /artifact-card/,
       /settings-remote-/,
       /mod-suggestion/,
       /data-mod-dock/,
-      /data-host-kind="ssh"/,
       /\bartifact\b/i,
       /setUpdateChannel/,
       /desktopUpdateRestart/,
@@ -197,7 +186,7 @@ describe("S2 webview desktop subset guards", () => {
         /\bartifacts\b/i,
       );
       expect(text, name).not.toMatch(
-        /desktop-host-item-edit|desktop-host-item-hint|desktop-host-add-input|desktop-host-menu-group|desktop-host-menu-pinned|desktop-session-group-host|desktop-remote-browser|message-file-card|artifact-card|settings-remote-|mod-suggestion|data-mod-dock|data-host-kind="ssh"/,
+        /desktop-session-group-host|message-file-card|artifact-card|settings-remote-|mod-suggestion|data-mod-dock/,
       );
       expect(text, name).not.toMatch(
         /completionModel|completionEnabled|nextEditEnabled|enableKnowledgeBase/,
