@@ -35,22 +35,43 @@ Configure Lewis with `LEWIS_API_KEY`, `LEWIS_BASE_URL`, and `LEWIS_MODEL`
 
 ## Desktop app
 
-The desktop app builds in dependency order: CLI bundle/types → webview bundle →
-desktop bundle + synced `webview/` host page.
+Daily local usage is to build and install over the local app, then launch it
+from the OS (Spotlight / `/Applications` on macOS, Start menu on Windows):
 
 ```bash
-pnpm build:desktop                      # CLI build + webview compile + desktop compile
-pnpm --filter @lewis617/lewis-desktop run      # compile + launch Electron (dev)
+pnpm desktop:install
 ```
 
-`packages/desktop` targets macOS (arm64, unsigned dmg + zip) and Windows (NSIS)
-only, with no signing, no notarization and no auto-updater. `pnpm --filter
-@lewis617/lewis-desktop dist` writes the artifacts to
-`packages/desktop/release/`. The CLI is not copied into the app bundle: the
-packaged app connects to an already-running daemon or spawns the CLI named by
-`LEWIS_CLI_PATH` (repo-layout paths only resolve in dev). See
+`desktop:install` runs the full desktop build in dependency order (`build:desktop`:
+CLI bundle/types → webview bundle → desktop bundle + synced `webview/` host
+page), packages with `electron-builder --dir`, and overwrites the installed app:
+on macOS it rsyncs `packages/desktop/release/mac-arm64/Lewis.app` to
+`/Applications/Lewis.app` (safe while Lewis is running); on Windows it copies
+`packages/desktop/release/win-unpacked` over `%LOCALAPPDATA%\Programs\Lewis`
+(or `LEWIS_INSTALL_DIR`, or the NSIS InstallLocation from the registry) — quit
+Lewis first on Windows.
+
+`run` is only for temporary debugging:
+
+```bash
+pnpm build:desktop
+pnpm --filter @lewis617/lewis-desktop run
+```
+
+`dist` is the release path for installers: `pnpm --filter
+@lewis617/lewis-desktop dist` builds unsigned dmg + zip (macOS arm64) and an
+NSIS installer (Windows) into `packages/desktop/release/`. `packages/desktop`
+has no signing, no notarization and no auto-updater. The CLI is not copied into
+the app bundle: the packaged app connects to an already-running daemon or
+spawns the CLI named by `LEWIS_CLI_PATH` (repo-layout paths only resolve in
+dev).
+
+The local app and installers are unsigned. On first open on macOS,
+right-click the app → Open (or clear quarantine with `xattr -dr
+com.apple.quarantine /Applications/Lewis.app`); on Windows, if SmartScreen
+warns, choose "More info" → "Run anyway". See
 [packages/desktop/README.md](./packages/desktop/README.md#packaging) for the
-unsigned-build opening steps and the full path/config notes.
+full path/config notes.
 
 ## CI
 

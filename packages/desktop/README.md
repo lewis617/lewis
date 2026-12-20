@@ -12,13 +12,36 @@ fonts).
 
 ## Local development
 
+Day-to-day local usage: after changing code, run `pnpm desktop:install` and
+open Lewis from `/Applications` or Spotlight on macOS, or from the Start menu
+on Windows:
+
 ```bash
 pnpm install
+pnpm desktop:install
+```
+
+`desktop:install` runs `build:desktop` (CLI build → webview compile →
+desktop compile/`sync:webview`), packages the app dir with `electron-builder
+--dir`, and overwrites the installed app:
+
+- **macOS** — rsyncs `release/mac-arm64/Lewis.app` to
+  `/Applications/Lewis.app` (safe while the app is running).
+- **Windows** — copies `release/win-unpacked` to `%LOCALAPPDATA%\Programs\Lewis`
+  (or `LEWIS_INSTALL_DIR`, or the registry `InstallLocation`); quit Lewis
+  first, since Windows locks the running exe.
+
+`run` is only for temporary debugging:
+
+```bash
 pnpm build:desktop                              # CLI build + webview compile + desktop compile
+pnpm --filter @lewis617/lewis-desktop run       # compile + launch Electron (dev)
+```
+
+```bash
 pnpm --filter @lewis617/lewis-desktop test
 pnpm --filter @lewis617/lewis-desktop type-check
 pnpm --filter @lewis617/lewis-desktop lint
-pnpm --filter @lewis617/lewis-desktop run       # compile + launch Electron (dev)
 ```
 
 `pnpm --filter @lewis617/lewis-desktop compile` runs `sync:webview` (which
@@ -53,15 +76,19 @@ xvfb-run -a pnpm --filter @lewis617/lewis-desktop run smoke:crash:headless  # Li
 
 ## Packaging
 
+`dist` is the release path for installers:
+
 ```bash
 pnpm install
 pnpm build:desktop
 pnpm --filter @lewis617/lewis-desktop dist
 ```
 
-`dist` reruns `compile` and then electron-builder; artifacts land in
-`packages/desktop/release/`. The first build downloads the Electron runtime
-zip from GitHub, so it needs network access.
+`dist` reruns `compile` and then electron-builder; the dmg/zip/NSIS output
+lands in `packages/desktop/release/`. For local daily use, `pnpm
+desktop:install` instead packages with `--dir` and overwrites the installed
+app (see [Local development](#local-development)). The first build downloads
+the Electron runtime zip from GitHub, so it needs network access.
 
 What the electron-builder config (the `build` field of `package.json`) does:
 
@@ -102,7 +129,9 @@ What the electron-builder config (the `build` field of `package.json`) does:
   Gatekeeper will warn about an unidentified developer; that is expected.
 - **Windows**: the NSIS installer is unsigned, so SmartScreen shows "Windows
   protected your PC" — choose "More info" → "Run anyway". (Defender may also
-  flag an unsigned freshly built installer.)
+  flag an unsigned freshly built installer.) The app installed by `pnpm
+  desktop:install` is unsigned too; if Windows blocks it, use the same
+  "More info" → "Run anyway" flow.
 
 ### CLI resolution in a packaged app
 

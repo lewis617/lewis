@@ -7,6 +7,7 @@
     "lewis": "pnpm --filter @lewis617/lewis lewis",
     "build": "pnpm --filter @lewis617/lewis build",
     "build:desktop": "pnpm --filter @lewis617/lewis build && pnpm --filter @lewis617/lewis-webview compile && pnpm --filter @lewis617/lewis-desktop compile",
+    "desktop:install": "node packages/desktop/scripts/install.mjs",
     "type-check": "pnpm --filter @lewis617/lewis type-check",
     "test": "pnpm --filter @lewis617/lewis test",
     "lint": "pnpm --filter @lewis617/lewis lint",

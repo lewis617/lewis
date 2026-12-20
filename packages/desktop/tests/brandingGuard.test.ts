@@ -143,6 +143,7 @@ describe("Lewis desktop branding and packaging guard", () => {
       "crashSmoke.cjs",
       "import-meta-url-shim.js",
       "installer.nsh",
+      "install.mjs",
     ]) {
       expect(fs.existsSync(path.join(packageRoot, "scripts", script))).toBe(true);
     }
@@ -151,7 +152,7 @@ describe("Lewis desktop branding and packaging guard", () => {
     const scriptNames = fs.readdirSync(path.join(packageRoot, "scripts"));
     expect(
       scriptNames.filter((name) =>
-        /releaseNotes|bundleCli|binaryResolver|install\.mjs/.test(name),
+        /releaseNotes|bundleCli|binaryResolver/.test(name),
       ),
     ).toEqual([]);
     expect(pkg.scripts).toMatchObject({
@@ -159,6 +160,32 @@ describe("Lewis desktop branding and packaging guard", () => {
       prerun: "node scripts/prerun.mjs",
       run: "pnpm run compile && node scripts/dev.mjs",
     });
+  });
+
+  it("desktop:install builds with --dir and overwrites the installed Lewis app", () => {
+    const rootPkg = JSON.parse(
+      fs.readFileSync(path.join(workspaceRoot, "package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+    expect(rootPkg.scripts?.["desktop:install"]).toBe(
+      "node packages/desktop/scripts/install.mjs",
+    );
+
+    const install = readFile("scripts/install.mjs");
+    expect(install).toContain("build:desktop");
+    expect(install).toContain("electron-builder");
+    expect(install).toContain("--dir");
+    expect(install).toContain("--config.mac.identity=null");
+    expect(install).toContain("--config.npmRebuild=false");
+    // appId comes from packages/desktop/package.json's build.appId.
+    expect(install).toContain(".build?.appId");
+    expect(install).not.toContain("com.lewis.desktop");
+    expect(install).toContain("LEWIS_INSTALL_DIR");
+    expect(install).toContain("mac-arm64");
+    expect(install).toContain("/Applications/Lewis.app");
+    expect(install).toContain("win-unpacked");
+    expect(install).toContain("Programs");
+    // No upstream brand/legacy env traces in the ported script.
+    expect(install).not.toMatch(/wave/i);
   });
 
   it("ships a Lewis codicon app icon and matching native icon references", () => {
