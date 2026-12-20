@@ -54,6 +54,220 @@ describe("TurnRenderer", () => {
     expect(renderer.finish()).toEqual(["Done."]);
   });
 
+  it("renders a tool block's compactParams instead of a missing description", () => {
+    const renderer = new TurnRenderer();
+    const message = assistant("a1", [
+      {
+        type: "tool",
+        id: "t1",
+        name: "Read",
+        parameters: JSON.stringify({ file_path: "/tmp/a.ts" }),
+        compactParams: "  a.ts:1-20 ",
+        stage: "end",
+      },
+    ]);
+    expect(renderer.apply([message])).toEqual(["**Read** a.ts:1-20"]);
+  });
+
+  it("prefers compactParams over the description argument on the same block", () => {
+    const renderer = new TurnRenderer();
+    const message = assistant("a1", [
+      {
+        type: "tool",
+        id: "t1",
+        name: "Bash",
+        parameters: JSON.stringify({ description: "from description" }),
+        compactParams: "pnpm test",
+        stage: "end",
+      },
+    ]);
+    expect(renderer.apply([message])).toEqual(["**Bash** pnpm test"]);
+  });
+
+  it("falls back to description when compactParams is empty and to the bare name when both are absent", () => {
+    const renderer = new TurnRenderer();
+    const message = assistant("a1", [
+      {
+        type: "tool",
+        id: "t1",
+        name: "Bash",
+        parameters: JSON.stringify({ description: "list  files" }),
+        compactParams: "",
+        stage: "end",
+      },
+      {
+        type: "tool",
+        id: "t2",
+        name: "Grep",
+        parameters: JSON.stringify({ query: "foo" }),
+        compactParams: "  ",
+        stage: "end",
+      },
+    ]);
+    expect(renderer.apply([message])).toEqual([
+      "**Bash** list files",
+      "**Grep**",
+    ]);
+  });
+
+  it("uses compactParams that arrives incrementally on a running update", () => {
+    const renderer = new TurnRenderer();
+    renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Grep",
+        stage: "start",
+        parameters: "",
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Grep",
+        stage: "running",
+        parameters: JSON.stringify({ pattern: "foo", path: "src" }),
+        compactParams: "  foo\n in src ",
+      }),
+    ).toEqual(["**Grep** foo in src"]);
+    // end / late updates still do not re-emit or reopen the line.
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Grep",
+        stage: "end",
+        shortResult: "3 matches",
+        success: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("waits for the authoritative running frame before emitting a streamed tool", () => {
+    const renderer = new TurnRenderer();
+    renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
+
+    // Real Skill notification sequence: streamed deltas accumulate into a
+    // complete JSON object (no description, no compactParams yet).
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "streaming",
+        parametersChunk: '{"skill_name":',
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "streaming",
+        parametersChunk: '"settings"}',
+      }),
+    ).toEqual([]);
+
+    // The authoritative running frame carries compactParams; only now does the
+    // tool emit, and it uses compactParams rather than the bare tool name.
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "running",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+      }),
+    ).toEqual(["**Skill** settings"]);
+
+    // end must not re-emit, and late updates must not reopen the block.
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "end",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+        success: true,
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "running",
+        shortResult: "late",
+      }),
+    ).toEqual([]);
+  });
+
+  it("emits a streamed Bash tool once on the running frame with compactParams", () => {
+    const renderer = new TurnRenderer();
+    renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "streaming",
+        parametersChunk: '{"command":"ls",',
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "streaming",
+        parametersChunk: '"description":"list files"}',
+      }),
+    ).toEqual([]);
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "running",
+        parameters: JSON.stringify({ command: "ls", description: "list files" }),
+        compactParams: "ls",
+      }),
+    ).toEqual(["**Bash** ls"]);
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "end",
+        parameters: JSON.stringify({ command: "ls", description: "list files" }),
+        compactParams: "ls",
+        success: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("still renders a parseable streaming tool block in an apply() snapshot", () => {
+    const renderer = new TurnRenderer();
+    const message = assistant("a1", [
+      {
+        type: "tool",
+        id: "t1",
+        name: "Skill",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+        stage: "streaming",
+      },
+    ]);
+    expect(renderer.apply([message])).toEqual(["**Skill** settings"]);
+  });
+
   it("formats tool without description as bold tool name only", () => {
     const renderer = new TurnRenderer();
     const message = assistant("a1", [
