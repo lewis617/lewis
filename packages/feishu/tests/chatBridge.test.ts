@@ -624,6 +624,88 @@ describe("ChatBridge", () => {
     expect(initRequests[1]?.params).toMatchObject({ restoreSessionId: "sess-1" });
   });
 
+  it("renders output from a daemon-initiated wake-up turn with no bridge turn", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.streamText("sess-1", "hi");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+
+    // A background task wakes the session after the chat went idle: the daemon
+    // emits loadingChange(true) with no bridge turn behind it.
+    daemon.setLoading("sess-1", true);
+    daemon.announceAssistantMessage("sess-1");
+    daemon.streamText("sess-1", "background report");
+    daemon.endAssistantText("sess-1");
+    daemon.setLoading("sess-1", false);
+    await waitForSends(messagesOf(), 2);
+
+    expect(messagesOf()).toEqual(["hi", "background report"]);
+    // The wake-up turn is daemon-driven: no sendMessage was issued for it.
+    expect(daemon.sends).toHaveLength(1);
+  });
+
+  it("keeps a wake-up turn with no output silent", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.streamText("sess-1", "hi");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+
+    daemon.setLoading("sess-1", true);
+    daemon.setLoading("sess-1", false);
+    await delay(30);
+
+    expect(messagesOf()).toEqual(["hi"]);
+  });
+
+  it("does not open a second turn while a chat turn is already active", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.setLoading("sess-1", true);
+    daemon.announceAssistantMessage("sess-1");
+    daemon.streamText("sess-1", "only once");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+    await delay(30);
+
+    expect(messagesOf()).toEqual(["only once"]);
+    expect(daemon.sends).toHaveLength(1);
+  });
+
+  it("lets a new user message preempt a running wake-up turn", async () => {
+    const { bridge, daemon, messagesOf } = setup();
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.streamText("sess-1", "hi");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+
+    daemon.setLoading("sess-1", true);
+    daemon.announceAssistantMessage("sess-1");
+    daemon.streamText("sess-1", "half of report");
+
+    bridge.handleIncomingText("chat-1", "进度");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1]).toMatchObject({ text: "进度", force: true });
+    expect(daemon.sends[1].sessionId).toBe("sess-1");
+
+    daemon.streamText("sess-1", "answer");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 2);
+    await delay(30);
+
+    // The preempted wake-up turn's partial text never lands.
+    expect(messagesOf()).toEqual(["hi", "answer"]);
+  });
+
   it("honors an explicit opt-in hard timeout when configured", async () => {
     const { bridge, daemon, messagesOf } = setup({ turnTimeoutMs: 60 });
 
