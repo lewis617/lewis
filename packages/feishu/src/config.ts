@@ -4,8 +4,20 @@ import { fileURLToPath } from "node:url";
 
 import { resolveDaemonSocket } from "./bridge/daemonClient.js";
 
-/** Legacy default workdir preserved from the spike bridge. */
-export const DEFAULT_WORKDIR = "/home/liuyiqi/github/lewis";
+/**
+ * Fallback workdir when neither `LEWIS_BRIDGE_WORKDIR` nor the credentials
+ * file names one: the directory the bridge was started from, so the default is
+ * portable across machines.
+ */
+export function defaultWorkdir(): string {
+  try {
+    const cwd = process.cwd();
+    if (cwd) return cwd;
+  } catch {
+    // cwd is unreadable (e.g. the directory was removed after start).
+  }
+  return os.homedir();
+}
 
 export interface FeishuBridgeConfig {
   credsPath: string;
@@ -38,9 +50,9 @@ export function loadConfig(
   const rawSocket = env.LEWIS_DAEMON_SOCKET || path.join(lewisDir, "daemon.sock");
   const daemonSocket = resolveDaemonSocket(process.platform, rawSocket);
   const workdir =
-    env.LEWIS_BRIDGE_WORKDIR ||
+    (env.LEWIS_BRIDGE_WORKDIR && env.LEWIS_BRIDGE_WORKDIR.trim()) ||
     (credsWorkdir && credsWorkdir.trim() ? credsWorkdir.trim() : "") ||
-    DEFAULT_WORKDIR;
+    defaultWorkdir();
   return {
     credsPath: env.LEWIS_FEISHU_CREDS || path.join(lewisDir, "feishu.json"),
     sessionsPath:
