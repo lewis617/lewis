@@ -7,8 +7,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { IncomingUserMessage } from "../src/bridge/types.js";
 import {
   FeishuAdapter,
+  feishuFileTypeForFileName,
   type FeishuApiClient,
+  type FeishuFileType,
   type FeishuResourceResponse,
+  type FeishuUploadResponse,
 } from "../src/feishu/adapter.js";
 
 interface FakeClientOptions {
@@ -16,11 +19,37 @@ interface FakeClientOptions {
   bytes?: Buffer;
   headers?: Record<string, string>;
   isChatBusy?: (chatId: string) => boolean;
+  imageResponse?: () => Promise<FeishuUploadResponse | null | undefined>;
+  fileResponse?: () => Promise<FeishuUploadResponse | null | undefined>;
+  messageResponse?: (payload: SentPayload) => Promise<{ code?: number; msg?: string } | undefined>;
 }
 
 interface SentPayload {
   params: { receive_id_type: "chat_id" };
   data: { receive_id: string; msg_type: string; content: string };
+}
+
+interface ImageUploadCall {
+  image_type: string;
+  bytes: Buffer;
+}
+
+interface FileUploadCall {
+  file_type: FeishuFileType;
+  file_name: string;
+  duration?: number;
+  bytes: Buffer;
+}
+
+function readStream(stream: fs.ReadStream): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    stream.on("data", (chunk: Buffer | string) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    stream.on("end", () => resolve(Buffer.concat(chunks)));
+    stream.on("error", reject);
+  });
 }
 
 function resourceResponse(
@@ -41,11 +70,14 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
     params: { type: "image" | "file" };
   }> = [];
   const sent: SentPayload[] = [];
+  const imageUploads: ImageUploadCall[] = [];
+  const fileUploads: FileUploadCall[] = [];
   const client: FeishuApiClient = {
     im: {
       message: {
         create: async (payload) => {
           sent.push(payload);
+          if (options.messageResponse) return await options.messageResponse(payload);
           return { code: 0 };
         },
       },
@@ -60,6 +92,32 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
             );
           },
         },
+        image: {
+          create: async (payload) => {
+            const bytes = await readStream(payload.data.image);
+            imageUploads.push({
+              image_type: payload.data.image_type,
+              bytes,
+            });
+            if (options.imageResponse) return await options.imageResponse();
+            return { image_key: "img_uploaded_1" };
+          },
+        },
+        file: {
+          create: async (payload) => {
+            const bytes = await readStream(payload.data.file);
+            fileUploads.push({
+              file_type: payload.data.file_type,
+              file_name: payload.data.file_name,
+              ...(payload.data.duration !== undefined
+                ? { duration: payload.data.duration }
+                : {}),
+              bytes,
+            });
+            if (options.fileResponse) return await options.fileResponse();
+            return { file_key: "file_uploaded_1" };
+          },
+        },
       },
     },
   };
@@ -71,7 +129,15 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
     log: (...args: unknown[]) => logs.push(args.map((arg) => String(arg)).join(" ")),
     client,
   });
-  return { adapter, received, logs, resourceCalls, sent };
+  return {
+    adapter,
+    received,
+    logs,
+    resourceCalls,
+    sent,
+    imageUploads,
+    fileUploads,
+  };
 }
 
 function replyText(payload: SentPayload | undefined): string {
@@ -83,11 +149,31 @@ function replyText(payload: SentPayload | undefined): string {
 }
 
 const usedChatIds: string[] = [];
+const tempDirs: string[] = [];
 
 function chatId(name: string): string {
   const id = `oc_test_${name}`;
   usedChatIds.push(id);
   return id;
+}
+
+function tempDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lewis-feishu-outbound-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function tempFile(name: string, bytes: Buffer = Buffer.from("outbound-bytes")): string {
+  const filePath = path.join(tempDir(), name);
+  fs.writeFileSync(filePath, bytes);
+  return filePath;
+}
+
+function sparseFile(name: string, size: number): string {
+  const filePath = path.join(tempDir(), name);
+  fs.writeFileSync(filePath, Buffer.from([0]));
+  fs.truncateSync(filePath, size);
+  return filePath;
 }
 
 afterEach(() => {
@@ -96,6 +182,9 @@ afterEach(() => {
       recursive: true,
       force: true,
     });
+  }
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -308,5 +397,246 @@ describe("FeishuAdapter", () => {
     expect(received).toEqual([]);
     expect(sent).toHaveLength(1);
     expect(replyText(sent[0])).toContain("暂不支持该消息类型");
+  });
+});
+
+async function expectRejects(
+  promise: Promise<unknown>,
+  ...expectedParts: string[]
+): Promise<string> {
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(Error);
+  const message = (error as Error).message;
+  for (const part of expectedParts) expect(message).toContain(part);
+  return message;
+}
+
+describe("FeishuAdapter outbound", () => {
+  it("uploads an image with a stream and sends an image message JSON payload", async () => {
+    const id = chatId("out-image");
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+    const filePath = tempFile("photo.png", bytes);
+    const { adapter, sent, imageUploads, fileUploads } = setup(id, {
+      imageResponse: async () => ({ image_key: "img_key_1" }),
+    });
+
+    await adapter.sendImage(id, filePath);
+
+    expect(imageUploads).toHaveLength(1);
+    expect(imageUploads[0]?.image_type).toBe("message");
+    expect(imageUploads[0]?.bytes.equals(bytes)).toBe(true);
+    expect(fileUploads).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    const payload = sent[0];
+    expect(payload?.params).toEqual({ receive_id_type: "chat_id" });
+    expect(payload?.data.receive_id).toBe(id);
+    expect(payload?.data.msg_type).toBe("image");
+    expect(typeof payload?.data.content).toBe("string");
+    expect(JSON.parse(payload?.data.content ?? "")).toEqual({
+      image_key: "img_key_1",
+    });
+    expect(payload?.data.content).toBe(JSON.stringify({ image_key: "img_key_1" }));
+  });
+
+  it("uploads a non-image file as stream and sends a file message JSON payload", async () => {
+    const id = chatId("out-file");
+    const bytes = Buffer.from("hello bridge");
+    const filePath = tempFile("report.txt", bytes);
+    const { adapter, sent, imageUploads, fileUploads } = setup(id, {
+      fileResponse: async () => ({ file_key: "file_key_1" }),
+    });
+
+    await adapter.sendFile(id, filePath);
+
+    expect(imageUploads).toHaveLength(0);
+    expect(fileUploads).toHaveLength(1);
+    expect(fileUploads[0]?.file_type).toBe("stream");
+    expect(fileUploads[0]?.file_name).toBe("report.txt");
+    expect(fileUploads[0]?.bytes.equals(bytes)).toBe(true);
+    expect(sent).toHaveLength(1);
+    const payload = sent[0];
+    expect(payload?.params).toEqual({ receive_id_type: "chat_id" });
+    expect(payload?.data.receive_id).toBe(id);
+    expect(payload?.data.msg_type).toBe("file");
+    expect(payload?.data.content).toBe(JSON.stringify({ file_key: "file_key_1" }));
+  });
+
+  it("maps known extensions to Feishu file_type values and falls back to stream", () => {
+    expect(feishuFileTypeForFileName("a.pdf")).toBe("pdf");
+    expect(feishuFileTypeForFileName("a.doc")).toBe("doc");
+    expect(feishuFileTypeForFileName("a.docx")).toBe("doc");
+    expect(feishuFileTypeForFileName("a.xls")).toBe("xls");
+    expect(feishuFileTypeForFileName("a.xlsx")).toBe("xls");
+    expect(feishuFileTypeForFileName("a.ppt")).toBe("ppt");
+    expect(feishuFileTypeForFileName("a.pptx")).toBe("ppt");
+    expect(feishuFileTypeForFileName("a.mp4")).toBe("mp4");
+    expect(feishuFileTypeForFileName("a.opus")).toBe("opus");
+    expect(feishuFileTypeForFileName("a.mp3")).toBe("stream");
+    expect(feishuFileTypeForFileName("a.txt")).toBe("stream");
+    expect(feishuFileTypeForFileName("README")).toBe("stream");
+    expect(feishuFileTypeForFileName("A.PDF")).toBe("pdf");
+  });
+
+  it("uses the mapped file_type and file_name when uploading a document", async () => {
+    const id = chatId("out-pdf");
+    const filePath = tempFile("manual.PDF", Buffer.from("%PDF-1.4"));
+    const { adapter, sent, fileUploads } = setup(id);
+
+    await adapter.sendFile(id, filePath);
+
+    expect(fileUploads[0]?.file_type).toBe("pdf");
+    expect(fileUploads[0]?.file_name).toBe("manual.PDF");
+    expect(sent[0]?.data.msg_type).toBe("file");
+  });
+
+  it("routes images through the image API and other files through the file API", async () => {
+    const id = chatId("out-route");
+    const pngPath = tempFile("chart.png", Buffer.from([1, 2, 3]));
+    const textPath = tempFile("notes.md", Buffer.from("# notes"));
+    const { adapter, sent, imageUploads, fileUploads } = setup(id);
+
+    await adapter.sendFile(id, pngPath);
+    await adapter.sendFile(id, textPath);
+
+    expect(imageUploads).toHaveLength(1);
+    expect(fileUploads).toHaveLength(1);
+    expect(sent.map((payload) => payload.data.msg_type)).toEqual(["image", "file"]);
+  });
+
+  it("falls back to a file message for images over 10MB and honors asFile", async () => {
+    const id = chatId("out-fallback");
+    const bigImage = sparseFile("huge.png", 10 * 1024 * 1024 + 1);
+    const smallImage = tempFile("small.png", Buffer.from([1, 2, 3]));
+    const { adapter, sent, imageUploads, fileUploads, logs } = setup(id);
+
+    await adapter.sendFile(id, bigImage);
+    await adapter.sendFile(id, smallImage, { asFile: true });
+
+    expect(imageUploads).toHaveLength(0);
+    expect(fileUploads).toHaveLength(2);
+    expect(fileUploads[0]?.file_type).toBe("stream");
+    expect(fileUploads[0]?.file_name).toBe("huge.png");
+    expect(fileUploads[1]?.file_name).toBe("small.png");
+    expect(sent.map((payload) => payload.data.msg_type)).toEqual(["file", "file"]);
+    expect(logs.join("\n")).toContain("10MB");
+  });
+
+  it("accepts wrapped { code, msg, data } upload responses as well as direct data", async () => {
+    const id = chatId("out-wrapped");
+    const pngPath = tempFile("wrapped.png", Buffer.from([1]));
+    const txtPath = tempFile("wrapped.txt", Buffer.from("x"));
+    const { adapter, sent } = setup(id, {
+      imageResponse: async () => ({
+        code: 0,
+        msg: "success",
+        data: { image_key: "img_wrapped" },
+      }),
+      fileResponse: async () => ({
+        code: 0,
+        msg: "success",
+        data: { file_key: "file_wrapped" },
+      }),
+    });
+
+    await adapter.sendFile(id, pngPath);
+    await adapter.sendFile(id, txtPath);
+
+    expect(JSON.parse(sent[0]?.data.content ?? "")).toEqual({
+      image_key: "img_wrapped",
+    });
+    expect(JSON.parse(sent[1]?.data.content ?? "")).toEqual({
+      file_key: "file_wrapped",
+    });
+  });
+
+  it("rejects missing, directory and empty files with the path in the message", async () => {
+    const id = chatId("out-invalid");
+    const { adapter, sent, imageUploads, fileUploads } = setup(id);
+    const missing = path.join(tempDir(), "missing.png");
+    const directory = tempDir();
+    const empty = tempFile("empty.txt", Buffer.alloc(0));
+
+    await expectRejects(adapter.sendImage(id, missing), "文件不存在", missing);
+    await expectRejects(adapter.sendFile(id, directory), "目录", directory);
+    await expectRejects(adapter.sendFile(id, empty), "0 字节", empty);
+
+    expect(sent).toEqual([]);
+    expect(imageUploads).toHaveLength(0);
+    expect(fileUploads).toHaveLength(0);
+  });
+
+  it("rejects images over 10MB and files over 30MB before uploading", async () => {
+    const id = chatId("out-limits");
+    const { adapter, sent, imageUploads, fileUploads } = setup(id);
+    const bigImage = sparseFile("big.png", 10 * 1024 * 1024 + 1);
+    const bigFile = sparseFile("big.pdf", 30 * 1024 * 1024 + 1);
+
+    await expectRejects(adapter.sendImage(id, bigImage), "10MB", bigImage);
+    await expectRejects(adapter.sendFile(id, bigFile), "30MB", bigFile);
+
+    expect(sent).toEqual([]);
+    expect(imageUploads).toHaveLength(0);
+    expect(fileUploads).toHaveLength(0);
+  });
+
+  it("throws upload code/msg when Feishu rejects an image or file upload", async () => {
+    const id = chatId("out-upload-error");
+    const pngPath = tempFile("bad.png", Buffer.from([1]));
+    const txtPath = tempFile("bad.txt", Buffer.from("x"));
+    const imageSetup = setup(id, {
+      imageResponse: async () => ({ code: 230001, msg: "invalid image" }),
+    });
+    await expectRejects(
+      imageSetup.adapter.sendImage(id, pngPath),
+      "230001",
+      "invalid image",
+    );
+    expect(imageSetup.sent).toEqual([]);
+
+    const fileSetup = setup(id, {
+      fileResponse: async () => ({ code: 234001, msg: "invalid file" }),
+    });
+    await expectRejects(
+      fileSetup.adapter.sendFile(id, txtPath),
+      "234001",
+      "invalid file",
+    );
+    expect(fileSetup.sent).toEqual([]);
+  });
+
+  it("throws code/msg when sending the image/file message itself fails", async () => {
+    const id = chatId("out-send-error");
+    const pngPath = tempFile("ok.png", Buffer.from([1]));
+    const { adapter } = setup(id, {
+      messageResponse: async () => ({ code: 230002, msg: "bot not in chat" }),
+    });
+
+    await expectRejects(
+      adapter.sendImage(id, pngPath),
+      "230002",
+      "bot not in chat",
+    );
+  });
+
+  it("throws upload code/msg when the SDK throws on non-2xx upload", async () => {
+    const id = chatId("out-upload-throw");
+    const txtPath = tempFile("throw.txt", Buffer.from("x"));
+    const { adapter, sent } = setup(id, {
+      fileResponse: async () => {
+        throw Object.assign(new Error("Request failed with status code 400"), {
+          response: { data: { code: 234003, msg: "file too large" } },
+        });
+      },
+    });
+
+    await expectRejects(
+      adapter.sendFile(id, txtPath),
+      "234003",
+      "file too large",
+    );
+    expect(sent).toEqual([]);
   });
 });

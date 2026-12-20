@@ -15,6 +15,7 @@ interface SetupOverrides {
   livenessProbeIntervalMs?: number;
   livenessProbeTimeoutMs?: number;
   livenessProbeMaxFailures?: number;
+  mcpServersForChat?: ChatBridgeOptions["mcpServersForChat"];
 }
 
 function setup(overrides: SetupOverrides = {}) {
@@ -51,6 +52,9 @@ function setup(overrides: SetupOverrides = {}) {
       : {}),
     ...(overrides.livenessProbeMaxFailures !== undefined
       ? { livenessProbeMaxFailures: overrides.livenessProbeMaxFailures }
+      : {}),
+    ...(overrides.mcpServersForChat !== undefined
+      ? { mcpServersForChat: overrides.mcpServersForChat }
       : {}),
   };
   const bridge = new ChatBridge(options);
@@ -686,5 +690,87 @@ describe("ChatBridge", () => {
     await waitForSends(messagesOf("chat-b"), 1);
     expect(messagesOf("chat-a")).toEqual(["answer a"]);
     expect(messagesOf("chat-b")).toEqual(["answer b"]);
+  });
+});
+
+describe("ChatBridge per-chat MCP servers", () => {
+  const mcpServersForChat = (chatId: string) => ({
+    feishu: {
+      type: "http" as const,
+      url: `http://127.0.0.1:43210/mcp/${encodeURIComponent(chatId)}`,
+    },
+  });
+
+  it("passes mcpServers to initialize for a fresh session", async () => {
+    const { bridge, daemon } = setup({ mcpServersForChat });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const initRequest = daemon.requests.find((r) => r.method === "initialize");
+    expect(initRequest?.params).toMatchObject({
+      mcpServers: {
+        feishu: {
+          type: "http",
+          url: "http://127.0.0.1:43210/mcp/chat-1",
+        },
+      },
+    });
+  });
+
+  it("passes mcpServers to initialize on the restore path", async () => {
+    const { bridge, daemon, sessionsPath } = setup({ mcpServersForChat });
+    fs.writeFileSync(
+      sessionsPath,
+      JSON.stringify({
+        "chat-restore": {
+          sessionId: "restored-session",
+          updatedAt: "2026-12-19T12:40:19.592Z",
+        },
+      }),
+    );
+    daemon.sessions.set("restored-session", { messages: [], loading: false });
+
+    bridge.handleIncomingText("chat-restore", "continue");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const initRequest = daemon.requests.find((r) => r.method === "initialize");
+    expect(initRequest?.params).toMatchObject({
+      restoreSessionId: "restored-session",
+      mcpServers: {
+        feishu: {
+          type: "http",
+          url: "http://127.0.0.1:43210/mcp/chat-restore",
+        },
+      },
+    });
+  });
+
+  it("binds each chat's initialize to its own MCP URL and omits mcpServers when unset", async () => {
+    const { bridge, daemon } = setup({ mcpServersForChat });
+
+    bridge.handleIncomingText("chat-a", "one");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    bridge.handleIncomingText("chat-b", "two");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const initRequests = daemon.requests.filter((r) => r.method === "initialize");
+    expect(initRequests).toHaveLength(2);
+    expect(initRequests[0]?.params).toMatchObject({
+      mcpServers: {
+        feishu: { url: "http://127.0.0.1:43210/mcp/chat-a" },
+      },
+    });
+    expect(initRequests[1]?.params).toMatchObject({
+      mcpServers: {
+        feishu: { url: "http://127.0.0.1:43210/mcp/chat-b" },
+      },
+    });
+
+    const plain = setup();
+    plain.bridge.handleIncomingText("chat-plain", "hi");
+    await vi.waitFor(() => expect(plain.daemon.sends).toHaveLength(1));
+    const plainInit = plain.daemon.requests.find((r) => r.method === "initialize");
+    expect(plainInit?.params).not.toHaveProperty("mcpServers");
   });
 });

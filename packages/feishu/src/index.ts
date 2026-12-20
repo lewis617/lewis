@@ -4,6 +4,10 @@ import { SessionStore } from "./bridge/sessions.js";
 import { loadConfig } from "./config.js";
 import { FeishuAdapter } from "./feishu/adapter.js";
 import { hasLoosePermissions, loadCredentials } from "./feishu/creds.js";
+import {
+  FEISHU_MCP_SERVER_NAME,
+  SendFileMcpServer,
+} from "./mcp/sendFileServer.js";
 
 function log(...args: unknown[]): void {
   console.log(new Date().toISOString(), ...args);
@@ -25,6 +29,15 @@ async function main(): Promise<void> {
   const sessions = new SessionStore(config.sessionsPath);
 
   let adapter: FeishuAdapter | undefined;
+  const mcpServer = new SendFileMcpServer({
+    sendFile: async (chatId, filePath) => {
+      if (!adapter) throw new Error("Feishu adapter is not ready");
+      await adapter.sendFile(chatId, filePath);
+    },
+    log,
+  });
+  await mcpServer.start();
+
   const bridge = new ChatBridge({
     daemon,
     sessions,
@@ -35,6 +48,12 @@ async function main(): Promise<void> {
     workdir: config.workdir,
     permissionMode: config.permissionMode,
     turnTimeoutMs: config.turnTimeoutMs,
+    mcpServersForChat: (chatId) => ({
+      [FEISHU_MCP_SERVER_NAME]: {
+        type: "http",
+        url: mcpServer.urlForChat(chatId),
+      },
+    }),
     logger: log,
   });
   adapter = new FeishuAdapter({
@@ -53,7 +72,10 @@ async function main(): Promise<void> {
     bridge.stop();
     adapter?.stop();
     daemon.dispose();
-    process.exit(0);
+    void mcpServer
+      .stop()
+      .catch((error: unknown) => log("mcp server stop failed", String(error)))
+      .finally(() => process.exit(0));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
@@ -64,6 +86,7 @@ async function main(): Promise<void> {
     `workdir=${config.workdir}`,
     `socket=${config.daemonSocket}`,
     `sessions=${config.sessionsPath}`,
+    `mcp=${mcpServer.baseUrl ?? "unknown"}/mcp/<chatId>`,
   );
 
   // Best-effort startup notice so each known chat knows the bridge is back.
