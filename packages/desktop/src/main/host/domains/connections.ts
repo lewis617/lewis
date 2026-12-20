@@ -11,7 +11,9 @@ import type { StartupStage } from "@lewis617/lewis/host";
 import { execFileAsyncHidden } from "@lewis617/lewis/host";
 import { DesktopConfigData } from "../../configStore";
 import { UpdateToast, DesktopHostOption } from "../../types/webview";
-import { LOCAL_HOST, hostDisplayLabel } from "../../sshHosts";
+import { LOCAL_HOST, hostDisplayLabel, validateSshConnectionInput, newSshConnectionId, setSshConnections as installSshConnections, getSshConnections, readSshConfigHosts, isSshConnectionId, type SshConnection, type SshConnectionInput } from "../../sshHosts";
+import { isWslHost, isWslSupportedPlatform, listWslDistros, parseWslHostId, wslHostId, assertWslDistroReady } from "../../wslHosts";
+import { ensureRemoteDaemon, connectRemoteDaemon, RemoteHostUnreachableError } from "../../remoteHosts";
 import { hostLog } from "../../hostLog";
 import { parseCloneDeepLink, repoDirectoryName, CloneDeepLink } from "../../deepLink";
 import { SessionMessageStat } from "../../memorySampler";
@@ -81,6 +83,11 @@ export class ConnectionsDomain {
     this.client = null;
     this.router = null;
     this.initPromise = null;
+    for (const entry of this.remoteHosts.values()) {
+      entry.client?.dispose();
+      entry.close?.();
+    }
+    this.remoteHosts.clear();
     if (this.worktreeRecoveryTimer) {
       clearInterval(this.worktreeRecoveryTimer);
       this.worktreeRecoveryTimer = null;
@@ -235,14 +242,17 @@ sendWorkdirState(this: DesktopHost): void {
 
 pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): void {
     this.pushedRecentWorkdirs.set(host, recentWorkdirs);
+    const connections = getSshConnections();
     this.postMessage({
       command: "desktopWorkdirState",
       workdir: this.workdir,
       host,
-      // S1 只支持本机：保留协议字段形状，SSH 连接库为空（S5 恢复远程能力）。
-      hosts: [],
+      // SSH host ids = connection library entry ids (the picker appends local
+      // itself through hostOptions).
+      hosts: connections.map((connection) => connection.id),
       hostOptions: this.hostOptions(),
-      sshConnections: [],
+      // Full entries so the connection dialog can prefill every field.
+      sshConnections: connections,
       recentWorkdirs,
     });
   }
@@ -254,7 +264,54 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * missing install.
    */
   hostOptions(this: DesktopHost): DesktopHostOption[] {
-    return [{ id: LOCAL_HOST, label: hostDisplayLabel(LOCAL_HOST), kind: "local" }];
+    const options: DesktopHostOption[] = [
+      { id: LOCAL_HOST, label: hostDisplayLabel(LOCAL_HOST), kind: "local" },
+    ];
+    for (const distro of this.wslDistros) {
+      options.push({
+        id: wslHostId(distro.name),
+        // The menu already groups WSL entries under a "WSL" heading; the
+        // "(WSL)" suffix lives in displayLabelForHost where there is no group.
+        label: distro.name,
+        kind: "wsl",
+        ...(distro.version === 2
+          ? {}
+          : { disabled: true, hint: "WSL 1: not supported" }),
+      });
+    }
+    for (const connection of getSshConnections()) {
+      options.push({ id: connection.id, label: connection.name, kind: "ssh" });
+    }
+    return options;
+  }
+
+  /** Probe WSL distros, then re-push the picker state with the result. */
+  async refreshWslDistros(this: DesktopHost): Promise<void> {
+    if (!isWslSupportedPlatform()) {
+      this.wslDistros = [];
+      return;
+    }
+    this.wslDistros = await listWslDistros();
+    this.repushHostState();
+  }
+
+  /**
+   * Populate the SSH connection library from configStore; on first run import
+   * ~/.ssh/config host aliases once (entries + migrated flag in one write).
+   */
+  loadSshConnections(this: DesktopHost): void {
+    let connections = this.configStore.getSshConnections();
+    if (!this.configStore.getSshConnectionsMigrated()) {
+      const known = new Set(connections.map((connection) => connection.id));
+      for (const alias of readSshConfigHosts()) {
+        if (known.has(alias)) continue;
+        known.add(alias);
+        connections.push({ id: alias, name: alias, host: alias });
+      }
+      this.configStore.setSshConnections(connections, true);
+      connections = this.configStore.getSshConnections();
+    }
+    installSshConnections(connections);
   }
 
 /**
@@ -433,13 +490,179 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * 多让出一个微任务，启动期的时序因此变过）。
    */
   ensureClientFor(this: DesktopHost, host: string): Promise<void> {
-    if (host !== LOCAL_HOST) {
-      return Promise.reject(new Error(`当前版本仅支持本机主机：${host}`));
-    }
-    const ready = this.ensureClient();
-    const settle = () => this.clearPaneStagesForHost(LOCAL_HOST);
+    const ready =
+      host === LOCAL_HOST
+        ? this.ensureClient()
+        : (() => {
+            const distro = parseWslHostId(host);
+            return distro
+              ? this.ensureWslClient(host, distro)
+              : this.ensureRemoteHostClient(host);
+          })();
+    const settle = () => this.clearPaneStagesForHost(host);
     void ready.then(settle, settle);
     return ready;
+  }
+
+  /**
+   * WSL distro host. The distro lives on this machine, so there is no ssh
+   * tunnel: a local endpoint proxy spawns one wsl.exe node bridge per desktop
+   * connection, relaying to the lewis daemon socket inside the distro. CLI
+   * provisioning reuses ensureRemoteDaemon unchanged (only the process that
+   * carries each command differs: wsl.exe instead of ssh).
+   */
+  ensureWslClient(this: DesktopHost, host: string, distro: string): Promise<void> {
+    const existing = this.remoteHosts.get(host);
+    if (existing) return existing.initPromise;
+
+    const entry: {
+      client: DaemonTransport | null;
+      router: NotificationRouter | null;
+      close: (() => void) | null;
+      initPromise: Promise<void>;
+    } = {
+      client: null,
+      router: null,
+      close: null,
+      initPromise: Promise.resolve(),
+    };
+    this.remoteHosts.set(host, entry);
+
+    entry.initPromise = (async () => {
+      this.reportStartupStage(host, "connecting", distro);
+      await assertWslDistroReady(distro);
+      const daemonSocket = await ensureRemoteDaemon(
+        host,
+        (message) => this.showToast({ message, type: "info" }),
+        (stage) => this.reportStartupStage(host, stage),
+      );
+      const endpoint = await connectRemoteDaemon(host, daemonSocket);
+      const client = new DaemonTransport({
+        socketPath: endpoint.socketPath,
+        autoStart: false,
+      });
+      const router = new NotificationRouter(client);
+      this.registerHostGlobalHandlers(router, host);
+      router.attach();
+      entry.client = client;
+      entry.router = router;
+      entry.close = endpoint.close;
+      let connected = false;
+      client.onClosed(() => {
+        if (!connected) return;
+        this.onWslClientClosed(host, distro);
+      });
+      await client.connect();
+      connected = true;
+    })();
+
+    entry.initPromise.catch(() => {
+      // Allow retry after a failed init (distro started later, CLI push failed).
+      entry.client?.dispose();
+      entry.client = null;
+      entry.router = null;
+      entry.close?.();
+      entry.close = null;
+      if (this.remoteHosts.get(host) === entry) this.remoteHosts.delete(host);
+    });
+    return entry.initPromise;
+  }
+
+  /** The distro's daemon connection dropped; sessions stay on disk. */
+  onWslClientClosed(this: DesktopHost, host: string, distro: string): void {
+    if (this.disposed) return;
+    const entry = this.remoteHosts.get(host);
+    this.remoteHosts.delete(host);
+    entry?.close?.();
+    this.dropHostAgents(host);
+    this.showToast({
+      message:
+        "WSL distro '" +
+        distro +
+        "' connection closed; reopen the session to reconnect",
+      type: "error",
+    });
+  }
+
+  /**
+   * Ensure the remote host's lewis daemon is running (pushing the bundled CLI
+   * when stale), then attach to it through the local endpoint proxy / tunnel.
+   * Failed init deletes the entry so a later attempt can retry.
+   */
+  ensureRemoteHostClient(this: DesktopHost, host: string): Promise<void> {
+    const existing = this.remoteHosts.get(host);
+    if (existing) return existing.initPromise;
+
+    const entry: {
+      client: DaemonTransport | null;
+      router: NotificationRouter | null;
+      close: (() => void) | null;
+      initPromise: Promise<void>;
+    } = {
+      client: null,
+      router: null,
+      close: null,
+      initPromise: Promise.resolve(),
+    };
+    this.remoteHosts.set(host, entry);
+
+    entry.initPromise = (async () => {
+      this.reportStartupStage(host, "connecting", host);
+      const daemonSocket = await ensureRemoteDaemon(
+        host,
+        (message) => this.showToast({ message, type: "info" }),
+        (stage) => this.reportStartupStage(host, stage),
+      );
+      const endpoint = await connectRemoteDaemon(host, daemonSocket);
+      const client = new DaemonTransport({
+        socketPath: endpoint.socketPath,
+        autoStart: false,
+      });
+      const router = new NotificationRouter(client);
+      this.registerHostGlobalHandlers(router, host);
+      router.attach();
+      entry.client = client;
+      entry.router = router;
+      entry.close = endpoint.close;
+      let connected = false;
+      client.onClosed(() => {
+        if (!connected) return;
+        this.onRemoteHostClientClosed(host);
+      });
+      await client.connect();
+      connected = true;
+    })();
+
+    entry.initPromise.catch(() => {
+      // Allow retry after a failed init (host unreachable, CLI push failed).
+      entry.client?.dispose();
+      entry.client = null;
+      entry.router = null;
+      entry.close?.();
+      entry.close = null;
+      if (this.remoteHosts.get(host) === entry) this.remoteHosts.delete(host);
+    });
+    return entry.initPromise;
+  }
+
+  /**
+   * The remote connection dropped (network blip, host reboot). The remote
+   * daemon keeps running; release the local entry and bound agents, and let
+   * the next session open reconnect.
+   */
+  onRemoteHostClientClosed(this: DesktopHost, host: string): void {
+    if (this.disposed) return;
+    const entry = this.remoteHosts.get(host);
+    this.remoteHosts.delete(host);
+    entry?.close?.();
+    this.dropHostAgents(host);
+    this.showToast({
+      message:
+        "Connection to " +
+        this.displayLabelForHost(host) +
+        " closed; reopen the session to reconnect",
+      type: "error",
+    });
   }
 
 /** Resolve the (client, router) pair for a host, throwing if not initialized. */
@@ -447,12 +670,15 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
     client: RpcClient;
     router: NotificationRouter;
   } {
-    if (host !== LOCAL_HOST) {
-      throw new Error(`当前版本仅支持本机主机：${host}`);
+    if (host === LOCAL_HOST) {
+      if (!this.client || !this.router)
+        throw new Error("lewis daemon client not initialized");
+      return { client: this.client, router: this.router };
     }
-    if (!this.client || !this.router)
-      throw new Error("lewis daemon client not initialized");
-    return { client: this.client, router: this.router };
+    const entry = this.remoteHosts.get(host);
+    if (!entry?.client || !entry.router)
+      throw new Error("lewis daemon client not initialized for host " + host);
+    return { client: entry.client, router: entry.router };
   }
 
 /** Utility (non-session-scoped) client for a host — plugins, git, file RPCs. */
@@ -465,6 +691,9 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
   async handleWebviewReady(this: DesktopHost): Promise<void> {
     try {
       const host = this.currentHost;
+      // Best-effort WSL probe: non-Windows or WSL-less machines resolve to []
+      // and the picker simply shows no WSL group.
+      void this.refreshWslDistros();
       // Fresh-launch auto new-session — once per app run, at the first ready.
       // The launch is pristine when no workdir was chosen and no pane binds an
       // agent yet: treat it as one automatic 新对话 click so opening the app
@@ -519,8 +748,25 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * needs.
    */
   async pathExistsOn(this: DesktopHost, host: string, dir: string): Promise<boolean> {
-    if (host !== LOCAL_HOST) return false;
-    return fs.existsSync(dir);
+    if (host === LOCAL_HOST) return fs.existsSync(dir);
+    try {
+      await this.ensureClientFor(host);
+    } catch (error) {
+      throw error instanceof RemoteHostUnreachableError
+        ? error
+        : new RemoteHostUnreachableError(host, error);
+    }
+    try {
+      await this.utilityClientFor(host).request("listDirectories", { dir });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // The daemon answers "目录不存在或不可读" for a missing/unreadable dir —
+      // that is a verdict about the path. Any other failure is the transport:
+      // callers must not delete sessions or recents on a transient outage.
+      if (message.includes("目录不存在或不可读")) return false;
+      throw new RemoteHostUnreachableError(host, error);
+    }
   }
 
 /**
@@ -575,9 +821,26 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * scenario 1).
    */
   async handleSelectHost(this: DesktopHost, host: string): Promise<void> {
-    if (host !== LOCAL_HOST) {
-      this.showToast({ message: "当前版本仅支持本机主机", type: "error" });
+    if (host !== LOCAL_HOST && !isWslHost(host) && !isSshConnectionId(host)) {
+      this.showToast({ message: "Unknown host: " + host, type: "error" });
       return;
+    }
+    if (isWslHost(host)) {
+      // A distro may have been uninstalled since the list was probed — refuse
+      // the switch rather than letting the failure surface at agent spawn.
+      const distro = parseWslHostId(host) ?? "";
+      if (
+        !this.wslDistros.some(
+          (d) => d.name.toLowerCase() === distro.toLowerCase(),
+        )
+      ) {
+        this.showToast({
+          message: "WSL distro '" + distro + "' is not available",
+          type: "error",
+        });
+        void this.refreshWslDistros();
+        return;
+      }
     }
     const pid = this.focusedPaneId;
     const active = this.agentForPane(pid);
@@ -604,7 +867,11 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
       })
       .catch((error) => {
         this.showToast({
-          message: `连接主机 ${host} 失败：${error instanceof Error ? error.message : String(error)}`,
+          message:
+            "Failed to connect to " +
+            this.displayLabelForHost(host) +
+            ": " +
+            (error instanceof Error ? error.message : String(error)),
           type: "error",
         });
       });
@@ -616,6 +883,142 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * 主机显示名：连接条目的名称；已删除的条目在 id 后标「连接已删除」，让绑在
    * 它上面的分屏与侧栏分组看得出这台主机不能用了（spec 场景 31）。
    */
+  /**
+   * Save an SSH connection entry (create and edit share this command).
+   * Validation is authoritative here (validateSshConnectionInput). Creating a
+   * new entry selects it right away; editing only changes the parameters for
+   * the next connection — bound sessions and recents are untouched.
+   */
+  async handleSaveSshConnection(
+    this: DesktopHost,
+    input: SshConnectionInput,
+    requestId: string,
+  ): Promise<void> {
+    const reply = (ok: boolean, id?: string, error?: string): void => {
+      this.postMessage({
+        command: "desktopSshConnectionResult",
+        requestId,
+        id,
+        ok,
+        error,
+      });
+    };
+    const existing = this.configStore.getSshConnections();
+    const result = validateSshConnectionInput(input, existing);
+    if (!result.ok) {
+      reply(false, input.id, result.error);
+      return;
+    }
+    const draft = result.value;
+    // An id that is no longer in the library is treated as a new entry: never
+    // resurrect a deleted connection.
+    const editedId =
+      draft.id && existing.some((connection) => connection.id === draft.id)
+        ? draft.id
+        : undefined;
+    const entry: SshConnection = {
+      id: editedId ?? newSshConnectionId(),
+      name: draft.name,
+      host: draft.host,
+      ...(draft.port === undefined ? {} : { port: draft.port }),
+      ...(draft.identityFile === undefined
+        ? {}
+        : { identityFile: draft.identityFile }),
+    };
+    this.configStore.setSshConnections(
+      editedId
+        ? existing.map((connection) =>
+            connection.id === editedId ? entry : connection,
+          )
+        : [...existing, entry],
+    );
+    // setSshConnections logs a write failure instead of throwing — read back
+    // to confirm the entry really landed on disk.
+    const saved = this.configStore.getSshConnections();
+    const persisted = saved.some(
+      (connection) =>
+        connection.id === entry.id &&
+        connection.name === entry.name &&
+        connection.host === entry.host &&
+        connection.port === entry.port &&
+        connection.identityFile === entry.identityFile,
+    );
+    if (!persisted) {
+      reply(false, input.id, "Failed to save: the connection library could not be written to disk");
+      return;
+    }
+    installSshConnections(saved);
+    reply(true, entry.id);
+    this.showToast({
+      message:
+        (editedId ? "Host saved: " : "Host added: ") + entry.name,
+      type: "success",
+    });
+    if (!editedId) {
+      await this.handleSelectHost(entry.id);
+      return;
+    }
+    // Editing does not reconnect: new port/key take effect on the next
+    // connection. Push the updated label/list to the UI.
+    this.repushHostState();
+    this.pushPanes();
+  }
+
+  /**
+   * Delete a connection entry. Sessions bound to it, the session index and
+   * that host's recent directories are left alone — the host may be added
+   * back later.
+   */
+  async handleDeleteSshConnection(
+    this: DesktopHost,
+    id: string,
+    requestId: string,
+  ): Promise<void> {
+    const reply = (ok: boolean, error?: string): void => {
+      this.postMessage({
+        command: "desktopSshConnectionResult",
+        requestId,
+        id,
+        ok,
+        error,
+      });
+    };
+    const existing = this.configStore.getSshConnections();
+    const target = existing.find((connection) => connection.id === id);
+    const next = existing.filter((connection) => connection.id !== id);
+    if (next.length === existing.length) {
+      reply(false, "Connection not found");
+      return;
+    }
+    this.configStore.setSshConnections(next);
+    installSshConnections(next);
+    const saved = this.configStore.getSshConnections();
+    if (saved.some((connection) => connection.id === id)) {
+      reply(false, "Failed to delete: the connection library could not be written to disk");
+      return;
+    }
+    reply(true);
+    // Release the live client/tunnel of the deleted host if one is running.
+    const entry = this.remoteHosts.get(id);
+    if (entry) {
+      this.remoteHosts.delete(id);
+      entry.client?.dispose();
+      entry.close?.();
+      this.dropHostAgents(id);
+    }
+    this.repushHostState();
+    // Pane and sidebar labels are computed on push via displayLabelForHost:
+    // repushing makes bound panes show "(connection deleted)" immediately.
+    this.pushPanes();
+    this.refreshSessionTree();
+    if (target) {
+      this.showToast({
+        message: "Host deleted: " + target.name,
+        type: "success",
+      });
+    }
+  }
+
   displayLabelForHost(this: DesktopHost, host: string): string {
     return hostDisplayLabel(host);
   }
@@ -639,7 +1042,17 @@ async handleSelectRecentWorkdir(
     host?: string,
   ): Promise<void> {
     const h = host ?? this.hostState.get(this.focusedPaneId) ?? LOCAL_HOST;
-    const exists = await this.pathExistsOn(h, dir);
+    let exists: boolean;
+    try {
+      exists = await this.pathExistsOn(h, dir);
+    } catch (error) {
+      if (error instanceof RemoteHostUnreachableError) {
+        // Host unreachable: keep the recent entry, the directory may be fine.
+        this.showToast({ message: error.message, type: "error" });
+        return;
+      }
+      throw error;
+    }
     if (!exists) {
       await this.forgetRecentDir(h, dir);
       this.showToast({
@@ -649,6 +1062,72 @@ async handleSelectRecentWorkdir(
       return;
     }
     await this.activateWorkdir({ host: h, dir });
+  }
+
+/**
+   * Remote workdir picked from the remote directory browser or typed as an
+   * absolute path: validate it on the host, then activate it there. The local
+   * OS directory dialog cannot reach a remote filesystem, so remote hosts use
+   * this path instead of handleSelectWorkdir.
+   */
+  async handleSelectRemotePath(this: DesktopHost, host: string, path: string): Promise<void> {
+    if (host === LOCAL_HOST || !path) return;
+    if (!isWslHost(host) && !isSshConnectionId(host)) {
+      this.showToast({ message: "Unknown host: " + host, type: "error" });
+      return;
+    }
+    let exists: boolean;
+    try {
+      exists = await this.pathExistsOn(host, path);
+    } catch (error) {
+      if (!(error instanceof RemoteHostUnreachableError)) throw error;
+      this.showToast({
+        message:
+          "Cannot connect to " +
+          this.displayLabelForHost(host) +
+          ", directory not verified",
+        type: "error",
+      });
+      return;
+    }
+    if (!exists) {
+      this.showToast({
+        message: "Remote directory not found: " + path,
+        type: "error",
+      });
+      return;
+    }
+    this.hostState.set(this.focusedPaneId, host);
+    await this.activateWorkdir({ host, dir: path });
+  }
+
+/**
+   * List the subdirectories of a remote path for the directory browser. The
+   * reply (desktopRemoteDirList) carries the same requestId; errors go back in
+   * the reply so the panel can show a retryable message instead of crashing.
+   */
+  async handleListRemoteDir(this: DesktopHost, host: string, path: string, requestId: string): Promise<void> {
+    if (host === LOCAL_HOST || !path || !requestId) return;
+    try {
+      await this.ensureClientFor(host);
+      const result = (await this.utilityClientFor(host).request(
+        "listDirectories",
+        { dir: path },
+      )) as { resolvedPath: string; dirs: string[] };
+      this.postMessage({
+        command: "desktopRemoteDirList",
+        host,
+        requestId,
+        ...result,
+      });
+    } catch (error) {
+      this.postMessage({
+        command: "desktopRemoteDirList",
+        host,
+        requestId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
 // ------------------------------------------------------------------

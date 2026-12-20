@@ -417,7 +417,11 @@ refreshSessionTree(this: DesktopHost): void {
       let repoRootExists = false;
       const repoRoot = entry?.worktree?.repoRoot;
       if (repoRoot) {
-        repoRootExists = await this.pathExistsOn(host, repoRoot);
+        try {
+          repoRootExists = await this.pathExistsOn(host, repoRoot);
+        } catch {
+          repoRootExists = false;
+        }
       }
       if (repoRootExists && repoRoot) {
         await this.activateWorkdir({ host, dir: repoRoot });
@@ -435,7 +439,14 @@ refreshSessionTree(this: DesktopHost): void {
       // 阻塞删除流程」). Probe first and skip the doomed cleanup entirely; an
       // unreachable host is not a verdict about the directory, so it keeps the
       // attempt (removeWorktree reports the failure).
-      const worktreeExists = await this.pathExistsOn(host, worktree.path);
+      let worktreeExists: boolean;
+      try {
+        worktreeExists = await this.pathExistsOn(host, worktree.path);
+      } catch {
+        // Unreachable host is not a verdict about the directory: keep the
+        // cleanup attempt (removeWorktree reports the failure).
+        worktreeExists = true;
+      }
       if (worktreeExists) {
         void destroyPromise.then(() =>
           this.removeWorktree(host, {
@@ -1151,7 +1162,10 @@ refreshSessionTree(this: DesktopHost): void {
       if (record.nextAttemptAt !== undefined && record.nextAttemptAt > now) {
         continue;
       }
-      if (record.host !== LOCAL_HOST) {
+      // Only sweep hosts that are connected right now: dialing a host from a
+      // background sweep would surface connect progress for a host the user is
+      // not looking at.
+      if (record.host !== LOCAL_HOST && !this.remoteHosts.has(record.host)) {
         continue;
       }
       let leftover: boolean;

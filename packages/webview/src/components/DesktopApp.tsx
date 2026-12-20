@@ -19,6 +19,7 @@ import { useSessionRename } from "../utils/useSessionRename";
 import {
   VsCodeApi,
   DesktopWorkdirState,
+  DesktopSshConnectionInput,
   DesktopSessionGroup,
   DesktopPane,
   OpenPaneOptions,
@@ -77,6 +78,7 @@ export const DesktopApp: React.FC<DesktopAppProps> = ({ vscode }) => {
         host: message.host ?? "local",
         hosts: message.hosts ?? [],
         hostOptions: message.hostOptions,
+        sshConnections: message.sshConnections ?? [],
       });
     } else if (message.command === "desktopSessionTree") {
       sessionTreeRef.current = message.groups ?? [];
@@ -125,6 +127,27 @@ export const DesktopApp: React.FC<DesktopAppProps> = ({ vscode }) => {
     [vscode],
   );
 
+  const handleSelectRemotePath = useCallback(
+    (path: string, host: string) => {
+      withDraftGuard(() =>
+        vscode.postMessage({ command: "desktopSelectRemotePath", path, host }),
+      );
+    },
+    [vscode],
+  );
+
+  const handleListRemoteDir = useCallback(
+    (path: string, host: string, requestId: string) => {
+      vscode.postMessage({
+        command: "desktopListRemoteDir",
+        path,
+        host,
+        requestId,
+      });
+    },
+    [vscode],
+  );
+
   const handleRemoveRecentWorkdir = useCallback(
     (path: string, host?: string) => {
       vscode.postMessage({ command: "desktopRemoveRecentWorkdir", path, host });
@@ -135,6 +158,20 @@ export const DesktopApp: React.FC<DesktopAppProps> = ({ vscode }) => {
   const handleSelectHost = useCallback(
     (host: string) => {
       vscode.postMessage({ command: "desktopSelectHost", host });
+    },
+    [vscode],
+  );
+
+  const handleSaveSshConnection = useCallback(
+    (input: DesktopSshConnectionInput, requestId: string) => {
+      vscode.postMessage({ command: "desktopSaveSshConnection", input, requestId });
+    },
+    [vscode],
+  );
+
+  const handleDeleteSshConnection = useCallback(
+    (id: string, requestId: string) => {
+      vscode.postMessage({ command: "desktopDeleteSshConnection", id, requestId });
     },
     [vscode],
   );
@@ -216,7 +253,8 @@ export const DesktopApp: React.FC<DesktopAppProps> = ({ vscode }) => {
     );
   }
 
-  const { workdir, recentWorkdirs, host, hosts, hostOptions } = workdirState;
+  const { workdir, recentWorkdirs, host, hosts, hostOptions, sshConnections } =
+    workdirState;
 
   return (
     // 窗口级 chrome 状态（sidebarCollapsed/fullScreen）单一权威：root、pane
@@ -230,12 +268,17 @@ export const DesktopApp: React.FC<DesktopAppProps> = ({ vscode }) => {
           host,
           hosts,
           hostOptions,
+          sshConnections,
           workdir,
           recentWorkdirs,
           onSelectWorkdir: handleSelectWorkdir,
+          onSelectRemotePath: handleSelectRemotePath,
+          onListRemoteDir: handleListRemoteDir,
           onSelectRecentWorkdir: handleSelectRecentWorkdir,
           onRemoveRecentWorkdir: handleRemoveRecentWorkdir,
           onSelectHost: handleSelectHost,
+          onSaveSshConnection: handleSaveSshConnection,
+          onDeleteSshConnection: handleDeleteSshConnection,
           sessionTree: effectiveSessionTree,
           onSelectSession: handleSelectSession,
           onDeleteSession: handleDeleteSession,

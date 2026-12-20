@@ -4,6 +4,7 @@
  * outside this group so the dispatcher can try the next group.
  */
 import type { DesktopHost } from "../../desktopHost";
+import type { SshConnectionInput } from "../../sshHosts";
 
 export class WorkspaceDispatchDomain {
   async dispatchWorkspace(this: DesktopHost, msg: Record<string, unknown>, _pid: string): Promise<boolean> {
@@ -32,11 +33,44 @@ export class WorkspaceDispatchDomain {
         break;
 
 
+      case "desktopSaveSshConnection":
+        await this.handleSaveSshConnection(
+          (msg.input ?? {}) as SshConnectionInput,
+          msg.requestId as string,
+        );
+        break;
+
+
+      case "desktopDeleteSshConnection":
+        await this.handleDeleteSshConnection(
+          msg.id as string,
+          msg.requestId as string,
+        );
+        break;
+
+
       case "desktopShowHint":
         // Webview-side local validations (pane/panel min-size refusals, preview
         // URL checks) route through the same global toast so desktop hints share
         // one presentation with host failures instead of a second hint style.
         this.showToast({ message: msg.text as string, type: "info" });
+        break;
+
+
+      case "desktopSelectRemotePath":
+        await this.handleSelectRemotePath(
+          msg.host as string,
+          msg.path as string,
+        );
+        break;
+
+
+      case "desktopListRemoteDir":
+        await this.handleListRemoteDir(
+          msg.host as string,
+          msg.path as string,
+          msg.requestId as string,
+        );
         break;
 
 

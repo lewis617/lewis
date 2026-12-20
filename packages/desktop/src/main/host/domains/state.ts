@@ -7,6 +7,7 @@ import * as path from "path";
 import { NOTIFICATION_CHANNELS, KeepAwakeSettings } from "../../configStore";
 import { ToastAction } from "../../types/webview";
 import { LOCAL_HOST } from "../../sshHosts";
+import { isWslHost } from "../../wslHosts";
 import { NotificationSessionRef } from "../../notificationService";
 import { KeptAwakeNotice } from "../../keepAwake";
 import { PaneThrottle, parseNotificationLevelsPatch } from "../shared";
@@ -178,7 +179,9 @@ throttleFor(this: DesktopHost, paneId: string): PaneThrottle {
    */
   isLocalWorkAgent(this: DesktopHost, agent: StdioAgent): boolean {
     const host = this.hostForAgent(agent);
-    return host === LOCAL_HOST;
+    // WSL runs on this same machine, so it counts as local work; an SSH host
+    // is elsewhere and must not keep this machine awake.
+    return host === LOCAL_HOST || isWslHost(host);
   }
 
 /** 保活来源 key：WeakMap 分配后固定，agent 换 sessionId 也不变。 */

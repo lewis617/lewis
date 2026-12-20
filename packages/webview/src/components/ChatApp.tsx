@@ -6492,14 +6492,19 @@ export const ChatApp: React.FC<ChatAppProps> = ({
                           host={effectiveHost}
                           hosts={host.hosts}
                           hostOptions={host.hostOptions}
+                          sshConnections={host.sshConnections}
                           hostLabel={effectiveHostLabel}
                           onSelectHost={host.onSelectHost}
+                          onSaveSshConnection={host.onSaveSshConnection}
+                          onDeleteSshConnection={host.onDeleteSshConnection}
                         />
                         <DesktopWorkdirSelector
                           host={effectiveHost}
                           workdir={pickerWorkdir}
                           recentWorkdirs={host.recentWorkdirs}
                           onSelectWorkdir={host.onSelectWorkdir}
+                          onSelectRemotePath={host.onSelectRemotePath}
+                          onListRemoteDir={host.onListRemoteDir}
                           onSelectRecentWorkdir={host.onSelectRecentWorkdir}
                           onRemoveRecentWorkdir={host.onRemoveRecentWorkdir}
                           guide={

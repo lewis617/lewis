@@ -10,6 +10,8 @@ import { createHash } from "crypto";
 import { isBlockedExecutablePath } from "@lewis617/lewis/host";
 import { FileTreeEntry } from "../../types/webview";
 import { LOCAL_HOST } from "../../sshHosts";
+import { parseWslHostId, wslUncPath } from "../../wslHosts";
+import { readRemoteFile } from "../../remoteHosts";
 import { isPathInside, errorMessage, MissingPathError, isMissingPathError } from "../shared";
 
 const REMOTE_FILE_MAX_LINES = 2000;
@@ -160,11 +162,24 @@ async handleOpenPath(this: DesktopHost, filePath: string, host: string): Promise
       return;
     }
     try {
+      let targetPath = filePath;
       if (host !== LOCAL_HOST) {
-        this.pushSystemMessage("当前版本仅支持打开本机文件");
-        return;
+        // WSL paths map to \\wsl.localhost\<distro>\... so the Windows shell
+        // can open them. An SSH host's filesystem is on another machine: no
+        // local opener can reach it (follow-up: remote open-in-system).
+        const distro = parseWslHostId(host);
+        const unc = distro ? wslUncPath(distro, filePath) : null;
+        if (!unc) {
+          this.pushSystemMessage(
+            distro
+              ? "Cannot open path: " + filePath
+              : "Opening files from SSH hosts is not supported yet",
+          );
+          return;
+        }
+        targetPath = unc;
       }
-      const err = await shell.openPath(filePath);
+      const err = await shell.openPath(targetPath);
       if (err) {
         this.pushSystemMessage(`打开文件失败: ${err}`);
       }
@@ -189,8 +204,10 @@ async handleOpenPath(this: DesktopHost, filePath: string, host: string): Promise
     if (!filePath) return;
     const host = this.hostForPane(paneId);
     try {
-      if (host !== LOCAL_HOST) throw new Error("当前版本仅支持本机文件");
-      const fileView = await this.readLocalFileForPanel(paneId, filePath);
+      const fileView =
+        host === LOCAL_HOST
+          ? await this.readLocalFileForPanel(paneId, filePath)
+          : await this.readRemoteFileForPanel(host, filePath);
       this.postMessage({
         command: "desktopFileContent",
         paneId,
@@ -283,7 +300,8 @@ async handleOpenPath(this: DesktopHost, filePath: string, host: string): Promise
     if (!filePath || !requestId) return;
     const host = this.hostForPane(paneId);
     try {
-      if (host !== LOCAL_HOST) throw new Error("当前版本仅支持预览本机文件");
+      if (host !== LOCAL_HOST)
+        throw new Error("HTML preview is not supported on remote hosts yet");
       const stat = await fs.promises.stat(filePath).catch(() => null);
       if (!stat || !stat.isFile()) throw new Error(`文件不存在：${filePath}`);
       const url = await this.htmlPreviewServer.acquire(
@@ -330,8 +348,10 @@ async handleOpenPath(this: DesktopHost, filePath: string, host: string): Promise
     if (!filePath || !requestId) return;
     const host = this.hostForPane(paneId);
     try {
-      if (host !== LOCAL_HOST) throw new Error("当前版本仅支持本机文件");
-      const view = await this.readLocalFileForPanel(paneId, filePath);
+      const view =
+        host === LOCAL_HOST
+          ? await this.readLocalFileForPanel(paneId, filePath)
+          : await this.readRemoteFileForPanel(host, filePath);
       if (typeof view.content !== "string") {
         throw new Error(
           typeof view.error === "string"
@@ -426,6 +446,37 @@ async handleOpenPath(this: DesktopHost, filePath: string, host: string): Promise
           : undefined,
       contentHash,
       editable,
+    };
+  }
+
+  /**
+   * Remote read for the file panel / preview source: text (capped to 2 MB /
+   * 2000 lines), images as data URLs, binaries flagged. Read-only: remote
+   * files are never editable in the panel.
+   */
+  async readRemoteFileForPanel(
+    this: DesktopHost,
+    host: string,
+    filePath: string,
+  ): Promise<Record<string, unknown>> {
+    const result = await readRemoteFile(host, filePath);
+    if (result.type === "image") {
+      return { path: filePath, host, imageBase64: result.imageBase64 };
+    }
+    if (result.type === "binary") {
+      return {
+        path: filePath,
+        host,
+        error: "Binary files cannot be displayed in the panel",
+      };
+    }
+    return {
+      path: filePath,
+      host,
+      content: Buffer.from(result.contentBase64 ?? "", "base64").toString("utf8"),
+      truncated: result.truncated === true,
+      totalLines: result.totalLines,
+      editable: false,
     };
   }
 

@@ -4,7 +4,8 @@
  */
 import type { DesktopHost } from "../../desktopHost";
 import type { PermissionMode } from "@lewis617/lewis/host";
-import { LOCAL_HOST } from "../../sshHosts";
+import { LOCAL_HOST, getSshConnections } from "../../sshHosts";
+import { wslHostId } from "../../wslHosts";
 import { oneLine } from "../../notificationService";
 import { MAX_RUNS_PER_TASK, RUN_FAILURE_REASON_MAX } from "../../scheduledTasks/types";
 import { ScheduledTaskScheduler, RunRequest, RunResult } from "../../scheduledTasks/scheduler";
@@ -82,7 +83,15 @@ postScheduledTasks(this: DesktopHost): void {
     this: DesktopHost,
     tasks: readonly { host: string }[],
   ): ScheduledHostOption[] {
-    const options: ScheduledHostOption[] = [{ id: LOCAL_HOST, label: "本机" }];
+    const options: ScheduledHostOption[] = [
+      { id: LOCAL_HOST, label: this.displayLabelForHost(LOCAL_HOST) },
+    ];
+    for (const distro of this.wslDistros) {
+      options.push({ id: wslHostId(distro.name), label: distro.name });
+    }
+    for (const connection of getSshConnections()) {
+      options.push({ id: connection.id, label: connection.name });
+    }
     const known = new Set(options.map((option) => option.id));
     for (const task of tasks) {
       const host = task.host || LOCAL_HOST;
@@ -107,11 +116,6 @@ postScheduledTasks(this: DesktopHost): void {
   async runScheduledTask(this: DesktopHost, request: RunRequest): Promise<RunResult> {
     const { task, runId } = request;
     const host = task.host || LOCAL_HOST;
-
-    // S1 只支持本机工作位置；非本机任务保留但本轮跳过（S5 恢复远程）。
-    if (host !== LOCAL_HOST) {
-      return { skipReason: "host_unavailable" };
-    }
 
     try {
       await this.ensureClientFor(host);

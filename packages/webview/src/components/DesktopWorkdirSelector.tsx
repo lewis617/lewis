@@ -1,11 +1,13 @@
-import React, { useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import { useRovingMenu } from "../utils/useRovingMenu";
 import { useTruncation } from "../utils/useTruncation";
+import { useClickOutside } from "../utils/useClickOutside";
 import { isDesktopHost } from "../utils/platform";
 import { Tooltip } from "./Tooltip";
 import { splitWorkdir } from "../utils/workdirPath";
 import { ContextDirectoryIcon, PermCaretIcon, CloseIcon } from "./HeaderIcons";
 import { FolderIcon } from "./FolderIcon";
+import { DirectoryBrowser } from "./DirectoryBrowser";
 import "../styles/DesktopApp.css";
 
 /**
@@ -30,6 +32,10 @@ export interface DesktopWorkdirSelectorProps {
   /** Current host; scopes the recents lookup (defaults to local). */
   host?: string;
   onSelectWorkdir: () => void;
+  /** Remote-only: select a workdir by absolute path on `host`. */
+  onSelectRemotePath?: (path: string, host: string) => void;
+  /** Remote-only: request the subdirectory list of `path`. */
+  onListRemoteDir?: (path: string, host: string, requestId: string) => void;
   /** `host` scopes the recents lookup to a specific host (defaults to the current one). */
   onSelectRecentWorkdir: (path: string, host?: string) => void;
   onRemoveRecentWorkdir: (path: string, host?: string) => void;
@@ -47,22 +53,31 @@ export interface DesktopWorkdirSelectorProps {
  * positioned menu. The menu expands UPWARD (bottom:100%) because the input
  * sits at the bottom of the viewport. Clicking outside closes it.
  *
- * The S1 desktop host is local-only: 浏览… opens the system directory picker
- * through `onSelectWorkdir`.
+ * On a local host 浏览… opens the system directory picker through
+ * `onSelectWorkdir`; on a remote host it opens the shared DirectoryBrowser
+ * panel, whose listings travel over the host daemon RPC.
  */
 export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
   workdir,
   recentWorkdirs,
   host,
   onSelectWorkdir,
+  onSelectRemotePath,
+  onListRemoteDir,
   onSelectRecentWorkdir,
   onRemoveRecentWorkdir,
   guide,
 }) => {
+  const [browsing, setBrowsing] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   /** 菜单外框：气泡的水平锚点，避免压在菜单右内衬上（分支菜单同款口径）。 */
   const menuBoxRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const lastPathRef = useRef("~");
+  // Directory listing request ids live here: the component owns the host
+  // channel and survives panel close/reopen, so stale replies cannot collide.
+  const requestIdRef = useRef(0);
+  const isRemote = host !== undefined && host !== "local";
   // Some mount paths render before the recents list arrives (undefined), so
   // default here rather than only inside the menu JSX.
   const recents = recentWorkdirs ?? [];
@@ -84,6 +99,8 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
     onActivate: (i) => {
       if (i < recents.length) {
         handleSelectRecent(recents[i]);
+      } else if (isRemote) {
+        openBrowser();
       } else {
         handleBrowse();
       }
@@ -101,15 +118,28 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
   const nameKey = (dir: string) => `${dir}\u0000name`;
   const parentKey = (dir: string) => `${dir}\u0000parent`;
 
+  useClickOutside({
+    refs: [menuRef],
+    enabled: browsing,
+    onClickOutside: () => setBrowsing(false),
+  });
+
   const dirName = workdir
     ? workdir.split(/[\\/]/).filter(Boolean).pop() || workdir
-    : "选择工作目录…";
+    : isRemote
+      ? "选择远程目录…"
+      : "选择工作目录…";
 
   const handleBrowse = useCallback(() => {
     closeMenu();
     onSelectWorkdir();
     closeReturningFocus();
   }, [onSelectWorkdir, closeMenu, closeReturningFocus]);
+
+  const openBrowser = useCallback(() => {
+    closeMenu();
+    setBrowsing(true);
+  }, [closeMenu]);
 
   const handleSelectRecent = useCallback(
     (path: string) => {
@@ -145,7 +175,7 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
             closeReturningFocus();
           }
         }}
-        title={workdir ?? "选择工作目录…"}
+        title={workdir ?? (isRemote ? "选择远程目录…" : "选择工作目录…")}
         data-testid="desktop-workdir"
         aria-expanded={menuOpen}
         aria-haspopup="listbox"
@@ -177,7 +207,10 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
           <div className="desktop-workdir-guide-actions">
             <button
               className="desktop-workdir-guide-action"
-              onClick={handleBrowse}
+              onClick={() => {
+                if (isRemote) openBrowser();
+                else handleBrowse();
+              }}
               data-testid="desktop-workdir-guide-action"
             >
               {guide.actionLabel ?? "选择文件夹"}
@@ -186,7 +219,7 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
           <span className="desktop-workdir-guide-arrow" aria-hidden="true" />
         </div>
       )}
-      {menuOpen && (
+      {menuOpen && !browsing && (
         <div
           className="desktop-workdir-menu"
           role="listbox"
@@ -278,6 +311,28 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
             <span>浏览…</span>
           </div>
         </div>
+      )}
+      {browsing && onListRemoteDir && (
+        <DirectoryBrowser
+          replyCommand="desktopRemoteDirList"
+          onRequestList={(path) => {
+            const requestId = String(++requestIdRef.current);
+            onListRemoteDir(path, host as string, requestId);
+            return requestId;
+          }}
+          initialPath={lastPathRef.current || "~"}
+          onResolved={(p) => {
+            lastPathRef.current = p;
+          }}
+          onSelect={(p) => {
+            setBrowsing(false);
+            onSelectRemotePath?.(p, host as string);
+          }}
+          onClose={() => {
+            setBrowsing(false);
+            triggerRef.current?.focus();
+          }}
+        />
       )}
     </div>
   );

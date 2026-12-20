@@ -368,25 +368,33 @@ describe("DesktopHost S1 core message dispatch", () => {
     expect(messagesFor("configurationUpdated")).toHaveLength(0);
   });
 
-  it("connections are local-only in S1 and surface the workdir state envelope", async () => {
+  it("surfaces the workdir state envelope and keeps remote clients per host", () => {
     const host = makeHost();
-    await expect(host.ensureClientFor("ssh-host")).rejects.toThrow(
-      "仅支持本机",
+    expect(() => host.clientFor("ssh-host")).toThrow(
+      "lewis daemon client not initialized for host ssh-host",
     );
-    expect(() => host.clientFor("ssh-host")).toThrow("仅支持本机");
-    expect(host.hostOptions()).toEqual([
-      { id: LOCAL_HOST, label: expect.any(String), kind: "local" },
-    ]);
+    // Local is always the first option; any WSL distros (win32 only) and SSH
+    // connections follow in host-owned order.
+    expect(host.hostOptions()[0]).toMatchObject({
+      id: LOCAL_HOST,
+      label: "Local",
+      kind: "local",
+    });
 
     host.pushWorkdirState(LOCAL_HOST, ["/repo/a"]);
-    expect(lastMessage("desktopWorkdirState")).toMatchObject({
+    const pushed = lastMessage("desktopWorkdirState");
+    expect(pushed).toMatchObject({
       host: LOCAL_HOST,
-      hosts: [],
-      sshConnections: [],
       recentWorkdirs: ["/repo/a"],
-      hostOptions: [
-        { id: LOCAL_HOST, label: expect.any(String), kind: "local" },
-      ],
+    });
+    if (!pushed) throw new Error("desktopWorkdirState was not pushed");
+    expect(Array.isArray(pushed.hosts)).toBe(true);
+    expect(Array.isArray(pushed.sshConnections)).toBe(true);
+    const hostOptions = pushed.hostOptions as Array<Record<string, unknown>>;
+    expect(hostOptions[0]).toMatchObject({
+      id: LOCAL_HOST,
+      label: "Local",
+      kind: "local",
     });
   });
 

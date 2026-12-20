@@ -103,12 +103,12 @@ describe("TerminalManager", () => {
     });
   });
 
-  it("rejects remote hosts in S1 with a panel-local error (no spawn)", async () => {
+  it("rejects remote hosts with a panel-local error (no spawn)", async () => {
     const { manager, callbacks } = await freshManager();
     await manager.create("term-1", "/remote/proj", 100, 30, "pane-1", "myhost");
     expect(h.spawn).not.toHaveBeenCalled();
     expect(callbacks.onExit).toHaveBeenCalledWith("term-1", {
-      error: expect.stringContaining("仅支持本机"),
+      error: "Remote terminals are not supported yet",
     });
   });
 
