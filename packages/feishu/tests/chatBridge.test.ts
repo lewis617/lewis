@@ -16,6 +16,7 @@ interface SetupOverrides {
   livenessProbeTimeoutMs?: number;
   livenessProbeMaxFailures?: number;
   mcpServersForChat?: ChatBridgeOptions["mcpServersForChat"];
+  disallowedTools?: ChatBridgeOptions["disallowedTools"];
   send?: (chatId: string, text: string) => Promise<void>;
 }
 
@@ -59,6 +60,9 @@ function setup(overrides: SetupOverrides = {}) {
     ...(overrides.mcpServersForChat !== undefined
       ? { mcpServersForChat: overrides.mcpServersForChat }
       : {}),
+    ...(overrides.disallowedTools !== undefined
+      ? { disallowedTools: overrides.disallowedTools }
+      : {}),
   };
   const bridge = new ChatBridge(options);
   bridges.push(bridge);
@@ -101,6 +105,12 @@ describe("ChatBridge", () => {
       workdir: "/tmp/work",
       permissionMode: "bypassPermissions",
       entrypoint: "cli",
+      disallowedTools: [
+        "AskUserQuestion",
+        "EnterPlanMode",
+        "ExitPlanMode",
+        "SendUserFile",
+      ],
     });
     const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
     expect(sendRequest?.params).toEqual({ text: "hello" });
@@ -893,5 +903,53 @@ describe("ChatBridge per-chat MCP servers", () => {
     await vi.waitFor(() => expect(plain.daemon.sends).toHaveLength(1));
     const plainInit = plain.daemon.requests.find((r) => r.method === "initialize");
     expect(plainInit?.params).not.toHaveProperty("mcpServers");
+  });
+});
+
+describe("ChatBridge disabled tools", () => {
+  it("keeps the chat-hostile tools out of fresh and restored sessions", async () => {
+    const { bridge, daemon, sessionsPath } = setup();
+    fs.writeFileSync(
+      sessionsPath,
+      JSON.stringify({
+        "chat-restore": {
+          sessionId: "restored-session",
+          updatedAt: "2026-12-19T12:40:19.592Z",
+        },
+      }),
+    );
+    daemon.sessions.set("restored-session", { messages: [], loading: false });
+
+    bridge.handleIncomingText("chat-new", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    bridge.handleIncomingText("chat-restore", "continue");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    const initRequests = daemon.requests.filter(
+      (r) => r.method === "initialize",
+    );
+    expect(initRequests).toHaveLength(2);
+    for (const initRequest of initRequests) {
+      expect(initRequest.params).toMatchObject({
+        disallowedTools: [
+          "AskUserQuestion",
+          "EnterPlanMode",
+          "ExitPlanMode",
+          "SendUserFile",
+        ],
+      });
+    }
+  });
+
+  it("lets a caller replace the disabled tool list", async () => {
+    const { bridge, daemon } = setup({ disallowedTools: ["WebFetch"] });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    const initRequest = daemon.requests.find((r) => r.method === "initialize");
+    expect(initRequest?.params).toMatchObject({
+      disallowedTools: ["WebFetch"],
+    });
   });
 });
