@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import { ChatBridge } from "./bridge/chatBridge.js";
 import { DaemonRpcClient } from "./bridge/daemonClient.js";
 import { SessionStore } from "./bridge/sessions.js";
@@ -19,6 +21,10 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env, credentials.workdir);
   if (hasLoosePermissions(config.credsPath)) {
     log(`warning: ${config.credsPath} is readable by other users; chmod 600 is recommended`);
+  }
+  if (!fs.existsSync(config.workdir)) {
+    fs.mkdirSync(config.workdir, { recursive: true });
+    log(`created workdir=${config.workdir}`);
   }
 
   const daemon = new DaemonRpcClient({
