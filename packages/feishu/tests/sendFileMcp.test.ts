@@ -90,6 +90,7 @@ function fakeFeishuClient() {
           messages.push(payload.data);
           return { code: 0 };
         },
+        patch: async () => ({ code: 0 }),
       },
       v1: {
         messageResource: {

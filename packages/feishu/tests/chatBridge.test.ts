@@ -18,6 +18,25 @@ interface SetupOverrides {
   mcpServersForChat?: ChatBridgeOptions["mcpServersForChat"];
   disallowedTools?: ChatBridgeOptions["disallowedTools"];
   send?: (chatId: string, text: string) => Promise<void>;
+  /** Turn on the process-card channel adapter. */
+  cards?: boolean;
+  cardUpdateIntervalMs?: number;
+  sendCard?: ChatBridgeOptions["sendCard"];
+  updateCard?: ChatBridgeOptions["updateCard"];
+}
+
+interface CardCall {
+  kind: "send" | "patch";
+  messageId: string;
+  text: string;
+}
+
+/** The one markdown line a process card carries. */
+function cardText(card: Record<string, unknown>): string {
+  const body = card.body as
+    | { elements?: Array<{ content?: string }> }
+    | undefined;
+  return (body?.elements ?? []).map((element) => element?.content ?? "").join("\n");
 }
 
 function setup(overrides: SetupOverrides = {}) {
@@ -40,11 +59,33 @@ function setup(overrides: SetupOverrides = {}) {
     (async (chatId: string, text: string): Promise<void> => {
       messagesOf(chatId).push(text);
     });
+  const cardCalls: CardCall[] = [];
+  let cardSeq = 0;
+  const sendCard =
+    overrides.sendCard ??
+    (async (_chatId: string, card: Record<string, unknown>) => {
+      cardSeq += 1;
+      const messageId = `om_card_${cardSeq}`;
+      cardCalls.push({ kind: "send", messageId, text: cardText(card) });
+      return messageId;
+    });
+  const updateCard =
+    overrides.updateCard ??
+    (async (messageId: string, card: Record<string, unknown>) => {
+      cardCalls.push({ kind: "patch", messageId, text: cardText(card) });
+    });
   const options: ChatBridgeOptions = {
     daemon,
     sessions,
     send,
     workdir: "/tmp/work",
+    ...(overrides.cards
+      ? {
+          sendCard,
+          updateCard,
+          cardUpdateIntervalMs: overrides.cardUpdateIntervalMs ?? 5,
+        }
+      : {}),
     ...(overrides.turnTimeoutMs !== undefined
       ? { turnTimeoutMs: overrides.turnTimeoutMs }
       : {}),
@@ -72,6 +113,7 @@ function setup(overrides: SetupOverrides = {}) {
     sessions,
     daemon,
     sent,
+    cardCalls,
     bridge,
     messagesOf,
   };
@@ -953,3 +995,300 @@ describe("ChatBridge disabled tools", () => {
     });
   });
 });
+
+describe("ChatBridge process cards", () => {
+  const runningBash = {
+    id: "tool-1",
+    name: "Bash",
+    parameters: JSON.stringify({ command: "ls", description: "list files" }),
+    compactParams: "list files",
+    stage: "running" as const,
+  };
+  const runningRead = {
+    id: "tool-2",
+    name: "Read",
+    parameters: JSON.stringify({ file_path: "a.ts" }),
+    compactParams: "a.ts:1-20",
+    stage: "running" as const,
+  };
+
+  it("keeps one tool run in a single card and settles it with the tool count", async () => {
+    const { bridge, daemon, cardCalls, messagesOf } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.streamText("sess-1", "Let me check.");
+    daemon.updateTool("sess-1", runningBash);
+
+    // The text goes out as its own message; the tool line lives in the card.
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["Let me check."]);
+    await vi.waitFor(() =>
+      expect(
+        cardCalls.some((call) => /^\*\*list files\*\* · 用时 \d+s$/.test(call.text)),
+      ).toBe(true),
+    );
+
+    daemon.updateTool("sess-1", runningRead);
+    await vi.waitFor(() =>
+      expect(cardCalls.some((call) => call.text.startsWith("**Read a.ts:1-20**"))).toBe(true),
+    );
+
+    daemon.streamText("sess-1", "Done.");
+    daemon.endAssistantText("sess-1");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 2);
+    await vi.waitFor(() =>
+      expect(cardCalls.at(-1)?.text).toMatch(/^2 次工具调用 · 用时 \d+s$/),
+    );
+
+    expect(messagesOf()).toEqual(["Let me check.", "Done."]);
+    // Card one is the turn's own thinking card, settled when the text went out;
+    // card two carries the tool run and is patched through to its summary.
+    const sends = cardCalls.filter((call) => call.kind === "send");
+    expect(sends.map((call) => call.messageId)).toEqual(["om_card_1", "om_card_2"]);
+    expect(sends[0]?.text).toMatch(/^(正在思考|思考完成) · 用时 \d+s$/);
+    expect(sends[1]?.text).toMatch(/^\*\*list files\*\* · 用时 \d+s$/);
+    const toolCard = cardCalls.filter((call) => call.messageId === "om_card_2");
+    expect(toolCard.at(-1)?.text).toMatch(/^2 次工具调用 · 用时 \d+s$/);
+  });
+
+  it("settles the card before the text that follows it", async () => {
+    const log: string[] = [];
+    const { bridge, daemon } = setup({
+      cards: true,
+      send: async (_chatId, text) => {
+        log.push(`text:${text}`);
+      },
+      sendCard: async (_chatId, card) => {
+        log.push(`card:${cardText(card)}`);
+        return "om_card_1";
+      },
+      updateCard: async (_messageId, card) => {
+        log.push(`patch:${cardText(card)}`);
+      },
+    });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.streamText("sess-1", "First.");
+    daemon.updateTool("sess-1", runningBash);
+    await vi.waitFor(() =>
+      expect(
+        log.some((entry) => /^(card|patch):\*\*list files\*\* · 用时 \d+s$/.test(entry)),
+      ).toBe(true),
+    );
+
+    daemon.updateTool("sess-1", runningRead);
+    await vi.waitFor(() =>
+      expect(
+        log.some((entry) => /^patch:\*\*Read a\.ts:1-20\*\* · 用时 \d+s$/.test(entry)),
+      ).toBe(true),
+    );
+
+    daemon.streamText("sess-1", " Second.");
+    daemon.completeTurn("sess-1");
+
+    await vi.waitFor(() => expect(log).toContain("text:Second."));
+    expect(log.indexOf("text:First.")).toBeLessThan(
+      log.findIndex((entry) => /^(card|patch):\*\*list files\*\*/.test(entry)),
+    );
+    const settled = log.findIndex((entry) => entry.startsWith("patch:2 次工具调用"));
+    expect(settled).toBeGreaterThan(-1);
+    expect(settled).toBeLessThan(log.indexOf("text:Second."));
+  });
+
+  it("opens a fresh card for the next tool run after an assistant text", async () => {
+    const { bridge, daemon, cardCalls, messagesOf } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    // The turn card opens before any call; the text settles it and the tool
+    // that follows gets a card of its own.
+    daemon.streamText("sess-1", "First.");
+    daemon.updateTool("sess-1", runningBash);
+    await vi.waitFor(() =>
+      expect(cardCalls.filter((call) => call.kind === "send")).toHaveLength(2),
+    );
+
+    daemon.streamText("sess-1", " Second.");
+    daemon.updateTool("sess-1", runningRead);
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual(["First.", "Second."]);
+    await vi.waitFor(() =>
+      expect(cardCalls.filter((call) => call.kind === "send")).toHaveLength(3),
+    );
+    expect(cardCalls.filter((call) => call.kind === "send").map((call) => call.messageId)).toEqual([
+      "om_card_1",
+      "om_card_2",
+      "om_card_3",
+    ]);
+    expect(cardCalls.filter((call) => call.text.startsWith("1 次工具调用"))).toHaveLength(2);
+  });
+
+  it("sends no card for a turn that ends before the first heartbeat tick", async () => {
+    const { bridge, daemon, cardCalls, messagesOf } = setup({
+      cards: true,
+      cardUpdateIntervalMs: 60_000,
+    });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.streamText("sess-1", "Done.");
+    daemon.endAssistantText("sess-1");
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["Done."]);
+    expect(cardCalls).toEqual([]);
+  });
+
+  it("shows the thinking clock and settles it as thinking done without tool calls", async () => {
+    const { bridge, daemon, cardCalls, messagesOf } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() =>
+      expect(cardCalls[0]?.text).toMatch(/^正在思考 · 用时 \d+s$/),
+    );
+
+    daemon.streamText("sess-1", "Done.");
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["Done."]);
+    await vi.waitFor(() =>
+      expect(cardCalls.at(-1)?.text).toMatch(/^思考完成 · 用时 \d+s$/),
+    );
+    expect(cardCalls.filter((call) => call.kind === "send")).toHaveLength(1);
+  });
+
+  it("puts compaction in the card line while a turn is running", async () => {
+    const { bridge, daemon, cardCalls, messagesOf } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() =>
+      expect(cardCalls[0]?.text).toMatch(/^正在思考 · 用时 \d+s$/),
+    );
+
+    daemon.emit("compactionStateChange", { isCompacting: true }, "sess-1");
+    await vi.waitFor(() =>
+      expect(cardCalls.at(-1)?.text).toMatch(/^\*\*压缩中\*\* · 用时 \d+s$/),
+    );
+
+    daemon.streamText("sess-1", "done");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["done"]);
+    await vi.waitFor(() =>
+      expect(cardCalls.at(-1)?.text).toMatch(/^思考完成 · 用时 \d+s$/),
+    );
+  });
+
+  it("writes the card only on a heartbeat tick, so a short run settles it first", async () => {
+    const { bridge, daemon, cardCalls } = setup({
+      cards: true,
+      cardUpdateIntervalMs: 60_000,
+    });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.updateTool("sess-1", runningBash);
+    daemon.streamText("sess-1", "Done.");
+    daemon.completeTurn("sess-1");
+
+    await vi.waitFor(() => expect(cardCalls).toHaveLength(1));
+    expect(cardCalls[0]).toMatchObject({ kind: "send" });
+    expect(cardCalls[0]?.text).toMatch(/^1 次工具调用 · 用时 \d+s$/);
+  });
+
+  it("keeps the description when a progress frame carries no parameters", async () => {
+    const { bridge, daemon, cardCalls } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.updateTool("sess-1", {
+      id: "tool-9",
+      name: "REPL",
+      parameters: JSON.stringify({ code: "…", description: "run the tests" }),
+      compactParams: "run the tests",
+      stage: "running",
+    });
+    await vi.waitFor(() =>
+      expect(
+        cardCalls.some((call) => /^\*\*run the tests\*\* · 用时 \d+s$/.test(call.text)),
+      ).toBe(true),
+    );
+
+    // A long script reports progress with a short result and no parameters: the
+    // line must stay the description rather than "REPL run the tests".
+    daemon.updateTool("sess-1", {
+      id: "tool-9",
+      name: "REPL",
+      compactParams: "run the tests",
+      shortResult: "3 passed",
+      stage: "running",
+    });
+    daemon.updateTool("sess-1", runningBash);
+    await vi.waitFor(() =>
+      expect(cardCalls.at(-1)?.text).toMatch(/^\*\*list files\*\* · 用时 \d+s$/),
+    );
+    expect(cardCalls.some((call) => call.text.includes("**REPL"))).toBe(false);
+  });
+
+  it("falls back to a text summary when the card cannot be written", async () => {
+    const { bridge, daemon, messagesOf } = setup({
+      cards: true,
+      sendCard: async () => {
+        throw new Error("card rejected");
+      },
+    });
+
+    bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    daemon.streamText("sess-1", "Let me check.");
+    daemon.updateTool("sess-1", runningBash);
+    daemon.streamText("sess-1", "Done.");
+    daemon.completeTurn("sess-1");
+
+    await waitForSends(messagesOf(), 3);
+    const messages = messagesOf();
+    expect(messages[0]).toBe("Let me check.");
+    expect(messages[1]).toMatch(/^1 次工具调用 · 用时 \d+s$/);
+    expect(messages[2]).toBe("Done.");
+  });
+
+  it("closes an open card when the turn is interrupted", async () => {
+    const { bridge, daemon, cardCalls } = setup({ cards: true });
+
+    bridge.handleIncomingText("chat-1", "first");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    daemon.updateTool("sess-1", runningBash);
+    await vi.waitFor(() =>
+      expect(cardCalls.some((call) => call.text.startsWith("**list files**"))).toBe(true),
+    );
+
+    bridge.handleIncomingText("chat-1", "second");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+
+    await vi.waitFor(() =>
+      expect(
+        cardCalls.some(
+          (call) =>
+            call.kind === "patch" &&
+            call.messageId === "om_card_1" &&
+            /^已中断 · 1 次工具调用 · 用时 \d+s$/.test(call.text),
+        ),
+      ).toBe(true),
+    );
+  });
+});
+

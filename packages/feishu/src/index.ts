@@ -51,6 +51,14 @@ async function main(): Promise<void> {
       if (!adapter) throw new Error("Feishu adapter is not ready");
       await adapter.sendText(chatId, text);
     },
+    sendCard: async (chatId, card) => {
+      if (!adapter) throw new Error("Feishu adapter is not ready");
+      return await adapter.sendCard(chatId, card);
+    },
+    updateCard: async (messageId, card) => {
+      if (!adapter) throw new Error("Feishu adapter is not ready");
+      await adapter.updateCard(messageId, card);
+    },
     workdir: config.workdir,
     permissionMode: config.permissionMode,
     turnTimeoutMs: config.turnTimeoutMs,
