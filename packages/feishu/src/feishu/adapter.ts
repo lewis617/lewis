@@ -647,7 +647,7 @@ export class FeishuAdapter {
             : "";
         await this.sendText(
           chatId,
-          `❌ ${label}${name}下载失败：${resourceErrorText(details, kind)}`,
+          `${label}${name}下载失败：${resourceErrorText(details, kind)}`,
         ).catch((sendError: unknown) => {
           this.log(
             "resource error reply failed",

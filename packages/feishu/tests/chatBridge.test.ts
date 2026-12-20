@@ -464,13 +464,13 @@ describe("ChatBridge", () => {
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
     daemon.completeTurn("sess-1");
     await waitForSends(messagesOf(), 1);
-    expect(messagesOf()).toEqual(["❌ lewis 没有返回结果"]);
+    expect(messagesOf()).toEqual(["lewis 没有返回结果"]);
 
     daemon.emit("compactionStateChange", { isCompacting: true }, "sess-1");
     daemon.emit("compactionStateChange", { isCompacting: false }, "sess-1");
     await waitForSends(messagesOf(), 3);
     expect(messagesOf()).toEqual([
-      "❌ lewis 没有返回结果",
+      "lewis 没有返回结果",
       "开始压缩",
       "压缩结束",
     ]);
@@ -484,7 +484,7 @@ describe("ChatBridge", () => {
     daemon.completeTurn("sess-1");
 
     await waitForSends(messagesOf(), 1);
-    expect(messagesOf()).toEqual(["❌ lewis 没有返回结果"]);
+    expect(messagesOf()).toEqual(["lewis 没有返回结果"]);
   });
 
   it("auto-denies pending permission requests and warns the chat once", async () => {

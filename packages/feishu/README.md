@@ -85,7 +85,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js`（向上查找同级的 `packages/cli` / `packages/lewis` 布局，当前仓库为 `packages/cli`） | 自动拉起 daemon 时执行的脚本 |
 | `LEWIS_BRIDGE_WORKDIR` | 启动 bridge 时的当前目录（`process.cwd()`） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
-| `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「❌ lewis 超时（N 秒），已中断」 |
+| `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「lewis 超时（N 秒），已中断」 |
 | `LEWIS_FEISHU_CREDS` | `~/.lewis/feishu.json` | 凭据文件路径 |
 | `LEWIS_FEISHU_SESSIONS` | `~/.lewis/feishu-sessions.json` | 会话映射文件路径 |
 
@@ -124,11 +124,11 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 - **超时与存活性**：默认不按回合总时长杀回合（`LEWIS_BRIDGE_TIMEOUT_MS=0`），长任务
   可以一直跑，只由 daemon 的真实状态决定是否中断：
   - 链路断开：daemon socket 关闭 / daemon 进程退出时，活动回合立刻结束并提示
-    「❌ 与 lewis daemon 的连接已断开，本回合已终止」；
+    「与 lewis daemon 的连接已断开，本回合已终止」；
   - 假活探测：会话有活动回合期间，桥每 30 秒用轻量无副作用 RPC
     （`listPendingPermissions`，纯内存查询、无需 session，不新增协议）探活一次，
     单次超时 10 秒；只有连续 3 次超时/传输失败才判定 daemon 失联，结束活动回合、
-    提示「❌ 与 lewis daemon 失去响应，本回合已终止」并尝试 `abortMessage`。探活
+    提示「与 lewis daemon 失去响应，本回合已终止」并尝试 `abortMessage`。探活
     收到任何 JSON-RPC 响应（包括旧 daemon 对未知方法返回的 `-32601`）都算存活，
     不会误报；探活定时器在回合结束、中断和桥 shutdown 时清理，不会残留；
   - 回合总时长硬上限仍可通过 `LEWIS_BRIDGE_TIMEOUT_MS` 显式开启（opt-in）。
