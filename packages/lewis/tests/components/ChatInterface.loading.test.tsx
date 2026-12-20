@@ -54,19 +54,6 @@ describe("ChatInterface Loading State", () => {
       apiKey: undefined,
       baseURL: undefined,
     }),
-    // 插件 MODS 的三个面：没有插件在画时的空形态（ModSurface 会读它们）。
-    modPanes: [],
-    modFocusPaneId: null,
-    modStatuses: [],
-    modToasts: [],
-    setModFocusPaneId: vi.fn(),
-    renderModPanel: vi.fn(),
-    renderModBand: vi.fn().mockResolvedValue([]),
-    sendModPanelEvent: vi.fn(),
-    reportModPaneView: vi.fn(),
-    // InputBox 每 300ms 节流问一次输入框那行提示；mock 里缺它会在定时器触发时
-    // 抛 renderModPromptHint is not a function（整套跑得慢时必现）。
-    renderModPromptHint: vi.fn().mockResolvedValue(""),
   } as unknown as ChatContextType;
 
   const mockInputManager = {

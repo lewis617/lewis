@@ -1,6 +1,5 @@
 import * as os from "node:os";
 import { ToolPlugin } from "../tools/types.js";
-import type { ModPromptSection } from "../types/mods.js";
 import { isGitRepository } from "../utils/gitUtils.js";
 import { getPowerShellEdition } from "../utils/shell/powershellDetection.js";
 import {
@@ -384,16 +383,22 @@ export interface SystemPromptOptions {
  * `\n\n`, `session` sections each carry their own leading `\n\n` — so a prompt
  * nobody rewrote is byte-identical to before.
  */
+export interface PromptSection {
+  id: string;
+  text: string;
+  scope: "shared" | "session";
+}
+
 export function buildSystemPromptSections(
   basePrompt: string | undefined,
   tools: ToolPlugin[],
   options: SystemPromptOptions = {},
-): ModPromptSection[] {
+): PromptSection[] {
   // Both tiers open with the base prompt + safety note. Lean mode then swaps
   // the five full-tier sections for a single harness section and drops the URL
   // guard, matching Claude Code's `Coo()`; the turn sections below are
   // unaffected either way.
-  const sections: ModPromptSection[] = [
+  const sections: PromptSection[] = [
     {
       id: "identity",
       text: basePrompt || DEFAULT_SYSTEM_PROMPT,
@@ -528,13 +533,11 @@ OS Version: ${osVersion}
  * Join named sections back into request blocks.
  *
  * The cache boundary is the `scope`: `shared` sections make up the cacheable
- * prefix, `session` sections the block after it. Grouping (rather than keeping
- * whatever interleaving a mod produced) is what keeps a `session` section from
- * ever landing inside the cached prefix — a section a mod moved across the
- * boundary would otherwise invalidate the cache on every turn.
+ * prefix, `session` sections the block after it. Grouping keeps a `session`
+ * section from ever landing inside the cached prefix.
  */
 export function buildSystemPromptBlocks(
-  sections: readonly ModPromptSection[],
+  sections: readonly PromptSection[],
 ): SystemPromptBlock[] {
   const blocks: SystemPromptBlock[] = [];
 
@@ -559,7 +562,7 @@ export function buildSystemPromptBlocks(
   return blocks;
 }
 
-/** The system prompt as request blocks, without asking any mod. */
+/** The system prompt as request blocks. */
 export function buildSystemPrompt(
   basePrompt: string | undefined,
   tools: ToolPlugin[],

@@ -254,17 +254,6 @@ export interface ToolContext {
   /** Workflow manager instance for workflow orchestration */
   workflowManager?: import("../managers/workflowManager.js").WorkflowManager;
   /**
-   * Plugin-mod dispatcher, for the hooks a tool itself has to run — the Agent
-   * tool runs `agent.offer` and `agent.spawn` around its own dispatch, since
-   * only it knows which type is being offered and what the spawn resolved to.
-   */
-  modManager?: import("../managers/modManager.js").ModManager;
-  /**
-   * How many plugins deep this agent was spawned from a mod (`$.agent.spawn`).
-   * Depth 1 means "a mod's own subagent": it must not delegate again。0 / unset for the session's own agents.
-   */
-  modAgentDepth?: number;
-  /**
    * 本代理的委派深度：主代理 0，主代理直接派出的子代理 1。到顶时 `Agent` 工具根本不进清单，
    * 这里读到的是兜底用的值。
    */

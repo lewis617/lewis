@@ -270,8 +270,8 @@ test("renderAmbiguousRef: says 'session-id prefix' when the prefix was shared", 
 });
 
 test("describeNotFound: lists the names that do exist, sorted, or says there are none", () => {
-  expect(describeNotFound("t2", ["fix-1275", "mods-x"])).toBe(
-    'No session id, id prefix or name matches "t2". Known names: fix-1275, mods-x',
+  expect(describeNotFound("t2", ["fix-1275", "release-x"])).toBe(
+    'No session id, id prefix or name matches "t2". Known names: fix-1275, release-x',
   );
   expect(describeNotFound("t2", [])).toBe(
     'No session id, id prefix or name matches "t2". No session on this machine has a name yet.',

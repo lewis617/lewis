@@ -283,6 +283,33 @@ function createMockAgent(
     removeQueuedMessage: vi.fn(),
     // 会话列表要的条数 / 首条正文 / 最近时间：列表从最近一次压缩开始，这些由 SDK
     // 的计数器给出，不从 `messages` 数。
+    getMessagePage: vi.fn(
+      async (window: { limit?: number; since?: string; before?: string; from?: string } = {}) => {
+        const source = (overrides.messages as Message[] | undefined) ?? messages;
+        const limit = window.limit ?? source.length;
+        if (window.since !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.since);
+          if (index < 0) return { messages: [], reset: true };
+          return { messages: source.slice(index + 1, index + 1 + limit) };
+        }
+        if (window.before !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.before);
+          if (index < 0) return { messages: [], anchorLost: true };
+          const start = Math.max(0, index - limit);
+          return { messages: source.slice(start, index), hasMore: start > 0 };
+        }
+        if (window.from !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.from);
+          if (index < 0) return { messages: [], anchorLost: true };
+          const page = source.slice(index, index + limit);
+          return {
+            messages: page,
+            hasLater: index + page.length < source.length,
+          };
+        }
+        return { messages: source.slice(-limit) };
+      },
+    ),
     getThreadSummary: vi.fn(() => {
       const first = messages.find((m) => m.role === "user");
       const text = first?.blocks.find((b) => b.type === "text");
@@ -3380,14 +3407,14 @@ test("a name resolves to the live session, not to a stale on-disk row with it", 
 test("a miss names the sessions that do exist instead of guessing", async () => {
   await hostSessions(
     { sessionId: ID_A, name: "fix-1275" },
-    { sessionId: ID_B, name: "mods-x" },
+    { sessionId: ID_B, name: "release-x" },
   );
 
   await expect(
     daemonDestroyCommand(socketPath, "fix-1275-typo"),
   ).rejects.toThrow("exit(0)");
   expect(stderrText()).toContain(
-    'No session id, id prefix or name matches "fix-1275-typo". Known names: fix-1275, mods-x',
+    'No session id, id prefix or name matches "fix-1275-typo". Known names: fix-1275, release-x',
   );
 });
 

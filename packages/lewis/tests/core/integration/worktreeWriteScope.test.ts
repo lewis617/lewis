@@ -29,9 +29,6 @@ import { execFileSync } from "node:child_process";
 import { Agent } from "@core/agent.js";
 import { createWorktree, removeWorktree } from "@core/utils/worktreeUtils.js";
 import type { WorktreeInfo } from "@core/utils/worktreeUtils.js";
-import type { Container } from "@core/utils/container.js";
-import type { ModManager } from "@core/managers/modManager.js";
-import type { ModToolCheckEvent } from "@core/types/mods.js";
 
 // Agent.create() must not reach the network or OTEL.
 vi.mock("@core/services/aiService");
@@ -99,31 +96,8 @@ describe("worktree write scope without a declared worktree", () => {
     return agent;
   }
 
-  /**
-   * The guard's short code (`reason: "worktree-scope"`) is not part of
-   * `PermissionDecision` — it reaches plugins through the `tool.check`
-   * second decision source, so that is where it is observed.
-   */
-  function capturedToolChecks(agent: Agent): ModToolCheckEvent[] {
-    const container = (agent as unknown as { container: Container }).container;
-    const modManager = container.get<ModManager>("ModManager");
-    expect(modManager).toBeDefined();
-    const events: ModToolCheckEvent[] = [];
-    vi.spyOn(modManager as ModManager, "dispatchToolCheck").mockImplementation(
-      async (event) => {
-        events.push(event);
-        return {
-          decision: event.decision,
-          ...(event.reason === undefined ? {} : { reason: event.reason }),
-        };
-      },
-    );
-    return events;
-  }
-
-  it("denies a Write into the main repo and reports the worktree-scope reason", async () => {
+  it("denies a Write into the main repo", async () => {
     const agent = await openSessionAt(worktree.path);
-    const toolChecks = capturedToolChecks(agent);
 
     const decision = await agent.checkPermission({
       toolName: "Write",
@@ -136,9 +110,6 @@ describe("worktree write scope without a declared worktree", () => {
       "Access denied: You are currently in a worktree session",
     );
     expect(decision.message).toContain(worktree.path);
-    expect(toolChecks).toHaveLength(1);
-    expect(toolChecks[0].decision).toBe("deny");
-    expect(toolChecks[0].reason).toBe("worktree-scope");
   });
 
   it("denies an Edit into the main repo", async () => {

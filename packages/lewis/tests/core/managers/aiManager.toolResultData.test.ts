@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { readFile } from "node:fs/promises";
 import { Container } from "@core/utils/container.js";
 import { AIManager } from "@core/managers/aiManager.js";
 import { MessageManager } from "@core/managers/messageManager.js";
@@ -28,6 +29,10 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 
 vi.mock("node:fs", () => ({
   existsSync: vi.fn(),
+}));
+
+vi.mock("node:fs/promises", () => ({
+  readFile: vi.fn(),
 }));
 
 vi.mock("@core/utils/gitUtils.js", () => ({
@@ -60,7 +65,7 @@ const MODEL: ModelConfig = {
   fastModel: "test-fast-model",
 };
 
-function createContainer() {
+function createContainer(planFilePath?: string) {
   const container = new Container();
   container.register("ConfigurationService", {
     setOptions: vi.fn(),
@@ -86,7 +91,7 @@ function createContainer() {
   container.register("PermissionManager", {
     getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
     clearTemporaryRules: vi.fn(),
-    getPlanFilePath: vi.fn().mockReturnValue(undefined),
+    getPlanFilePath: vi.fn().mockReturnValue(planFilePath),
     setHasExitedPlanMode: vi.fn(),
     hasExitedPlanModeInSession: vi.fn(() => false),
     setNeedsPlanModeExitAttachment: vi.fn(),
@@ -142,8 +147,16 @@ function askForTool(name: string, args: string) {
 }
 
 /** 跑一轮，返回工具块与「模型在第二轮请求里读到的 tool_result 文本」。 */
-async function runToolTurn(toolName: string, result: ToolResult, args = "{}") {
-  const container = createContainer();
+async function runToolTurn(
+  toolName: string,
+  result: ToolResult,
+  args = "{}",
+  options?: {
+    planFilePath?: string;
+    onPlanFileUpdated?: (content: string) => void;
+  },
+) {
+  const container = createContainer(options?.planFilePath);
   const messageManager = new MessageManager(container, {
     workdir: "/test/workdir",
     callbacks: {},
@@ -160,6 +173,9 @@ async function runToolTurn(toolName: string, result: ToolResult, args = "{}") {
   const aiManager = new AIManager(container, {
     workdir: "/test/workdir",
     stream: false,
+    callbacks: options?.onPlanFileUpdated
+      ? { onPlanFileUpdated: options.onPlanFileUpdated }
+      : undefined,
   });
   await aiManager.sendAIMessage();
 
@@ -202,7 +218,7 @@ describe("aiManager: 工具结果 result / data 双写，模型侧文本现场�
       numFiles: 2,
       filenames: ["a.ts", "b.ts"],
     });
-    // 正文那一份落 `result`（压缩恢复、宿主 UI、mod 事件都读它），
+    // 正文那一份落 `result`（压缩恢复、宿主 UI 都读它），
     // `data` 同时保留骨架。
     expect(toolBlock?.result).toBe("Found 2 files\na.ts\nb.ts");
     expect(modelText).toBe("Found 2 files\na.ts\nb.ts");
@@ -321,5 +337,51 @@ describe("aiManager: 工具结果 result / data 双写，模型侧文本现场�
       },
     });
     expect(modelText).toBe("1\tconst a = 1;\n2\tconst b = 2;");
+  });
+});
+
+describe("aiManager: 计划文件写入后广播 planFileUpdated", () => {
+  it("Write 命中当前计划文件时读出全文并回调", async () => {
+    vi.mocked(readFile).mockResolvedValue("# plan\nstep 1" as never);
+    const onPlanFileUpdated = vi.fn();
+    await runToolTurn(
+      "Write",
+      { success: true, content: "ok", data: { file_path: "/tmp/plan.md" } },
+      '{"file_path":"/tmp/plan.md","content":"# plan"}',
+      {
+        planFilePath: "/tmp/plan.md",
+        onPlanFileUpdated,
+      },
+    );
+    expect(onPlanFileUpdated).toHaveBeenCalledWith("# plan\nstep 1");
+  });
+
+  it("REPL 结构化结果里的写文件操作同样触发，未命中路径则不触发", async () => {
+    vi.mocked(readFile).mockResolvedValue("plan from repl" as never);
+    const onPlanFileUpdated = vi.fn();
+    await runToolTurn(
+      "REPL",
+      {
+        success: true,
+        content: "ok",
+        data: {
+          ok: true,
+          stdout: [],
+          fileOps: [{ kind: "write", path: "/tmp/plan.md", tool: "Write" }],
+        },
+      },
+      '{"script":"..."}',
+      { planFilePath: "/tmp/plan.md", onPlanFileUpdated },
+    );
+    expect(onPlanFileUpdated).toHaveBeenCalledWith("plan from repl");
+
+    const notMatched = vi.fn();
+    await runToolTurn(
+      "Write",
+      { success: true, content: "ok" },
+      '{"file_path":"/tmp/other.md"}',
+      { planFilePath: "/tmp/plan.md", onPlanFileUpdated: notMatched },
+    );
+    expect(notMatched).not.toHaveBeenCalled();
   });
 });

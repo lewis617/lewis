@@ -43,8 +43,8 @@
  * 1. **绝不修改入参**。每处都返回新对象（CC 也是 `return { ...e, file: { ...e.file,
  *    content: "" } }`）；不需要剥的时候**返回同一个引用**，调用方据此判断「没变」。
  * 2. **剥掉的只是落盘副本**。`ToolResult.data` 原件在执行期间照旧是完整的 ——
- *    模型侧 tool_result 文本、mod 事件的 `tool_response`、REPL 的动态返回都在
- *    strip 之前从原件取（`aiManager.executeToolCall`）；压缩恢复走 `result`
+ *    模型侧 tool_result 文本、settings hook 的 `tool_response`、REPL 的动态返回
+ *    都在 strip 之前从原件取（`aiManager.executeToolCall`）；压缩恢复走 `result`
  *    —— 转录里的 `ToolBlock.result` 是全文，`data` 只是剥过的骨架。
  */
 import {

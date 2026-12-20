@@ -1,11 +1,9 @@
 /**
- * 工具结果里「这次调用产出了什么」的那一份载荷，两个消费方共用：
+ * 工具结果里「这次调用产出了什么」的那一份载荷：
  *
- * - settings 的 PostToolUse 钩子 → stdin 的 `tool_response`；
- * - 插件影子事件 `classic.PostToolBatch` 每项 → `tool_response`。
+ * - settings 的 PostToolUse 钩子 → stdin 的 `tool_response`。
  *
- * 两边必须是同一份东西，否则同一个调用在两个观察面上说法不同（CC 的
- * PostToolUse 与 PostToolBatch 也都是 `tool_response`，形状一样）。
+ * 口径照 CC（CC 的 PostToolUse 与 PostToolBatch 也都是 `tool_response`，形状一样）。
  *
  * 取数口径照 CC：**`data` 本身**。CC 的 PostToolUse 输入里 `tool_response` 是
  * 工具的 Output 对象（`0172:9982`），官方 hook 示例直接按字段取值

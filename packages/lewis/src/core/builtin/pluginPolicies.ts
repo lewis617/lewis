@@ -11,12 +11,7 @@ export interface BuiltinPluginPolicy {
   defaultEnabled?: boolean;
 }
 
-export const BUILTIN_PLUGIN_POLICIES: Record<string, BuiltinPluginPolicy> = {
-  // The diff pane is on by default: it registers nothing but a `/diff` command
-  // and only on the terminal surface (the mod itself checks
-  // `$.session.surfaces()`), so no other surface and no other turn pays for it.
-  diff: { defaultEnabled: true },
-};
+export const BUILTIN_PLUGIN_POLICIES: Record<string, BuiltinPluginPolicy> = {};
 
 export function getBuiltinPluginPolicy(name: string): BuiltinPluginPolicy {
   return BUILTIN_PLUGIN_POLICIES[name] ?? {};

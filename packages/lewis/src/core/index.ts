@@ -22,6 +22,7 @@ export type {
 // Export constants
 export * from "./constants/telemetry.js";
 export * from "./constants/tools.js";
+export * from "./constants/messageWindow.js";
 
 // 脚本自己留下的 rejection：宿主在当崩溃处理之前，先问 REPL 要不要认领。
 // 两个 CLI 进程宿主（--daemon / 交互式 TUI）都在各自入口装上它。
@@ -106,10 +107,12 @@ export {
 // jpeg/png/gif/webp), so the Linux reader rewrites it — same as Claude Code,
 // except that a missing codec keeps the BMP instead of failing the read.
 export { transcodeBmpToPng } from "./utils/bmpTranscode.js";
-// A `$.ui.blit` frame whose dims were left out is checked by the surface that
-// owns the canvas, against the dims it actually mounted — so that surface needs
-// this same cell-level check (code point, colours, byte count).
-export { checkRasterCells } from "./mods/validate.js";
+export * from "./services/sessionConsumers.js";
+export * from "./services/transcriptArchive.js";
+export * from "./utils/transcriptPage.js";
+export * from "./utils/transcriptIndex.js";
+export * from "./utils/messageWindow.js";
+export * from "./utils/workspaceDiff.js";
 export * from "./utils/worktreeSession.js";
 export * from "./utils/worktreeRemoval.js";
 export * from "./utils/worktreeUtils.js";
@@ -129,7 +132,7 @@ export {
   getUserConfigPaths,
   getProjectConfigPaths,
 } from "./utils/configPaths.js";
-export { readCliSettings, type CliSettings } from "./utils/userSettings.js";
+export * from "./utils/userSettings.js";
 export * from "./types/index.js";
 
 // Export subagent types (used by CLI /agents overlay)

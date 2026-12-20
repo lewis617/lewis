@@ -89,6 +89,33 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
       firstUserText: undefined,
       lastActiveAt: undefined,
     })),
+    getMessagePage: vi.fn(
+      async (window: { limit?: number; since?: string; before?: string; from?: string } = {}) => {
+        const source = (overrides.messages as Message[] | undefined) ?? messages;
+        const limit = window.limit ?? source.length;
+        if (window.since !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.since);
+          if (index < 0) return { messages: [], reset: true };
+          return { messages: source.slice(index + 1, index + 1 + limit) };
+        }
+        if (window.before !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.before);
+          if (index < 0) return { messages: [], anchorLost: true };
+          const start = Math.max(0, index - limit);
+          return { messages: source.slice(start, index), hasMore: start > 0 };
+        }
+        if (window.from !== undefined) {
+          const index = source.map((m) => m.id).lastIndexOf(window.from);
+          if (index < 0) return { messages: [], anchorLost: true };
+          const page = source.slice(index, index + limit);
+          return {
+            messages: page,
+            hasLater: index + page.length < source.length,
+          };
+        }
+        return { messages: source.slice(-limit) };
+      },
+    ),
     getPermissionMode: vi.fn().mockReturnValue("default"),
     getAvailableToolNames: vi.fn().mockReturnValue(["Bash", "Read"]),
     getTasks: vi.fn().mockResolvedValue([]),
@@ -202,8 +229,18 @@ test("restoreSession re-attaches the live session and replays its loading state"
   expect(agent.restoreSession).not.toHaveBeenCalled();
   expect(notifications).toEqual([
     {
+      method: "messagesChange",
+      params: {},
+      sessionId: "test-session-id",
+    },
+    {
       method: "loadingChange",
       params: { loading: true, latestTotalTokens: 42 },
+      sessionId: "test-session-id",
+    },
+    {
+      method: "contextUsage",
+      params: { percent: 0, tokens: 42, window: 200000 },
       sessionId: "test-session-id",
     },
   ]);
@@ -649,7 +686,7 @@ test("shutdown destroys every session, then hands the exit to the transport", as
 test("an unknown method answers with a JSON-RPC Method-not-found error", async () => {
   const { bridge } = createBridge();
   await expect(
-    bridge.handleRequest("compact" as never, {}),
+    bridge.handleRequest("definitelyNotAMethod" as never, {}),
   ).rejects.toMatchObject({ code: METHOD_NOT_FOUND });
 });
 

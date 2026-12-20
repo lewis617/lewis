@@ -13,9 +13,14 @@ import type {
   AgentCallbacks,
   BackgroundTask,
   BackgroundTaskSummary,
+  McpServerStatus,
   NoticeLevel,
   NoticeScope,
+  PermissionMode,
+  QueuedMessage,
+  Task,
   ToolBlockUpdateCallbackParams,
+  ToolPermissionContext,
 } from "../core/index.js";
 import { toolBlockUpdateForUi } from "./uiPayload.js";
 
@@ -91,6 +96,64 @@ export const wireShapes = {
   }),
 
   compactionStateChange: (isCompacting: boolean) => ({ isCompacting }),
+
+  assistantReasoningUpdated: (params: StreamDelta) => ({
+    messageId: params.messageId,
+    chunk: params.chunk,
+    stage: params.stage,
+  }),
+
+  commandRunningChange: (running: boolean) => ({ running }),
+
+  queuedMessagesChange: (messages: QueuedMessage[]) => ({ messages }),
+
+  tasksChange: (tasks: Task[]) => ({ tasks }),
+
+  permissionModeChange: (mode: PermissionMode) => ({ mode }),
+
+  mcpServersChange: (servers: McpServerStatus[]) => ({ servers }),
+
+  workdirChange: (workdir: string) => ({ workdir }),
+
+  workspaceRootChange: (workspaceRoot: string) => ({ workspaceRoot }),
+
+  permissionRequest: (requestId: string, context: ToolPermissionContext) => ({
+    requestId,
+    context,
+  }),
+
+  permissionResolved: (requestId: string) => ({ requestId }),
+
+  compactionContentUpdate: (content: string) => ({ content }),
+
+  planFileUpdated: (content: string) => ({ content }),
+
+  contextUsage: (latestTotalTokens: number, contextWindow: number) => ({
+    percent: ringPercentOf(latestTotalTokens, contextWindow),
+    tokens: latestTotalTokens,
+    window: contextWindow,
+  }),
+
+  btwContent: (params: {
+    question: string;
+    requestId?: string;
+    content: string;
+    type: "content" | "thinking";
+  }) => ({
+    question: params.question,
+    ...(params.requestId === undefined ? {} : { requestId: params.requestId }),
+    content: params.content,
+    type: params.type,
+  }),
+
+  startupStage: (stage: string) => ({ stage }),
+
+  hostNotice: (notice: { kind: string; message: string }) => ({
+    kind: notice.kind,
+    message: notice.message,
+  }),
+
+  messagesChangeSignal: () => ({}),
 } as const;
 
 /**

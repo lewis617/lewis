@@ -89,12 +89,12 @@ export interface SandboxConfiguration {
 }
 
 /**
- * 视图档位（settings.json 顶层 `viewMode`）：只有一个显式档 `focus`（聚焦视图）。
- * 读入时只认它，其余一律当作「没设置」，而**没设置就是完整转录**（见
- * utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts 的
- * `isFocusViewMode`）。旧的 `"verbose"` 与 `"default"` 已退役，读作未设置。
+ * 视图档位（settings.json 顶层 `viewMode`）：`focus` 聚焦视图、`verbose` 完整
+ * 转录。**缺省是完整转录**（lewis CLI 既有语义；未设置或无法识别的值都按完整
+ * 转录生效，见 utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts
+ * 的 `isFocusViewMode`）。`verbose` 可显式写入并回读，`default` 已退役。
  */
-export type ViewMode = "focus";
+export type ViewMode = "focus" | "verbose";
 
 /**
  * Root configuration structure for all Lewis Agent settings including hooks and environment variables
@@ -185,9 +185,9 @@ export interface LewisConfiguration {
    * This is the **persistent default**; the `/focus` command writes a
    * session-scoped overlay that is not persisted (same two layers as Claude
    * Code, whose settings key reads "Default transcript view mode on
-   * startup"). Only `"focus"` is recognized; any other value reads as unset,
-   * i.e. the full transcript (see `asViewMode` in utils/userSettings.ts and
-   * `isFocusViewMode` in constants/viewMode.ts).
+   * startup"). Both `"focus"` and `"verbose"` are recognized; unset or any
+   * other value reads as the full transcript (see `asViewMode` in
+   * utils/userSettings.ts and `isFocusViewMode` in constants/viewMode.ts).
    */
   viewMode?: ViewMode;
   /**
@@ -313,4 +313,50 @@ interface Logger {
   warn: (...args: unknown[]) => void;
   info: (...args: unknown[]) => void;
   debug: (...args: unknown[]) => void;
+}
+
+/**
+ * 用户偏好设置（设置页读写子集）。
+ */
+export interface UserPreferenceSettings {
+  /** AI 回复语言（settings.json 顶层 \`language\`，如 zh-CN / en-US）。 */
+  language?: string;
+  /** 上下文长度，单位 K（如 200 = 200K）。 */
+  contextLength?: number;
+  /** 是否开启自动记忆提取。 */
+  autoMemoryEnabled?: boolean;
+  /** 自动记忆提取的轮次频率（1–100）。 */
+  autoMemoryFrequency?: number;
+  /** 是否把核心工具收进 REPL（settings.json 顶层 \`enableReplCoreTools\`）。 */
+  enableReplCoreTools?: boolean;
+  /** 默认视图（settings.json 顶层 \`viewMode\`）。 */
+  viewMode?: ViewMode;
+  /** 减少动效（settings.json 顶层 \`prefersReducedMotion\`）。 */
+  prefersReducedMotion?: boolean;
+}
+
+/** 用户偏好键（设置页控件）。 */
+export type UserPreferenceKey = keyof UserPreferenceSettings;
+
+/** 生效值的来源层。 */
+export type UserPreferenceSource = "remote" | "user" | "env" | "default";
+
+/** \`getUserSettings\` / \`updateUserSettings\` 的回包。 */
+export interface UserPreferenceSettingsView extends UserPreferenceSettings {
+  /** 每个键恒有来源（缺省即 default）。 */
+  preferenceSources?: Partial<
+    Record<UserPreferenceKey, UserPreferenceSource>
+  >;
+}
+
+/**
+ * 组织下发配置的最小结构（S0 不接企业远端下发通道，仅保留归因参数类型）。
+ */
+export interface RemoteManagedSettings {
+  language?: string;
+  autoMemoryEnabled?: boolean;
+  autoMemoryFrequency?: number;
+  enableReplCoreTools?: boolean;
+  viewMode?: ViewMode;
+  env?: Record<string, string>;
 }

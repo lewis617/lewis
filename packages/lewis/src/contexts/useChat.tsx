@@ -27,14 +27,6 @@ import type {
   WorkflowRun,
   ToolBlockUpdateCallbackParams,
   RewindCheckpoint,
-  ModPanelUpdatePayload,
-  ModStatusPayload,
-  ModToastPayload,
-  ModRasterBlitRequest,
-  ModPanelRenderResult,
-  ModBandRenderResult,
-  ModPaneLayout,
-  ModPanelScrollRequest,
   TranscriptExportStats,
 } from "../core/index.js";
 import {
@@ -60,11 +52,6 @@ import { formatContextBreakdown } from "../utils/formatContextBreakdown.js";
 import { renderTranscriptPlainText } from "../utils/exportRenderer.js";
 import { setClipboardText } from "../utils/clipboard.js";
 import { expandLongTextPlaceholders } from "../managers/inputHandlers.js";
-import {
-  rasterCanvasKey,
-  resolveModRasterBlit,
-  type ModRasterFrame,
-} from "../components/mods/ModRaster.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -338,56 +325,7 @@ export interface ChatContextType {
   reloadPlugins: () => Promise<void>;
   notifyPluginChange: () => void;
   hint: string | null;
-  // Plugin MODS：面板活在会话里，
-  // 树由 surface 每帧自己拉（宿主不推树），交互经 `sendModPanelEvent` 回到 mod。
-  /** 当前登记的面板（只有元信息，没有树）。 */
-  modPanes: import("../core/index.js").ModPanelUpdatePayload[];
-  /** 哪个面板拿到了键盘（`null` = 键盘在输入框里）。 */
-  modFocusPaneId: string | null;
-  setModFocusPaneId: (paneId: string | null) => void;
-  /** 每帧都在的常驻状态行（`$.ui.status`），左侧是插件名。 */
-  modStatuses: import("../core/index.js").ModStatusPayload[];
-  /** 短暂提示（`$.ui.toast`），到点自己消失。 */
-  modToasts: import("../core/index.js").ModToastPayload[];
-  /**
-   * 已经收到的 `$.ui.blit` 帧，键是
-   * `rasterCanvasKey(站点实例, 元素 key)` —— 树里的 `Raster` 自己来取最新那份。
-   */
-  modRasterFrames: Record<string, ModRasterFrame>;
-  /** 上报这一端摊开的是哪个面板、键盘在哪个（`$.ui.panes()` 的 `isShown` / `isFocused`）。 */
-  reportModPaneView: (
-    shown: import("../core/index.js").ModPaneRef | null,
-    focused: import("../core/index.js").ModPaneRef | null,
-  ) => void;
-  renderModPanel: (
-    modId: string,
-    paneId: string,
-    layout?: import("../core/index.js").ModPaneLayout,
-  ) => Promise<import("../core/index.js").ModPanelRenderResult>;
-  renderModBand: () => Promise<
-    import("../core/index.js").ModBandRenderResult[]
-  >;
-  /**
-   * 输入框那行提示（`PromptHint` 站点）：把「有没有草稿、是不是正在跑」报给
-   * mod，拿它给的一行文本；空串是「这行不显示」。
-   */
-  renderModPromptHint: (props: {
-    isDraft: boolean;
-    isWorking: boolean;
-  }) => Promise<string>;
-  /**
-   * 把面板里的一次交互交回给 mod。返回值只有 `focus` 与 `close` 用得上：插件接
-   * 没接这一下方向键、接到哪个控件，以及
-   * 它拦不拦这次关闭。
-   */
-  sendModPanelEvent: (
-    modId: string,
-    paneId: string,
-    kind: "press" | "input" | "select" | "focus" | "close" | "scroll",
-    key: string,
-    value?: string,
-    scroll?: import("../core/index.js").ModPanelScrollRequest,
-  ) => Promise<Partial<import("../core/index.js").ModPanelEventResult>>;
+
 }
 
 const ChatContext = createContext<ChatContextType | null>(null);
@@ -859,66 +797,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         restoreSessionIdOverride ?? restoreSessionId;
 
       const callbacks: AgentCallbacks = {
-        // ── 插件 MODS：面板元信息、状态行、短暂提示 ──
-        // 三者都只是**推送**：树永远由 `ModPane` 收到 `stale` 之后自己拉，所以这里连树字段都不需要读。
-        onModPanelUpdate: (payload: ModPanelUpdatePayload) => {
-          if (payload.closed) {
-            setModPanes((prev) =>
-              prev.filter(
-                (pane) =>
-                  pane.modId !== payload.modId ||
-                  pane.paneId !== payload.paneId,
-              ),
-            );
-            setModFocusPaneId((current) =>
-              current === payload.paneId ? null : current,
-            );
-            return;
-          }
-          setModPanes((prev) => {
-            const index = prev.findIndex(
-              (pane) =>
-                pane.modId === payload.modId && pane.paneId === payload.paneId,
-            );
-            if (index < 0) return [...prev, payload];
-            const next = [...prev];
-            next[index] = payload;
-            return next;
-          });
-          // `$.ui.open({ focus: true })`：只有那一条推送带 `focus`，把键盘送进
-          // 面板；之后每次重绘都不抢（否则用户打字打到一半会被换走焦点）。
-          if (payload.focus) setModFocusPaneId(payload.paneId);
-        },
-        onModStatus: (payload: ModStatusPayload) => {
-          setModStatuses((prev) => {
-            const rest = prev.filter((line) => line.modId !== payload.modId);
-            return payload.text === null ? rest : [...rest, payload];
-          });
-        },
-        onModToast: (payload: ModToastPayload) => {
-          setModToasts((prev) => [...prev, payload]);
-          // 到点自己消失：`timeoutMs` 已由宿主夹进限额，mod 不需要再调一次来清。
-          const timer = setTimeout(() => {
-            setModToasts((prev) => prev.filter((toast) => toast !== payload));
-          }, payload.timeoutMs);
-          timer.unref?.();
-        },
-        // `$.ui.blit`：只换像素、不重画树。画布是这
-        // 一端画的，所以「有没有这块画布」「归谁」「尺寸对不对」也只有这里答得
-        // 出 —— 判据与解析都在 `resolveModRasterBlit` 里（那边才拿得到台账）。
-        onModBlit: (payload: ModRasterBlitRequest) => {
-          const agent = agentRef.current;
-          const outcome = resolveModRasterBlit(payload);
-          if ("deny" in outcome) {
-            agent?.resolveModBlit(payload.blitId, { deny: outcome.deny });
-            return;
-          }
-          setModRasterFrames((prev) => ({
-            ...prev,
-            [rasterCanvasKey(payload.requestId, payload.key)]: outcome.frame,
-          }));
-          agent?.resolveModBlit(payload.blitId, {});
-        },
         // ── Incremental message updates (no full-list pushes) ──────
         // Every update applies immediately via setMessages — no data-layer
         // throttling (removed 2026-10-15).
@@ -1106,9 +984,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           mcpServers,
           // This session was created from the interactive CLI → `app.entrypoint`.
           entrypoint: "cli",
-          // The TUI draws mod panels and bands above the composer. Declared rather than derived:
-          // `lewis -p` reports the same entrypoint and draws nothing.
-          renderSurfaces: ["terminal"],
         });
 
         agentRef.current = agent;
@@ -1159,8 +1034,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         const initialMcpServers = agent.getMcpServers?.() || [];
         setMcpServerStatuses(initialMcpServers);
 
-        // Get initial commands (`command.describe` runs on every draw, so the
-        // list arrives asynchronously).
+        // Get initial commands (the list arrives asynchronously).
         const agentSlashCommands = (await agent.getSlashCommands?.()) || [];
         setSlashCommands(agentSlashCommands);
 
@@ -1214,18 +1088,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 插件 MODS 的终端 surface 状态：
-  // 面板只存元信息，树由 `ModPane` 每帧自己拉；状态行与提示是两条独立的推送。
-  const [modPanes, setModPanes] = useState<ModPanelUpdatePayload[]>([]);
-  const [modFocusPaneId, setModFocusPaneId] = useState<string | null>(null);
-  const [modStatuses, setModStatuses] = useState<ModStatusPayload[]>([]);
-  const [modToasts, setModToasts] = useState<ModToastPayload[]>([]);
-  // `$.ui.blit` 换上去的像素：按「站点实例 + 元素 key」存最新一帧，`Raster` 从
-  // 这里取，不重跑 `ui.render`。
-  const [modRasterFrames, setModRasterFrames] = useState<
-    Record<string, ModRasterFrame>
-  >({});
-
   const showHint = useCallback((message: string) => {
     setHint(message);
     if (hintTimer.current) {
@@ -1261,94 +1123,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       showHint(next ? "聚焦视图：开" : "聚焦视图：关");
     },
     [focusView, forceRemount, showHint],
-  );
-
-  // ── 插件 MODS 的 surface 接口 ──
-  // 三个都直接打在 agent 实例上：终端是**进程内** surface，没有 stdio 那一层。
-  const renderModPanel = useCallback(
-    async (
-      modId: string,
-      paneId: string,
-      layout?: ModPaneLayout,
-    ): Promise<ModPanelRenderResult> => {
-      const agent = agentRef.current;
-      if (!agent) {
-        return {
-          modId,
-          paneId,
-          revision: 0,
-          tree: null,
-          error: "会话还没就绪",
-        };
-      }
-      // 摆法与版面事实由 `ModPane` 报上来：
-      // 终端永远落在输入框上方（`placement: "inline"`），行数是这一帧面板正文
-      // 真能用的行数 —— 自己分页的 mod 靠它决定窗口大小，缺省值会让它剪错。
-      return agent.renderModPanel(modId, paneId, layout ?? {});
-    },
-    [],
-  );
-
-  const renderModBand = useCallback(async (): Promise<
-    ModBandRenderResult[]
-  > => {
-    const agent = agentRef.current;
-    if (!agent) return [];
-    return agent.renderModBand();
-  }, []);
-
-  // 输入框那行提示：三个入参里只有
-  // 「有没有草稿」「是不是正在跑」需要从这一端报上去，节流（300ms）由 InputBox
-  // 做 —— 它才是敲键那一路的拥有者。
-  const renderModPromptHint = useCallback(
-    async (props: {
-      isDraft: boolean;
-      isWorking: boolean;
-    }): Promise<string> => {
-      const agent = agentRef.current;
-      if (!agent) return "";
-      return agent.renderModPromptHint(props);
-    },
-    [],
-  );
-
-  const sendModPanelEvent = useCallback(
-    async (
-      modId: string,
-      paneId: string,
-      kind: "press" | "input" | "select" | "focus" | "close" | "scroll",
-      key: string,
-      value?: string,
-      scroll?: ModPanelScrollRequest,
-    ): Promise<Partial<import("../core/index.js").ModPanelEventResult>> => {
-      const agent = agentRef.current;
-      const sessionId = agent?.sessionId;
-      if (!agent || !sessionId) return {};
-      return agent.handleModPanelEvent({
-        sessionId,
-        modId,
-        paneId,
-        key,
-        kind,
-        ...(value === undefined ? {} : { value }),
-        ...(scroll === undefined ? {} : { scroll }),
-        ...(kind === "close" ? { origin: "person" as const } : {}),
-      });
-    },
-    [],
-  );
-
-  // 这一端摊开的是哪个面板、键盘在哪个：全量快照、
-  // 只存一组，`$.ui.panes()` 的 `isShown` / `isFocused` 就从这儿来。终端是
-  // **进程内** surface，直接打在 agent 上，没有 stdio 那一层。
-  const reportModPaneView = useCallback(
-    (
-      shown: import("../core/index.js").ModPaneRef | null,
-      focused: import("../core/index.js").ModPaneRef | null,
-    ) => {
-      agentRef.current?.setModPaneView({ shown, focused });
-    },
-    [],
   );
 
   const notifyPluginChange = useCallback(() => {
@@ -2138,17 +1912,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     reloadPlugins,
     notifyPluginChange,
     hint,
-    modPanes,
-    modFocusPaneId,
-    setModFocusPaneId,
-    modStatuses,
-    modToasts,
-    modRasterFrames,
-    reportModPaneView,
-    renderModPanel,
-    renderModBand,
-    renderModPromptHint,
-    sendModPanelEvent,
   };
 
   return (

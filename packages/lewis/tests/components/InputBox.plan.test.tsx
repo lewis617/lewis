@@ -39,10 +39,6 @@ vi.mock("../../src/contexts/useChat.js", () => ({
     const [, forceRender] = useState(0);
     return {
       permissionMode: "default",
-      // 插件 MODS 的三个面：没插件在画时分别是「没有面板持焦点 / 没有状态行 / 没有提示」。
-      modFocusPaneId: null,
-      modStatuses: [],
-      modToasts: [],
       setPermissionMode: mockSetPermissionMode,
       setIsBtwActive: vi.fn(),
       backgroundTasks: [],

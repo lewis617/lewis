@@ -39,8 +39,11 @@ export * from "./cron.js";
 export * from "./telemetry.js";
 export * from "./workflow.js";
 export * from "./stdioProtocol.js";
-export * from "./mods.js";
 export * from "./contextBreakdown.js";
+export * from "./messageWindow.js";
+export * from "./transcriptOutline.js";
+export * from "./transcriptExport.js";
+export * from "./btw.js";
 
 // Types that live outside this barrel's domain files; re-export them here
 // (type-only, erased at compile time).

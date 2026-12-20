@@ -50,6 +50,13 @@ import {
   type NestedMemoryFile,
 } from "../utils/nestedMemory.js";
 import { READ_TOOL_NAME } from "../constants/tools.js";
+import { MESSAGE_PAGE_SIZE } from "../constants/messageWindow.js";
+import { takeTailFromMemory } from "../utils/messageWindow.js";
+import type {
+  MessageWindow,
+  MessageWindowResult,
+} from "../types/messageWindow.js";
+import type { TranscriptOutlineEntry } from "../types/transcriptOutline.js";
 import type { RewindCheckpoint } from "../utils/rewindCheckpoints.js";
 import {
   releasePersistFailure,
@@ -57,9 +64,6 @@ import {
 } from "../telemetry/failureEvents.js";
 
 import { Container } from "../utils/container.js";
-import { toModSessionMessages } from "./modManager.js";
-import type { ModManager } from "./modManager.js";
-import type { ModSessionAppendDoor, ModSessionMessage } from "../types/mods.js";
 // Cap for recentFileReads: content is only consumed by getRecentFileReads
 // (top 5 for post-compact restoration), so bound both the entry count and the
 // number of entries that keep full content (aligned with Claude Code's
@@ -67,6 +71,12 @@ import type { ModSessionAppendDoor, ModSessionMessage } from "../types/mods.js";
 // hasFileBeenRead can still answer for every file read this session.
 const RECENT_FILE_READS_CACHE_LIMIT = 100;
 const RECENT_FILE_READS_CONTENT_LIMIT = 10;
+/**
+ * 首屏补齐最多读几轮转录。正常一两轮就填满（与内存尾部重复的保留轮次只在第一轮
+ * 出现，去掉后补几条就够）；这道上限只兜底「一整轮全被去重」这种病态情况，
+ * 保证首屏读盘次数有界——剩下的留给上翻。
+ */
+const FIRST_PAGE_FILL_ROUNDS = 4;
 export interface MessageManagerCallbacks {
   onSessionIdChange?: (sessionId: string) => void;
   onLatestTotalTokensChange?: (latestTotalTokens: number) => void;
@@ -105,7 +115,24 @@ export interface MessageManagerCallbacks {
     content: string;
     scope?: NoticeScope;
   }) => void;
+  /**
+   * Fires after compaction has written its state. `content` is the summary
+   * text; `message` is the whole compact message — hosts append it to their
+   * own copy of the list and forward it to the webview through the incremental
+   * append channel, so compaction never replaces the table on screen. It is
+   * optional so existing consumers keep working and a host that gets no
+   * message falls back to a `getMessages` pull.
+   */
+  onCompactBlockAdded?: (content: string, message?: Message) => void;
   onCompactionStateChange?: (isCompacting: boolean) => void;
+  // Notification callback
+  onNotificationMessageAdded?: (params: {
+    taskId: string;
+    taskType: import("../types/messaging.js").TaskNotificationBlock["taskType"];
+    /** `"running"` = still alive, not terminal (see TaskNotificationBlock). */
+    status: "running" | "completed" | "failed" | "killed" | "aborted";
+    summary: string;
+  }) => void;
 }
 
 import { logger } from "../utils/globalLogger.js";
@@ -158,7 +185,6 @@ export class MessageManager {
     new Map(); // Track file read contents
   private invokedSkills: Map<string, InvokedSkillRecord> = new Map(); // Track invoked skills
   private sessionType: "main" | "subagent";
-  private subagentType?: string;
   private _usages: Usage[] = [];
   /**
    * This session's user-set title, as last known to this process (set on
@@ -198,7 +224,6 @@ export class MessageManager {
     this.callbacks = options.callbacks;
     this.savedMessageCount = 0; // Initialize saved message count tracker
     this.sessionType = options.sessionType || "main";
-    this.subagentType = options.subagentType;
 
     this.persistSession = container.get<boolean>("PersistSession") ?? true;
 
@@ -234,7 +259,7 @@ export class MessageManager {
   }
 
   /**
-   * 用户发过几条 prompt（`$.session.turns()`）。
+   * 用户发过几条 prompt。
    *
    * 只数真实输入：工具结果挂在 assistant 消息的 `ToolBlock` 上、系统注入带
    * `isMeta`，两者都不算「用户轮」；`/clear` 清空 `messages` 后自然从 0 重数。
@@ -564,126 +589,6 @@ export class MessageManager {
   }
 
   /**
-   * ModManager 从容器取（与 `toolManager` / `permissionManager` 同一个口径）。
-   *
-   * 拿不到不是错误：纯服务调用和测试里没有 agent，也就没有插件要问。
-   */
-  private get modManager(): ModManager | undefined {
-    return this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-  }
-
-  /**
-   * 一条消息真正落进转录之前，过一遍 `session.append`。
-   *
-   * 返回 `null` 表示插件丢了这一行（`{ deny: reason }`），caller 不存它 —— 它仍
-   * 留在内存里，界面照旧显示。插件抛错 / 超时 / 交回不合形状的东西，一律按
-   * **原样**返回：丢一条消息比放过一次改写更坏。
-   *
-   * 只作用于「还没存下的行」：已经存过的不回头改，恢复会话（`--resume`）不重跑。
-   */
-  private async rewriteBeforeAppend(message: Message): Promise<Message | null> {
-    const modManager = this.modManager;
-    if (!modManager) return message;
-
-    // `isMeta` 的行（记忆注入、SessionStart 上下文）不进 `$.session.messages()`，
-    // 插件读不到它们，也就不该改它们。
-    const projected = toModSessionMessages([message])[0];
-    if (!projected) return message;
-
-    let outcome: { message: ModSessionMessage; uuid: string; deny?: string };
-    try {
-      outcome = await modManager.dispatchSessionAppend(
-        projected,
-        sessionAppendDoorOf(message),
-        this.subagentType,
-      );
-    } catch (error) {
-      logger.warn(
-        `[Lewis] session.append 钩子失败，消息 ${message.id} 按原样存：${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-      return message;
-    }
-
-    if (outcome.deny !== undefined) {
-      // reason 已经由 ModManager 记过一条 info；这里只让调用点知道「不存这一行」。
-      return null;
-    }
-    return this.applySessionAppendRewrite(message, projected, outcome.message);
-  }
-
-  /**
-   * 把插件交回来的文本写回宿主消息，返回真正要落库/留在内存里的那一份。
-   *
-   * 两边都是 mods 形状，块下标一一对应，所以能逐个比：块数变了、块类型变了、
-   * `id` / `role` 变了，都按原样返回并记一条 warn。
-   *
-   * 能落回去的只有 `text` 块的 `text`。工具块的正文改不了：宿主一个 `tool` 块
-   * 同时装着调用与结果，而 mods 面是 `tool_use` + `tool_result` 两块 —— 这一处
-   * 忽略并记一条 warn。
-   *
-   * 写回是**原地**的：这一版要活在内存里，后续请求与 `$.session.messages()`
-   * 读的才是同一个版本。没被改的文本块一个字符都不动，因为
-   * mods 面按 `sessionMessageChars` 截断过，照抄回去会把长消息截短。
-   */
-  private applySessionAppendRewrite(
-    message: Message,
-    before: ModSessionMessage,
-    after: ModSessionMessage,
-  ): Message {
-    if (after.id !== before.id || after.role !== before.role) {
-      logger.warn(
-        `[Lewis] session.append 改了消息的身份（id/role），按原样存：${message.id}`,
-      );
-      return message;
-    }
-    if (after.content.length !== before.content.length) {
-      logger.warn(
-        `[Lewis] session.append 改了块的数量（${before.content.length} → ${after.content.length}），按原样存：${message.id}`,
-      );
-      return message;
-    }
-
-    const textBlocks = message.blocks.filter((block) => block.type === "text");
-    const rewrites = new Map<number, string>();
-    let textIndex = 0;
-    let hasToolRewrite = false;
-
-    for (let index = 0; index < before.content.length; index += 1) {
-      const prev = before.content[index]!;
-      const next = after.content[index]!;
-      if (prev.type !== next.type) {
-        logger.warn(
-          `[Lewis] session.append 把块类型从 ${prev.type} 改成了 ${next.type}，按原样存：${message.id}`,
-        );
-        return message;
-      }
-      if (prev.type === "text" && next.type === "text") {
-        if (next.text !== prev.text) rewrites.set(textIndex, next.text);
-        textIndex += 1;
-        continue;
-      }
-      if (differsDeeply(prev, next)) hasToolRewrite = true;
-    }
-
-    if (hasToolRewrite) {
-      logger.warn(
-        `[Lewis] session.append 改了工具块的正文：宿主的一个 tool 块同时装调用与结果，这次改写被忽略（${message.id}）`,
-      );
-    }
-
-    for (const [slot, text] of rewrites) {
-      const block = textBlocks[slot];
-      if (block?.type !== "text") continue;
-      block.content = text;
-    }
-    return message;
-  }
-
-  /**
    * Save current session
    */
   public async saveSession(): Promise<void> {
@@ -713,21 +618,6 @@ export class MessageManager {
         return;
       }
 
-      // 转录写入前改写：每一行问一次 `session.append`，
-      // 插件可能换掉文本，也可能让这一行根本不存（`{ deny }`）。
-      const rowsToPersist: Message[] = [];
-      for (const message of unsavedMessages) {
-        const rewritten = await this.rewriteBeforeAppend(message);
-        if (rewritten) rowsToPersist.push(rewritten);
-      }
-
-      // 全被插件丢掉时不建一个只有头的会话文件（与上面 meta-only 同一条纪律）。
-      // 它们算「已处理」，否则下次 save 会把同样的事再问一遍。
-      if (rowsToPersist.length === 0) {
-        this.savedMessageCount = this.messages.length;
-        return;
-      }
-
       // Create session if needed (only when we have messages to save)
       if (this.savedMessageCount === 0) {
         // This is the first time saving messages, so create the session
@@ -737,7 +627,7 @@ export class MessageManager {
       // Use JSONL format for new sessions
       const writtenBytes = await appendMessages(
         this.sessionId,
-        rowsToPersist,
+        unsavedMessages,
         this.workdir,
         this.sessionType,
         this.foreignTranscriptPath,
@@ -915,8 +805,6 @@ export class MessageManager {
    * list to `[summary, ...kept rounds]`, which drops that copy, so the next
    * injection lands again; changed content is different text, so it refreshes.
    *
-   * Judged on the final text that would be written (i.e. after any plugin
-   * rewrite), so a plugin replacing the original still dedupes.
    *
    * @returns whether a message was actually appended.
    */
@@ -1192,9 +1080,6 @@ export class MessageManager {
     // duplicate those lines in the transcript — the loader relies on each
     // message id appearing exactly once (dedup-skipped, aligned with CC).
     //
-    // `session.append` 不问这一行：它不是对话里的一行，宿主形状里是 `compact`
-    // 块，mods 面表达不出来（`toModSessionMessages` 会投影成空 content），而
-    // 允许插件把它丢掉会让内存里的折叠与转录分家（恢复会话时摘要就没了）。
     // 不落盘的那一趟：压缩块只留在内存里（下面的折叠照做），不碰磁盘。
     if (this.persistSession) {
       const { appendMessages } = await import("../services/session.js");
@@ -1232,6 +1117,10 @@ export class MessageManager {
     // again in this session.
     this.loadedNestedMemoryPaths.clear();
 
+    // Trigger compaction callback. The compact message rides along so hosts
+    // can append it incrementally (the display stream only gained one message
+    // — the API context folding above is invisible to the UI).
+    this.callbacks.onCompactBlockAdded?.(compactedContent, compactMessage);
   }
 
   public addFileHistoryBlock(
@@ -1257,6 +1146,12 @@ export class MessageManager {
       ...params,
     });
     this.setMessages(newMessages);
+    this.callbacks.onNotificationMessageAdded?.({
+      taskId: params.taskId,
+      taskType: params.taskType,
+      status: params.status,
+      summary: params.summary,
+    });
   }
 
   /**
@@ -1649,6 +1544,247 @@ export class MessageManager {
     return loadRewindCheckpoints(this.sessionId, this.workdir);
   }
 
+  public async getFullMessageThread(): Promise<{
+    messages: Message[];
+    sessionIds: string[];
+  }> {
+    const { loadFullMessageThread } = await import("../services/session.js");
+    return loadFullMessageThread(this.sessionId, this.workdir);
+  }
+
+  /** 按 id 找回滚目标的位置与文本，扫转录即可，不读整份线程。 */
+  public async findRewindTarget(
+    messageId: string,
+  ): Promise<{ index: number; content: string } | undefined> {
+    const { findRewindTarget } = await import("../services/session.js");
+    return findRewindTarget(this.sessionId, this.workdir, messageId);
+  }
+
+  /**
+   * Answer a `getMessages` request: the whole list, or one page of it.
+   *
+   * - no parameters → the whole list (internal callers; still = 压缩后的上下文)
+   * - `since` → everything appended after that id (reconnect catch-up)
+   * - `limit` → the newest `limit` (first screen)
+   * - `before` → the page just above that id (上翻取更早)
+   *
+   * 内存里的列表从最近一次压缩开始，压缩之前的历史只在转录里，所以「首屏补齐」
+   * 和「上翻」这两件要读盘（`utils/transcriptPage.ts`）。读出来的页**不写回
+   * 内存**：它只活在页面那一侧，模型上下文一个字节都不变。
+   *
+   * 锚点是消息 id 而不是下标：id 跨压缩边界稳定，所以翻页能连续走过压缩点。
+   */
+  public async getMessagePage(
+    window: MessageWindow,
+  ): Promise<MessageWindowResult> {
+    const list = this.messages;
+
+    // 大纲点了一条**还没加载**的刻度（spec ui/transcript-outline.md 场景 17）：
+    // 从这条往后取一页（含它本身）。锚点还在内存窗口里时直接切内存，省一次读盘；
+    // 切出来的页可能落在窗口中间，所以 `hasLater` 要按内存里还剩多少算。
+    if (window.from) {
+      const limit = window.limit ?? MESSAGE_PAGE_SIZE;
+      const at = lastIndexById(list, window.from);
+      if (at !== -1) {
+        const page = list.slice(at, at + limit);
+        return {
+          messages: page,
+          hasMore: true,
+          hasLater: at + page.length < list.length,
+        };
+      }
+      return this.readOlderPage(window);
+    }
+
+    if (window.since) {
+      const at = lastIndexById(list, window.since);
+      // Anchor gone (compaction / rewind / another session): ask the caller to
+      // re-pull instead of answering with an empty list, which would read as
+      // "nothing newer".
+      if (at === -1) return { messages: [], reset: true };
+      return { messages: list.slice(at + 1) };
+    }
+
+    if (!window.before && window.limit === undefined) {
+      return { messages: [...list] };
+    }
+
+    const limit = window.limit ?? MESSAGE_PAGE_SIZE;
+
+    if (!window.before) {
+      return this.readFirstPage(limit);
+    }
+
+    // 上翻：锚点之上一段先在内存里取（那是刚刚显示过的那部分），不够再接转录。
+    const at = lastIndexById(list, window.before);
+    if (at === -1) {
+      // 锚点不在内存里，说明它已经落在压缩边界之前了：整页从转录读。
+      return this.readOlderPage(window);
+    }
+    const inMemory = takeTailFromMemory(list.slice(0, at), limit);
+    if (inMemory.length >= limit) {
+      return { messages: inMemory, hasMore: true };
+    }
+    const older = await this.readOlderPage({
+      before: inMemory[0]?.id ?? window.before,
+      limit: limit - inMemory.length,
+    });
+    if (older.anchorLost) {
+      return { messages: inMemory, hasMore: false, anchorLost: true };
+    }
+    return {
+      messages: [...older.messages, ...inMemory],
+      hasMore: older.hasMore,
+      ...(older.truncated ? { truncated: true } : {}),
+    };
+  }
+
+  /**
+   * 从转录读一页更早的（不经过内存）。
+   *
+   * 读盘期间会话可能已经换掉了（`clearMessages` 换 sessionId、恢复另一个会话）：
+   * 那一页属于上一个会话，拼进新列表就是串会话。读完再比一次会话身份，变了就按
+   * 新路径重读一次——新会话里那个锚点通常已经不存在，于是回 `anchorLost` 让调用
+   * 方换更早的 id 重试；重读期间又变了就同样按锚点丢失处理。
+   */
+  private async readOlderPage(
+    window: MessageWindow,
+  ): Promise<MessageWindowResult> {
+    const { readTranscriptPage } = await import("../utils/transcriptPage.js");
+    const sessionId = this.sessionId;
+    let page = await readTranscriptPage(this.transcriptPath, window);
+    if (this.sessionId !== sessionId) {
+      // 换过会话了：以当前这条的身份重做一次，仍然变就放弃。
+      const retryId = this.sessionId;
+      page = await readTranscriptPage(this.transcriptPath, window);
+      if (this.sessionId !== retryId) {
+        return { messages: [], hasMore: false, anchorLost: true };
+      }
+    }
+    return {
+      messages: page.messages,
+      hasMore: page.hasMore,
+      ...(page.anchorLost ? { anchorLost: true } : {}),
+      ...(page.hasLater ? { hasLater: true } : {}),
+      ...(page.truncated ? { truncated: true } : {}),
+    };
+  }
+
+  /**
+   * 会话消息大纲的索引：整份转录里每一条带文本用户消息的 id 与文本首段。
+   *
+   * 与 `readOlderPage` 一样做会话 revalidation：读盘期间会话可能已经被换掉，那份
+   * 索引属于上一个会话，发给页面就会把别人的问句画成刻度。变了就按新路径重读一次。
+   *
+   * 索引**不**掺内存里还没落盘的新消息：那部分由页面把已加载的用户消息并进来，
+   * SDK 这边只对转录负责。
+   */
+  public async getTranscriptOutline(): Promise<TranscriptOutlineEntry[]> {
+    const { readTranscriptOutline } = await import(
+      "../utils/transcriptIndex.js"
+    );
+    const sessionId = this.sessionId;
+    try {
+      const items = await readTranscriptOutline(this.transcriptPath);
+      if (this.sessionId === sessionId) return items;
+      return await readTranscriptOutline(this.transcriptPath);
+    } catch {
+      // 索引是「尽力而为」：读盘抖动、坏行都不该让大纲变成错误框。页面拿不到
+      // 索引时退回到已加载的那一份，这里给空数组就是把这条路让出来。
+      return [];
+    }
+  }
+
+  /**
+   * 首屏那一页：内存尾部 + 从转录往前补齐到 `limit` 条。
+   *
+   * 三条规矩与上翻一致：按 id 去重（压缩保留的轮次在转录里排在摘要块之前）、
+   * 页首带 id（上翻锚点可用）、不写回内存。
+   */
+  private async readFirstPage(limit: number): Promise<MessageWindowResult> {
+    const list = this.messages;
+    const page = takeTailFromMemory(list, limit);
+    // 内存比一页长：这一页就是内存尾部，上面肯定还有。
+    if (page.length < list.length) return { messages: page, hasMore: true };
+
+    // 内存装得下整份，但「整份」可能只是压缩后的上下文（摘要块 + 保留轮次）。
+    const earliest = page[0]?.id;
+    if (!earliest) return { messages: page, hasMore: false };
+
+    const seen = new Set(page.map((message) => message.id));
+    let older: Message[] = [];
+    // 读到截断点之后，「没有更早」只是「读不出来」：把这一位带上，界面才能明说。
+    let truncated = false;
+    let before = earliest;
+    for (let round = 0; round < FIRST_PAGE_FILL_ROUNDS; round++) {
+      const room = limit - page.length - older.length;
+      // 内存正好装一页（`room === 0`）：这一页不用补，读一条只为回答「还有没有
+      // 更早」——不把探到的这条加进页里，页大小仍是 `limit`。
+      const probe = room <= 0;
+      let read: MessageWindowResult;
+      try {
+        read = await this.readOlderPage({ before, limit: probe ? 1 : room });
+      } catch {
+        // 读盘抖动：退回内存这一页，上翻时再试（首屏任何时候都不给空表）。
+        return { messages: [...older, ...page], hasMore: true };
+      }
+      if (read.truncated) truncated = true;
+      if (read.anchorLost) {
+        // 锚点在转录里找不到（旧会话、被 rewind 裁掉）：按「可能还有」处理——
+        // 判成「到顶」这段历史就再也翻不出来，上翻重试还有机会。
+        return {
+          messages: [...older, ...page],
+          hasMore: true,
+          ...(truncated ? { truncated: true } : {}),
+        };
+      }
+      if (probe) {
+        return {
+          messages: [...older, ...page],
+          hasMore: read.messages.length > 0,
+          ...(truncated ? { truncated: true } : {}),
+        };
+      }
+      if (read.messages.length === 0) {
+        // 转录到头了（或读到了截断点），这就是能读到的最早一条。
+        return {
+          messages: [...older, ...page],
+          hasMore: read.hasMore === true,
+          ...(truncated ? { truncated: true } : {}),
+        };
+      }
+      // 压缩保留的轮次在转录里排在摘要块之前，与内存尾部重复：按 id 去掉。
+      const fresh = read.messages.filter(
+        (message) => !message.id || !seen.has(message.id),
+      );
+      for (const message of fresh) {
+        if (message.id) seen.add(message.id);
+      }
+      older = [...fresh, ...older];
+      const next = read.messages[0].id;
+      if (
+        page.length + older.length >= limit ||
+        read.hasMore !== true ||
+        !next
+      ) {
+        // 填满了 / 转录到头了 / 页首没有 id 当锚点了：剩下的交给上翻。
+        // 判断「还有更早」用这一趟读页自带的那一位，不另外再扫一遍文件。
+        return {
+          messages: [...older, ...page],
+          hasMore: read.hasMore === true,
+          ...(truncated ? { truncated: true } : {}),
+        };
+      }
+      before = next;
+    }
+    // 轮次上限兜底（正常一两轮就填满）：剩下的留给上翻。
+    return {
+      messages: [...older, ...page],
+      hasMore: true,
+      ...(truncated ? { truncated: true } : {}),
+    };
+  }
+
   /**
    * What the session list needs: total message count, the first user body
    * (title fallback) and the newest timestamp. The first two are counters —
@@ -1921,38 +2057,10 @@ export class MessageManager {
   }
 }
 
-/**
- * 这一行进转录时走的是哪条门（`session.append` 的 `door`，与 CC 的 `doorOf` 同名）。
- *
- * 我们的行只有 user / assistant 两种角色：带工具结果的 user 行是 `tool-result`、
- * 剩下的是用户敲的那句 `prompt`；assistant 一律是 `response`。压缩摘要走
- * `compact` 块、不问这条通道，所以没有 `compaction` 一档。
- *
- * 到这里的 `isMeta` 行已经在 `rewriteBeforeAppend` 里被投影挡掉了（它们不进
- * `$.session.messages()`），所以宿主注入的行没有门 —— CC 那边这种行归
- * `attachment` / `hook-context`，而 `note` 是**插件自己写行**的档（我们没有那个
- * 写入口，见 `ModSessionAppendDoor` 的注释）。
- */
-function sessionAppendDoorOf(message: Message): ModSessionAppendDoor {
-  if (message.role === "assistant") return "response";
-  if (message.blocks.some((block) => block.type === "tool")) {
-    return "tool-result";
+/** 最后一份同 id 副本的下标（-1 = 不在列表里）。 */
+function lastIndexById(list: readonly Message[], id: string): number {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].id === id) return i;
   }
-  return "prompt";
-}
-
-/**
- * 两个 mods 块是不是不一样（工具块的改写检测用）。
- *
- * 按值比：插件交回来的 `input` 是它自己的对象，引用永远不会相等。环或
- * `BigInt` 让 `JSON.stringify` 抛错时按「改了」算 —— 这时保守地报一条 warn
- * 比静默放过去安全，反正工具块的改写我们本来就落不回去。
- */
-function differsDeeply(a: unknown, b: unknown): boolean {
-  if (a === b) return false;
-  try {
-    return JSON.stringify(a) !== JSON.stringify(b);
-  } catch {
-    return true;
-  }
+  return -1;
 }

@@ -5,7 +5,6 @@ paths:
   - "packages/lewis/src/core/types/permissions.ts"
   - "packages/lewis/src/core/types/telemetry.ts"
   - "packages/lewis/src/core/types/mcp.ts"
-  - "packages/lewis/src/core/types/mods.ts"
   - "packages/lewis/src/core/services/configurationService.ts"
   - "packages/lewis/src/core/managers/permissionManager.ts"
   - "packages/lewis/src/core/utils/configPaths.ts"

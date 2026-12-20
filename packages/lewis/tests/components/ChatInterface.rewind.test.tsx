@@ -24,19 +24,6 @@ vi.mock("../../src/hooks/useInputManager.js", () => ({
 describe("ChatInterface Rewind Visibility", () => {
   it("should hide InputBox when showRewindManager is true", async () => {
     vi.mocked(useChat).mockReturnValue({
-      // 插件 MODS 的三个面：没插件在画时是「没有面板持焦点 / 没有状态行 / 没有提示」。
-      modFocusPaneId: null,
-      modStatuses: [],
-      modToasts: [],
-      modPanes: [],
-      setModFocusPaneId: vi.fn(),
-      renderModPanel: vi.fn(),
-      renderModBand: vi.fn().mockResolvedValue([]),
-      sendModPanelEvent: vi.fn(),
-      reportModPaneView: vi.fn(),
-      // InputBox 每 300ms 节流问一次输入框那行提示；mock 里缺它会在定时器
-      // 触发时抛 renderModPromptHint is not a function。
-      renderModPromptHint: vi.fn().mockResolvedValue(""),
       sessionId: "test-session",
       messages: [],
       queuedMessages: [],
@@ -122,19 +109,6 @@ describe("ChatInterface Rewind Visibility", () => {
 
   it("should show InputBox when showRewindManager is false", async () => {
     vi.mocked(useChat).mockReturnValue({
-      // 插件 MODS 的三个面：没插件在画时是「没有面板持焦点 / 没有状态行 / 没有提示」。
-      modFocusPaneId: null,
-      modStatuses: [],
-      modToasts: [],
-      modPanes: [],
-      setModFocusPaneId: vi.fn(),
-      renderModPanel: vi.fn(),
-      renderModBand: vi.fn().mockResolvedValue([]),
-      sendModPanelEvent: vi.fn(),
-      reportModPaneView: vi.fn(),
-      // InputBox 每 300ms 节流问一次输入框那行提示；mock 里缺它会在定时器
-      // 触发时抛 renderModPromptHint is not a function。
-      renderModPromptHint: vi.fn().mockResolvedValue(""),
       sessionId: "test-session",
       messages: [],
       queuedMessages: [],

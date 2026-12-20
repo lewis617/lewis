@@ -170,15 +170,6 @@ export interface AgentOptions {
    * daemon hosts sessions created over stdio by other clients as well.
    */
   entrypoint?: HostEntrypoint;
-  /**
-   * Which surfaces this session actually draws mod trees on. Feeds `$.session.surfaces()`
-   * and `$.ui.open()`'s `isPlaced`.
-   *
-   * Declared, not derived, because the same entrypoint can both draw and not
-   * draw: the interactive CLI draws (`["terminal"]`), `lewis -p` does not — both
-   * report `entrypoint: "cli"`. Left unset, it is `[]`.
-   */
-  renderSurfaces?: readonly import("./mods.js").ModRenderSurface[];
   [key: string]: unknown;
 }
 
@@ -189,36 +180,33 @@ export interface AgentCallbacks
   onBackgroundTasksChange?: (tasks: BackgroundTask[]) => void;
   onTasksChange?: (tasks: import("./tasks.js").Task[]) => void;
   onPermissionModeChange?: (mode: PermissionMode) => void;
+  /**
+   * 会话消费者变了：附加宿主挂上来或走掉。基础集在创建时定下，不会经由这里通知。
+   */
+  onSessionConsumersChange?: (
+    consumers: readonly import("../services/sessionConsumers.js").SessionConsumerKind[],
+  ) => void;
   onModelChange?: (model: string) => void;
   onConfiguredModelsChange?: (models: ConfiguredModel[]) => void;
   onLoadingChange?: (loading: boolean) => void;
   onCommandRunningChange?: (running: boolean) => void;
+  onWorkdirChange?: (newCwd: string) => void;
   /**
-   * A plugin mod's panel produced a new snapshot. Full tree, not a delta; `revision` is
-   * monotonic and consumers drop anything older than what they already show.
+   * The session's workspace moved (EnterWorktree / ExitWorktree) — a different
+   * event from a Bash `cd`: the conversation now works in another working tree,
+   * so the surfaces showing "the project the user is looking at" follow.
    */
-  onModPanelUpdate?: (
-    payload: import("./mods.js").ModPanelUpdatePayload,
-  ) => void;
-  /**
-   * A plugin mod set / cleared its line under the composer (`$.ui.status`;). `text: null`
-   * clears it. Hosts without such a line leave it unwired.
-   */
-  onModStatus?: (payload: import("./mods.js").ModStatusPayload) => void;
-  /** A plugin mod asked for a transient notice (`$.ui.toast`). */
-  onModToast?: (payload: import("./mods.js").ModToastPayload) => void;
-  /**
-   * A plugin mod wants to repaint one `Raster` without re-running `ui.render`
-   * (`$.ui.blit`).
-   *
-   * Only a session with a surface drawing ever gets here — ModManager answers
-   * `{ deny }` itself when nothing is drawing, before the callback is reached,
-   * so `lewis -p` leaves it unwired. Reply with `Agent.resolveModBlit(blitId,
-   * result)`; `{}` means the frame landed, `{ deny }` is a normal answer.
-   */
-  onModBlit?: (payload: import("./mods.js").ModRasterBlitRequest) => void;
+  onWorkspaceRootChange?: (workspaceRoot: string) => void;
   onQueuedMessagesChange?: (messages: QueuedMessage[]) => void;
   /** Streaming content from the compaction fork, as a delta of newly produced
    * text (consumers append it, including reasoning deltas). */
   onCompactionContentUpdate?: (content: string) => void;
+  /** Streaming reasoning from the compaction fork, as a delta. */
+  onCompactionReasoningUpdate?: (content: string) => void;
+  /**
+   * Full content of the plan file right after a successful `Write`/`Edit` of
+   * that file. Hosts use it to refresh an already-open plan panel; it is not
+   * emitted for other files.
+   */
+  onPlanFileUpdated?: (content: string) => void;
 }

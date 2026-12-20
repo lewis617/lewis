@@ -1,6 +1,5 @@
 import { type CallAgentOptions } from "../services/aiService.js";
 import * as aiService from "../services/aiService.js";
-import { randomUUID } from "crypto";
 import { convertMessagesForAPI } from "../utils/convertMessagesForAPI.js";
 import { resolveApiType, supportsVision } from "../utils/modelCapabilities.js";
 import { persistToolImages } from "../utils/toolImagePersistence.js";
@@ -60,8 +59,14 @@ import { renderToolResultData } from "../tools/resultData/index.js";
 import { stripToolResultDataForStorage } from "../tools/resultData/strip.js";
 import { allocateAgentSlot, replSessionKey } from "../repl/sessionKey.js";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import * as path from "node:path";
-import { TASK_UPDATE_TOOL_NAME } from "../constants/tools.js";
+import {
+  EDIT_TOOL_NAME,
+  REPL_TOOL_NAME,
+  TASK_UPDATE_TOOL_NAME,
+  WRITE_TOOL_NAME,
+} from "../constants/tools.js";
 import type {
   GatewayConfig,
   ModelConfig,
@@ -96,13 +101,6 @@ import type { SubagentManager } from "./subagentManager.js";
 import type { CronManager } from "./cronManager.js";
 import type { SkillManager } from "./skillManager.js";
 import type { LiveConfigManager } from "./liveConfigManager.js";
-import type { ModManager } from "./modManager.js";
-import {
-  MOD_LIMITS,
-  type ModPromptSection,
-  type ModTokenTotals,
-} from "../types/mods.js";
-import { toolResponseForModEvent, truncateForModEvent } from "../mods/text.js";
 import {
   buildSystemPromptBlocks,
   buildSystemPromptSections,
@@ -130,11 +128,11 @@ import {
 } from "../telemetry/events.js";
 import { recordTokenUsage } from "../telemetry/metrics.js";
 import { classifyError } from "../telemetry/errorCategory.js";
-import type { ErrorCategory } from "../telemetry/errorCategory.js";
 import { trackCliOperation } from "../telemetry/activity.js";
 import { entrypointOf } from "../telemetry/attributes.js";
 import type { HostEntrypoint } from "../constants/telemetry.js";
 import type { BackgroundTask } from "../types/processes.js";
+import type { BtwHistoryTurn } from "../types/btw.js";
 
 /** Result of a fork-path agent loop (compaction or auto-memory extraction). */
 interface ForkLoopResult {
@@ -172,20 +170,78 @@ function listingLines(body: string): string[] {
     .filter((line) => line.startsWith("- ") && !line.startsWith("- ("));
 }
 
+/**
+ * 侧聊的一段在引擎侧的状态（spec commands/btw-command.md「侧聊分段与上下文冻结」）。
+ *
+ * 一段侧聊 = 一次 fork：前缀在首次提问那一刻取一次，段内每轮原样复用，主 Agent
+ * 之后产出的新消息进不来；关闭该段即丢弃。
+ */
+interface BtwSegmentState {
+  /** 该段首次提问那一刻的主对话前缀（含记忆注入）；段内每轮只读复用。 */
+  prefix?: ChatCompletionMessageParam[];
+  /** 关闭该段时用它中止在途的那一轮。 */
+  controller: AbortController;
+}
+
+/** 引擎侧最多同时保留几段侧聊的冻结前缀：整份父对话快照，不能无限攒。 */
+const MAX_BTW_SEGMENTS = 8;
+
+/**
+ * 历史答案在重放前先净化（对齐 Claude Code 2.1.322 侧聊多轮实现 `Ahn()`）：
+ * 模型只把工具调用写成文本、或这一轮压根没成功时，那句"答案"没有任何信息量，
+ * 原样喂回后续每一轮只会让模型接着照着编——换成一句省略说明。
+ */
+const BTW_HISTORY_TOOL_CALLS_OMITTED =
+  "(That answer wrote tool calls as text. Nothing was executed, so it is omitted here.)";
+const BTW_HISTORY_FAILED_OMITTED =
+  "(That answer failed, so it is omitted here.)";
+
+function sanitizeBtwHistoryAnswer(answer: string): string {
+  const trimmed = answer.trim();
+  if (
+    /^\(The model tried to call .*instead of answering directly/s.test(trimmed)
+  ) {
+    return BTW_HISTORY_TOOL_CALLS_OMITTED;
+  }
+  if (
+    trimmed.startsWith("(API error: ") ||
+    trimmed === "No response received"
+  ) {
+    return BTW_HISTORY_FAILED_OMITTED;
+  }
+  return answer;
+}
+
+/**
+ * 合并多个取消信号：调用方的（CLI overlay 按 Esc）与这一段的（面板关闭）谁先来
+ * 都算数。手工合并而不是 `AbortSignal.any`（仓库的 lib 下没有它的类型），并在
+ * 请求结束后由 `dispose` 摘掉监听——追问是长尾场景，逐轮堆监听会一直拽着旧请求。
+ */
+function linkAbortSignals(signals: Array<AbortSignal | undefined>): {
+  signal?: AbortSignal;
+  dispose: () => void;
+} {
+  const live = signals.filter((signal): signal is AbortSignal => !!signal);
+  if (live.length <= 1) return { signal: live[0], dispose: () => {} };
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  for (const signal of live) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", abort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      for (const signal of live) signal.removeEventListener("abort", abort);
+    },
+  };
+}
+
 // Truncate text to `max` chars and append a "… [+N chars]" marker when exceeded.
 // Used for background_tasks description/command fields (≤1000 chars).
 function truncateWithMarker(text: string, max: number): string {
   if (text.length <= max) return text;
   return text.slice(0, max) + `… [+${text.length - max} chars]`;
-}
-
-// Add one response's usage into a turn's totals (`turn.complete`). `prompt` keeps the cache hits —
-// same convention as `$.session.usage().tokens`.
-function accumulateTurnUsage(totals: ModTokenTotals, usage: Usage): void {
-  totals.prompt += usage.prompt_tokens ?? 0;
-  totals.completion += usage.completion_tokens ?? 0;
-  totals.cacheRead += usage.cache_read_input_tokens ?? 0;
-  totals.cacheCreation += usage.cache_creation_input_tokens ?? 0;
 }
 
 // Map a BackgroundTask (from BackgroundTaskManager) to the Stop hook's
@@ -233,6 +289,10 @@ export interface AIManagerCallbacks {
    * tail is cleared when compaction ends, so nothing re-reads this stream.
    */
   onCompactionContentUpdate?: (content: string) => void;
+  /** Streaming reasoning from the compaction fork, as a delta. */
+  onCompactionReasoningUpdate?: (content: string) => void;
+  /** Full content of the plan file right after a successful Write/Edit of it. */
+  onPlanFileUpdated?: (content: string) => void;
   onUsageAdded?: (usage: Usage) => void;
   onCwdChange?: (newCwd: string) => void;
 }
@@ -256,19 +316,9 @@ export interface AIManagerOptions {
    */
   omitAgentsMd?: boolean;
   /**
-   * 子代理自己的 id（`classic.SubagentStop` 的 `agent_id`）。父代理不传。
+   * 子代理自己的 id。父代理不传。
    */
   subagentId?: string;
-  /**
-   * 子代理日志文件的路径（`classic.SubagentStop` 的 `agent_transcript_path`）。
-   * 只有跑在后台、宿主为它开了日志流的子代理才有值，所以用闭包现取。
-   */
-  subagentTranscriptPath?: () => string | undefined;
-  /**
-   * 收尾事件 `classic.SubagentStop` 已经派发过。`SubagentManager` 用它让实例释放
-   * 时不再补报一次 —— 补报只留给「没走到收尾」的出错 / 中止路径。
-   */
-  onSubagentStopDispatched?: () => void;
 }
 
 export class AIManager {
@@ -287,14 +337,10 @@ export class AIManager {
   private toolAbortController: AbortController | null = null;
   private systemPrompt?: string;
   private subagentType?: string; // Store subagent type for hook context
-  /** 子代理自己的 id 与日志路径（`classic.SubagentStop` 的 `agent_id` / `agent_transcript_path`） */
-  private subagentId?: string;
-  private subagentTranscriptPath?: () => string | undefined;
-  /** 收尾事件派发过的通知，见 `AIManagerOptions.onSubagentStopDispatched` */
-  private onSubagentStopDispatched?: () => void;
   private stream: boolean; // Streaming mode flag
   private modelOverride?: string;
   private _onCwdChange?: (newCwd: string) => void; // Store callback for CWD changes
+  private _onWorkspaceRootChange?: (newRoot: string) => void; // Workspace relocations (worktree enter/exit)
   private originalWorkdir: string;
   /** Pending cwd-recovery notice (set when getCurrentWorkdir() auto-recovers), consumed by tools */
   private pendingCwdRecovery: { from: string; to: string } | null = null;
@@ -306,35 +352,6 @@ export class AIManager {
    * the start of every user-visible turn.
    */
   private stopHookActive = false;
-  /**
-   * 这一轮里 mods 的 `classic.Stop` 已经让这一轮续跑过几次。到 `stopHookContinuationCap` 就
-   * 不再续 —— 插件的 `additionalContext` 写得再贪也不能把用户困在死循环里。
-   */
-  private modStopContextCount = 0;
-  /**
-   * `prompt.context` 已经问过的那一场会话。存的是 session id 而不是布尔值 —— 换会话时不需要额外的重置点。
-   */
-  private sessionPromptContextFor?: string;
-  /**
-   * 正在跑的那一轮的 id。`turn.start` 时写入、收尾时清空。
-   *
-   * 只给 `$.turn.abort({ turnId })` 判「你叫的是不是这一轮」：id 对不上或没有
-   * 一轮在跑，一律 reject —— 静默成功会让插件以为自己叫停了。
-   */
-  private currentTurnId?: string;
-  /**
-   * `prompt.compose` / `prompt.section` 在这一轮问出来的结果。
-   *
-   * 一轮里工具循环会连着发好几次模型请求，逐请求重问会让带时间戳或计数器的插件
-   * 让同一轮各步的系统提示词不同 —— 那正是这套分段要保住的缓存前缀。键里带上
-   * 宿主自己那段的签名：一轮里 MCP 拨号会换掉可达工具，基底变了就得重新问，否则
-   * 插件拿到的是已经过期的事实。没有 `currentTurnId`（会话压缩的 fork）时不缓存。
-   */
-  private promptModsCache?: {
-    turnId: string;
-    signature: string;
-    sections: ModPromptSection[];
-  };
   private readonly maxTurns?: number;
   /**
    * 上一次回合循环是不是**因为到了 `maxTurns` 上限**停下的。
@@ -354,6 +371,11 @@ export class AIManager {
     | "none"
     | "required"
     | { type: "function"; function: { name: string } };
+  /**
+   * 侧聊分段状态（spec commands/btw-command.md「侧聊分段与上下文冻结」）。宿主
+   * 只带 `segmentId` 过来，冻结的父对话前缀与在途请求的取消信号都留在这里。
+   */
+  private btwSegments = new Map<string, BtwSegmentState>();
   /** Subagent type, or undefined for the main agent (tool-event hook context) */
   getSubagentType(): string | undefined {
     return this.subagentType;
@@ -371,9 +393,6 @@ export class AIManager {
   ) {
     this.systemPrompt = options.systemPrompt;
     this.subagentType = options.subagentType; // Store subagent type
-    this.subagentId = options.subagentId;
-    this.subagentTranscriptPath = options.subagentTranscriptPath;
-    this.onSubagentStopDispatched = options.onSubagentStopDispatched;
     this.stream = options.stream ?? true; // Default to true if not specified
     this.callbacks = options.callbacks ?? {};
     this.modelOverride = options.modelOverride;
@@ -536,9 +555,6 @@ export class AIManager {
     }> = [];
     try {
       const { toolsConfig, reachableToolPlugins } = this.resolveFilteredTools();
-      // 这一份估算故意不问 mods：`prompt.compose` / `prompt.section` 定义为
-      // 「每轮一次」，而 `/context` 是一次诊断读数、不是发请求 —— 让它顺手把插
-      // 件问一遍，「一轮一次」就不成立了。报的是宿主自己拼出来的这一份。
       const blocks = buildSystemPromptBlocks(
         buildSystemPromptSections(
           this.systemPrompt,
@@ -842,6 +858,11 @@ export class AIManager {
    */
   public setWorkspaceRoot(newRoot: string): void {
     this.container.register("WorkspaceRoot", newRoot);
+    this._onWorkspaceRootChange?.(newRoot);
+  }
+
+  public setOnWorkspaceRootChange(callback: (newRoot: string) => void): void {
+    this._onWorkspaceRootChange = callback;
   }
 
   /**
@@ -1008,31 +1029,6 @@ export class AIManager {
     this.setIsLoading(false);
   }
 
-  /**
-   * 收掉某一轮（`$.turn.abort`）。
-   *
-   * 与用户按 Esc 同一条路（`abortAIMessage`）：打断正在跑的请求、停掉还没跑完
-   * 的工具，**不动**排队等着的用户消息，也不碰 Bash 命令与斜杠命令（它们不是
-   * 这一轮的一部分）。
-   *
-   * `turnId` 对不上、或者这一刻没有一轮在跑，都抛错 —— 宿主必须让插件看见「我
-   * 没叫停」。
-   */
-  public abortTurn(turnId: string): void {
-    const running = this.currentTurnId;
-    if (running === undefined) {
-      throw new Error(
-        `没有正在跑的一轮，$.turn.abort(${turnId}) 无处可收（turnId 来自 turn.start）`,
-      );
-    }
-    if (running !== turnId) {
-      throw new Error(
-        `$.turn.abort 的 turnId 对不上：给的是 ${turnId}，正在跑的是 ${running}`,
-      );
-    }
-    this.abortAIMessage();
-  }
-
   // Helper method to generate compactParams
   private generateCompactParams(
     toolName: string,
@@ -1132,7 +1128,6 @@ export class AIManager {
       logger?.debug("No messages to compact");
       return;
     }
-    // Reported to the mods once the summary replaces the history.
     const tokensBefore = estimateContextTokens(messagesToCompact);
     const trigger = options.trigger ?? "manual";
     const compactionStartedAt = Date.now();
@@ -1141,17 +1136,6 @@ export class AIManager {
     if (this.isCompacting) {
       logger?.warn("Compaction already in progress");
       return;
-    }
-
-    // 影子事件 `classic.PreCompact`：压缩真的开始之前报一次
-    // —— 与 `classic.PostCompact` 配对，插件据此在压缩前后各取一次快照（状态带
-    // 上「正在压缩…」就是这么来的）。被上面的断路器挡掉的那次不报：什么都没发
-    // 生，报一个开始会让等 `PostCompact` 的插件永远悬着。
-    if (!this.subagentType) {
-      this.getModManager()?.notifyMods("classic.PreCompact", {
-        trigger,
-        custom_instructions: options.customInstructions ?? null,
-      });
     }
 
     // 压缩绑定发起时的会话：LLM fork 期间用户可能已把 agent 原地切到另一会话
@@ -1221,6 +1205,7 @@ export class AIManager {
         options.abortSignal,
         {
           onContentDelta: this.callbacks?.onCompactionContentUpdate,
+          onReasoningDelta: this.callbacks?.onCompactionReasoningUpdate,
         },
       );
       const summaryContent = forkResult.content;
@@ -1300,32 +1285,6 @@ export class AIManager {
 
       this.consecutiveCompactionFailures = 0;
 
-      // Tell the mods the history was compacted. Fires only after the summary actually replaced the
-      // messages; the abandoned-write path above (session switched) returns
-      // without it.
-      if (!this.subagentType) {
-        this.getModManager()?.notifyMods("session.compact", {
-          trigger,
-          tokensBefore,
-          // `tokensAfter` 只数新历史的消息文本：压缩刚结束还没有任何实测 usage，
-          // 这个数回答的就是「留下的上下文正文有多大」——它天然小于
-          // `tokensBefore`（后者还含系统提示词、工具 schema）。`estimateContextTokens`
-          // 现在已经按压缩边界取锚点（折表也剥掉了保留轮次的旧 usage），它在这里
-          // 会退化成同一个文本估算；仍写成显式的一次估算，免得日后锚点规则再变
-          // 时把这个事件字段带偏。
-          tokensAfter: roughTokenCountForMessages(
-            this.messageManager.getMessages(),
-          ),
-        });
-        // 影子事件 `classic.PostCompact`：与 `session.compact`
-        // 同一时刻（摘要已经替换了历史），载荷是 CC 那一份 —— `trigger` 与压缩后
-        // 写回历史的那段摘要正文。
-        this.getModManager()?.notifyMods("classic.PostCompact", {
-          trigger,
-          compact_summary: enhancedSummary,
-        });
-      }
-
       // Reset content-event dedupe after compaction: the next request's
       // context is a new shape and should be re-reported.
       resetContentEventState();
@@ -1369,19 +1328,14 @@ export class AIManager {
               this.subagentType,
             );
           if (sessionStartResult.additionalContext) {
-            // `prompt.attachment` 的 `session-start` 档：SessionStart 钩子塞进来的附加上下文，插件可改可压。
-            const sessionStartText = await this.rewriteAttachment(
-              "session-start",
-              `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-            );
             // The head copy was folded into the summary, so the list no longer
             // holds it and this injection lands again (Claude Code behaves the
             // same after auto-compaction).
-            if (sessionStartText !== null) {
-              this.messageManager.addMetaMessageIfAbsent(
-                wrapInSystemReminder(sessionStartText),
-              );
-            }
+            this.messageManager.addMetaMessageIfAbsent(
+              wrapInSystemReminder(
+                `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
+              ),
+            );
           }
           // `initialUserMessage` 不注入：压缩不是会话起点（对话早有第一轮），
           // Claude Code 把这个字段定为非交互 `-p` 模式专用。`additionalContext`
@@ -1430,9 +1384,7 @@ export class AIManager {
    * The options `buildSystemPromptSections()` needs for this turn.
    *
    * Split out from {@link buildMainSystemPrompt} because the token estimate in
-   * `getContextBreakdown()` needs the same options without asking any mod
-   * (that read is a diagnostic, not a request — `prompt.compose` is defined as
-   * once per turn).
+   * `getContextBreakdown()` needs the same options.
    */
   private async resolveSystemPromptOptions(): Promise<SystemPromptOptions> {
     let autoMemoryOptions: { directory: string; content: string } | undefined;
@@ -1464,51 +1416,17 @@ export class AIManager {
    * Build the system prompt used by the main agent loop. Extracted so the
    * compaction fork can mirror it exactly — the forked request prefix must
    * match the main conversation's for the prompt cache to be reused.
-   *
-   * This is where `prompt.compose` / `prompt.section` land: the host builds the named
-   * sections, mods get `prompt.compose` once per turn to settle the table, then
-   * every section goes through `prompt.section` — `null` drops it. Without a
-   * ModManager both hooks are skipped and the sections are joined as-is, so a
-   * prompt nobody rewrote stays byte-identical.
    */
   private async buildMainSystemPrompt(
     reachableToolPlugins: ReturnType<ToolManager["getTools"]>,
   ) {
-    const sections = buildSystemPromptSections(
-      this.systemPrompt,
-      reachableToolPlugins,
-      await this.resolveSystemPromptOptions(),
+    return buildSystemPromptBlocks(
+      buildSystemPromptSections(
+        this.systemPrompt,
+        reachableToolPlugins,
+        await this.resolveSystemPromptOptions(),
+      ),
     );
-
-    const mods = this.getModManager();
-    if (!mods) return buildSystemPromptBlocks(sections);
-
-    // 一轮一次（见 `promptModsCache`）：基底没变就复用这一轮已经问过的结果。
-    const turnId = this.currentTurnId;
-    const signature = sections
-      .map((section) => `${section.id}\u0000${section.text}`)
-      .join("\u0001");
-    const cached = this.promptModsCache;
-    if (
-      turnId &&
-      cached &&
-      cached.turnId === turnId &&
-      cached.signature === signature
-    ) {
-      return buildSystemPromptBlocks(cached.sections);
-    }
-
-    const composed = await mods.collectPromptSections(sections);
-    const applied: ModPromptSection[] = [];
-    for (const section of composed) {
-      const text = await mods.collectPromptSection(section);
-      // `null` means "this section should not appear" — not an empty string in
-      // its place.
-      if (text === null) continue;
-      applied.push({ id: section.id, text, scope: section.scope });
-    }
-    if (turnId) this.promptModsCache = { turnId, signature, sections: applied };
-    return buildSystemPromptBlocks(applied);
   }
 
   /**
@@ -1712,29 +1630,10 @@ export class AIManager {
       return;
     }
 
-    // `agent.offer`: this announcement is the listing moment,
-    // the other one being the Agent tool's own dispatch. A plugin hides a type
-    // here by answering `{ isOffered: false }`, and the tool refuses to spawn it
-    // too — the two moments share one event.
-    const modManager = this.getModManager();
-    if (modManager) {
-      const offered = await Promise.all(
-        configs.map((config) =>
-          modManager.dispatchAgentOffer({
-            agent: config.name,
-            description: config.description,
-            source: config.scope === "builtin" ? "built-in" : config.scope,
-          }),
-        ),
-      );
-      configs = configs.filter((_, index) => offered[index]);
-    }
-
     // The fork is synthetic: the model has
     // to be able to select it, but it is not a definition on disk, so it enters
     // the listing here rather than through `getConfigurations()` — `/agents`
-    // lists editable definitions, and a fork has no file to edit. Appended after
-    // `agent.offer` on purpose: a plugin cannot hide or replace it.
+    // lists editable definitions, and a fork has no file to edit.
     configs = [...configs, createForkSubagentConfiguration()];
 
     const charBudget = resolveAgentListingCharBudget(this.getContextWindow());
@@ -1795,9 +1694,6 @@ export class AIManager {
    * subagents available" — the reminder then says the name did not match, which
    * is still better than throwing away the turn.
    *
-   * This is the `agent_mention` slot of `prompt.attachment`: a mod can rewrite the
-   * reminder or drop it with `{ text: null }`. The name is CC's, underscore
-   * included — a plugin filtering on the real type gets nothing otherwise.
    */
   private async injectAgentMentionReminder(
     mentionedAgents: string[],
@@ -1825,10 +1721,7 @@ export class AIManager {
     const text = buildAgentMentionReminder(mentionedAgents, availableNames);
     if (!text) return;
 
-    const attachment = await this.rewriteAttachment("agent_mention", text);
-    if (attachment === null) return;
-
-    const wrapped = wrapInSystemReminder(attachment);
+    const wrapped = wrapInSystemReminder(text);
     const alreadyInjected = this.messageManager
       .getMessages()
       .some((message) =>
@@ -1839,21 +1732,6 @@ export class AIManager {
     if (alreadyInjected) return;
 
     this.messageManager.addUserMessage({ content: wrapped, isMeta: true });
-  }
-
-  /**
-   * 拼 `tools[]` 之前先把 `tool.describe` 问定（描述与放置）。
-   *
-   * 与 CC 的 `resolveToolDescription` 同一个时机：`await` 完再组装，所以插件给
-   * 的新描述、新放置**这次请求**就生效，不是下一次。问过就锁住，稳态下每场会话
-   * 只多这一次等待。
-   *
-   * 可选通道：宿主或测试替身没有这个方法，就等于「没有插件要问」。
-   * `/context` 的估算刻意不走这里 —— 那是诊断读数，不是发请求。
-   */
-  private async prepareToolDescriptions(): Promise<void> {
-    if (typeof this.toolManager?.prepareToolDescriptions !== "function") return;
-    await this.toolManager.prepareToolDescriptions();
   }
 
   /**
@@ -1922,22 +1800,15 @@ export class AIManager {
     // Mirror the main loop's memory injection so the request prefix matches.
     const { prependContent } =
       await this.messageManager.getMemoryForInjection();
-    // `prompt.attachment` 的 `memory` 档：AGENTS.md
-    // 与用户记忆走的就是这一条，插件可以改也可以压掉。
-    const memoryAttachment = await this.rewriteAttachment(
-      "memory",
-      prependContent,
-    );
-    if (memoryAttachment?.trim()) {
+    if (prependContent.trim()) {
       forkMessages.unshift({
         role: "user",
-        content: wrapInSystemReminder(memoryAttachment),
+        content: wrapInSystemReminder(prependContent),
       });
     }
 
     forkMessages.push({ role: "user", content: prompt });
 
-    await this.prepareToolDescriptions();
     const { toolsConfig, reachableToolPlugins } = this.resolveFilteredTools();
     const systemPrompt = await this.buildMainSystemPrompt(reachableToolPlugins);
 
@@ -2236,21 +2107,49 @@ export class AIManager {
    * stripped so the fork starts from the last completed request prefix. Tools
    * are never executed — the wrapped question instructs the model to answer
    * directly; an attempted tool call is surfaced as an error string.
+   *
+   * `segmentId` names one段侧聊 (spec commands/btw-command.md「侧聊分段与上下文
+   * 冻结」): the parent-conversation prefix is captured once, on that segment's
+   * first question, and reused verbatim for the rest of the segment — new main
+   * messages produced meanwhile never enter it. `releaseBtwSegment` drops it.
+   *
+   * `history` carries this segment's earlier turns (「Webview 端继续提问」): they
+   * are appended as ordinary user/assistant messages *after* the prefix, so
+   * follow-up questions can refer back to earlier answers while the prefix that
+   * hits the prompt cache stays byte-identical.
    */
   async runBtwFork(
     question: string,
     abortSignal?: AbortSignal,
     onContent?: (content: string) => void,
+    onReasoning?: (content: string) => void,
+    history?: BtwHistoryTurn[],
+    segmentId?: string,
   ): Promise<{ content?: string; error?: string }> {
     const modelConfig = this.getModelConfig();
     const gatewayConfig = this.getGatewayConfig();
     const sessionId = this.messageManager.getSessionId();
     const workdir = this.getCurrentWorkdir();
 
-    const prefix = await this.buildBtwForkPrefix();
+    // 一段侧聊 = 一次 fork：前缀只在首次提问那一刻取，段内每轮原样复用（主 Agent
+    // 之后产出的新消息进不来）。没有段标识（CLI 单轮）就每轮现取。
+    const segment = segmentId ? this.btwSegmentFor(segmentId) : undefined;
+    let prefix = segment?.prefix;
+    if (!prefix) {
+      prefix = await this.buildBtwForkPrefix();
+      if (segment) segment.prefix = prefix;
+    }
 
     // Wrap the question with the side-question instructions (verbatim
-    // Claude Code sideQuestion.ts) so the model answers directly.
+    // Claude Code sideQuestion.ts) so the model answers directly. The first
+    // turn keeps the original wording byte-for-byte; a follow-up swaps the
+    // "one-off" line (which would contradict the history we are about to
+    // append) for a note pointing at the earlier turns.
+    const isFollowUp = (history?.length ?? 0) > 0;
+    const followUpConstraint = isFollowUp
+      ? `- This is a follow-up in a side chat: the earlier side questions and their answers appear above as ordinary messages — use them to resolve what "it/that/this" refers to, and do not re-answer what was already answered
+- This response is still a single turn - do not call tools or promise any action`
+      : `- This is a one-off response - there will be no follow-up turns`;
     const wrappedQuestion = `<system-reminder>This is a side question from the user. You must answer this question directly in a single response.
 
 IMPORTANT CONTEXT:
@@ -2261,7 +2160,7 @@ IMPORTANT CONTEXT:
 
 CRITICAL CONSTRAINTS:
 - You have NO tools available - you cannot read files, run commands, search, or take any actions
-- This is a one-off response - there will be no follow-up turns
+${followUpConstraint}
 - You can ONLY provide information based on what you already know from the conversation context
 - NEVER say things like "Let me try...", "I'll now...", "Let me check...", or promise to take any action
 - If you don't know the answer, say so - do not offer to look it up or investigate
@@ -2270,23 +2169,46 @@ Simply answer the question with the information you have.</system-reminder>
 
 ${question}`;
 
-    // The question is appended after the read-only prefix.
-    const forkMessages: ChatCompletionMessageParam[] = [
-      ...prefix,
-      { role: "user", content: wrappedQuestion },
-    ];
+    // 历史轮 + 这一问接在冻结前缀之后：前缀只读（`[...prefix]`），段内每轮只有
+    // 尾部增长。历史答案是重放用的，先净化掉没有信息量的那几类。
+    const forkMessages: ChatCompletionMessageParam[] = [...prefix];
+    for (const turn of history ?? []) {
+      forkMessages.push({ role: "user", content: turn.question });
+      forkMessages.push({
+        role: "assistant",
+        content: sanitizeBtwHistoryAnswer(turn.answer),
+      });
+    }
+    forkMessages.push({ role: "user", content: wrappedQuestion });
 
-    await this.prepareToolDescriptions();
+    // 关闭面板要能中止在途的那一轮：这一段的取消信号与调用方自带的合并。
+    const linkedAbort = linkAbortSignals([
+      abortSignal,
+      segment?.controller.signal,
+    ]);
+
     const { toolsConfig, reachableToolPlugins } = this.resolveFilteredTools();
     const systemPrompt = await this.buildMainSystemPrompt(reachableToolPlugins);
 
     try {
       // Surface partial output to the caller (e.g. the /btw overlay's
-      // streaming display) as it arrives; reasoning chunks share the same
-      // channel so thinking models show their progress.
+      // streaming display) as it arrives. Reasoning chunks from thinking
+      // models stream through a separate channel when the caller supplies
+      // one (webview hosts distinguish thinking from content so the panel
+      // can drop thinking text once content starts); otherwise they fall
+      // back to the content channel (CLI overlay mixes both).
       const streamToOverlay = (text: string) => {
         if (text.trim()) {
           onContent?.(text);
+        }
+      };
+      const streamReasoning = (text: string) => {
+        if (text.trim()) {
+          if (onReasoning) {
+            onReasoning(text);
+          } else {
+            onContent?.(text);
+          }
         }
       };
       const result = await aiService.callAgent({
@@ -2294,7 +2216,7 @@ ${question}`;
         modelConfig,
         messages: forkMessages,
         sessionId,
-        abortSignal,
+        abortSignal: linkedAbort.signal,
         workdir,
         tools: toolsConfig,
         systemPrompt,
@@ -2304,7 +2226,7 @@ ${question}`;
         // gateway's idle timeout fires (same rationale as runCompactFork).
         stream: true,
         onContentDelta: streamToOverlay,
-        onReasoningDelta: streamToOverlay,
+        onReasoningDelta: streamReasoning,
       });
 
       if (result.content?.trim()) {
@@ -2334,12 +2256,52 @@ ${question}`;
       // aiService.callAgent converts AbortError into a plain Error, so the
       // abort is detected via the signal itself; rethrow so the UI can
       // silently dismiss instead of showing an error.
-      if (abortSignal?.aborted) {
+      if (linkedAbort.signal?.aborted) {
         throw error;
       }
       return {
         error: `(API error: ${error instanceof Error ? error.message : String(error)})`,
       };
+    } finally {
+      linkedAbort.dispose();
+    }
+  }
+
+  /**
+   * 取（必要时新建）一段侧聊的引擎侧状态。超过上限就按插入顺序淘汰最旧的一段：
+   * 宿主崩溃、或换段时没发 `releaseBtwSegment`，前缀也不能一直攒着——它是一整份
+   * 父对话快照。
+   */
+  private btwSegmentFor(segmentId: string): BtwSegmentState {
+    const existing = this.btwSegments.get(segmentId);
+    if (existing) return existing;
+    const segment: BtwSegmentState = { controller: new AbortController() };
+    this.btwSegments.set(segmentId, segment);
+    while (this.btwSegments.size > MAX_BTW_SEGMENTS) {
+      const oldest = this.btwSegments.keys().next().value;
+      if (oldest === undefined) break;
+      this.releaseBtwSegment(oldest);
+    }
+    return segment;
+  }
+
+  /**
+   * 丢弃一段侧聊（关闭面板）：释放冻结前缀并中止在途的那一轮（spec
+   * commands/btw-command.md「侧聊分段与上下文冻结」场景 6）。关闭之后的迟到回包
+   * 由界面按 `requestId` 丢弃，这里只负责别再往下跑。
+   */
+  releaseBtwSegment(segmentId: string): void {
+    const segment = this.btwSegments.get(segmentId);
+    if (!segment) return;
+    this.btwSegments.delete(segmentId);
+    segment.prefix = undefined;
+    segment.controller.abort();
+  }
+
+  /** 整份丢弃（`/clear`、销毁）：段的意义依附于那场对话，对话没了就都作废。 */
+  releaseAllBtwSegments(): void {
+    for (const segmentId of [...this.btwSegments.keys()]) {
+      this.releaseBtwSegment(segmentId);
     }
   }
 
@@ -2374,15 +2336,10 @@ ${question}`;
     // Mirror the main loop's memory injection so the request prefix matches.
     const { prependContent } =
       await this.messageManager.getMemoryForInjection();
-    // Same `memory` attachment slot as the main loop.
-    const memoryAttachment = await this.rewriteAttachment(
-      "memory",
-      prependContent,
-    );
-    if (memoryAttachment?.trim()) {
+    if (prependContent.trim()) {
       forkMessages.unshift({
         role: "user",
-        content: wrapInSystemReminder(memoryAttachment),
+        content: wrapInSystemReminder(prependContent),
       });
     }
     return forkMessages;
@@ -2427,9 +2384,7 @@ ${question}`;
           // Re-inject what the model actually saw (already substituted, with the
           // base-directory header). Re-render from the file only when that
           // record is missing — never hand the model a raw SKILL.md, whose
-          // `${LEWIS_SKILL_DIR}` would be a literal placeholder. A re-rendered body goes through
-          // `skill.prompt` again so the model sees the same text it saw the
-          // first time; the recorded body already did.
+          // `${LEWIS_SKILL_DIR}` would be a literal placeholder.
           //
           // 内置技能是例外：它的覆盖段带**本进程**的事实（这一会话自己的 CLI
           // 绝对路径、运行时、是不是 Electron）。冻结的那份会把调用时的路径原样
@@ -2440,19 +2395,13 @@ ${question}`;
           // 往内置技能正文里加注入要改这里，否则回灌的是命令原文而不是它的输出。
           let skillContent =
             skill?.type === "builtin"
-              ? await this.skillManager.applySkillPrompt(
+              ? this.skillManager.renderSkillContent(
                   skill,
-                  this.skillManager.renderSkillContent(
-                    skill,
-                    invoked.args ?? "",
-                  ),
+                  invoked.args ?? "",
                 )
               : invoked.content?.trim();
           if (!skillContent && skill) {
-            skillContent = await this.skillManager.applySkillPrompt(
-              skill,
-              this.skillManager.renderSkillContent(skill),
-            );
+            skillContent = this.skillManager.renderSkillContent(skill);
           }
           if (!skillContent) continue;
 
@@ -2613,9 +2562,7 @@ ${question}`;
     } = {},
   ): Promise<void> {
     const { recursionDepth = 0, allowedRules, maxTokens } = options;
-    // `let`：`turn.step` 上的 mod 可以把这次请求换到另一个模型上（CC 的生成器
-    // 事件形状），改写落在下面那次请求里。
-    let model = options.model;
+    const model = options.model;
     let turnOffset = recursionDepth;
 
     // Pin the settings.json-derived configuration for the whole turn: live
@@ -2629,7 +2576,6 @@ ${question}`;
       this.liveConfigManager?.onTurnStart();
       // A fresh user turn is never a stop-hook continuation.
       this.stopHookActive = false;
-      this.modStopContextCount = 0;
     }
 
     // Turn boundary for the shared output-token ledger. Only the MAIN agent
@@ -2656,24 +2602,6 @@ ${question}`;
     let myGeneration = this.turnGeneration;
     this.setIsLoading(true);
 
-    // Timed from here so the `turn.complete` mod event covers the whole turn, including the Stop-hook and
-    // notification restarts below: from the user's side those are still one turn.
-    // Same for the token totals — every model request in the turn adds to them, so
-    // a turn that restarted still reports one set of numbers.
-    // `turnAborted` is recorded where the turn already works out whether it was
-    // aborted, and read on the single exit path below.
-    const turnStartedAt = Date.now();
-    const turnUsage: ModTokenTotals = {
-      prompt: 0,
-      completion: 0,
-      cacheRead: 0,
-      cacheCreation: 0,
-    };
-    let turnAborted = false;
-    // 最后一次模型请求的失败原因（成功一次就清空）。决定这一轮收尾发
-    // `classic.Stop` 还是 `classic.StopFailure`。
-    let turnError: { kind: ErrorCategory; message: string } | undefined;
-
     // The MCP servers were registered and their dials already started at
     // `Agent.create()`; all a turn does here is wait for them, for at most 5 s. When the
     // deadline is reached this turn goes out with whatever happened to be
@@ -2699,25 +2627,6 @@ ${question}`;
             logger?.warn("MCP turn dial wait failed:", error);
           })
         : undefined;
-
-    // Tell the mods a turn started.
-    // Same scope rule as `turn.complete`: only the main agent's turns own the
-    // event. Deliberately outside the restart loop below — a Stop-hook
-    // continuation or a notification drain is still the same turn, so the step
-    // counter below survives it too.
-    //
-    // `turnId` 是这一轮的身份：`turn.start` / `turn.step` / `turn.complete` /
-    // `classic.MessageDisplay` 四处共用同一个值，也是 `$.turn.abort({ turnId })`
-    // 的凭据。子代理的嵌套轮次不对外报这些，但 id 照给 ——
-    // 它只在本实例内流转，不会有第二个消费者。
-    const turnId = randomUUID();
-    if (!this.subagentType) {
-      this.currentTurnId = turnId;
-      this.getModManager()?.notifyMods("turn.start", { turnId });
-    }
-    // 这一轮的第几次请求。**不**用 `turnDepth - turnOffset`：那两个量在每次
-    // `outer` 重开时都会重置，重开是同一轮里的新请求，mod 看到的步数不该退回 1。
-    let turnSteps = 0;
 
     outer: while (true) {
       let shouldRestart = false;
@@ -2826,10 +2735,6 @@ ${question}`;
 
       inner: while (true) {
         try {
-          // 这一轮最后为什么结束：跑成功一次请求就清掉，出错就记下来。影子事件
-          // `classic.Stop` / `classic.StopFailure` 靠它二选一。
-          turnError = undefined;
-
           // Save session in each iteration to ensure message persistence
           await this.messageManager.saveSession();
 
@@ -2859,34 +2764,13 @@ ${question}`;
           const nestedMemories =
             (await this.messageManager.collectNestedMemoryFiles?.()) ?? [];
           for (const memory of nestedMemories) {
-            // `prompt.attachment`：`nested_memory`
-            // 是 CC 那一档的真名（下划线），插件按它过滤。返回 `null` 就不注
-            // 入这一条。
-            const nestedMemoryText = await this.rewriteAttachment(
-              "nested_memory",
-              `Contents of ${memory.path}:\n\n${memory.content}`,
-            );
-            if (nestedMemoryText === null) continue;
             this.messageManager.addUserMessage({
-              content: wrapInSystemReminder(nestedMemoryText),
+              content: wrapInSystemReminder(
+                `Contents of ${memory.path}:\n\n${memory.content}`,
+              ),
               isMeta: true,
             });
-            // 影子事件 `classic.InstructionsLoaded`：这里只
-            // 有「沿目录链注入」这一档（`nested_traversal`），开局常驻的那几份
-            // 由 Agent 在启动时统一报。子树里的那份按定义属于项目档
-            // （`Local` 只认 `AGENTS.local.md` 这个名字，且只在会话根上找）。
-            // 被插件压掉的那份没有注入，也就没有「载入了」这件事。
-            this.getModManager()?.notifyMods("classic.InstructionsLoaded", {
-              file_path: memory.path,
-              memory_type: "Project",
-              load_reason: "nested_traversal",
-            });
           }
-
-          // Session-scoped context from mods (`prompt.context`): one chance per
-          // session, and it has to land before the snapshot below to be in the
-          // first request.
-          await this.injectSessionPromptContext();
 
           // Subtree skills reached by this turn's file operations, then the
           // skill list itself — both before the snapshot below, so a skill
@@ -2934,12 +2818,10 @@ ${question}`;
           // got summarized away.
           this.maybeAnnounceMcpInstructions();
 
-          await this.prepareToolDescriptions();
           const { toolsConfig, toolNames, reachableToolPlugins } =
             this.resolveFilteredTools();
 
-          // `let`：`turn.step` 上的 mod 可能把这次请求换到另一个模型上。
-          let currentModelConfig = this.getModelConfig();
+          const currentModelConfig = this.getModelConfig();
 
           // Get memory for message-array injection (not system prompt).
           // `omitAgentsMd` subagents start without it — the same saving Claude
@@ -2957,42 +2839,6 @@ ${question}`;
           // memory, so they must not be added again (see
           // estimateContextTokens).
           await this.maybeAutoCompactBeforeRequest(abortController);
-
-          // Tell the mods a request is going out. `turn.start` opened the turn; from here on every
-          // request is a step, numbered from 0 within this turn — the pair is
-          // what lets a status band show "step 3" without watching messages.
-          //
-          // CC's step carries the model it is about to ask and is a **generator**
-          // event: a mod may `yield* next(e)` and `return { ...e, model }` to send
-          // this one request to a different model. That answer has to be in hand
-          // before the request is built, so this one waits (unlike `turn.start`).
-          const stepModel = currentModelConfig.model?.trim();
-          const mods = this.getModManager();
-          if (mods && !this.subagentType && stepModel) {
-            // 宿主与测试会注册 partial 的 ModManager 替身（与上面
-            // `collectNestedMemoryFiles` 同一条纪律）：没有这个方法就等于「没有
-            // 插件要改这次请求的模型」，不能因此掐掉整轮。
-            const stepped =
-              typeof mods.dispatchTurnStep === "function"
-                ? await mods.dispatchTurnStep({
-                    turnId,
-                    index: turnSteps,
-                    messageCount: this.messageManager.getMessages().length,
-                    model: stepModel,
-                  })
-                : undefined;
-            turnSteps += 1;
-            if (stepped && stepped.model !== stepModel) {
-              // 换了模型就把整份配置重新解析一遍：apiType、上下文窗口、输出
-              // 上限都是按模型名查出来的，只换请求里的名字会让限额按旧模型算。
-              currentModelConfig = this.configurationService.resolveModelConfig(
-                stepped.model,
-                undefined,
-                currentModelConfig.permissionMode,
-              );
-              model = stepped.model;
-            }
-          }
 
           // Background-task notifications are drained at the request boundary:
           // a task that finished while this turn's tools were running lands in
@@ -3038,8 +2884,6 @@ ${question}`;
           // Call AI service with streaming callbacks if enabled
           const callAgentOptions: CallAgentOptions = {
             gatewayConfig: this.getGatewayConfig(),
-            // `currentModelConfig`（而不是再取一次）：`turn.step` 换了模型时这
-            // 份配置已经按新名字重解析过，请求与限额必须是同一个模型。
             modelConfig: currentModelConfig,
             messages: refreshedMessages,
             sessionId: this.messageManager.getSessionId(),
@@ -3060,15 +2904,10 @@ ${question}`;
           };
 
           // Prepend: AGENTS.md + user memory + unconditional rules as system-reminder.
-          // 这是 `prompt.attachment` 的 `memory` 档。
-          const memoryAttachment = await this.rewriteAttachment(
-            "memory",
-            prependContent,
-          );
-          if (memoryAttachment?.trim()) {
+          if (prependContent.trim()) {
             callAgentOptions.messages.unshift({
               role: "user",
-              content: wrapInSystemReminder(memoryAttachment),
+              content: wrapInSystemReminder(prependContent),
             });
           }
 
@@ -3228,10 +3067,6 @@ ${question}`;
             this.messageManager.appendCurrentMessageContent(result.content);
           }
 
-          // 影子事件 `classic.MessageDisplay`：一条 assistant
-          // 消息的正文到这里就齐了 —— 一条报一次，`index` 恒 0、`final` 恒真。
-          this.notifyMessageDisplay(turnId, assistantMessageId);
-
           // The Messages endpoint signs each thinking block and verifies those
           // boundaries on replay, so the per-block signatures have to land on the
           // turn's reasoning blocks before the message is persisted. Absent on every
@@ -3267,9 +3102,6 @@ ${question}`;
             // Charge the turn's budget ledger before anything else can fail:
             // the tokens were spent whether or not the message is persisted.
             this.recordTurnOutputTokens(usage);
-            // Per-turn totals for `turn.complete`: every request the turn makes counts, tool
-            // loops included.
-            accumulateTurnUsage(turnUsage, usage);
             const messages = this.messageManager.getMessages();
             const lastMessage = messages[messages.length - 1];
             if (lastMessage && lastMessage.role === "assistant") {
@@ -3313,15 +3145,6 @@ ${question}`;
             }
 
             // Execute batches sequentially; within a safe batch, tools run in parallel
-            // 形状照 CC：成功与否看 `tool_response` 在不在（曾经有一个自造的
-            // `ok`，按 CC 字段写的插件读不到它）。`tool_response` 是 `data`
-            // 本身（CC 的 `0172:9997-10002`），不是文本。
-            const batchOutcomes: Array<{
-              tool_name: string;
-              tool_input: Record<string, unknown>;
-              tool_use_id: string;
-              tool_response?: unknown;
-            }> = [];
             for (const batch of batches) {
               if (
                 abortController.signal.aborted ||
@@ -3332,7 +3155,7 @@ ${question}`;
               const run = async (
                 call: ChatCompletionMessageFunctionToolCall,
               ) => {
-                const outcome = await this.executeToolCall(
+                await this.executeToolCall(
                   call,
                   abortController,
                   toolAbortController,
@@ -3343,17 +3166,6 @@ ${question}`;
                   toolNames,
                   result.finish_reason,
                 );
-                batchOutcomes.push({
-                  tool_name: call.function?.name || "",
-                  tool_input: outcome.toolInput ?? {},
-                  tool_use_id: call.id || "",
-                  // 失败的调用没有 `tool_response`（CC 的 PostToolBatch 同形：
-                  // 它的 schema 里 `tool_response` 是可选的，失败那次只有
-                  // `tool_use_id` 在）。
-                  ...(outcome.toolResponse === undefined
-                    ? {}
-                    : { tool_response: outcome.toolResponse }),
-                });
               };
               if (batch.calls.length === 1) {
                 await run(batch.calls[0]);
@@ -3362,27 +3174,11 @@ ${question}`;
               }
             }
 
-            // 影子事件 `classic.PostToolBatch`：这次模型响应
-            // 里的整批工具都跑完之后报一次。「一批」指的是这一批（一次响应），不
-            // 是上面为了并发切出来的那些小块。子代理的嵌套轮次不报。
-            if (batchOutcomes.length > 0 && !this.subagentType) {
-              this.getModManager()?.notifyMods("classic.PostToolBatch", {
-                tool_calls: batchOutcomes,
-              });
-            }
           }
 
           // Update token statistics for display (compaction decision is
           // pre-request, see maybeAutoCompactBeforeRequest)
           this.updateLatestTotalTokens(result.usage);
-          // 拿到一次 usage 就是「量了一次」：`session.measure` 是 mod 刷新用量
-          // 类面板/带的唯一节拍，不靠用户去点。子代理的
-          // 嵌套轮次不报 —— 它用的是自己的 AIManager，mod 只关心主会话这一条。
-          if (result.usage && !this.subagentType) {
-            this.getModManager()?.notifyMods("session.measure", {
-              changed: ["context", "tokens"],
-            });
-          }
 
           // Finalize text/reasoning blocks for the final response (no tools)
           this.messageManager.finalizeStreamingBlocks();
@@ -3483,13 +3279,7 @@ ${question}`;
             abortController?.signal.aborted === true ||
             toolAbortController?.signal.aborted === true;
           if (!turnAborted) {
-            // 中断不算故障，也不进影子事件：用户按 Esc 收尾的一轮发
-            // `classic.Stop`（`turn.complete` 带 `isAborted`），不发 StopFailure。
             const kind = classifyError(error);
-            turnError = {
-              kind,
-              message: error instanceof Error ? error.message : String(error),
-            };
             // 配置类失败（未选模型、拿不到凭据）在 CC 那边没走出客户端就结束了，
             // 所以没有 `api_error`；我方同样不发。
             //
@@ -3564,7 +3354,6 @@ ${question}`;
         // Execute Stop/SubagentStop hooks only if the operation was not aborted
         const isCurrentlyAborted =
           abortController.signal.aborted || toolAbortController.signal.aborted;
-        turnAborted = isCurrentlyAborted;
 
         const messageQueue = this.getMessageQueue();
 
@@ -3644,83 +3433,6 @@ ${question}`;
           shouldRestart = true;
           turnOffset = 0;
         }
-
-        // 一轮真的要收尾之前，最后问一遍 mods：`classic.Stop` / `classic.SubagentStop`
-        // 是仅有的两条带返回通道的影子事件。插件要说的话（`additionalContext`）会作为一条 meta 消息
-        // 回到对话里（子代理那条回到**子代理自己的**对话）、这一轮继续跑；因此它在这
-        // 里（`turn.complete` 之前）发 —— 只有拿到返回值才知道这一轮算不算收尾，有反
-        // 馈时 `turn.complete` 留给真正收尾的那一次报（`turnUsage` / `turnStartedAt`
-        // 跨续跑累计，报的仍是整段）。
-        if (!shouldRestart) {
-          const mods = this.getModManager();
-          const hookLabel = this.subagentType
-            ? "classic.SubagentStop"
-            : "classic.Stop";
-          const lastAnswer = this.lastAssistantText();
-          // 这次收尾是不是已经处在一次续跑里（与 settings 钩子共用同一个状态）。
-          const stopHookActive =
-            this.stopHookActive || this.modStopContextCount > 0;
-          let stopContexts: string[] = [];
-          // 因错误结束的一轮不发这条通道（主代理发的是 `classic.StopFailure`，子代理
-          // 由实例释放时的补报兜底）。
-          if (mods && !turnError) {
-            if (this.subagentType) {
-              const transcriptPath = this.subagentTranscriptPath?.();
-              stopContexts = await mods.collectSubagentStopContext({
-                // 子代理的 id 由 `SubagentManager` 在构造时给；父代理一个子代理都不
-                // 管，所以真正派发时它一定在。
-                agent_id: this.subagentId ?? "",
-                agent_type: this.subagentType,
-                stop_hook_active: stopHookActive,
-                // 已经有答案就交出去（`last_assistant_message`，CC 同名字段）：插件
-                // 不必自己去读转录解 JSONL。中断的一轮可能没有答案，省略。
-                ...(lastAnswer ? { last_assistant_message: lastAnswer } : {}),
-                ...(transcriptPath
-                  ? { agent_transcript_path: transcriptPath }
-                  : {}),
-              });
-              // 收尾事件已经报过：实例释放时不再补一次（补报只给出错 / 中止路径）。
-              this.onSubagentStopDispatched?.();
-            } else {
-              const backgroundTasks = (
-                this.backgroundTaskManager?.getAllTasks() ?? []
-              )
-                .filter((task) => task.status === "running")
-                .map((task) => mapBackgroundTask(task, this.subagentManager));
-              stopContexts = await mods.collectStopContext({
-                background_tasks: backgroundTasks,
-                stop_hook_active: stopHookActive,
-                ...(lastAnswer ? { last_assistant_message: lastAnswer } : {}),
-              });
-            }
-          }
-          if (stopContexts.length > 0) {
-            // 中断的一轮、以及已有一条用户消息在排队的收尾都不续跑（照 CC 的
-            // 口径：中断就是中断，排队的消息下一轮先跑，否则它会一直饿着）。
-            const queuedUserMessage = messageQueue
-              ?.getQueue()
-              .some((queued) => queued.type !== "notification");
-            if (turnAborted || queuedUserMessage) {
-              logger?.info(
-                `${hookLabel} 要求继续，但${turnAborted ? "这一轮被中断" : "队列里有用户消息"} — 照常收尾`,
-              );
-            } else if (
-              this.modStopContextCount >= MOD_LIMITS.stopHookContinuationCap
-            ) {
-              logger?.warn(
-                `${hookLabel} 已经让这一轮续跑 ${this.modStopContextCount} 次，达到上限 — 丢弃这次的 additionalContext`,
-              );
-            } else {
-              this.modStopContextCount++;
-              this.injectStopHookContext(stopContexts);
-              // 与后台任务通知同一条重启路径：界面必须重新进入「生成中」。
-              this.setIsLoading(true);
-              myGeneration = this.turnGeneration;
-              shouldRestart = true;
-              turnOffset = 0;
-            }
-          }
-        }
       }
 
       if (!shouldRestart) {
@@ -3733,30 +3445,6 @@ ${question}`;
         }
         if (ownsTurnSnapshot) {
           this.liveConfigManager?.onTurnEnd();
-        }
-        // Tell the mods the conversation is done. Read-only and fire-and-forget: a mod reporting to
-        // its own server must not hold up the idle state we just released. Only
-        // the main agent's turns own this event — a subagent's nested turn is
-        // not what the user sees as "the answer finished", and `turnOffset !== 0`
-        // leftovers are recursion, not turn ends.
-        if (turnOffset === 0 && !this.subagentType) {
-          const mods = this.getModManager();
-          mods?.notifyMods("turn.complete", {
-            turnId,
-            isAborted: turnAborted,
-            durationMs: Date.now() - turnStartedAt,
-            answer: this.lastAssistantText() ?? "",
-            usage: turnUsage,
-          });
-          // 影子事件：因错误结束的一轮补发 `StopFailure`
-          // （`classic.Stop` 已经在上面、收尾判断之前发过了 —— 它要拿返回值，见
-          // 那段注释）。
-          if (turnError) {
-            mods?.notifyMods("classic.StopFailure", { error: turnError });
-          }
-          // 这一轮已经收尾：之后的 `$.turn.abort` 该拿到「没有一轮在跑」，而不是
-          // 悄悄收掉下一轮。
-          this.currentTurnId = undefined;
         }
         break outer;
       }
@@ -3775,64 +3463,10 @@ ${question}`;
   }
 
   /**
-   * ModManager, resolved through the container like the message queue: the token
-   * belongs to the main agent's container (a subagent reaches it through its
-   * child container). A missing one is not an error — the turn reports to nobody.
-   */
-  private getModManager(): ModManager | undefined {
-    return this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-  }
-
-  /**
-   * 派发 `prompt.attachment`：宿主自己要往对话里加一条消息之前。
-   *
-   * 返回 `null` 表示这条不要 —— 这是插件唯一能压掉一条宿主消息的通道。交给插
-   * 件的是**没包 `system-reminder` 的正文**：那层标签是宿主与模型之间的约定，
-   * 插件改的是内容，包壳留在宿主这边（`wrapInSystemReminder`）。
-   */
-  private async rewriteAttachment(
-    type: string,
-    text: string,
-  ): Promise<string | null> {
-    const mods = this.getModManager();
-    if (!mods) return text;
-    return mods.rewritePromptAttachment({ type, text });
-  }
-
-  /**
-   * 派发 `prompt.context`：这场会话的上下文块，**一条会话一次**。
-   *
-   * 落在第一轮的消息快照之前，所以第一个请求就带上了它；用 session id 记住问
-   * 过哪一场 —— `/clear`、恢复会话、压缩都会换 session id，换了就等于新的一场，
-   * 不需要另外的重置点。与 `prompt.submit` 的 `{ context }` 不是一回事：那条每
-   * 轮都能塞、只作用于本轮。
-   */
-  private async injectSessionPromptContext(): Promise<void> {
-    const mods = this.getModManager();
-    if (!mods) return;
-
-    const sessionId = this.messageManager.getSessionId();
-    if (this.sessionPromptContextFor === sessionId) return;
-    // 先记后问：钩子抛错时不能变成「每个请求都重问一遍」。
-    this.sessionPromptContextFor = sessionId;
-
-    const blocks = await mods.collectSessionContextBlocks();
-    for (const block of blocks) {
-      if (!block.text.trim()) continue;
-      this.messageManager.addUserMessage({
-        content: wrapInSystemReminder(block.text),
-        isMeta: true,
-      });
-    }
-  }
-
-  /**
    * The last assistant message's text, trimmed — `undefined` when there is none.
    *
-   * Two readers: the Stop hook context (so a hook can inspect the final response
-   * without reading the transcript) and the `turn.complete` mod event's `answer`.
+   * Used by the Stop hook context so a hook can inspect the final response
+   * without reading the transcript.
    */
   private lastAssistantText(): string | undefined {
     const lastAssistant = [...this.messageManager.getMessages()]
@@ -3849,40 +3483,6 @@ ${question}`;
   }
 
   /**
-   * 影子事件 `classic.MessageDisplay`：一条 assistant 消息
-   * 的正文定型时报一次。
-   *
-   * 我们不分 flush：CC 每攒够几行派发一次、`index` 递增、`final` 只在最后一次
-   * 为真；这里一条消息只给一次全文，所以 `index` 恒 `0`、`final` 恒 `true`、
-   * `delta` 就是完整正文（按限额截断）。没有正文的消息（只带工具调用的那种）不
-   * 报 —— 报一个空 `delta` 只会让透明类插件画一行空白。
-   */
-  private notifyMessageDisplay(
-    turnId: string,
-    messageId: string | undefined,
-  ): void {
-    if (this.subagentType || messageId === undefined) return;
-    const mods = this.getModManager();
-    if (!mods) return;
-    const message = this.messageManager
-      .getMessages()
-      .find((item) => item.id === messageId);
-    const text = (message?.blocks ?? [])
-      .filter((block) => block.type === "text")
-      .map((block) => block.content)
-      .join("\n")
-      .trim();
-    if (text.length === 0) return;
-    mods.notifyMods("classic.MessageDisplay", {
-      turn_id: turnId,
-      message_id: messageId,
-      index: 0,
-      final: true,
-      delta: truncateForModEvent(text),
-    });
-  }
-
-  /**
    * Write background-task notifications into the message history as hidden
    * (isMeta) user messages, returning how many landed.
    *
@@ -3890,9 +3490,6 @@ ${question}`;
    * the end-of-turn drain, and the idle wake-up in Agent.processQueuedMessage.
    * Callers pass already-drained XML, so injection *is* the consumption step —
    * the same notification can never be injected twice.
-   *
-   * 这是 `prompt.attachment` 的 `background-task` 档：插件拿到的是那条通知的原文（XML），可以改也可以
-   * 用 `{ text: null }` 压掉 —— 压掉即当它没来过，不会重投。
    */
   public async injectTaskNotifications(
     xmls: readonly string[],
@@ -3904,9 +3501,7 @@ ${question}`;
   ): Promise<number> {
     let injected = 0;
     for (const xml of xmls) {
-      const attachment = await this.rewriteAttachment("background-task", xml);
-      if (attachment === null) continue;
-      const block = parseTaskNotificationXml(attachment);
+      const block = parseTaskNotificationXml(xml);
       if (!block) continue;
       this.messageManager.addNotificationMessage({
         taskId: block.taskId,
@@ -3921,26 +3516,6 @@ ${question}`;
       injected++;
     }
     return injected;
-  }
-
-  /**
-   * 把 mods 在 `classic.Stop` 里塞回来的 `additionalContext` 写进对话。
-   *
-   * 与后台任务通知同一种形态：`isMeta` 的用户消息 —— 模型会读到它，界面不当成
-   * 用户说的话。开头那一句是给模型看的，说明这不是用户、也不是错误，免得它去
-   * 「道歉并重新开始」。
-   */
-  private injectStopHookContext(contexts: readonly string[]): void {
-    const content = [
-      "插件在这一轮收尾时提醒（不是用户说的话，也不是错误）：",
-      ...contexts.map((text) => `- ${text}`),
-    ].join("\n");
-    // 这条注入同样开启新的一段：界面把它之后的内容当成新的计时/计量单位。
-    this.messageManager.addUserMessage({
-      content,
-      isMeta: true,
-      startsTurn: true,
-    });
   }
 
   /**
@@ -4067,11 +3642,6 @@ ${question}`;
   /**
    * Execute a single tool call: arg parsing, block emission, PreToolUse hooks,
    * tool execution, PostToolUse hooks, and error handling.
-   *
-   * Returns what `classic.PostToolBatch` reports per call: whether it ran at all
-   * is no longer the whole answer — the batch payload carries `tool_input` and
-   * `tool_response`, so the parsed args and the result text
-   * come back from here instead of being re-derived in the caller.
    */
   private async executeToolCall(
     functionToolCall: ChatCompletionMessageFunctionToolCall,
@@ -4084,16 +3654,12 @@ ${question}`;
      */
     declaredToolNames: ReadonlySet<string>,
     finishReason?: string | null,
-  ): Promise<{
-    ok: boolean;
-    toolInput?: Record<string, unknown>;
-    toolResponse?: unknown;
-  }> {
+  ): Promise<void> {
     const toolId = functionToolCall.id || "";
 
     // Check if already interrupted, skip tool execution if so
     if (abortController.signal.aborted || toolAbortController.signal.aborted) {
-      return { ok: false };
+      return;
     }
 
     const toolName = functionToolCall.function?.name || "";
@@ -4133,7 +3699,7 @@ ${question}`;
             compactParams: "",
             timestamp: Date.now(),
           });
-          return { ok: false };
+          return;
         }
       }
     }
@@ -4259,8 +3825,7 @@ ${question}`;
       //   里没有），以及表外工具（MCP、插件工具没有渲染器）的唯一文本来源；
       // - `data` 是结构化的骨架，交给宿主卡片与脚本。正文已经在 `result` 里了，
       //   所以落盘前按工具剥掉大块载荷（`tools/resultData/strip.ts`，对齐 CC 的
-      //   `stripForStorage`）——只剥这份副本，`toolResult.data` 原件保持完整，
-      //   上面那句 `renderedText` 与 mod 事件的 `toolResponse` 都是在原件上取的。
+      //   `stripForStorage`）——只剥这份副本，`toolResult.data` 原件保持完整。
       //
       // `data === undefined` 时不写这个键：`updateToolBlock` 把 `undefined` 当
       // 「这次不改这一格」，老形态工具（只给 `content`）留下的 `data` 不该被清空。
@@ -4288,22 +3853,14 @@ ${question}`;
         timestamp: Date.now(),
       });
 
-      return {
-        ok: toolResult.success,
-        toolInput: toolArgs,
-        // 成功的调用带 `data` 本身（CC 的 PostToolBatch 同形，`tool_response`
-        // 是可选的，失败那次只有 `tool_use_id` 在）。体积由
-        // `toolResponseForModEvent` 兜住：对象的 JSON 长度超过那份字符限额时
-        // 退回截断文本，别把一整份结果递进每个插件。
-        ...(toolResult.success
-          ? {
-              toolResponse: toolResponseForModEvent(
-                toolResult.data,
-                toolResultContent,
-              ),
-            }
-          : {}),
-      };
+      await this.notifyPlanFileUpdate(
+        toolName,
+        toolArgs,
+        toolResult.success,
+        toolResult.data,
+      );
+
+      return;
     } catch (toolError) {
       const errorMessage =
         toolError instanceof Error ? toolError.message : String(toolError);
@@ -4319,7 +3876,79 @@ ${question}`;
         compactParams,
         timestamp: Date.now(),
       });
-      return { ok: false, toolInput: toolArgs };
     }
   }
+
+  /**
+   * Refresh an open plan panel after a successful write to the active plan file.
+   *
+   * The path comparison mirrors the plan-mode allow branch in PermissionManager,
+   * so the write that was allowed and the write that refreshes the panel stay
+   * the same set. The path is only set while plan mode is active, so post-exit
+   * writes cannot reach the panels. A write may arrive as a top-level Write/Edit
+   * or, with core tools pooled behind REPL, as a REPL call whose structured
+   * result carries `fileOps`.
+   */
+  private async notifyPlanFileUpdate(
+    toolName: string,
+    toolArgs: Record<string, unknown>,
+    success: boolean,
+    data?: unknown,
+  ): Promise<void> {
+    if (!success) return;
+
+    const planFilePath = this.permissionManager?.getPlanFilePath();
+    if (!planFilePath) return;
+
+    const resolvedPlanPath = path.resolve(planFilePath);
+    const wrotePlanFile = planFileWriteTargets(toolName, toolArgs, data).some(
+      (target) => path.resolve(target) === resolvedPlanPath,
+    );
+    if (!wrotePlanFile) return;
+
+    try {
+      const content = await readFile(planFilePath, "utf8");
+      this.callbacks?.onPlanFileUpdated?.(content);
+    } catch (error) {
+      logger?.warn(
+        `Failed to read plan file for panel refresh: ${planFilePath}`,
+        error,
+      );
+    }
+  }
+}
+
+function planFileWriteTargets(
+  toolName: string,
+  toolArgs: Record<string, unknown>,
+  data: unknown,
+): string[] {
+  if (toolName === WRITE_TOOL_NAME || toolName === EDIT_TOOL_NAME) {
+    const targetPath = toolArgs.file_path;
+    return typeof targetPath === "string" && targetPath.trim() !== ""
+      ? [targetPath]
+      : [];
+  }
+  if (toolName !== REPL_TOOL_NAME) return [];
+  const fileOps =
+    typeof data === "object" && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>).fileOps
+      : undefined;
+  if (!Array.isArray(fileOps)) return [];
+  const targets: string[] = [];
+  for (const op of fileOps) {
+    if (
+      typeof op !== "object" ||
+      op === null ||
+      Array.isArray(op) ||
+      (op as Record<string, unknown>).kind !== "write"
+    ) {
+      continue;
+    }
+    const opPath = (op as Record<string, unknown>).path;
+    if (typeof opPath === "string" && opPath.trim() !== "") {
+      targets.push(opPath);
+    }
+  }
+  return targets;
 }

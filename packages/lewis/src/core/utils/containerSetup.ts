@@ -1,5 +1,6 @@
 import { Container } from "./container.js";
 import { normalizeEntrypoint } from "../constants/telemetry.js";
+import { baseConsumersOf, SessionConsumers } from "../services/sessionConsumers.js";
 import { ForegroundTaskManager } from "../managers/foregroundTaskManager.js";
 import { ShellProcessReaper } from "../managers/shellProcessReaper.js";
 import { BackgroundTaskManager } from "../managers/backgroundTaskManager.js";
@@ -17,19 +18,6 @@ import { HookManager } from "../managers/hookManager.js";
 import { SkillManager } from "../managers/skillManager.js";
 import { SlashCommandManager } from "../managers/slashCommandManager.js";
 import { PluginManager } from "../managers/pluginManager.js";
-import {
-  ModManager,
-  toModSessionMessages,
-  withCommunityUsage,
-} from "../managers/modManager.js";
-import { callAgent } from "../services/aiService.js";
-import type {
-  ModPermissionRequestEvent,
-  ModRenderSurface,
-} from "../types/mods.js";
-import { MOD_LIMITS, MOD_SETTINGS_SOURCES } from "../types/mods.js";
-import { buildConfigRows, detectSessionRepo } from "../mods/facts.js";
-import { engineVersion } from "./engineVersion.js";
 import { BashModeManager } from "../managers/bashModeManager.js";
 import { CronManager } from "../managers/cronManager.js";
 import { WorkflowManager } from "../managers/workflowManager.js";
@@ -88,54 +76,6 @@ export interface AgentContainerSetupResult {
    * (the callback closures capture per-agent managers).
    */
   teardown: () => void;
-}
-
-/**
- * 一次工具审批即将弹给用户时通知 mods。载荷就是 `PermissionRequest` 这个 settings hook 收到的 stdin
- * JSON —— mod 那边的事件名叫 `classic.PermissionRequest`，形状照 Claude Code 的
- * `classic.<Event>` 约定走。
- *
- * 只读且 fire-and-forget：mod 的上报既不能替用户回答这道审批，也不该把那卡片
- * 拖住。走到这一步说明权限规则没有自行判定，所以自动放行/拒绝、以及被
- * `PermissionRequest` 钩子直接拒掉的调用都不会有事件。
- *
- * 单独拎成一个函数只为一件事：这条接线能单独测 —— `setupAgentContainer` 太重，
- * 而这里全部的逻辑就是「容器里有没有 mods 宿主」。
- */
-export function notifyModPermissionRequest(
-  container: Container,
-  event: ModPermissionRequestEvent,
-): void {
-  const modManager = container.get<ModManager>("ModManager");
-  if (!modManager) return;
-  modManager.notifyMods("classic.PermissionRequest", event);
-  // 同一时刻还有一条 `classic.Notification`：社区插件用它
-  // 把「有东西在等你动手」推到自己的页面上。`permission_prompt` 是 Claude Code
-  // 自己给审批卡片用的那个名字 —— 表外的名字（曾经写成 `permission_request`）
-  // 会让 done-waiting-ping 这类按名字过滤的插件永远不触发。
-  modManager.notifyMods("classic.Notification", {
-    notification_type: "permission_prompt",
-    message: `Lewis needs your permission to use ${event.tool_name}`,
-  });
-}
-
-/**
- * 从 provider 抛出来的错误里取出 HTTP 状态。
- *
- * AI SDK 的错误对象把状态挂在 `status` 上；网关偶尔回字符串，`Number()` 之后
- * 不是有限数就按「拿不到」处理 —— 给 mod 一个假的 0 比给 null 更误导。
- */
-function errorStatusCodeOf(error: unknown): number | null {
-  if (typeof error !== "object" || error === null) return null;
-  const record = error as { status?: unknown; statusCode?: unknown };
-  // 两个字段都看：AI SDK 抛的挂 `status`，`errorCategory.ts` 那边同时读
-  // `statusCode`，网关实现两种都有。
-  const raw = record.status ?? record.statusCode;
-  // `Number(null) === 0`、`Number(undefined)` 是 NaN —— 没有状态码时要的是
-  // `null`，不是一个假的 0。
-  if (raw === null || raw === undefined) return null;
-  const status = Number(raw);
-  return Number.isFinite(status) ? status : null;
 }
 
 /**
@@ -208,9 +148,13 @@ export function setupAgentContainer(
   // reads the same container key. A value outside
   // the known table resolves to undefined — "not declared", never exported.
   container.register("Entrypoint", normalizeEntrypoint(options.entrypoint));
-  // 交互 CLI 声明 `["terminal"]`，`lewis -p` 不声明（同一个 `entrypoint: "cli"`，
-  // 但只有交互 TUI 画 mod 树）。没声明 = 没有界面。
-  container.register("RenderSurfaces", options.renderSurfaces);
+  // 会话消费者：基础集由入口推导，附加集由运行期上报。
+  container.register(
+    "SessionConsumers",
+    new SessionConsumers(
+      baseConsumersOf(container.get<import("../constants/telemetry.js").HostEntrypoint | undefined>("Entrypoint")),
+    ),
+  );
   // 本次运行写不写转录（`-p --no-session-persistence` 的取反）。落成容器 token
   // 而不是只挂在 MessageManager 的选项上，是因为子代理有自己的 MessageManager，
   // 而子代理容器沿父链读同一份事实 —— 主转录与子代理转录必须一起收口。
@@ -452,29 +396,6 @@ export function setupAgentContainer(
           });
         }
 
-        // A permission prompt is about to show: tell the mods (read-only). Fire-and-forget — a mod's
-        // reporting can neither answer this request nor delay the card, and the
-        // return value is dropped. Reaching this wrapper at all means the rules
-        // did not settle it on their own, so auto-allowed/denied calls, and the
-        // ones a `PermissionRequest` hook already rejected above, stay silent.
-        // The payload repeats what that hook's stdin JSON carries (mods get it as
-        // `classic.PermissionRequest`, the mirror event Claude Code also has).
-        notifyModPermissionRequest(container, {
-          session_id: messageManager.getSessionId(),
-          transcript_path: messageManager.getTranscriptPath(),
-          cwd: workdir,
-          permission_mode:
-            permissionManager.getConfiguredPermissionMode() ?? "default",
-          hook_event_name: "PermissionRequest",
-          tool_name: context.toolName,
-          ...(context.toolInput !== undefined && {
-            tool_input: context.toolInput,
-          }),
-          ...(permissionManager.getPlanFilePath() !== undefined && {
-            plan_file_path: permissionManager.getPlanFilePath(),
-          }),
-        });
-
         const decision = await options.canUseTool!(context);
 
         if (decision.newPermissionMode) {
@@ -598,296 +519,6 @@ export function setupAgentContainer(
 
   const pluginManager = new PluginManager(container, { workdir });
   container.register("PluginManager", pluginManager);
-
-  // Plugin MODS: compilation and execution both
-  // live in this process, so the host only ever receives an element tree. It
-  // starts empty — `Agent.initialize` feeds it the loaded plugins once
-  // InitializationService has finished, because mod files are discovered there.
-  const modManager = new ModManager({
-    sessionId: messageManager.getSessionId(),
-    onPanelUpdate: (payload) => callbacks.onModPanelUpdate?.(payload),
-    onStatus: (payload) => callbacks.onModStatus?.(payload),
-    onToast: (payload) => callbacks.onModToast?.(payload),
-    // `$.process.spawn` 的默认 cwd：与 Bash 工具的 spawn cwd 同口径，取「会动」
-    // 的那个工作目录（容器 token `CurrentWorkdir`，`cd` 之后跟着变），不是会话
-    // 起点也不是工作区根。
-    workdir: () => container.get<string>("CurrentWorkdir") ?? workdir,
-    // `$.session.id()` / `root()` / `model()`、`$.env.get`、`$.settings.read` 的
-    // 数据源。每个值住在不同的 manager 里，
-    // 而 ModManager 在它们下面 —— 全都用惰性闭包取，与注册顺序无关。
-    sessionFacts: {
-      sessionId: () => messageManager.getSessionId(),
-      // 会话工作根：`EnterWorktree` 会动、`cd` 不动（容器 token 语义见 workdir 规则）。
-      workspaceRoot: () => container.get<string>("WorkspaceRoot") ?? workdir,
-      model: () => aiManager.getModelConfig().model ?? "",
-      // 这一刻有谁在画：宿主显式声明的那份（交互 CLI 声明 `["terminal"]`，
-      // `lewis -p` 不声明），没声明就是 `[]`。
-      surfaces: () =>
-        container.get<readonly ModRenderSurface[] | undefined>(
-          "RenderSurfaces",
-        ) ?? [],
-      env: (name) => configurationService.getMergedEnv()[name],
-      settings: async (query) => {
-        const layer = configurationService.readSettingsLayer(
-          query.source,
-          // 项目级配置按「会话工作根」读：`cd` 过不该换成另一个项目的设置。
-          container.get<string>("WorkspaceRoot") ?? workdir,
-        );
-        return query.key === undefined ? layer : layer[query.key];
-      },
-      // 用户轮数：只数真实输入，工具结果挂在 assistant 消息上、系统注入带
-      // `isMeta`，两者都不算。
-      turns: () => messageManager.countUserTurns(),
-      // 仓库探测按「会话工作根」：`cd` 进子目录不该让插件以为换了仓库，进
-      // 工作树是真的换了地方、该跟。
-      repo: () =>
-        detectSessionRepo(container.get<string>("WorkspaceRoot") ?? workdir),
-      version: () => engineVersion(),
-      // 三个只读清单。每次都现取：
-      // 插件在一次钩子里连读两次不该看到两个版本。
-      configRows: () => {
-        const workspaceRoot = container.get<string>("WorkspaceRoot") ?? workdir;
-        const localKeys = new Set<string>();
-        for (const source of MOD_SETTINGS_SOURCES) {
-          const layer = configurationService.readSettingsLayer(
-            source,
-            workspaceRoot,
-          );
-          for (const key of Object.keys(layer)) localKeys.add(key);
-        }
-        return buildConfigRows({
-          merged: configurationService.getCurrentConfiguration() as Record<
-            string,
-            unknown
-          > | null,
-          localKeys,
-        });
-      },
-      toolInfos: () =>
-        toolManager.list().map((tool) => ({
-          name: tool.name,
-          description: tool.config?.function?.description ?? "",
-          // MCP 工具的名字由宿主编成 `mcp__<server>__<tool>`，这里按同一个
-          // 约定反判，不去翻 MCP 的注册表。
-          mcp: tool.name.startsWith("mcp__"),
-        })),
-      agentInfos: () => subagentManager.listModAgents(),
-      // `$.session.messages()`：只递最近 N 条，形状换成 mods 面那一套。上限在这里夹，runtime 不重复数一遍。
-      sessionMessages: () =>
-        toModSessionMessages(
-          messageManager.getMessages().slice(-MOD_LIMITS.sessionMessages),
-        ),
-      // 影子的公共字段：转录路径与 settings 钩子收到的是
-      // 同一个值；权限模式取当前生效的那一档。
-      transcriptPath: () => messageManager.getTranscriptPath(),
-      permissionMode: () =>
-        permissionManager.getConfiguredPermissionMode() ?? "default",
-    },
-  });
-  container.register("ModManager", modManager);
-
-  // `$.ui.log` 的落点：会话的提示块（用户可见、随会话落盘、不进模型上下文）。
-  modManager.setLogSink((text) => messageManager.addNoticeBlock(text, "info"));
-
-  // `$.command.*` 的桥：命令表在 slashCommandManager，而「执行这条命令该问哪个
-  // mod 的钩子」只有 modManager 知道。两边互相持有会成环，所以在这里组装。
-  modManager.setCommandBridge({
-    register: (input) => slashCommandManager.registerModCommand(input),
-    unregister: (name) => slashCommandManager.unregisterModCommand(name),
-    list: () => slashCommandManager.listCommandsForMods(),
-    run: async (command, args) => {
-      const commands = await slashCommandManager.getCommands();
-      const target = commands.find((entry) => entry.name === command);
-      if (!target) {
-        // 建议按「不带斜杠的前缀」找：`$/command.run({ command: "pro" })` 该提示
-        // `/probe`，而不是拿带斜杠的三个字符去比。
-        const prefix = command.replace(/^\//, "").slice(0, 3);
-        const suggestion = prefix
-          ? commands
-              .map((entry) => entry.name)
-              .find((name) => name.startsWith(prefix))
-          : undefined;
-        throw new Error(
-          `没有叫 /${command} 的命令${suggestion ? `（最接近的是 /${suggestion}）` : ""}`,
-        );
-      }
-      await slashCommandManager.executeCommand(target.id, args);
-    },
-  });
-
-  // `$.tool.register` 的桥：工具表在 toolManager，而「哪条 `tool.call` 认领这个
-  // 工具」只有 modManager 知道，两边互相持有会成环。
-  modManager.setToolBridge({
-    register: (spec) => {
-      if (toolManager.hasTool(spec.name)) {
-        return { ok: false, reason: `工具名 ${spec.name} 已经被占用了` };
-      }
-      toolManager.register({
-        name: spec.name,
-        config: {
-          type: "function",
-          function: {
-            name: spec.name,
-            description: spec.description,
-            parameters: spec.inputSchema,
-          },
-        },
-        // 第三方工具与 MCP 同一条默认：进 `REPL` 池、模型按需取签名。要平铺就
-        // 在 `$.tool.register` 里给 `isDeferred: false`。
-        defer: spec.isDeferred !== false,
-        // 执行体不在这里：调用进来时 `ToolManager` 先问 `tool.call`，插件给的
-        // `{ result }` 直接就是结果。走到这里说明分流变了 —— 报错比给一个凭空
-        // 的成功安全。
-        execute: async () => ({
-          success: false,
-          content: "",
-          error: `${spec.name} 是插件注册的工具，但没有一条 tool.call 认领这次调用`,
-        }),
-      });
-      return { ok: true };
-    },
-    unregister: (name) => toolManager.unregister(name),
-  });
-
-  // `$.agent.spawn` 的桥：resolve 在子代理 **started** 之后，不等它跑完 —— 结果
-  // 在它自己的 `turn.complete` 里。
-  modManager.setAgentBridge({
-    spawn: async (args) => {
-      const requested = args.subagentType ?? "general-purpose";
-      const configuration = await subagentManager.findSubagent(requested);
-      if (!configuration) {
-        const available = subagentManager
-          .getConfigurations()
-          .map((entry) => entry.name)
-          .join(", ");
-        throw new Error(
-          `没有叫 ${requested} 的子代理${available ? `（可用的是 ${available}）` : ""}`,
-        );
-      }
-      const instance = await subagentManager.createInstance(
-        configuration,
-        {
-          description: args.description ?? args.prompt.slice(0, 80),
-          prompt: args.prompt,
-          subagent_type: configuration.name,
-          ...(args.model === undefined ? {} : { model: args.model }),
-          // 深度 1：这个子代理自己的 Agent 工具不再往下派。
-          modSpawned: true,
-        },
-        // 后台起：`$.agent.spawn` 的语义是「起一个」，不是「跑一个等它」。
-        true,
-      );
-      const settled = subagentManager.executeAgent(
-        instance,
-        args.prompt,
-        undefined,
-        true,
-      );
-      return {
-        model: instance.model ?? aiManager.getModelConfig().model ?? "",
-        agentId: instance.subagentId,
-        settled,
-      };
-    },
-  });
-
-  // `$.model.complete` 的桥：一次一问、不流式。
-  // 门槛（allowlist / 额度 / 参数）在 modManager 那一侧就已经拦掉，到这里只负责
-  // 「发一次请求、把 provider 的结局翻译成 CC 那四档」。
-  modManager.setModelBridge({
-    complete: async (request) => {
-      // allowlist 与 `--model` 是同一份清单，外加**当前会话正在用的那个模型**：
-      // 用户可以用 `--model` 指一个不在 `models` 目录里的名字，那时清单里没有
-      // 它，「问一次当前模型」反而被拒就说不通了。
-      const allowed = configurationService
-        .getConfiguredModels()
-        .map((entry) => entry.name);
-      const currentModel = aiManager.getModelConfig().model;
-      if (currentModel && !allowed.includes(currentModel)) {
-        allowed.unshift(currentModel);
-      }
-      if (!allowed.includes(request.model)) {
-        // allowlist 之外的名字不是「请求失败」，是根本没发这次请求：reject，不
-        // 混进 `{ isAnswered: false }` 那个联合。
-        throw new Error(
-          `$.model.complete 的模型 ${request.model} 不在可用清单里（可用：${
-            allowed.join(", ") || "无"
-          }）`,
-        );
-      }
-      const emptyUsage = {
-        prompt: 0,
-        completion: 0,
-        cacheRead: 0,
-        cacheCreation: 0,
-      };
-      try {
-        // 配置必须按**请求的那个模型**解析：`callAgent` 用
-        // `modelConfig.capabilities` 选协议分支与缓存标记，`modelConfig.options`
-        // 还会把 `max_tokens` 铺在调用参数后面 —— 拿会话模型的配置发另一个模型
-        // 的请求，缓存与 `maxTokens` 都会跟着错的那一套走。
-        const result = await callAgent({
-          gatewayConfig: aiManager.getGatewayConfig(),
-          modelConfig: configurationService.resolveModelConfig(request.model),
-          messages: [{ role: "user", content: request.prompt }],
-          model: request.model,
-          ...(request.system === undefined
-            ? {}
-            : { systemPrompt: request.system }),
-          maxTokens: request.maxTokens,
-          // 工具的 spawn cwd 同口径：「会动」的那个工作目录。
-          workdir: container.get<string>("CurrentWorkdir") ?? workdir,
-          sessionId: messageManager.getSessionId(),
-          ...(request.signal === undefined
-            ? {}
-            : { abortSignal: request.signal }),
-        });
-        const usage =
-          result.usage === undefined
-            ? emptyUsage
-            : {
-                prompt: result.usage.prompt_tokens,
-                completion: result.usage.completion_tokens,
-                cacheRead: result.usage.cache_read_input_tokens ?? 0,
-                cacheCreation: result.usage.cache_creation_input_tokens ?? 0,
-              };
-        // 这几次调用算进会话总量：
-        // 不记的话用户的账单与 `$.session.usage()` 都对不上这些请求 —— 插件花
-        // 的是用户的钱。
-        addUsage({
-          prompt_tokens: usage.prompt,
-          completion_tokens: usage.completion,
-          total_tokens: usage.prompt + usage.completion,
-          model: request.model,
-          operation_type: "agent",
-          cache_read_input_tokens: usage.cacheRead,
-          cache_creation_input_tokens: usage.cacheCreation,
-        });
-        const community = withCommunityUsage(usage, request.model);
-        const text = result.content ?? "";
-        return text.trim().length === 0
-          ? { isAnswered: false, reason: "empty-reply", usage: community }
-          : { isAnswered: true, text, usage: community };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const usage = withCommunityUsage(emptyUsage, request.model);
-        // 我们自己取消的（`timeoutMs` 到期、插件被卸载）落在 `aborted`，其余算
-        // `api-error` 并带上 HTTP 状态（拿不到响应时是 null）。
-        if (request.signal?.aborted) {
-          return { isAnswered: false, reason: "aborted", usage };
-        }
-        const status = errorStatusCodeOf(error);
-        logger.debug(`[Lewis] $.model.complete 失败：${message}`);
-        return {
-          isAnswered: false,
-          reason: "api-error",
-          status,
-          error: message,
-          usage,
-        };
-      }
-    },
-  });
 
   const bashModeManager = new BashModeManager(container, { workdir });
   container.register("BashModeManager", bashModeManager);

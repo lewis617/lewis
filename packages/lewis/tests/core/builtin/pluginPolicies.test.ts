@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  BUILTIN_PLUGIN_POLICIES,
-  isBuiltinPluginEnabled,
-} from "@core/builtin/pluginPolicies.js";
+import { isBuiltinPluginEnabled } from "@core/builtin/pluginPolicies.js";
 
 describe("isBuiltinPluginEnabled", () => {
   it("defaults to off when no entry and no policy", () => {
@@ -49,13 +46,5 @@ describe("isBuiltinPluginEnabled", () => {
     expect(
       isBuiltinPluginEnabled("demo", { demo: true }, { defaultEnabled: false }),
     ).toBe(false);
-  });
-
-  it("declares diff on by default", () => {
-    expect(BUILTIN_PLUGIN_POLICIES.diff?.defaultEnabled).toBe(true);
-    expect(isBuiltinPluginEnabled("diff", {})).toBe(true);
-    expect(isBuiltinPluginEnabled("diff", { "diff@builtin": false })).toBe(
-      false,
-    );
   });
 });

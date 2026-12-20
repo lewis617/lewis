@@ -32,14 +32,12 @@ import {
 import type { SkillManager } from "./skillManager.js";
 import type { SkillMetadata } from "../types/skills.js";
 import type { SubagentManager } from "./subagentManager.js";
-import type { ModManager } from "./modManager.js";
 import {
   createForkSubagentConfiguration,
   FORK_SUBTASK_MAX_TURNS,
 } from "../builtin/forkSubagent.js";
 import { FORK_SUBAGENT_TYPE } from "../constants/subagents.js";
 import { AGENT_TOOL_NAME } from "../constants/tools.js";
-import type { ModCommandInfo, ModCommandRunOutcome } from "../types/mods.js";
 import { logger } from "../utils/globalLogger.js";
 
 export interface SlashCommandManagerOptions {
@@ -63,14 +61,6 @@ export class SlashCommandManager {
   /** Ids registered by plugins, so they can be dropped per-plugin and are not
    * mistaken for disk-sourced custom commands. */
   private pluginCommandIds = new Set<string>();
-  /**
-   * 命令名 → 注册它的插件，只记 `$.command.register` 建的那些。
-   *
-   * 与 `pluginCommandIds`（插件的 markdown 命令，带 `${plugin}:` 命名空间）分
-   * 开：mod 命令用**裸名字**（`/standup` 而不是 `/myplugin:standup`），重名一律
-   * 注册时就拒，所以这张表还兼作「谁占了这个名字」的答案。
-   */
-  private modCommandPlugins = new Map<string, string>();
   private workdir: string;
   private currentCommandAbortController: AbortController | null = null;
 
@@ -321,13 +311,7 @@ export class SlashCommandManager {
             }
 
             if (skill.context === "fork") {
-              // `skill.prompt`：fork 技能没有 `!`cmd`` 展开这一步，正文在这里定型，
-              // 所以问在这里 —— 之后的三处（消息正文、工具块参数、子代理
-              // prompt）用的都是这一份。
-              const forkContent = await this.skillManager.applySkillPrompt(
-                prepared.skill,
-                prepared.content,
-              );
+              const forkContent = prepared.content;
               // Forked skill execution: add user message with text + tool block
               const messageId = this.messageManager.addUserMessage({
                 content: `/${skill.name}${args ? ` ${args}` : ""}`,
@@ -510,8 +494,8 @@ export class SlashCommandManager {
     // 1. A name that is already taken wins. CC drops an alias that collides
     //    with a built-in / shipped command name (`T5r` in the 2.1.325 bundle
     //    builds that reserved set from every builtin and its aliases), and our
-    //    `/` namespace is one flat space: builtin, custom, plugin and mod
-    //    commands plus every skill. Silently taking a name away from something
+    //    `/` namespace is one flat space: builtin, custom, plugin commands
+    //    plus every skill. Silently taking a name away from something
     //    the user already has would be worse than not having the alias.
     // 2. The alias of a skill whose name was not registered (not
     //    user-invocable) does not exist either — CC keeps `userInvocable` on the
@@ -593,109 +577,6 @@ export class SlashCommandManager {
   }
 
   /**
-   * 登记 mod 注册的命令。
-   *
-   * 与插件 markdown 命令的区别：**裸名字、重名即拒**。名字被占了就返回原因，
-   * 由 `$.command.register` 抛给插件作者看 —— 静默覆盖会让两个插件抢同一个
-   * `/standup`，而用户看不出命令换了主人。
-   */
-  public registerModCommand(input: {
-    name: string;
-    description: string;
-    argumentHint?: string;
-    immediate?: boolean;
-    plugin: string;
-    run: (args: string) => Promise<ModCommandRunOutcome | undefined>;
-  }): { ok: true } | { ok: false; reason: string } {
-    const name = input.name;
-    const owner = this.modCommandPlugins.get(name);
-    if (owner !== undefined) {
-      return {
-        ok: false,
-        reason:
-          owner === input.plugin
-            ? `/${name} 已经由本插件的另一个 mod 注册过`
-            : `refused: 插件 ${owner} 已经注册了 /${name}`,
-      };
-    }
-    if (this.commands.has(name)) {
-      return {
-        ok: false,
-        reason: `refused: 名字 /${name} 已经被占用（内置命令 / 技能 / 自定义命令 / 插件命令中的一个）`,
-      };
-    }
-    this.modCommandPlugins.set(name, input.plugin);
-    this.registerCommand({
-      id: name,
-      name,
-      description: input.description,
-      ...(input.argumentHint === undefined
-        ? {}
-        : { argumentHint: input.argumentHint }),
-      immediate: input.immediate ?? false,
-      handler: async (args?: string) => {
-        // 注册只给菜单元数据，逻辑在 command.run 钩子里（与 CC 同形状）。
-        const outcome = await input.run(args ?? "");
-        if (outcome === undefined) {
-          this.messageManager.addNoticeBlock(
-            `/${name} 已注册，但没有任何 command.run 钩子回答它：在插件里补 on("command.run", { command: "/${name}" }, ($, e) => ({ text: ... }))`,
-            "error",
-          );
-          return;
-        }
-        // `{}`：这次命令只是插件自己的动作（开关面板之类），不进对话、不发消息。
-        if (outcome.text === undefined) return;
-        await this.executeCustomCommandInMainAgent(
-          name,
-          outcome.text,
-          undefined,
-          args,
-        );
-      },
-    });
-    return { ok: true };
-  }
-
-  /** 撤销一条 mod 命令（插件重载 / 会话销毁）。 */
-  public unregisterModCommand(name: string): void {
-    if (!this.modCommandPlugins.delete(name)) return;
-    this.unregisterCommand(name);
-  }
-
-  /** 当前可见的命令，按来源标注（供 `$.command.list()`）。 */
-  public listCommandsForMods(): ModCommandInfo[] {
-    const rows: ModCommandInfo[] = [];
-    for (const command of this.commands.values()) {
-      // Aliases are not rows of their own — the same reasoning as `getCommands`.
-      if (this.skillAliasCommandIds.has(command.id)) continue;
-      const modPlugin = this.modCommandPlugins.get(command.name);
-      if (modPlugin !== undefined) {
-        rows.push({
-          name: command.name,
-          description: command.description,
-          source: "plugin",
-          plugin: modPlugin,
-        });
-        continue;
-      }
-      const source: ModCommandInfo["source"] =
-        command.skillSource ??
-        (this.pluginCommandIds.has(command.id) ? "plugin" : "user");
-      rows.push({
-        name: command.name,
-        description: command.description,
-        source,
-      });
-    }
-    return rows;
-  }
-
-  /** 命令是否由 mod 注册（`$.command.run` 的前置检查用）。 */
-  public isModCommand(name: string): boolean {
-    return this.modCommandPlugins.has(name);
-  }
-
-  /**
    * Drop every slash command contributed by a plugin, addressed by its plugin
    * name. Removes the registry entry and the customCommands source entry.
    * Called by the in-place plugin reload path before re-registering.
@@ -755,69 +636,13 @@ export class SlashCommandManager {
   }
 
   /**
-   * 一个命令要画进列表时的那一行：`command.describe` 覆盖过的字段用插件的，
-   * 其余用宿主自己的。
-   *
-   * **每次画列表都问一次，而且等答案回来再画** —— CC 同一条：插件给的描述当次
-   * 就生效，不是下一次。不缓存：命令表是插件随时会换的东西，缓存会让「换了实现
-   * 的命令」继续显示旧描述。各命令之间是并行的，每个 mod 各自受钩子超时约束。
-   */
-  private async describeCommand(
-    command: SlashCommand,
-  ): Promise<{ command: SlashCommand; isHidden?: boolean }> {
-    const modManager = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    if (
-      !modManager ||
-      typeof modManager.collectCommandDescribe !== "function"
-    ) {
-      return { command };
-    }
-    try {
-      const described = await modManager.collectCommandDescribe(command.name);
-      return {
-        command: {
-          ...command,
-          ...(described.description === undefined
-            ? {}
-            : { description: described.description }),
-          ...(described.argumentHint === undefined
-            ? {}
-            : { argumentHint: described.argumentHint }),
-        },
-        isHidden: described.isHidden,
-      };
-    } catch (error) {
-      // 问不出来就用宿主自己的那一行：画列表不能因为插件挂了而空掉。
-      logger?.warn("command.describe failed", {
-        command: command.name,
-        error,
-      });
-      return { command };
-    }
-  }
-
-  /**
    * Get all available commands
    *
-   * This is the list every front end draws (the popup, the CLI's completion), so
-   * it is also where `command.describe` lands: descriptions and argument hints
-   * are overridden, and a command a mod marked `isHidden` is left out of **this**
-   * list only — `hasCommand` / `executeCommand` still find it, because hiding
-   * changes what the list shows, not what can be run.
+   * This is the list every front end draws (the popup, the CLI's completion).
    */
   public async getCommands(): Promise<SlashCommand[]> {
-    const described = await Promise.all(
-      Array.from(this.commands.values())
-        // One row per command: a skill's aliases resolve to the same skill, so
-        // listing them would show the same skill twice under two names (CC's
-        // suggestion list is keyed by command for the same reason).
-        .filter((command) => !this.skillAliasCommandIds.has(command.id))
-        .map((command) => this.describeCommand(command)),
-    );
-    return described.flatMap(({ command, isHidden }) =>
-      isHidden === true ? [] : [command],
+    return Array.from(this.commands.values()).filter(
+      (command) => !this.skillAliasCommandIds.has(command.id),
     );
   }
 

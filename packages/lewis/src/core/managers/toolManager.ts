@@ -2,8 +2,6 @@ import type { ToolContext, ToolPlugin, ToolResult } from "../tools/types.js";
 import { reportToolResult } from "../telemetry/toolResults.js";
 import type { ToolErrorType } from "../telemetry/toolResults.js";
 import type { StandardAttributeContext } from "../telemetry/attributes.js";
-import type { ModManager } from "./modManager.js";
-import { truncateForModEvent } from "../mods/text.js";
 import { validateToolInput } from "../tools/inputValidation.js";
 import { bashTool } from "../tools/bashTool.js";
 import { powershellTool } from "../tools/powershellTool/powershellTool.js";
@@ -34,7 +32,6 @@ import {
 import { isLeanPromptEnabled } from "../services/leanPrompt.js";
 import { buildReplPool, toolExpression } from "../repl/catalog.js";
 import type { ReplPoolCandidate, ReplPoolEntry } from "../repl/catalog.js";
-import { STRUCTURAL_NON_DEFERRABLE } from "../repl/deferral.js";
 import {
   EDIT_TOOL_NAME,
   GLOB_TOOL_NAME,
@@ -63,7 +60,6 @@ import { enterWorktreeTool } from "../tools/enterWorktreeTool.js";
 import { exitWorktreeTool } from "../tools/exitWorktreeTool.js";
 import { workflowTool } from "../tools/workflowTool.js";
 import { McpManager } from "./mcpManager.js";
-import type { MessageManager } from "./messageManager.js";
 import { PermissionManager } from "./permissionManager.js";
 import { ChatCompletionFunctionTool } from "openai/resources.js";
 import type {
@@ -103,16 +99,6 @@ import { entrypointOf } from "../telemetry/attributes.js";
 import { detectShellActivity } from "../telemetry/toolActivity.js";
 import { trackCliOperation } from "../telemetry/activity.js";
 
-/** `tool.describe` 给这一场会话的那一份答案。 */
-interface DescribedTool {
-  description: string;
-  /**
-   * 插件对「平铺还是进 `REPL` 池」的最终裁决；没给就是没意见。它覆盖延迟判定
-   * 表的结论，唯一翻不动的是结构豁免（`REPL` 自己）。
-   */
-  isDeferred?: boolean;
-}
-
 export interface ToolManagerOptions {
   container: Container;
   /** Optional list of tool names to enable */
@@ -151,42 +137,6 @@ function recordContextOf(
     workdir: container.get<string>("SessionWorkdir") ?? context.workdir,
     entrypoint: entrypointOf(container),
   };
-}
-
-/**
- * 把 mod 给的 `{ result }` 变成模型读到的工具结果文本。
- *
- * 字符串原样给出 —— 插件写 `{ result: "42" }` 想要的大概就是那一行 `42`，再套
- * 一层引号会让模型把它当字段读。序列化失败（含环、BigInt）退化成 `String()`：
- * 结果里有环是插件的 bug，但让整次调用抛错更糟，模型至少能看到点东西。
- */
-function renderModToolResult(value: unknown): string {
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value, null, 2) ?? "null";
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * `tool.call` 交上来的 `{ result }` → 一份工具结果。
- *
- * 两条来源共用这一处：mod 的 `next(e)` 真跑出来的就是 `ToolResult`（原样用，
- * 失败标记要留着）；mod 自己造的值是任意 JSON，按插件工具的规矩序列化后当成
- * 一次成功。
- */
-function toToolResult(value: unknown): ToolResult {
-  if (typeof value === "object" && value !== null) {
-    const shape = value as Partial<ToolResult>;
-    if (
-      typeof shape.success === "boolean" &&
-      typeof shape.content === "string"
-    ) {
-      return value as ToolResult;
-    }
-  }
-  return { success: true, content: renderModToolResult(value) };
 }
 
 /**
@@ -395,32 +345,6 @@ class ToolManager {
   private customTools?: ToolPlugin[];
   private container: Container;
   /**
-   * `tool.describe` 的快照。
-   *
-   * 描述与放置（平铺 / 进 REPL 池）都靠这件事问定，而工具 schema 是同步拼的
-   * （`getToolsConfig` 被宿主的请求组装同步调用）：组装**之前** `await`
-   * `prepareToolDescriptions()` 把答案问回来铺进两套表，本次请求就用新值 ——
-   * `staged` 是「问到的答案」，`pinned` 是「这次发出去的那一份」，同轮生效。
-   * 问过就锁住（`describeAsked`），插件不能靠每次回答搅动缓存前缀。
-   */
-  private describeEpoch?: number;
-  private describePinned = new Map<string, DescribedTool>();
-  private describeStaged = new Map<string, DescribedTool>();
-  /** 这场会话已经问过的工具（含还在飞的）—— 每场会话一个工具只问一次。 */
-  private describeAsked = new Set<string>();
-  /**
-   * 上一次看到的「描述缓存被声明过期」次数
-   * （`ModManager.toolDescribeInvalidationCount`）。
-   *
-   * 插件调 `$.ui.invalidate("tool.describe")` 时我们这边不收到回调 —— 缓存挂在
-   * 两个 manager 手里，互相持有会成环 —— 所以每次拼表先比对一次这个数：变了就
-   * 说明有插件声明它给的描述过期了，重问一遍。
-   */
-  private describeInvalidations = 0;
-  /** 「想藏但没有池」已经告诫过的工具（同一句 warn 不刷屏）。 */
-  private deferredWarned = new Set<string>();
-
-  /**
    * 外层 `tool_use` id → 这份脚本里已经发出去的调用数。
    *
    * 脚本里的每一次调用共用外层的 `tool_use_id`（replRuntime 原样往下传），
@@ -458,7 +382,7 @@ class ToolManager {
   /**
    * 这个名字是否已经被占了（内置、自定义、MCP 都算）。
    *
-   * `$.tool.register` 查重用：`list()` 会过滤掉被权限规则禁掉的工具，拿它判重
+   * 注册与重名检查用：`list()` 会过滤掉被权限规则禁掉的工具，拿它判重
    * 会让一个「禁用了但还在表里」的名字被重复注册出来，模型那边看到两条同名的。
    */
   public hasTool(name: string): boolean {
@@ -707,20 +631,12 @@ class ToolManager {
     // One tool execution is one CLI-active operation for its session. Nested
     // and parallel calls collapse into a single interval — the set the activity
     // tracker keeps is what makes concurrent work count once, not per call.
-    // 计时给 `classic.PostToolUse` 的 `duration_ms`：从进工具到它返回。
     const startedAt = Date.now();
     const result = await trackCliOperation(
       "tool",
       recordContextOf(context, this.container),
       () => this.executeTool(name, args, context, startedAt),
     );
-    // 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`：一次调用返回之后。放在这个壳里而不是内置工具那条路上 —— MCP 工
-    // 具走的是另一个漏斗，社区插件不该因为工具来源不同而收不到。
-    this.notifyModToolOutcome(name, args, result, {
-      // `tool_use_id` 就是模型消息里那次调用的 id（工具上下文里现成带着）。
-      toolUseId: context.toolCallId ?? "",
-      durationMs: Date.now() - startedAt,
-    });
     const telemetry = this.failureTelemetry(context);
     const isMcp = this.mcpManager.isMcpTool(name);
     // Every failure the model can see is filed **once**, as the record below with
@@ -782,42 +698,6 @@ class ToolManager {
       }
     }
     return result;
-  }
-
-  /**
-   * 影子事件 `classic.PostToolUse` / `classic.PostToolUseFailure`：一次工具调用**返回之后**报一次，成功算前者、失败或被拒算后者。
-   *
-   * 只读、不阻塞：返回值忽略，`tool_response` 按 `$.ui.log` 的同一份字符限额
-   * 截断（一个 Bash 的完整输出不该整份塞进每个插件的钩子里）。
-   */
-  private notifyModToolOutcome(
-    name: string,
-    args: Record<string, unknown>,
-    result: ToolResult,
-    call: { toolUseId: string; durationMs: number },
-  ): void {
-    const modManager = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    if (!modManager) return;
-    // `permission_mode` 不在这里给：公共字段由 `ModManager.notifyMods` 统一补。
-    const base = {
-      tool_name: name,
-      tool_input: args,
-      tool_use_id: call.toolUseId,
-      duration_ms: call.durationMs,
-    };
-    if (result.success) {
-      modManager.notifyMods("classic.PostToolUse", {
-        ...base,
-        tool_response: truncateForModEvent(result.content ?? ""),
-      });
-      return;
-    }
-    modManager.notifyMods("classic.PostToolUseFailure", {
-      ...base,
-      error: result.error ?? result.content ?? "",
-    });
   }
 
   /**
@@ -1027,10 +907,6 @@ class ToolManager {
             "WorkflowManager",
           )
         : undefined,
-      modManager: this.container.has("ModManager")
-        ? this.container.get<ModManager>("ModManager")
-        : undefined,
-      modAgentDepth: this.container.get<number>("ModAgentDepth") ?? 0,
       agentSpawnDepth: this.container.get<number>("AgentSpawnDepth") ?? 0,
       agentId: this.container.get<string>("AgentId"),
       // Set only on a fork's own container: the Agent tool reads it to refuse a
@@ -1060,79 +936,34 @@ class ToolManager {
       hasPermissionManager: !!permissionManager,
     });
 
-    // 插件 MODS 的形状照 Claude Code 的 `ToolCallEnvelope`：工具名、调用 id、
-    // 参数对象，外加把参数在顶层铺一份（社区插件读 `e.command`，不读
-    // `e.input.command`）。两个事件共用同一份。
-    const modManager = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    const modToolEvent = {
-      ...args,
-      tool: name,
-      tool_use_id: context.toolCallId ?? "",
-      input: args,
-    };
-
     // Check if it's an MCP tool first. Tool-event hooks for MCP live in
-    // `McpManager.executeMcpTool` — the one funnel every MCP call goes through,
+    // McpManager.executeMcpTool — the one funnel every MCP call goes through,
     // flat or nested — so they are not run a second time here.
     if (this.mcpManager.isMcpTool(name)) {
-      // `tool.call` 对真 MCP 工具同样要过一遍：mod 工具（名字也带 `mcp__`）
-      // 能被拦、真 MCP 不能，是同名工具两套语义。
-      //
-      // `next(e)` 走到链尾就是**真的执行**这次 MCP 调用（CC 的形状）：
-      // `executeMcpToolByRegistry` 只跑 MCP 自己的 `execute`，不会把这条链再
-      // 跑一遍，所以这里传执行体是安全的。
-      const runMcpTool = async (): Promise<ToolResult> => {
-        try {
-          return await this.mcpManager.executeMcpToolByRegistry(
-            name,
-            args,
-            enhancedContext,
-          );
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          // A hook block is a refusal, not a tool failure: keep its wording in
-          // the result so a flat call shows the model what a nested one sees.
-          if (error instanceof HookBlockedToolError) {
-            return asFailure(
-              { success: false, content: message, error: message },
-              "tool_expected_error",
-            );
-          }
-          const failure: ToolResult = {
-            success: false,
-            content: "",
-            error: message,
-          };
-          this.markCrash(failure);
-          return failure;
-        }
-      };
-      let mcpResult: ToolResult | undefined;
-      const mcpDecision = await modManager?.dispatchToolCall(modToolEvent, {
-        run: async () => {
-          mcpResult ??= await runMcpTool();
-          return mcpResult;
-        },
-      });
-      if (mcpDecision?.deny !== undefined) {
-        logger?.debug("Tool call denied by plugin mod", { toolName: name });
-        // 插件拦下的一次调用，与 hook 拦下同类：都不是工具自己失败。
-        return asFailure(
-          {
-            success: false,
-            content: mcpDecision.deny,
-            error: mcpDecision.deny,
-          },
-          "tool_expected_error",
+      try {
+        return await this.mcpManager.executeMcpToolByRegistry(
+          name,
+          args,
+          enhancedContext,
         );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        // A hook block is a refusal, not a tool failure: keep its wording in
+        // the result so a flat call shows the model what a nested one sees.
+        if (error instanceof HookBlockedToolError) {
+          return asFailure(
+            { success: false, content: message, error: message },
+            "tool_expected_error",
+          );
+        }
+        const failure: ToolResult = {
+          success: false,
+          content: "",
+          error: message,
+        };
+        this.markCrash(failure);
+        return failure;
       }
-      if (mcpDecision && "result" in mcpDecision) {
-        return toToolResult(mcpDecision.result);
-      }
-      return mcpResult ?? (await runMcpTool());
     }
 
     // Check built-in tools. PreToolUse / PostToolUse belong here rather than in
@@ -1167,191 +998,46 @@ class ToolManager {
       }
 
       const hookManager = enhancedContext.hookManager;
-      /**
-       * `settings.json` 的 PreToolUse 只跑一次。
-       *
-       * 它在 `tool.call` 的 `next(e)` 里面也要过：mod 的执行请求不算「已经
-       * 批准过」，否则 `next()` 就成了绕过用户拒绝的后门。两条路（mod 调了
-       * `next`、没人调）共用同一份结果，不会问两次。
-       */
-      let preToolUseGate: Promise<string | null> | undefined;
-      const checkPreToolUse = (): Promise<string | null> => {
-        // `null` 是 `executePreToolUseHooks` 的「放行」，没有 hookManager 时
-        // 同样放行。
-        preToolUseGate ??= hookManager
-          ? hookManager.executePreToolUseHooks(name, args, enhancedContext)
-          : Promise.resolve(null);
-        return preToolUseGate;
-      };
-
-      let result: ToolResult | undefined;
-      /** 真正跑一次工具（`tool.call` 的 `next(e)` 与「没人注册」两条路共用）。 */
-      const runTool = async (): Promise<ToolResult> => {
-        if (result) return result;
-        try {
-          result = await plugin.execute(args, enhancedContext);
-          recordLinesChangedFromResult(result, context, this.container);
-          recordShellActivity(name, args, result, context, this.container);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          logger?.error("Tool execution failed", {
-            toolName: name,
-            error: message,
-          });
-          result = { success: false, content: "", error: message };
-          this.markCrash(result);
-        }
-        return result;
-      };
-      /** `tool.call` 的 `next(e)` 走到链尾时的那一步：先过审批闸，再执行。 */
-      let blockedByPreToolUse = false;
-      const runThroughPreToolUse = async (): Promise<ToolResult> => {
-        const blocked = await checkPreToolUse();
-        if (blocked) {
-          blockedByPreToolUse = true;
-          return asFailure(
-            {
-              success: false,
-              content: blocked,
-              error: blocked,
-            },
-            "tool_expected_error",
-          );
-        }
-        return runTool();
-      };
-
-      // `tool.call`：执行**之前**问一遍插件，被拦下就不跑。拦下不是审批失败，模型收到这段文本作为工具错误结果。
-      //
-      // `next(e)` 走到链尾 = 真的执行（CC 的形状），所以执行体传下去；插件自己
-      // 注册的工具没有宿主侧执行体，那条路上不传。
-      const modOwnsTool = modManager?.ownsTool(name) ?? false;
-      const modDecision = await modManager?.dispatchToolCall(modToolEvent, {
-        run: modOwnsTool ? undefined : runThroughPreToolUse,
-      });
-      if (modDecision?.deny !== undefined) {
-        logger?.debug("Tool call denied by plugin mod", { toolName: name });
+      const blocked = await hookManager?.executePreToolUseHooks(
+        name,
+        args,
+        enhancedContext,
+      );
+      if (blocked) {
         return asFailure(
-          {
-            success: false,
-            content: modDecision.deny,
-            error: modDecision.deny,
-          },
+          { success: false, content: blocked, error: blocked },
           "tool_expected_error",
         );
       }
-      // `{ result }`：可能是 `next()` 真跑出来的，也可能是 mod 自己造的那份
-      // （CC 同口径）。有了结果就不再执行第二遍。
-      if (modDecision && "result" in modDecision) {
-        result = toToolResult(modDecision.result);
-      }
-      if (modManager && modOwnsTool) {
-        // 插件带来的工具与 MCP 工具走同一条审批路：名字带 `mcp__` 前缀，`isRestrictedTool()` 认它，所以这里要
-        // 真的问一次 —— 否则「用户看得见、能拒」只是句空话。内置工具各自在自己
-        // 的 `execute` 里问，这条路没有 `execute`，只能在这里问。
-        if (permissionManager) {
-          const permissionContext = permissionManager.createContext(
-            name,
-            effectivePermissionMode,
-            canUseToolCallback,
-            args,
-            context.toolCallId,
-          );
-          const permission =
-            await permissionManager.checkPermission(permissionContext);
-          if (permission.behavior === "deny") {
-            const message = `${name} 的调用被拒绝：${
-              permission.message ?? "没有给出原因"
-            }`;
-            return asFailure(
-              { success: false, content: message, error: message },
-              "tool_expected_error",
-            );
-          }
-        }
-        // 插件自己注册的工具没有宿主侧执行体，结果只能由它给 —— 但 `settings.json`
-        // 的 PreToolUse / PostToolUse 照样要跑：用户按 `mcp__.*` 写的拒绝与审计
-        // 对 mod 工具与真 MCP 工具是同一份承诺。
-        const modHookManager = enhancedContext.hookManager;
-        const blockedByHook = await modHookManager?.executePreToolUseHooks(
-          name,
-          args,
-          enhancedContext,
-        );
-        if (blockedByHook) {
-          return asFailure(
-            {
-              success: false,
-              content: blockedByHook,
-              error: blockedByHook,
-            },
-            "tool_expected_error",
-          );
-        }
-        // 拿到 `{ result }` 就直接交回模型：这条路上没有宿主侧执行体，结果只能
-        // 由插件给。
-        const modOutcome: ToolResult =
-          modDecision && "result" in modDecision
-            ? {
-                success: true,
-                content: renderModToolResult(modDecision.result),
-              }
-            : // 没人接：`tool.register` 交上去的工具，调用时却没有一条
-              // `tool.call` 认领。按 `{ result: null }` 答，并在插件日志里说明
-              // —— 静默给一个空成功会让作者以为自己的钩子跑过了。
-              { success: true, content: "null" };
-        if (!modDecision || !("result" in modDecision)) {
-          logger?.warn("No mod answered a registered tool call", {
-            toolName: name,
-          });
-        }
-        await modHookManager?.executePostToolUseHooks(
-          name,
-          args,
-          modOutcome,
-          enhancedContext,
-          {
-            // PostToolUse 的 `tool_use_id` / `duration_ms`（CC 的
-            // `0172:9983-9984`）：id 是模型消息里那次调用的 id，耗时从进工具
-            // 算到此刻 —— 与 `classic.PostToolUse` 的 `duration_ms` 同一条口径
-            // （含内部的权限判定；CC 那个数不含权限提示时长，我们没有分开的钟）。
-            toolUseId: enhancedContext.toolCallId,
-            durationMs: Date.now() - startedAt,
-          },
-        );
-        return modOutcome;
-      }
 
-      // 没人调过 `next()` 的那条路：闸门在这里过（mod 调过的话 `result` 已经
-      // 有了，闸门也已经问过一次）。
-      if (result === undefined) {
-        const blocked = await checkPreToolUse();
-        if (blocked) {
-          return asFailure(
-            { success: false, content: blocked, error: blocked },
-            "tool_expected_error",
-          );
-        }
+      let outcome: ToolResult;
+      try {
+        outcome = await plugin.execute(args, enhancedContext);
+        recordLinesChangedFromResult(outcome, context, this.container);
+        recordShellActivity(name, args, outcome, context, this.container);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger?.error("Tool execution failed", {
+          toolName: name,
+          error: message,
+        });
+        outcome = { success: false, content: "", error: message };
+        this.markCrash(outcome);
       }
-      const outcome = result ?? (await runTool());
 
       // PostToolUse hooks run for a failed call too — the tool was attempted,
       // and PostToolUse cannot block anything at this point. A call stopped by
-      // PreToolUse was never attempted, so it stays out of PostToolUse (the
-      // same rule as the path that never went through `tool.call`'s `next`).
-      if (!blockedByPreToolUse) {
-        await hookManager?.executePostToolUseHooks(
-          name,
-          args,
-          outcome,
-          enhancedContext,
-          {
-            toolUseId: enhancedContext.toolCallId,
-            durationMs: Date.now() - startedAt,
-          },
-        );
-      }
+      // PreToolUse was never attempted, so it stays out of PostToolUse.
+      await hookManager?.executePostToolUseHooks(
+        name,
+        args,
+        outcome,
+        enhancedContext,
+        {
+          toolUseId: enhancedContext.toolCallId,
+          durationMs: Date.now() - startedAt,
+        },
+      );
 
       // A memory write that left the file over its cap is worth saying out loud
       // in the result: unlike the load-time warning, this reaches the model
@@ -1480,8 +1166,7 @@ class ToolManager {
       this.deferralCandidates(),
       getNonDeferrableBuiltins(workdir),
       isReplCoreToolsEnabled(workdir),
-      // 插件在 `tool.describe` 里给过裁决就用它。
-      (name) => this.placementOverride(name),
+      undefined,
       this.foldedSearchTools(),
     );
   }
@@ -1531,8 +1216,6 @@ class ToolManager {
   }): ChatCompletionFunctionTool[] {
     const permissionManager = this.getPermissionManager();
     const leanPromptEnabled = isLeanPromptEnabled(options?.workdir);
-    // 描述的快照在这一句里翻页：新一轮 → 上一轮问到的答案成为本轮发出的那份。
-    this.rollDescribeEpoch();
 
     // A tool in the pool is declared only inside the sandbox, never flat as well:
     // the two must not coexist, or the model would see the same tool twice while
@@ -1603,11 +1286,6 @@ class ToolManager {
       } else if (tool.prompt) {
         config.function.description = tool.prompt(promptArgs);
       }
-      // 第二判定源没有份的那半：插件可以换掉模型读到的这段说明文字。换的只是文本，schema 与工具集不动。
-      config.function.description = this.describeTool(
-        tool.name,
-        config.function.description,
-      );
       return config;
     });
     // Every MCP tool is deferred, so this is empty while `REPL` exists; it is the
@@ -1622,163 +1300,6 @@ class ToolManager {
         return true;
       });
     return [...builtInToolsConfig, ...mcpToolsConfig];
-  }
-
-  /**
-   * 进入新一轮时把 `staged` 铺成 `pinned`（兜底）。
-   *
-   * 正常路径是请求组装前 `prepareToolDescriptions()` 自己铺一次，同轮生效；这里
-   * 只为那些绕过预热的同步调用方（例如 `/context` 的估算、直接 `getToolsConfig`
-   * 的测试）保持同一份口径。没有 MessageManager 的容器恒为 0，也就是「整场一轮」。
-   *
-   * `describeAsked` **不清** —— 描述是会话级缓存（每个工具每场会话问一次），清了
-   * 就等于每轮重问，插件的时间戳/计数器会把提示词缓存一直打断。要重问只有两条
-   * 路：换一场会话，或者插件在答案里说 `breakPromptCache: true`。
-   */
-  private rollDescribeEpoch(): void {
-    const epoch = this.container.has("MessageManager")
-      ? (this.container
-          .get<MessageManager>("MessageManager")
-          ?.countUserTurns() ?? 0)
-      : 0;
-    if (epoch === this.describeEpoch) return;
-    this.describeEpoch = epoch;
-    this.describePinned = new Map(this.describeStaged);
-  }
-
-  /**
-   * 让会话级的描述缓存过期：下一次拼工具表时每个工具都重问一遍
-   * （`$.ui.invalidate("tool.describe")`）。
-   *
-   * 只清 `describeAsked`，**不**清 `describeStaged` / `describePinned`：后两者的
-   * 区别是「手上最新的答案」与「本轮已经发出去的那一份」，而
-   * `rollDescribeEpoch` 是整份**替换**（`pinned = new Map(staged)`）—— 清空
-   * staged 会让下一轮**所有**工具的描述一起退回宿主给的原文，而不只是声明过期
-   * 的那几个。旧答案留着由重问来的新值覆盖，与 `breakPromptCache: true` 的处理
-   * 完全一致（那一条同样只 delete `describeAsked`）。
-   */
-  clearDescribeCache(): void {
-    this.describeAsked.clear();
-  }
-
-  /**
-   * 一个工具要发给模型的描述：这一轮 pin 的快照里有就用它，没有的用宿主自己的。
-   *
-   * 问答案不在这里：`prepareToolDescriptions` 在组装请求之前 `await` 一遍（同轮
-   * 生效），这里只读结果，保持同步 ——
-   * `getToolsConfig` 是同步 API，工具名列表还有别的调用方。
-   */
-  private describeTool(
-    name: string,
-    base: string | undefined,
-  ): string | undefined {
-    return this.describePinned.get(name)?.description ?? base;
-  }
-
-  /**
-   * 把这场会话每一个候选（平铺的、池里的、MCP 的、mod 自己注册的）的描述与
-   * 放置问定，然后立刻铺进 `describePinned` —— 与 CC 的 `resolveToolDescription`
-   * 同一条时机：`await` 完再组装，这次请求就用新值，不是下一次。
-   *
-   * 问过就锁住（`describeAsked`）：每轮重问会让插件的时间戳/计数器不断改写缓存
-   * 前缀。要重问只有 `breakPromptCache: true` 与
-   * `$.ui.invalidate("tool.describe")` 两条路。
-   */
-  async prepareToolDescriptions(): Promise<void> {
-    const modManager = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    if (
-      !modManager ||
-      typeof modManager.collectToolDescription !== "function"
-    ) {
-      return;
-    }
-    // 插件声明过描述过期（`$.ui.invalidate("tool.describe")`）：把「问过没」清
-    // 掉，下面就会把每个工具重问一遍。比的是计数而不是「装没装过回调」，因为
-    // 声明可能发生在第一次拼工具表之前（mod 在 `session.start` 里就会这么干）。
-    if (typeof modManager.toolDescribeInvalidationCount === "function") {
-      const invalidations = modManager.toolDescribeInvalidationCount();
-      if (invalidations !== this.describeInvalidations) {
-        this.describeInvalidations = invalidations;
-        this.clearDescribeCache();
-      }
-    }
-    await Promise.all(
-      this.deferralCandidates().map((candidate) =>
-        this.askToolDescription(
-          modManager,
-          candidate.name,
-          candidate.description,
-        ),
-      ),
-    );
-    // 同轮生效：这一份就是本轮所有请求要用的。
-    this.describePinned = new Map(this.describeStaged);
-    this.warnPlacementWithoutPool();
-  }
-
-  private async askToolDescription(
-    modManager: ModManager,
-    name: string,
-    base: string | undefined,
-  ): Promise<void> {
-    if (this.describeAsked.has(name)) return;
-    this.describeAsked.add(name);
-    try {
-      const described = await modManager.collectToolDescription({
-        name,
-        description: base ?? "",
-      });
-      // `breakPromptCache: true` 是插件说「这份答案别存」：把「问过了」撤掉，
-      // 下一次请求再问一遍；答案本身也不进本轮的快照。
-      if (described.breakPromptCache === true) {
-        this.describeAsked.delete(name);
-        return;
-      }
-      const isDeferred =
-        typeof described.isDeferred === "boolean"
-          ? described.isDeferred
-          : undefined;
-      this.describeStaged.set(name, {
-        description: described.description,
-        ...(isDeferred === undefined ? {} : { isDeferred }),
-      });
-    } catch (error) {
-      // `tool.describe` 自己 fail-open，这里只是兜住一个不该发生的拒绝：描述
-      // 写不进去就继续用宿主那一份，不能把请求拖垮。
-      logger?.warn("tool.describe failed", { toolName: name, error });
-    }
-  }
-
-  /**
-   * 插件对放置的裁决；没意见就给 `undefined`（判定表说了算）。
-   *
-   * 两条护栏：结构豁免（`REPL` 是池的载体，进池等于脚本调脚本）翻不动；没有
-   * 池（`enableRepl: false`、或 REPL 被权限禁掉）时 `true` 无处可去，只能保持
-   * 平铺 —— 不能因为一句「藏起来」就把工具下架。
-   */
-  private placementOverride(name: string): boolean | undefined {
-    if (STRUCTURAL_NON_DEFERRABLE.includes(name)) return undefined;
-    const isDeferred = this.describePinned.get(name)?.isDeferred;
-    if (isDeferred === undefined) return undefined;
-    if (isDeferred && !this.isReplDeclared()) return undefined;
-    return isDeferred;
-  }
-
-  /** 插件想把工具藏起来、但这场会话没有池：保持平铺，每个工具只说一次。 */
-  private warnPlacementWithoutPool(): void {
-    if (this.isReplDeclared()) return;
-    for (const [name, described] of this.describePinned) {
-      if (described.isDeferred !== true || this.deferredWarned.has(name)) {
-        continue;
-      }
-      if (STRUCTURAL_NON_DEFERRABLE.includes(name)) continue;
-      this.deferredWarned.add(name);
-      logger?.warn(
-        `[Lewis] tool.describe 要求把 ${name} 设为延迟，但这个会话没有 REPL 池，保持平铺`,
-      );
-    }
   }
 
   /**

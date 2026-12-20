@@ -1,5 +1,5 @@
 /**
- * The daemon's JSON-RPC method namespace.
+ * The lewis daemon JSON-RPC method namespace.
  *
  * This file is the **single** declaration of it, and it is load-bearing rather
  * than documentation: `AgentBridge.handleRequest` / `NotificationEmitter` are
@@ -16,10 +16,6 @@
  *
  * JSON-RPC `method` arrives as an untrusted string at the transport boundary;
  * the cast happens exactly there and nowhere else.
- *
- * The surface is what `lewis daemon …` (`src/daemon/commands.ts`) actually
- * calls: sessions are created, attached, inspected, driven and destroyed over
- * the socket, and everything a client renders it pulls over an RPC.
  */
 
 // ── Client → Server request methods ─────────────────────────────
@@ -28,67 +24,227 @@ export type RequestMethod =
   | "initialize"
   | "destroy"
   | "restoreSession"
+  | "listSessions"
   | "listAllSessions"
   | "renameSession"
+  | "relocateSessionTranscript"
   | "getSessionInfo"
   | "sendMessage"
+  | "bang"
+  | "askBtw"
+  | "closeBtw"
   | "abortMessage"
+  | "clearMessages"
+  | "rewindToMessage"
+  | "branchSession"
+  | "listRewindCheckpoints"
+  | "deleteQueuedMessage"
+  | "updateQueuedMessage"
+  | "deleteQueuedMessageById"
   | "getMessages"
+  | "getTranscriptOutline"
+  | "exportTranscript"
+  | "setPermissionMode"
+  | "getPermissionMode"
+  | "getViewMode"
+  | "getPlanFile"
+  | "getImagePreview"
+  | "getTextPreview"
+  | "getAdditionalDirectories"
+  | "getMcpServers"
+  | "connectMcpServer"
+  | "disconnectMcpServer"
+  | "removeMcpServer"
+  | "completeMcpAuthorization"
+  | "reauthorizeMcpServer"
+  | "clearMcpAuthorization"
+  | "getMcpConfigPaths"
+  | "getSlashCommands"
+  | "getSubagentConfigurations"
+  | "getSkillMetadata"
+  | "getContextBreakdown"
+  | "getSessionUsage"
+  | "deleteSkill"
+  | "deleteSubagent"
+  | "getHooksByScope"
+  | "deleteHook"
+  | "searchFiles"
+  | "getPromptHistory"
+  | "searchPromptHistory"
+  | "updateConfig"
+  | "getConfiguredModels"
+  | "setModel"
+  // User preferences (global — read/write user-level ~/.lewis/settings.json)
+  | "getUserSettings"
+  | "updateUserSettings"
   // Permissions (daemon attach: re-surface pending approvals after reconnect)
   | "listPendingPermissions"
   // Daemon (global — list in-memory session registry, no session required)
   | "listDaemonSessions"
-  // Daemon-level graceful exit (`lewis daemon stop` / `restart`). Answered only
-  // when the transport registered `onShutdownRequest`.
+  // Daemon-only graceful exit; answered only when the transport registered
+  // `onShutdownRequest`.
   | "shutdown"
+  // Memory files (user ~/.lewis/AGENTS.md, project <workdir>/AGENTS.md, local AGENTS.local.md)
+  | "getAgentsContent"
+  | "setAgentsContent"
+  // Plugins / marketplaces (global — no session required; normal plugins only)
+  | "listPlugins"
+  | "installPlugin"
+  | "uninstallPlugin"
+  | "enablePlugin"
+  | "disablePlugin"
+  | "getProjectSettings"
+  | "getHooksConfig"
+  | "getMcpConfig"
+  | "setBuiltinPluginEnabled"
+  | "updatePlugin"
+  | "reloadPlugins"
+  | "listMarketplaces"
+  | "refreshMarketplaces"
+  | "addMarketplace"
+  | "removeMarketplace"
+  | "updateMarketplace"
+  | "compact"
+  | "getBackgroundTaskOutput"
+  | "stopBackgroundTask"
+  | "backgroundCurrentTask"
+  | "getWorkflowRuns"
+  | "getWorkflowAgentActivity"
+  | "stopWorkflowRun"
   // Git / worktree (global — no session required)
+  | "listGitBranches"
   | "createWorktree"
-  | "removeWorktree";
+  | "getWorktreeChanges"
+  | "getSessionWorktreeChanges"
+  | "removeWorktree"
+  // Filesystem (global — no session required)
+  | "listDirectories"
+  | "listDirectoryEntries"
+  | "getRecentWorkdirs"
+  | "rememberRecentWorkdir"
+  | "forgetRecentWorkdir"
+  | "getWorkspaceDiff";
 
 // ── Client → Server notification methods ────────────────────────
 
 export type ClientNotificationMethod = "permissionResponse";
 
-// ── Server → Client notification methods ────────────────────────
+// ── Shared protocol payload types ───────────────────────────────
+
+export interface InitializeParams {
+  workdir?: string;
+  restoreSessionId?: string;
+  apiKey?: string;
+  baseURL?: string;
+  defaultHeaders?: Record<string, string>;
+  model?: string;
+  fastModel?: string;
+  permissionMode?: import("./permissions.js").PermissionMode;
+  tools?: string[];
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  pluginDirs?: string[];
+  mcpServers?: Record<string, import("./mcp.js").McpServerConfig>;
+  worktreeName?: string;
+  isNewWorktree?: boolean;
+  /** Which host the session belongs to (cli / desktop / vscode / jetbrains). */
+  entrypoint?: string;
+}
+
+export interface InitializeResult {
+  sessionId: string;
+  currentWorkdir: string;
+  sessionCwd: string;
+  workspaceRoot: string;
+  repoRoot?: string;
+  worktree?: {
+    path: string;
+    branch?: string;
+    repoRoot: string;
+    hookBased: boolean;
+  };
+  permissionMode: import("./permissions.js").PermissionMode;
+  latestTotalTokens: number;
+}
 
 /**
- * The notifications a daemon client listens to. Everything a client can
- * re-read in full it pulls over an RPC (`getMessages`, `getSessionInfo`);
- * what a pull cannot recover is pushed: a streaming delta grows a reply the
- * client already holds, and an error notice is appended *inside* the last
- * message — the `since` anchor is that very message, so a signal would return
- * nothing and the change would never arrive. A notification nobody reads is a
- * frame nobody wants, so this union stays limited to what bridge clients
- * actually consume.
+ * Context-window usage snapshot. `percent` is always present; `tokens` /
+ * `window` are optional for backward compatibility with hosts that only render
+ * the percentage.
  */
+export interface ContextUsage {
+  percent: number;
+  tokens?: number;
+  window?: number;
+}
+
+/** One step of the first-start progress caption (host-side or CLI-side). */
+export type StartupStage =
+  | "connecting"
+  | "checkingEnvironment"
+  | "downloadingRuntime"
+  | "installingRuntime"
+  | "syncingCli"
+  | "downloadingToolDeps"
+  | "startingSession";
+
+// ── Server → Client notification methods ────────────────────────
+
 export type ServerNotificationMethod =
-  /** A message was appended to the conversation (the client re-reads or renders it). */
+  /** A message was appended to the conversation. */
   | "userMessageAdded"
   | "assistantMessageAdded"
-  /**
-   * A half-streamed assistant message was discarded (streaming fallback):
-   * `{ messageId }`. Clients drop whatever they buffered for that message.
-   */
+  /** A half-streamed assistant message was discarded: `{ messageId }`. */
   | "assistantMessageDiscarded"
-  /**
-   * A pure-delta text chunk: `{ messageId, chunk, stage }`. `stage: "end"`
-   * closes the block. The daemon pushes each chunk directly as its own frame
-   * (no coalescing), since a delta cannot be reconstructed by a pull RPC.
-   */
+  /** A pure-delta text chunk: `{ messageId, chunk, stage }`. */
   | "assistantContentUpdated"
-  /**
-   * A tool block changed: a `ToolBlockUpdateCallbackParams` pick. Streaming
-   * frames carry only `parametersChunk` (and omit `parameters`); images are
-   * cut on every stage.
-   */
+  /** A pure-delta reasoning chunk: `{ messageId, chunk, stage }`. */
+  | "assistantReasoningUpdated"
+  /** A tool block changed: streaming frames omit `parameters` and cut images. */
   | "toolBlockUpdated"
   /** A human-facing notice was appended: `{ level, content, scope? }`. */
   | "noticeAdded"
   /** Turn/streaming state: `{ loading, latestTotalTokens? }`. */
   | "loadingChange"
+  /** Slash-command / foreground command state: `{ running }`. */
+  | "commandRunningChange"
+  /** Outbound message queue changed: `{ messages }`. */
+  | "queuedMessagesChange"
+  /** Todo/task list changed: `{ tasks }`. */
+  | "tasksChange"
+  /** The bound session's id moved: `{ sessionId }`. */
+  | "sessionIdChange"
+  /** Permission mode changed: `{ mode }`. */
+  | "permissionModeChange"
+  /** MCP server statuses changed: `{ servers }`. */
+  | "mcpServersChange"
+  /** The live working directory changed: `{ workdir }`. */
+  | "workdirChange"
+  /** The session's workspace root changed: `{ workspaceRoot }`. */
+  | "workspaceRootChange"
+  /** A machine notification block was appended to the conversation. */
+  | "notificationMessageAdded"
+  /** An approval request awaits a client answer. */
+  | "permissionRequest"
+  /** A pending approval is no longer pending: `{ requestId }`. */
+  | "permissionResolved"
+  /** A compact boundary block was added to the conversation. */
+  | "compactBlockAdded"
   /** Conversation compaction started or ended: `{ isCompacting }`. */
   | "compactionStateChange"
-  /** Background tasks changed: `{ tasks }` (summaries, not the live objects). */
+  /** Streaming text from the compaction fork. */
+  | "compactionContentUpdate"
+  /** The session's plan file was updated: `{ content }`. */
+  | "planFileUpdated"
+  /** Background tasks changed: `{ tasks }` (serializable summaries). */
   | "backgroundTasksChange"
-  /** The bound session's id moved: `{ sessionId }`. */
-  | "sessionIdChange";
+  /** Streaming side-chat output. */
+  | "btwContent"
+  /** Context-window usage snapshot. */
+  | "contextUsage"
+  /** Startup progress caption (global, no sessionId). */
+  | "startupStage"
+  /** A one-shot process-level notice (global, no sessionId). */
+  | "hostNotice"
+  /** Content-free catch-up signal on `restoreSession` re-attach. */
+  | "messagesChange";

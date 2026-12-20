@@ -7,7 +7,6 @@ import type { ConfigurationService } from "./configurationService.js";
 import type { AIManager } from "../managers/aiManager.js";
 import type { SubagentManager } from "../managers/subagentManager.js";
 import type { TaskManager } from "./taskManager.js";
-import type { ModManager } from "../managers/modManager.js";
 import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
 
 export interface InteractionContext {
@@ -20,11 +19,6 @@ export interface InteractionContext {
   aiManager: AIManager;
   subagentManager: SubagentManager;
   taskManager: TaskManager;
-  /**
-   * 插件 MODS 的编排器（`prompt.submit` 的上下文注入用）。
-   * 可选：手工组装 context 的调用方（测试、纯服务调用）没有 mod 层。
-   */
-  modManager?: ModManager;
   options: AgentOptions;
   abortMessage: () => void;
   /**
@@ -134,29 +128,6 @@ export class InteractionService {
           logger?.warn("UserPromptSubmit hooks execution failed:", error);
           // Continue processing even if hooks fail
         }
-      }
-
-      // Mods get one look at the user's prompt before this turn's request goes
-      // out (`prompt.submit`).
-      // Their `context` rides the turn as one hidden meta message — the user's
-      // own text stays exactly as typed, and the injected block never shows up
-      // in the transcript UI.
-      const injectedContext =
-        (await context.modManager?.collectPromptContext(content)) ?? [];
-      if (injectedContext.length > 0) {
-        messageManager.addUserMessage({
-          content: injectedContext.join("\n\n"),
-          isMeta: true,
-        });
-      }
-
-      // 影子事件 `classic.UserPromptSubmit`：与 `prompt.submit`
-      // 同一时刻、之后发。只读 —— 不改用户原文、不丢弃这条 prompt，与
-      // `prompt.submit` 同一条理由（钩子跑在界面看不到的地方，改/丢用户输入没法
-      // 让用户察觉）。
-      const modManager = context.modManager;
-      if (modManager) {
-        modManager.notifyMods("classic.UserPromptSubmit", { prompt: content });
       }
 
       // Send AI message
@@ -272,23 +243,15 @@ export class InteractionService {
           messageManager,
         );
         if (sessionStartResult.additionalContext) {
-          // `prompt.attachment` 的 `session-start` 档：`null` 是「这条不要」，
-          // 所以没有 ModManager 时的原文不能写成同一个 `??` 兜底。
-          const sessionStartText = context.modManager
-            ? await context.modManager.rewritePromptAttachment({
-                type: "session-start",
-                text: `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-              })
-            : `SessionStart hook additional context: ${sessionStartResult.additionalContext}`;
           // `addMetaMessageIfAbsent`: the restored list already ends with the
           // copy from the previous run, so re-adding it would cost the same
           // ~0.8k tokens on every resume (Claude Code dedupes at this layer
           // too, changelog 2.1.295).
-          if (sessionStartText !== null) {
-            messageManager.addMetaMessageIfAbsent(
-              wrapInSystemReminder(sessionStartText),
-            );
-          }
+          messageManager.addMetaMessageIfAbsent(
+            wrapInSystemReminder(
+              `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
+            ),
+          );
         }
 
         // `initialUserMessage` 在恢复路径上不注入：Claude Code 把它定为非交互
@@ -301,13 +264,6 @@ export class InteractionService {
         );
       }
     }
-
-    // 影子事件 `classic.SessionStart`：恢复一场旧会话也是
-    // 「开局」的一种，`source` 就是 `resume`。放在钩子块外面 —— 镜像不依赖
-    // settings 钩子有没有跑成。
-    context.modManager?.notifyMods("classic.SessionStart", {
-      source: "resume",
-    });
 
     // Update task manager with the root session ID to ensure continuity across compactions
     taskManager.setTaskListId(sessionData.id);

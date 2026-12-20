@@ -3,13 +3,6 @@ import * as fs from "fs";
 import * as path from "path";
 import type { SubagentConfiguration } from "../utils/subagentParser.js";
 import type { Message, NoticeLevel, Usage } from "../types/index.js";
-import type {
-  ModAgentInfo,
-  ModAgentStatus,
-  ModClassicSubagentStartEvent,
-  ModClassicSubagentStopEvent,
-  ModClassicTrigger,
-} from "../types/mods.js";
 import { AIManager } from "./aiManager.js";
 import { MessageManager } from "./messageManager.js";
 import { ToolManager } from "./toolManager.js";
@@ -112,12 +105,6 @@ export interface SubagentInstance {
    * that run after the snapshot are counted here.
    */
   usageTotals: { totalTokens: number };
-  /**
-   * `classic.SubagentStop` 的收尾事件已经派发过。收尾可能不止一次（被
-   * `additionalContext` 续跑后再收尾），这个标记只回答「派发过没有」—— 实例释放
-   * 时据此决定要不要为此前没走到收尾的出错 / 中止路径补报一次。
-   */
-  modStopDispatched?: boolean;
 }
 
 export interface SubagentManagerOptions {
@@ -488,11 +475,6 @@ export class SubagentManager {
       /** Run this instance in its own temporary git worktree. */
       worktreeIsolation?: boolean;
       /**
-       * Started by a plugin-mod's `$.agent.spawn`. The child gets a
-       * `ModAgentDepth` of its own so its Agent tool refuses to spawn again —
-       */
-      modSpawned?: boolean;
-      /**
        * Start from a snapshot of the parent session's messages instead of from
        * nothing — the fork shape `/subtask` uses. See
        * {@link seedFromParentContext} for the isolation boundary.
@@ -550,13 +532,6 @@ export class SubagentManager {
     // consumers are truthiness-guarded, so resolving to `undefined` is safe.
     subagentContainer.register("ReversionManager", undefined);
 
-    // A mod-spawned subagent is one level deep: its own Agent tool reads this and
-    // refuses to delegate again。
-    if (parameters.modSpawned) {
-      const depth = this.container.get<number>("ModAgentDepth") ?? 0;
-      subagentContainer.register("ModAgentDepth", depth + 1);
-    }
-
     // 嵌套委派的深度：主代理是 0，每层 +1。Agent 工具与下面那组 deny 规则都读这两个槽。
     const childSpawnDepth = (parameters.parentSpawnDepth ?? 0) + 1;
     subagentContainer.register("AgentSpawnDepth", childSpawnDepth);
@@ -564,12 +539,10 @@ export class SubagentManager {
     // 直接子任务——SubagentManager 只有主容器一份，从容器反推不出父是谁。
     subagentContainer.register("AgentId", subagentId);
 
-    // 到顶就不要再派。mod 派出的一律按深度 1，不随 LEWIS_MAX_SUBAGENT_SPAWN_DEPTH
-    // 放开：那是第三方代码的指数级开进程风险，与内置委派不是一回事。
+    // 到顶就不要再派。
     const canDelegateAtDepth =
-      !parameters.modSpawned &&
       childSpawnDepth <
-        getMaxSubagentSpawnDepth(this.container.get<string>("SessionWorkdir"));
+      getMaxSubagentSpawnDepth(this.container.get<string>("SessionWorkdir"));
 
     // Worktree isolation must be wired before any manager is constructed: the
     // child container's "CurrentWorkdir" slot is what AIManager resolves at run time,
@@ -625,7 +598,7 @@ export class SubagentManager {
       const subagentPermissionManager = new PermissionManager(
         subagentContainer,
         {
-          // `tool.check` 的 `e.agentId`：子代理发起的调用要能被插件认出来；主会话那个 PermissionManager 不带这一项。
+          // 子代理的实例 id；主会话那个 PermissionManager 不带这一项。
           agentId: subagentId,
           configuredPermissionMode:
             parameters.permissionModeOverride ??
@@ -720,8 +693,7 @@ export class SubagentManager {
       if (parameters.inheritParentContext) {
         this.seedFromParentContext(messageManager, parameters.inheritFrom);
         // A fork's identity, not just its starting history: the Agent tool
-        // refuses another fork from here. Kept as a container slot so the tool reads
-        // it through ToolContext like the mod/depth guards.
+        // refuses another fork from here.
         subagentContainer.register("ForkChild", true);
       }
 
@@ -749,17 +721,6 @@ export class SubagentManager {
         maxTurns: parameters.maxTurns, // Pass maxTurns limit
         omitAgentsMd: configuration.omitAgentsMd, // Start without project/user memory
         subagentId,
-        // 收尾事件 `classic.SubagentStop` 的 `agent_transcript_path`：只有跑在后台、
-        // 宿主为它开了日志流的子代理才有，所以每次现取（logStream 在后台化时才建）。
-        subagentTranscriptPath: () => {
-          const path = this.instances.get(subagentId)?.logStream?.path;
-          return typeof path === "string" ? path : undefined;
-        },
-        // 收尾事件已经派发过 ⇒ 实例释放时不再补报（补报只给出错 / 中止路径）。
-        onSubagentStopDispatched: () => {
-          const dispatched = this.instances.get(subagentId);
-          if (dispatched) dispatched.modStopDispatched = true;
-        },
         callbacks: {
           onUsageAdded: (usage) => {
             usageTotals.totalTokens += usage.total_tokens;
@@ -803,15 +764,6 @@ export class SubagentManager {
       };
 
       this.instances.set(subagentId, instance);
-
-      // 影子事件 `classic.SubagentStart`：实例建好就报。只
-      // 读，返回值（CC 的 `additionalContext`）不收 —— 那会改子代理的上下文。
-      // 载荷照 CC：只有两个字段，`description` 是我们自造的（CC 的 Start 没有
-      // 它），去掉免得插件按 CC 的形状写时拿到一个多余的键。
-      this.notifyMods("classic.SubagentStart", {
-        agent_id: subagentId,
-        agent_type: parameters.subagent_type,
-      });
 
       return instance;
     } catch (error) {
@@ -1486,25 +1438,6 @@ export class SubagentManager {
   }
 
   /**
-   * 这条会话派过的子代理，按派生的先后排（`$.agent.list()`）。
-   *
-   * 只列还在的：任务被丢掉之后就不在表里了。状态按 Claude Code 的
-   * `AgentStatus` 命名，映射见 {@link modAgentStatusOf}。
-   */
-  listModAgents(): ModAgentInfo[] {
-    const agents: ModAgentInfo[] = [];
-    for (const instance of this.instances.values()) {
-      agents.push({
-        id: instance.subagentId,
-        description: instance.description,
-        type: instance.subagentType,
-        status: modAgentStatusOf(instance.status),
-      });
-    }
-    return agents;
-  }
-
-  /**
    * Update instance status
    */
   updateInstanceStatus(
@@ -1554,15 +1487,6 @@ export class SubagentManager {
     if (!instance) {
       return;
     }
-    // 这两样要在下面清空之前取：`agent_transcript_path` 是后台子代理的日志文件
-    // （`logStream` 一销毁就没了，实例上没留路径），`last_assistant_message` 来自
-    // 子代理自己的对话（`instance.messages` 自己不记录，见
-    // `addMessageToInstance` 无人调用）。
-    const transcriptPath =
-      typeof instance.logStream?.path === "string"
-        ? instance.logStream.path
-        : undefined;
-    const lastAssistantMessage = this.lastAssistantTextOf(instance);
     if (instance.backgroundTaskId) {
       const backgroundTaskManager = this.container.has("BackgroundTaskManager")
         ? this.container.get<BackgroundTaskManager>("BackgroundTaskManager")
@@ -1587,66 +1511,7 @@ export class SubagentManager {
       instance.logStream.destroy();
     }
     instance.logStream = undefined;
-    // 影子事件 `classic.SubagentStop`：**收尾**那一份由子代理
-    // 自己的 AIManager 在收尾点派发（可多次、带 `additionalContext` 续跑），这里只
-    // 给「没走到收尾」的出错 / 中止 / 用户停掉补报一次 —— 否则插件在失败路径上就聋
-    // 了。补报是终局通知，没有「再跑一轮」的落点，`stop_hook_active` 恒 `false`（那
-    // 一刻没有收尾可言）。载荷照 CC：没有 `description` / `status`（那是我们自造的，
-    // 插件按 CC 的名字读不到）。
-    if (!instance.modStopDispatched) {
-      this.notifyMods("classic.SubagentStop", {
-        agent_id: instance.subagentId,
-        agent_type: instance.subagentType,
-        stop_hook_active: false,
-        ...(lastAssistantMessage === undefined
-          ? {}
-          : { last_assistant_message: lastAssistantMessage }),
-        ...(transcriptPath === undefined
-          ? {}
-          : { agent_transcript_path: transcriptPath }),
-      });
-    }
     this.instances.delete(subagentId);
-  }
-
-  /**
-   * 子代理最后一条 assistant 消息的正文（`classic.SubagentStop` 的
-   * `last_assistant_message`）。
-   *
-   * 读实例自己的 `messageManager`：`instance.messages` 那条记录没有任何调用点，
-   * 一直是空的。
-   */
-  private lastAssistantTextOf(instance: SubagentInstance): string | undefined {
-    // 收尾路径上取的，抛出去就是一个没人接的 rejection：拿不到对话（替身只实现
-    // 了一部分、实例没走到建消息那一步）就当没有最后一条，别把整条清理链带塌。
-    const messages = instance.messageManager.getMessages();
-    if (!Array.isArray(messages)) return undefined;
-    const lastAssistant = [...messages]
-      .reverse()
-      .find((message) => message.role === "assistant");
-    if (!lastAssistant) return undefined;
-    const text = lastAssistant.blocks
-      .filter((block) => block.type === "text")
-      .map((block) => block.content)
-      .join("\n")
-      .trim();
-    return text.length > 0 ? text : undefined;
-  }
-
-  /**
-   * 派发一条只读的影子事件给 mods。子代理自己的容器里没有
-   * ModManager —— mod 只关心主会话看到的这层，所以走父容器的那个。
-   */
-  private notifyMods(
-    event: "classic.SubagentStart" | "classic.SubagentStop",
-    payload:
-      | ModClassicTrigger<ModClassicSubagentStartEvent>
-      | ModClassicTrigger<ModClassicSubagentStopEvent>,
-  ): void {
-    if (!this.container.has("ModManager")) return;
-    this.container
-      .get<import("./modManager.js").ModManager>("ModManager")
-      ?.notifyMods(event, payload);
   }
 
   /**
@@ -1755,27 +1620,5 @@ export class SubagentManager {
     }));
     // Trigger the onUpdate callback if provided
     instance.onUpdate?.();
-  }
-}
-
-/**
- * 子代理状态 → mod 面那六档（Claude Code 的 `AgentStatus`）。
- *
- * 我们的 `initializing` / `active` / `completed` / `error` / `aborted` 逐一对上
- * `pending` / `running` / `completed` / `failed` / `killed`。`idle` 没有对应：
- * 我们的子代理不吃消息，跑完就结束。
- */
-function modAgentStatusOf(status: SubagentInstance["status"]): ModAgentStatus {
-  switch (status) {
-    case "initializing":
-      return "pending";
-    case "active":
-      return "running";
-    case "completed":
-      return "completed";
-    case "error":
-      return "failed";
-    case "aborted":
-      return "killed";
   }
 }

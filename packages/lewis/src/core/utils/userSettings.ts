@@ -1,21 +1,97 @@
 /**
- * CLI 读取的用户设置子集（`~/.lewis/settings.json`）。
+ * 用户偏好设置（设置页读写子集）的读写工具。
  *
- * CLI 只需要启动时读两个顶层键：`viewMode`（持久默认视图）与
- * `prefersReducedMotion`（减少动效），其余键忽略。
+ * 落点唯一 = 用户级 `~/.lewis/settings.json`（`getUserConfigPaths()[0]`）。
+ * 写入是「读-改-写」：只覆盖这些键，其余顶层键与 `env` 下其它键原样保留。
+ *
+ * `readUserPreferenceView` 额外回答当前生效值来自哪一层：用户级文件是用户
+ * 偏好的落点，机器环境变量（`LEWIS_*`）只在用户未设置时兜底。
  */
-import { existsSync, readFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
+import { dirname } from "path";
+import { atomicWriteFile } from "./atomicWrite.js";
 import { getUserConfigPaths } from "./configPaths.js";
-import type { ViewMode } from "../types/configuration.js";
+import type {
+  UserPreferenceKey,
+  UserPreferenceSettings,
+  UserPreferenceSource,
+  ViewMode,
+  RemoteManagedSettings,
+} from "../types/configuration.js";
 
+export type { UserPreferenceSettings };
+
+/** 上下文长度在 settings.json 中的落点（全局默认）。 */
+export const CONTEXT_WINDOW_ENV_KEY = "LEWIS_CONTEXT_WINDOW";
+
+/** 自动记忆的 env 键，与 ConfigurationService 读取的键名一致。 */
+export const DISABLE_AUTO_MEMORY_ENV_KEY = "LEWIS_DISABLE_AUTO_MEMORY";
+export const AUTO_MEMORY_FREQUENCY_ENV_KEY = "LEWIS_AUTO_MEMORY_FREQUENCY";
+
+/** 补全模型的 env 键（保留给编辑器插件配置；S0 不提供补全 RPC）。 */
+export const COMPLETION_MODEL_ENV_KEY = "LEWIS_COMPLETION_MODEL";
+
+export type { UserPreferenceKey, UserPreferenceSource };
+
+/** 生效偏好 + 每个键的来源。 */
+export interface UserPreferenceView {
+  values: UserPreferenceSettings;
+  sources: Record<UserPreferenceKey, UserPreferenceSource>;
+}
+
+/** CLI 读取的用户设置子集（`~/.lewis/settings.json`）。 */
 export interface CliSettings {
   viewMode?: ViewMode;
   prefersReducedMotion?: boolean;
 }
 
-/** 只认 `"focus"`；未设置或其他值都是默认的完整转录。 */
+function envContextLength(raw: unknown): number | undefined {
+  return typeof raw === "string"
+    ? contextWindowToContextLength(raw)
+    : undefined;
+}
+
+function envDisableAutoMemory(raw: unknown): boolean | undefined {
+  return raw === "1" || raw === "true" ? false : undefined;
+}
+
+function envAutoMemoryFrequency(raw: unknown): number | undefined {
+  const parsed = Number.parseInt(typeof raw === "string" ? raw : "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/** 视图档位（`viewMode` 顶层键）：只认 `verbose` / `focus`，其余当作没设置。 */
 function asViewMode(raw: unknown): ViewMode | undefined {
-  return raw === "focus" ? raw : undefined;
+  return raw === "verbose" || raw === "focus" ? raw : undefined;
+}
+
+function selectPreference<T>(
+  candidates: Array<[UserPreferenceSource, T | undefined]>,
+): { value: T; source: UserPreferenceSource } | undefined {
+  for (const [source, value] of candidates) {
+    if (value !== undefined) return { value, source };
+  }
+  return undefined;
+}
+
+/** UI 的 K 值 → settings.json 的 token 数（K×1000）。 */
+export function contextLengthToContextWindow(contextLengthK: number): number {
+  return Math.round(contextLengthK * 1000);
+}
+
+/** settings.json 的 token 数 → UI 的 K 值。 */
+export function contextWindowToContextLength(
+  contextWindow: string | undefined,
+): number | undefined {
+  if (contextWindow === undefined) return undefined;
+  const parsed = Number.parseInt(contextWindow, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  return Math.round(parsed / 1000);
+}
+
+/** 用户级 settings.json 路径（`~/.lewis/settings.json`）。 */
+export function userSettingsFilePath(): string {
+  return getUserConfigPaths()[0];
 }
 
 function parseSettingsFile(filePath: string): Record<string, unknown> {
@@ -29,20 +105,228 @@ function parseSettingsFile(filePath: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-export function readCliSettings(
-  filePath: string = getUserConfigPaths()[0],
-): CliSettings {
-  let data: Record<string, unknown>;
-  try {
-    data = parseSettingsFile(filePath);
-  } catch {
-    return {};
+function asEnvBlock(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
+  const env = asEnvBlock(data.env);
+  const rawMax = env[CONTEXT_WINDOW_ENV_KEY];
+  const settings: UserPreferenceSettings = {};
+  if (typeof data.language === "string") settings.language = data.language;
+  const contextLength = contextWindowToContextLength(
+    typeof rawMax === "string" ? rawMax : undefined,
+  );
+  if (contextLength !== undefined) settings.contextLength = contextLength;
+  if (typeof data.autoMemoryEnabled === "boolean") {
+    settings.autoMemoryEnabled = data.autoMemoryEnabled;
   }
-  const settings: CliSettings = {};
+  if (typeof data.autoMemoryFrequency === "number") {
+    settings.autoMemoryFrequency = data.autoMemoryFrequency;
+  }
+  if (typeof data.enableReplCoreTools === "boolean") {
+    settings.enableReplCoreTools = data.enableReplCoreTools;
+  }
   const viewMode = asViewMode(data.viewMode);
   if (viewMode !== undefined) settings.viewMode = viewMode;
   if (typeof data.prefersReducedMotion === "boolean") {
     settings.prefersReducedMotion = data.prefersReducedMotion;
   }
   return settings;
+}
+
+function readSettingsFileTolerant(filePath: string): Record<string, unknown> {
+  try {
+    return parseSettingsFile(filePath);
+  } catch {
+    return {};
+  }
+}
+
+/** 读取当前用户偏好。文件缺失或损坏时返回空对象。 */
+export function readUserPreferenceSettings(
+  filePath: string = userSettingsFilePath(),
+): UserPreferenceSettings {
+  return toSettings(readSettingsFileTolerant(filePath));
+}
+
+/**
+ * 读取生效用户偏好及其来源层。
+ *
+ * 优先级：Remote 组织下发 > 用户级文件 > 机器环境变量 > 默认。
+ * S0 不接企业远端下发通道，`remote` 缺省为 null（保留参数便于宿主注入）。
+ */
+export function readUserPreferenceView(
+  remote: RemoteManagedSettings | null = null,
+  filePath: string = userSettingsFilePath(),
+  env: Record<string, string | undefined> = process.env,
+): UserPreferenceView {
+  const fileData = readSettingsFileTolerant(filePath);
+  const user = toSettings(fileData);
+  const userEnv = asEnvBlock(fileData.env);
+  const remoteEnv = asEnvBlock(remote?.env);
+
+  const values: UserPreferenceSettings = {};
+  const sources: Record<UserPreferenceKey, UserPreferenceSource> = {
+    language: "default",
+    contextLength: "default",
+    autoMemoryEnabled: "default",
+    autoMemoryFrequency: "default",
+    enableReplCoreTools: "default",
+    viewMode: "default",
+    prefersReducedMotion: "default",
+  };
+
+  const language = selectPreference<string>([
+    ["remote", remote?.language],
+    ["user", user.language],
+  ]);
+  if (language) {
+    values.language = language.value;
+    sources.language = language.source;
+  }
+
+  const contextLength = selectPreference<number>([
+    ["remote", envContextLength(remoteEnv[CONTEXT_WINDOW_ENV_KEY])],
+    ["user", user.contextLength],
+    ["env", envContextLength(env[CONTEXT_WINDOW_ENV_KEY])],
+  ]);
+  if (contextLength) {
+    values.contextLength = contextLength.value;
+    sources.contextLength = contextLength.source;
+  }
+
+  const autoMemoryEnabled = selectPreference<boolean>([
+    ["remote", remote?.autoMemoryEnabled],
+    ["user", user.autoMemoryEnabled],
+    ["remote", envDisableAutoMemory(remoteEnv[DISABLE_AUTO_MEMORY_ENV_KEY])],
+    ["user", envDisableAutoMemory(userEnv[DISABLE_AUTO_MEMORY_ENV_KEY])],
+    ["env", envDisableAutoMemory(env[DISABLE_AUTO_MEMORY_ENV_KEY])],
+  ]);
+  if (autoMemoryEnabled) {
+    values.autoMemoryEnabled = autoMemoryEnabled.value;
+    sources.autoMemoryEnabled = autoMemoryEnabled.source;
+  }
+
+  const autoMemoryFrequency = selectPreference<number>([
+    ["remote", remote?.autoMemoryFrequency],
+    ["user", user.autoMemoryFrequency],
+    [
+      "remote",
+      envAutoMemoryFrequency(remoteEnv[AUTO_MEMORY_FREQUENCY_ENV_KEY]),
+    ],
+    ["user", envAutoMemoryFrequency(userEnv[AUTO_MEMORY_FREQUENCY_ENV_KEY])],
+    ["env", envAutoMemoryFrequency(env[AUTO_MEMORY_FREQUENCY_ENV_KEY])],
+  ]);
+  if (autoMemoryFrequency) {
+    values.autoMemoryFrequency = autoMemoryFrequency.value;
+    sources.autoMemoryFrequency = autoMemoryFrequency.source;
+  }
+
+  const enableReplCoreTools = selectPreference<boolean>([
+    ["remote", remote?.enableReplCoreTools],
+    ["user", user.enableReplCoreTools],
+  ]);
+  if (enableReplCoreTools) {
+    values.enableReplCoreTools = enableReplCoreTools.value;
+    sources.enableReplCoreTools = enableReplCoreTools.source;
+  }
+
+  const viewMode = selectPreference<ViewMode>([
+    ["remote", asViewMode(remote?.viewMode)],
+    ["user", asViewMode(user.viewMode)],
+  ]);
+  if (viewMode) {
+    values.viewMode = viewMode.value;
+    sources.viewMode = viewMode.source;
+  }
+
+  const prefersReducedMotion = selectPreference<boolean>([
+    ["user", user.prefersReducedMotion],
+  ]);
+  if (prefersReducedMotion) {
+    values.prefersReducedMotion = prefersReducedMotion.value;
+    sources.prefersReducedMotion = prefersReducedMotion.source;
+  }
+
+  return { values, sources };
+}
+
+/**
+ * 把 `patch` 里的键合并进用户级 settings.json，返回写入后的完整用户偏好。
+ * 未提供的键保持文件中现值；`patch` 为空时只回读、不落盘。
+ */
+export async function updateUserPreferenceSettings(
+  patch: UserPreferenceSettings,
+  filePath: string = userSettingsFilePath(),
+): Promise<UserPreferenceSettings> {
+  const data = parseSettingsFile(filePath);
+
+  const hasLanguage = patch.language !== undefined;
+  const hasContextLength =
+    typeof patch.contextLength === "number" &&
+    Number.isFinite(patch.contextLength);
+  const hasEnabled = patch.autoMemoryEnabled !== undefined;
+  const hasFrequency =
+    typeof patch.autoMemoryFrequency === "number" &&
+    Number.isFinite(patch.autoMemoryFrequency);
+  const hasReplCoreTools = patch.enableReplCoreTools !== undefined;
+  const hasViewMode = asViewMode(patch.viewMode) !== undefined;
+  const hasReducedMotion = typeof patch.prefersReducedMotion === "boolean";
+  if (
+    !hasLanguage &&
+    !hasContextLength &&
+    !hasEnabled &&
+    !hasFrequency &&
+    !hasReplCoreTools &&
+    !hasViewMode &&
+    !hasReducedMotion
+  ) {
+    return toSettings(data);
+  }
+
+  if (hasLanguage) data.language = patch.language;
+
+  if (
+    typeof patch.contextLength === "number" &&
+    Number.isFinite(patch.contextLength)
+  ) {
+    const env = asEnvBlock(data.env);
+    env[CONTEXT_WINDOW_ENV_KEY] = String(
+      contextLengthToContextWindow(patch.contextLength),
+    );
+    data.env = env;
+  }
+
+  if (hasEnabled) data.autoMemoryEnabled = patch.autoMemoryEnabled;
+  if (
+    typeof patch.autoMemoryFrequency === "number" &&
+    Number.isFinite(patch.autoMemoryFrequency)
+  ) {
+    data.autoMemoryFrequency = patch.autoMemoryFrequency;
+  }
+  if (hasReplCoreTools) data.enableReplCoreTools = patch.enableReplCoreTools;
+  if (hasViewMode) data.viewMode = patch.viewMode;
+  if (hasReducedMotion) {
+    data.prefersReducedMotion = patch.prefersReducedMotion;
+  }
+
+  mkdirSync(dirname(filePath), { recursive: true });
+  await atomicWriteFile(filePath, `${JSON.stringify(data, null, 2)}\n`);
+  return toSettings(data);
+}
+
+/** 只认 viewMode / prefersReducedMotion 的 CLI 启动期读取。 */
+export function readCliSettings(
+  filePath: string = getUserConfigPaths()[0],
+): CliSettings {
+  const settings = readUserPreferenceSettings(filePath);
+  const result: CliSettings = {};
+  if (settings.viewMode !== undefined) result.viewMode = settings.viewMode;
+  if (settings.prefersReducedMotion !== undefined) {
+    result.prefersReducedMotion = settings.prefersReducedMotion;
+  }
+  return result;
 }

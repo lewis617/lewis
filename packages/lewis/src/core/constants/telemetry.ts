@@ -14,6 +14,12 @@
 export const HOST_ENTRYPOINTS = [
   /** Interactive CLI, and `-p` / `--print` */
   "cli",
+  /** Desktop app */
+  "desktop",
+  /** VS Code extension */
+  "vscode",
+  /** JetBrains plugin */
+  "jetbrains",
 ] as const;
 
 /** One of the entrypoints above. */

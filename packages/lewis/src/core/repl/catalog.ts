@@ -118,7 +118,6 @@ export function buildReplPool(
 ): ReplPoolEntry[] {
   const pool: ReplPoolEntry[] = [];
   for (const candidate of candidates) {
-    // A mod's `tool.describe` answer wins over the judgment table; `undefined` means it had no opinion.
     const deferred =
       placement?.(candidate.name) ??
       isDeferredTool(candidate, nonDeferrable, coreToolsEnabled, foldedSearch);

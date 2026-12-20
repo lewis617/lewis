@@ -133,6 +133,24 @@ function toDataUrl(mime: string, bytes: Buffer): string {
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 
+
+/**
+ * sharp's metadata().format -> the mime we put in the data URL. Only the
+ * containers a browser renders directly get a mapping; anything else (tiff,
+ * heif, ...) falls through to the ladder, which cannot produce it either.
+ */
+function transportMimeFor(format: string | undefined): string | undefined {
+  switch (format) {
+    case "png":
+    case "jpeg":
+    case "gif":
+    case "webp":
+      return `image/${format}`;
+    default:
+      return undefined;
+  }
+}
+
 /** Base64 payload of a data URL, without the `data:<mime>;base64,` prefix. */
 function dataUrlBody(dataUrl: string): string {
   const comma = dataUrl.indexOf(",");
@@ -360,5 +378,80 @@ async function rewrite(
     kind: "send",
     dataUrl: outcome.dataUrl,
     ...(wasResized ? { note: resizedImageNote(dimensions, resizedTo) } : {}),
+  };
+}
+
+export type TransportShrinkOutcome =
+  | {
+      ok: true;
+      dataUrl: string;
+      mime: string;
+      width: number;
+      height: number;
+      scaled: boolean;
+      bytes: number;
+      sourceFormat: string | undefined;
+    }
+  | { ok: false; reason: "no-codec" | "too-large" | "unreadable" };
+
+export async function shrinkImageForTransport(
+  source: Buffer,
+  maxRawBytes: number,
+): Promise<TransportShrinkOutcome> {
+  const sharp = getImageProcessor();
+  if (!sharp) {
+    return { ok: false, reason: "no-codec" };
+  }
+
+  if (source.length <= maxRawBytes) {
+    try {
+      const metadata = await sharp(source).metadata();
+      const width = metadata.width ?? 0;
+      const height = metadata.height ?? 0;
+      const mime = transportMimeFor(metadata.format);
+      if (width > 0 && height > 0 && mime) {
+        return {
+          ok: true,
+          dataUrl: toDataUrl(mime, source),
+          mime,
+          width,
+          height,
+          scaled: false,
+          bytes: source.length,
+          sourceFormat: metadata.format,
+        };
+      }
+    } catch {
+      // Undecodable: let the ladder report it as unreadable below.
+    }
+  }
+
+  let outcome: LadderOutcome;
+  try {
+    outcome = await runLadder(sharp, source, undefined, maxRawBytes);
+  } catch (error) {
+    logger.warn("Transport image rewrite failed:", error);
+    return { ok: false, reason: "unreadable" };
+  }
+
+  if (outcome.status === "unknown-dimensions") {
+    return { ok: false, reason: "unreadable" };
+  }
+  if (outcome.status === "exhausted") {
+    return { ok: false, reason: "too-large" };
+  }
+
+  const after = outcome.dimensions ?? outcome.sourceDimensions;
+  return {
+    ok: true,
+    dataUrl: outcome.dataUrl,
+    mime: outcome.dataUrl.slice("data:".length, outcome.dataUrl.indexOf(";")),
+    width: after.width,
+    height: after.height,
+    scaled:
+      after.width !== outcome.sourceDimensions.width ||
+      after.height !== outcome.sourceDimensions.height,
+    bytes: outcome.bytes,
+    sourceFormat: outcome.sourceFormat,
   };
 }

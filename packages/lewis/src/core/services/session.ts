@@ -2007,6 +2007,34 @@ export async function handleSessionRestoration(
 }
 
 /**
+ * Load the full message thread for a session.
+ * With append-only compaction, all messages are in a single file.
+ * Unlike loadSessionFromJsonl, this returns every message in the file,
+ * including those before the last compact boundary — rewind needs the
+ * complete history to allow rewinding past compaction points.
+ */
+export async function loadFullMessageThread(
+  currentSessionId: string,
+  workdir: string,
+): Promise<{ messages: Message[]; sessionIds: string[] }> {
+  const jsonlHandler = new JsonlHandler();
+  const filePath = await generateSessionFilePath(
+    currentSessionId,
+    workdir,
+    "main",
+  );
+
+  try {
+    await fs.access(filePath);
+  } catch {
+    return { messages: [], sessionIds: [] };
+  }
+
+  const messages = await jsonlHandler.read(filePath);
+  return { messages, sessionIds: [currentSessionId] };
+}
+
+/**
  * 取 `/rewind` 的检查点表：扫一遍转录，每个候选只投影成
  * `{id, content, index}`，整份线程一个对象都不留。
  *
@@ -2040,6 +2068,38 @@ export async function loadRewindCheckpoints(
     byId.set(checkpoint.id, checkpoint);
   });
   return [...byId.values()];
+}
+
+/**
+ * 按 id 找一个回滚目标：给出它在完整线程里的位置与文本（`/rewind` 选中后要
+ * 沿着 `index` 截断，并把那段文本放回输入框）。
+ *
+ * 与 `loadRewindCheckpoints` 同一手法：扫一遍转录、只留命中项，不为一条消息的
+ * 下标与一段文本读整份线程。同 id 多次出现时取最后一次（与检查点表口径一致）。
+ */
+export async function findRewindTarget(
+  currentSessionId: string,
+  workdir: string,
+  messageId: string,
+): Promise<{ index: number; content: string } | undefined> {
+  const filePath = await generateSessionFilePath(
+    currentSessionId,
+    workdir,
+    "main",
+  );
+
+  try {
+    await fs.access(filePath);
+  } catch {
+    return undefined;
+  }
+
+  let found: { index: number; content: string } | undefined;
+  await scanTranscriptMessages(filePath, (message, index) => {
+    if (message.id !== messageId) return;
+    found = { index, content: getMessageContent(message) };
+  });
+  return found;
 }
 
 /**

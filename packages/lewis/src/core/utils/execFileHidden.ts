@@ -57,8 +57,7 @@
  * `["ignore", "pipe", "pipe"]` — fd0 is `/dev/null`, the same trade Claude Code
  * makes by appending `< /dev/null` — **but only when the caller did not spell
  * `stdio` out**. An explicit layout stays untouched because it is a decision:
- * the LSP client and the hook runner really do write JSON to fd0, and the mod
- * process API really does feed a one-shot `stdin`. A caller that needs to write
+ * the LSP client and the hook runner really do write JSON to fd0. A caller that needs to write
  * stdin must say so by declaring `stdio`; forgetting now fails loudly on a null
  * `child.stdin` instead of silently hanging.
  *

@@ -243,36 +243,6 @@ describe("Agent Tool - fork subagent", () => {
     expect(result.error).toContain("explore");
   });
 
-  it("is not hideable by a plugin's agent.offer", async () => {
-    vi.mocked(mockSubagentManager.createInstance).mockResolvedValue(
-      mockInstance,
-    );
-    vi.mocked(mockSubagentManager.executeAgent).mockResolvedValue("done");
-
-    const dispatchAgentOffer = vi.fn().mockResolvedValue(false);
-    const dispatchAgentSpawn = vi.fn(
-      async (event: unknown, next: (event: unknown) => Promise<unknown>) =>
-        next(event),
-    );
-    context.modManager = {
-      dispatchAgentOffer,
-      dispatchAgentSpawn,
-    } as unknown as ToolContext["modManager"];
-
-    const result = await agentTool.execute(
-      {
-        description: "改接口",
-        prompt: "按刚才讨论的方案把接口改了",
-        subagent_type: "fork",
-      },
-      context,
-    );
-
-    expect(result.success).toBe(true);
-    expect(dispatchAgentOffer).not.toHaveBeenCalled();
-    expect(dispatchAgentSpawn).toHaveBeenCalled();
-  });
-
   it("does not resurrect the fork config from an on-disk definition", async () => {
     // Whatever a same-named file says, `subagent_type: "fork"` is the built-in.
     vi.mocked(mockSubagentManager.findSubagent).mockResolvedValue({

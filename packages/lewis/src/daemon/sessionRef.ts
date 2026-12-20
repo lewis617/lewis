@@ -158,7 +158,7 @@ export function matchByName(
  * starting at 1 and skipping names that are already taken.
  *
  * `base` is the worktree name or the workdir's basename, so the name says where
- * the session lives (`mods-x`, `lewis-agent-3`). The number keeps plain sessions
+ * the session lives (`release-x`, `lewis-agent-3`). The number keeps plain sessions
  * in the same project distinguishable without anyone having to invent a name,
  * and skipping taken ones is what keeps the *default* names unambiguous —
  * which matters more than for hand-picked ones, because the user never sees a

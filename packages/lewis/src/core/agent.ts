@@ -12,21 +12,7 @@ import { ShellProcessReaper } from "./managers/shellProcessReaper.js";
 import { MessageQueue, type QueuedMessage } from "./managers/messageQueue.js";
 import { SlashCommandManager } from "./managers/slashCommandManager.js";
 import { PluginManager } from "./managers/pluginManager.js";
-import { ModManager } from "./managers/modManager.js";
 import { wrapInSystemReminder } from "./prompts/planModeReminders.js";
-import type {
-  ModBandRenderResult,
-  ModPanelEventPayload,
-  ModBlitArgs,
-  ModBlitResult,
-  ModPanelEventResult,
-  ModPanelRenderResult,
-  ModPaneLayout,
-  ModPaneViewPayload,
-  ModSessionUsage,
-  ModSurfaceMetrics,
-} from "./types/mods.js";
-import { MOD_LIMITS } from "./types/mods.js";
 import { HookManager } from "./managers/hookManager.js";
 import { ReversionManager } from "./managers/reversionManager.js";
 import { PermissionManager } from "./managers/permissionManager.js";
@@ -51,8 +37,6 @@ import type {
   PluginReloadResult,
   UserImage,
 } from "./types/index.js";
-import type { PermissionCallback } from "./types/permissions.js";
-import { ASK_USER_QUESTION_TOOL_NAME } from "./constants/tools.js";
 import type { HookEvent, HookEventConfig } from "./types/hooks.js";
 import type { ContextBreakdown } from "./types/contextBreakdown.js";
 import type { TranscriptExport } from "./services/transcriptExport.js";
@@ -65,7 +49,6 @@ import { SkillManager } from "./managers/skillManager.js";
 import { TaskManager } from "./services/taskManager.js";
 import type { WorktreeSession } from "./utils/worktreeSession.js";
 import type { RewindCheckpoint } from "./utils/rewindCheckpoints.js";
-import path from "node:path";
 import { InitializationService } from "./services/initializationService.js";
 import {
   InteractionService,
@@ -97,29 +80,31 @@ import {
 import { entrypointOf } from "./telemetry/attributes.js";
 import { AUTO_MEMORY_DRAIN_TIMEOUT_MS } from "./services/autoMemoryService.js";
 import { contextUsagePercent } from "./utils/tokenCalculation.js";
+import {
+  SessionConsumers,
+  isSessionConsumerKind,
+  type SessionConsumerKind,
+} from "./services/sessionConsumers.js";
+import type {
+  MessageWindow,
+  MessageWindowResult,
+} from "./types/messageWindow.js";
+import type { TranscriptOutlineEntry } from "./types/transcriptOutline.js";
+import type { BtwHistoryTurn } from "./types/btw.js";
 
-/**
- * 一份指令文件属于哪一档记忆（`classic.InstructionsLoaded` 的 `memory_type`）。
- *
- * 判据只有两条，按顺序：文件名认 `local` 两档（`AGENTS.local.md` /
- * `CLAUDE.local.md`，都是「私有于本用户、但属于本仓库」），其余看位置 ——
- * 会话工作目录里的是项目档，之外的（`~/.lewis/AGENTS.md` 与它的
- * `~/.claude/AGENTS.md` 回退）是用户档。`Managed` 给不出：我们没有企业托管层。
- *
- * 用 `path.relative` 而不是前缀比较：`/a/bc` 不该被判成 `/a/b` 里面。
- */
-function classifyMemoryTier(
-  filePath: string,
-  workdir: string,
-): "Project" | "Local" | "User" {
-  const name = path.basename(filePath);
-  if (name === "AGENTS.local.md" || name === "CLAUDE.local.md") return "Local";
-  const relative = path.relative(workdir, filePath);
-  const insideWorkdir =
-    relative.length > 0 &&
-    !relative.startsWith("..") &&
-    !path.isAbsolute(relative);
-  return insideWorkdir ? "Project" : "User";
+
+/** Snapshot of this session's token usage. */
+export interface SessionUsage {
+  startedAt: number;
+  context: { tokens: number; window: number; percent: number };
+  tokens: {
+    prompt: number;
+    completion: number;
+    cacheRead: number;
+    cacheCreation: number;
+  };
+  rateLimits: unknown[];
+  model?: string;
 }
 
 export class Agent {
@@ -138,7 +123,6 @@ export class Agent {
   private subagentManager: SubagentManager; // Add subagent manager instance
   private slashCommandManager: SlashCommandManager; // Add slash command manager instance
   private pluginManager: PluginManager; // Add plugin manager instance
-  private modManager: ModManager;
   private skillManager: SkillManager; // Add skill manager instance
   private cronManager: CronManager; // Add cron manager instance
   private hookManager: HookManager; // Add hooks manager instance
@@ -167,18 +151,6 @@ export class Agent {
   private systemPrompt?: string; // Custom system prompt
   private stream: boolean; // Streaming mode flag
   private sessionStartTime: number = Date.now();
-  /**
-   * `$.ui.blit` 请求等着画布那端的回执。
-   *
-   * 键是这一帧的 `blitId`，晚到的那条按「已经答过」丢掉 —— 一帧没画上不影响下一帧。
-   */
-  private readonly modRasterBlits = new Map<
-    string,
-    (result: ModBlitResult) => void
-  >();
-  private modBlitSeq = 0;
-  /** `$.ui.ask` 每次提问的 id 序号（与 `toolCallId` 同一处用处）。 */
-  private modAskSeq = 0;
 
   // Configuration options storage for dynamic resolution
   private options: AgentOptions;
@@ -245,196 +217,7 @@ export class Agent {
     this.slashCommandManager.registerSkillCommands(
       this.skillManager.getAvailableSkills(),
     );
-    // Mods are part of the plugin surface: a reloaded plugin brings its mods
-    // into the sandbox, a removed one drops them. `reload` closes the old
-    // panels and cancels their timers before rebuilding (the mods themselves
-    // are not notified).
-    try {
-      await this.modManager.reload(this.pluginManager.getPlugins());
-    } catch (error) {
-      this.logger?.warn("Plugin mods failed to reload:", error);
-    }
     return result;
-  }
-
-  /**
-   * Route a UI interaction to the mod that owns the panel.
-   *
-   * Public because the stdio bridge is a different layer: it receives the
-   * `modPanelEvent` RPC and hands the payload straight here.
-   *
-   * 返回值只有 `ui.focus` 用得上：插件接没接这一下方向键、接到哪个控件。
-   */
-  public async handleModPanelEvent(
-    payload: ModPanelEventPayload,
-  ): Promise<Partial<ModPanelEventResult>> {
-    return this.modManager.handlePanelEvent(payload);
-  }
-
-  /**
-   * What the surface currently shows and where its keyboard is.
-   *
-   * Feeds `$.ui.panes()` 的 `isShown` / `isFocused`. A full snapshot, not an
-   * increment: `null` means "this surface shows no pane / the keyboard is back
-   * in the composer". Public because the stdio bridge receives the
-   * `modPaneView` RPC and hands the payload straight here.
-   */
-  public setModPaneView(view: ModPaneViewPayload): void {
-    this.modManager.setPaneView(view);
-  }
-
-  /**
-   * Produce the tree a surface is asking for.
-   *
-   * Public because the stdio bridge receives the `modPanelRender` RPC and hands
-   * the pane identity straight here. `layout` 是「这一端把它摆在哪」：宽面板 dock 在对话右侧、窄面板落到输入框上方，
-   * 引擎把它放进 `ui.render` 的 `e.props.placement` 与 `e.viewport`。
-   */
-  public async renderModPanel(
-    modId: string,
-    paneId: string,
-    layout: ModPaneLayout = {},
-  ): Promise<ModPanelRenderResult> {
-    return this.modManager.renderPane(modId, paneId, layout);
-  }
-
-  /**
-   * Produce the trees for the band above the composer.
-   *
-   * `metrics` is what the surface measured (the band's own width in character
-   * cells, plus the surface's viewport in cells): it becomes `e.props.bodyColumns`
-   * and `e.viewport` for the mod.
-   */
-  public async renderModBand(
-    metrics: ModSurfaceMetrics = {},
-  ): Promise<ModBandRenderResult[]> {
-    return this.modManager.renderBand(metrics);
-  }
-
-  /**
-   * Produce the line of text for the `PromptHint` site.
-   *
-   * `props` is `{ isDraft, isWorking }` — whether the composer holds a draft and
-   * whether a turn is running — and `metrics` is what that surface measured. An
-   * empty string means "draw nothing"; there is no previous frame to keep.
-   */
-  public async renderModPromptHint(
-    props: { isDraft?: boolean; isWorking?: boolean } = {},
-    metrics: ModSurfaceMetrics = {},
-  ): Promise<string> {
-    return this.modManager.renderPromptHint(props, metrics);
-  }
-
-  /**
-   * Settle a `$.ui.blit`.
-   *
-   * `result` is `{}` when the frame landed, `{ deny: reason }` when it did not —
-   * a wrong `key`, `columns` / `rows` that no longer match what was drawn, or a
-   * surface without a cell canvas. An unknown `blitId` (timed out, session gone)
-   * is ignored: the mod has already been answered for that frame.
-   */
-  public resolveModBlit(blitId: string, result: ModBlitResult = {}): void {
-    const settle = this.modRasterBlits.get(blitId);
-    this.modRasterBlits.delete(blitId);
-    const deny = result?.deny;
-    settle?.(typeof deny === "string" && deny.length > 0 ? { deny } : {});
-  }
-
-  /**
-   * `$.ui.ask` — 一个 mod 问用户一个问题。
-   *
-   * 走的就是模型那个 `AskUserQuestion` 工具的审批链路：同一个
-   * `PermissionManager.checkPermission`、同一张卡片、同一套「关掉 = 拒绝」。所以
-   * 插件不需要新的界面能力，界面也不需要认出「这张卡片是插件问的」。
-   *
-   * resolve 成用户选中的那个标签（或在「其他」里打的自由文本）；用户关掉对话
-   * 框、这条会话没有界面接手时 reject —— 守卫据此按「没人能答」处理。
-   */
-  private async askModQuestion(
-    question: string,
-    options: { labels: string[]; header?: string; multiSelect?: true },
-  ): Promise<string> {
-    const permissionManager = this.container.has("PermissionManager")
-      ? this.container.get<PermissionManager>("PermissionManager")
-      : undefined;
-    if (!permissionManager) {
-      throw new Error("这条会话没有权限管理器，插件问不了问题");
-    }
-    const permissionMode = this.container.has("PermissionMode")
-      ? this.container.get<PermissionMode>("PermissionMode")
-      : undefined;
-    const canUseToolCallback = this.container.has("CanUseToolCallback")
-      ? this.container.get<PermissionCallback>("CanUseToolCallback")
-      : undefined;
-    const permissionContext = permissionManager.createContext(
-      ASK_USER_QUESTION_TOOL_NAME,
-      permissionMode || "default",
-      canUseToolCallback,
-      {
-        questions: [
-          {
-            question,
-            header: options.header ?? "plugin",
-            options: options.labels.map((label) => ({ label })),
-            ...(options.multiSelect ? { multiSelect: true } : {}),
-          },
-        ],
-      },
-      `mod-ask-${++this.modAskSeq}`,
-    );
-    // 与模型那次提问同一条：不给「一直允许」那一档。
-    permissionContext.hidePersistentOption = true;
-    // 这里**不**发 `classic.Notification`：CC 对提问卡片不发通知，它的取值表里也
-    // 没有这一类。编个表外的名字（曾经是 `notification_type: "question"`）只会让
-    // 按真名字过滤的插件永远不触发。
-    const decision = await permissionManager.checkPermission(permissionContext);
-    if (decision.behavior === "deny") {
-      throw new Error(
-        "用户没有回答插件的问题（对话框关掉，或这条会话没有界面）",
-      );
-    }
-    const answers = JSON.parse(decision.message || "{}") as Record<
-      string,
-      string | string[]
-    >;
-    const answer = answers[question];
-    // 多选时界面给的是数组：Claude Code 的口径是用逗号连起来。
-    if (Array.isArray(answer)) return answer.join(", ");
-    if (typeof answer !== "string" || answer.trim().length === 0) {
-      throw new Error("用户没有回答插件的问题（回执里没有答案）");
-    }
-    return answer;
-  }
-
-  /**
-   * Repaint one already-drawn `Raster`.
-   *
-   * The surface owns the canvas, so the request goes out with a `blitId` and
-   * the answer comes back through `resolveModBlit`. No host wired, or nobody answering in time, both read as
-   * `{ deny }` rather than an error — the next frame is on its way anyway.
-   */
-  private blitModRaster(
-    request: ModBlitArgs & { modId: string },
-  ): Promise<ModBlitResult> {
-    const notify = this.options.callbacks?.onModBlit;
-    if (!notify) return Promise.resolve({ deny: "这一端没有接上画布通道" });
-    const blitId = `blit-${++this.modBlitSeq}`;
-    return new Promise<ModBlitResult>((resolve) => {
-      const timer = setTimeout(() => {
-        this.resolveModBlit(blitId, { deny: "画布没有回执" });
-      }, MOD_LIMITS.hostReplyTimeoutMs);
-      // A pending frame must not keep the process alive on its own.
-      timer.unref?.();
-      this.modRasterBlits.set(blitId, (result) => {
-        clearTimeout(timer);
-        resolve(result);
-      });
-      try {
-        notify({ ...request, sessionId: this.sessionId, blitId });
-      } catch {
-        this.resolveModBlit(blitId, { deny: "这一端没有接住这一帧" });
-      }
-    });
   }
 
   /**
@@ -442,23 +225,8 @@ export class Agent {
    * @param model - The ID of the model to use
    */
   public async setModel(model: string): Promise<void> {
-    // 换之前那两个值要在 `setModel` **之前**取：配置一改，解析出来就是新模型
-    // 了，`from_model` 会变成自己。
-    const fromModel =
-      this.configurationService.resolveModelConfig().model ?? "";
-    const contextTokens = this.getSessionUsage().context.tokens;
     await this.configurationService.setModel(model);
     this.options.callbacks?.onModelChange?.(model);
-    // 影子事件 `classic.PostModelSwitch`：只在显式换模型时
-    // 发，配置文件热更新换模型不走这条路。字段名照 CC（`from_model` /
-    // `to_model` / `context_tokens`）；`cache_ttl` 恒 `null` —— 我们不做提示词
-    // 缓存的 TTL 记账，给个假数字比给 `null` 更坏。
-    this.modManager.notifyMods("classic.PostModelSwitch", {
-      from_model: fromModel,
-      to_model: model,
-      context_tokens: contextTokens,
-      cache_ttl: null,
-    });
   }
 
   /**
@@ -542,52 +310,23 @@ export class Agent {
     this.aiManager = this.container.get("AIManager")!;
     this.slashCommandManager = this.container.get("SlashCommandManager")!;
     this.pluginManager = this.container.get("PluginManager")!;
-    this.modManager = this.container.get("ModManager")!;
     this.bashModeManager = this.container.get("BashModeManager")!;
     this.cronManager = this.container.get("CronManager")!;
     this.messageQueue = this.container.get("MessageQueue")!;
     this.asyncWorkRegistry = this.container.get("AsyncWorkRegistry")!;
 
-    // Plugin mods can post a prompt into this session (`$.prompt.submit`). It has to go through `sendMessage` so a mod's
-    // prompt obeys the same rules as a typed one: queued while busy, immediate
-    // for `/clear`-style commands. The ModManager cannot resolve this itself —
-    // it sits below `Agent` in the dependency graph.
-    this.modManager.setPromptSubmitter((text) => this.sendMessage(text));
-
-    // Plugin mods can end the turn that is running (`$.turn.abort`). Same reason as the prompt channel: only AIManager knows which turn
-    // is in flight, so ModManager forwards and lets a bad `turnId` reject — a mod
-    // must not be told it stopped something it did not.
-    this.modManager.setTurnAborter((turnId) =>
-      this.aiManager.abortTurn(turnId),
-    );
-
-    // Plugin mods can read the session's token usage (`$.session.usage`). Same shape as the prompt channel:
-    // the numbers live on `Agent` and the managers below it, so they are pushed
-    // down here rather than resolved inside ModManager.
-    this.modManager.setSessionUsageProvider(() => this.getSessionUsage());
-
-    // `$.ui.blit` — repaint one `Raster` without re-running `ui.render`. Only the terminal draws a cell canvas and it
-    // lives in this process, so this channel is answered through
-    // `resolveModBlit`; other surfaces are refused upstream by ModManager.
-    this.modManager.setRasterBlitSink((request) => this.blitModRaster(request));
-
-    // Plugin mods can ask the user a question (`$.ui.ask`). It rides the very same
-    // `AskUserQuestion` permission path the model's tool uses, so every surface
-    // already knows how to draw it and nobody has to learn a second dialog. What
-    // it cannot do is invent an answer when nobody is watching: that rejects,
-    // and a guard reads the rejection as "no".
-    this.modManager.setAskUser((question, options) =>
-      this.askModQuestion(question, options),
-    );
-
     // Wire up CWD change callback from AIManager to sync Agent's workdir
     this.aiManager.setOnCwdChange((newCwd) => {
-      const previousCwd = this.workdir;
       this.workdir = newCwd;
       this.container.register("CurrentWorkdir", newCwd);
-      if (newCwd !== previousCwd) {
-        this.notifyCwdChanged(previousCwd);
-      }
+      this.options.callbacks?.onWorkdirChange?.(newCwd);
+    });
+
+    // Workspace relocations (EnterWorktree / ExitWorktree) are a different
+    // event from a `cd`: the conversation moved to another working tree, so the
+    // surfaces that show "the project the user is looking at" must follow.
+    this.aiManager.setOnWorkspaceRootChange((newRoot) => {
+      this.options.callbacks?.onWorkspaceRootChange?.(newRoot);
     });
 
     // Wire up message queue to process when agent becomes idle.
@@ -657,17 +396,15 @@ export class Agent {
   }
 
   /**
-   * `$.session.usage()` 的快照。
+   * Snapshot of this session's token usage.
    *
-   * 只读、O(usages)：`context.tokens` 取最近一次带 usage 的响应报出的总数
-   * （与输入框旁那个用量环同一个数），`context.percent` 的分母是自动压缩阈值；
-   * `tokens.*` 是整场会话的累计值，其中 `prompt` **含**缓存命中的 token ——
-   * 我们上游的 `prompt_tokens` 就是含的，别按 Claude Code 的 `input_tokens`
-   * （不含）去对。
+   * Read-only, O(usages): context.tokens is the total from the latest response
+   * that carried usage, context.percent is measured against the auto-compact
+   * threshold, and tokens.* are session-wide totals.
    *
-   * `rateLimits` 恒为空数组：Lewis 没有服务端配额窗口可报。
+   * rateLimits is always empty: Lewis has no server-side quota windows.
    */
-  public getSessionUsage(): ModSessionUsage {
+  public getSessionUsage(): SessionUsage {
     const tokens = this.latestTotalTokens;
     const window = this.getContextWindow();
     const totals = { prompt: 0, completion: 0, cacheRead: 0, cacheCreation: 0 };
@@ -677,8 +414,7 @@ export class Agent {
       totals.cacheRead += usage.cache_read_input_tokens ?? 0;
       totals.cacheCreation += usage.cache_creation_input_tokens ?? 0;
     }
-    const usage: ModSessionUsage = {
-      // 会话起点，社区 mod 用它算「$/小时」这类速率（`(now - startedAt)`）。
+    const usage: SessionUsage = {
       startedAt: this.sessionStartTime,
       context: {
         tokens,
@@ -752,25 +488,9 @@ export class Agent {
    * @param newCwd - The new working directory
    */
   public setCurrentWorkdir(newCwd: string): void {
-    const previousCwd = this.workdir;
     this.workdir = newCwd;
     this.container.register("CurrentWorkdir", newCwd);
-    if (newCwd !== previousCwd) {
-      this.notifyCwdChanged(previousCwd);
-    }
-  }
-
-  /**
-   * 影子事件 `classic.CwdChanged`：只报**会动的**那个目录变
-   * 了（Bash `cd`、进/出 worktree）。工作区根（`WorkspaceRoot`）与会话起点
-   * （`SessionWorkdir`）不动，所以它们变了也不算 —— 见那两个 token 的分工。
-   */
-  private notifyCwdChanged(previousCwd: string): void {
-    this.modManager.notifyMods("classic.CwdChanged", {
-      // 字段名照 CC：`old_cwd` / `new_cwd`（社区插件读的就是这两个）。
-      old_cwd: previousCwd,
-      new_cwd: this.workdir,
-    });
+    this.options.callbacks?.onWorkdirChange?.(newCwd);
   }
 
   /**
@@ -1283,38 +1003,6 @@ export class Agent {
       // Telemetry not initialized for this host — nothing to record.
     }
 
-    // Plugin MODS: compile and instantiate now that InitializationService has
-    // discovered the plugins, then give each mod its `session.start` — which is
-    // defined as "after init, before the first prompt". Compilation failures are
-    // per-mod (a broken mod must not take the session down), so this only logs.
-    try {
-      await this.modManager.loadFromPlugins(this.pluginManager.getPlugins());
-      await this.modManager.startSession();
-      // `tool.register`：每个 mod 一次，赶在
-      // 第一个请求之前。放在 `session.start` 之后，让在 `session.start` 里直接
-      // 调 `$.tool.register` 的 mod 与走这条钩子的两条路都落到同一刻。
-      await this.modManager.dispatchToolRegister();
-      // 影子事件 `classic.SessionStart`：自有事件
-      // `session.start` 先发、镜像后发。只读，宿主不等。
-      this.modManager.notifyMods("classic.SessionStart", { source: "startup" });
-      // 开局常驻的指令文件：一份一条 `classic.InstructionsLoaded`（同一节）。
-      // 读不到指令文件不该让 mod 层跟着失败，所以单独吞错。
-      const memoryService =
-        this.container.get<import("./services/memory.js").MemoryService>(
-          "MemoryService",
-        );
-      const instructions =
-        (await memoryService?.loadSessionStartInstructions(this.workdir)) ?? [];
-      for (const filePath of instructions) {
-        this.modManager.notifyMods("classic.InstructionsLoaded", {
-          file_path: filePath,
-          memory_type: classifyMemoryTier(filePath, this.workdir),
-          load_reason: "session_start",
-        });
-      }
-    } catch (error) {
-      this.logger?.warn("Plugin mods failed to load:", error);
-    }
   }
 
   /**
@@ -1486,7 +1174,6 @@ export class Agent {
       aiManager: this.aiManager,
       subagentManager: this.subagentManager,
       taskManager: this.taskManager,
-      modManager: this.modManager,
       options: this.options,
       abortMessage: () => this.abortMessage(),
       switchWorkdir: (workdir) => this.switchSessionWorkdir(workdir),
@@ -1564,10 +1251,6 @@ export class Agent {
         `SessionEnd hooks on clear failed: ${(error as Error).message}`,
       );
     }
-    // 影子事件 `classic.SessionEnd`：`/clear` 结束掉当前这
-    // 场对话。必须在这里发 —— 下面的 `clearMessages()` 会换掉 session id，镜像
-    // 报的应该是被结束的那一场。
-    this.modManager.notifyMods("classic.SessionEnd", { reason: "clear" });
 
     // Clear messages and generate new session
     this.messageManager.clearMessages();
@@ -1586,19 +1269,11 @@ export class Agent {
 
       // Inject additionalContext as a meta user message
       if (sessionStartResult.additionalContext) {
-        // `prompt.attachment` 的 `session-start` 档：`/clear` 之后插件还活着，所以这条要过一遍钩子。
-        const sessionStartText = await this.modManager.rewritePromptAttachment({
-          type: "session-start",
-          text: `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-        });
-        // `/clear` emptied the list, so this always lands — the call is the
-        // same shape as the other three sources on purpose (no per-source
-        // special case).
-        if (sessionStartText !== null) {
-          this.messageManager.addMetaMessageIfAbsent(
-            wrapInSystemReminder(sessionStartText),
-          );
-        }
+        this.messageManager.addMetaMessageIfAbsent(
+          wrapInSystemReminder(
+            `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
+          ),
+        );
       }
 
       // Inject initialUserMessage as a meta user message
@@ -1614,10 +1289,6 @@ export class Agent {
       );
     }
 
-    // 影子事件 `classic.SessionStart`：清空之后这场对话算
-    // 重新开局，`source` 就是 `clear`。放在这里而不是 `startSession` 里 —— 那
-    // 条路只在会话创建时走一次。
-    this.modManager.notifyMods("classic.SessionStart", { source: "clear" });
 
     await this.messageManager.saveSession();
   }
@@ -1827,17 +1498,6 @@ export class Agent {
       );
     }
     this.abortAIMessage(); // This will abort tools including Agent tool (subagents)
-    // 插件 mod 的面板与定时器：会话已经结束，先把定时器停掉并关面板 —— 留到
-    // 后面会有回调打到半销毁的 agent 上。
-    // `session.end` 是唯一一个 mod **会被等**的事件（「轮次内外的事件」），要在
-    // 实例被丢掉之前派发；它自带 5 秒钩子上限，卡住也不会挡住销毁。
-    await this.modManager.endSession();
-    // 影子事件 `classic.SessionEnd`：`session.end` 之后、实
-    // 例被丢掉之前。`dispose` 之后一律静默，所以必须在这里。
-    this.modManager.notifyMods("classic.SessionEnd", {
-      reason: "prompt_input_exit",
-    });
-    await this.modManager.dispose();
     this.abortBashCommand();
     this.abortSlashCommand();
     this.cronManager.stop();
@@ -1912,14 +1572,28 @@ export class Agent {
     question: string,
     abortSignal?: AbortSignal,
     onContent?: (content: string) => void,
+    onReasoning?: (content: string) => void,
+    history?: BtwHistoryTurn[],
+    segmentId?: string,
   ): Promise<string> {
     this.assertNotDestroyed();
     const result = await this.aiManager.runBtwFork(
       question,
       abortSignal,
       onContent,
+      onReasoning,
+      history,
+      segmentId,
     );
     return result.content ?? result.error ?? "No response received";
+  }
+
+  /**
+   * Discard one side-chat segment: release its frozen parent-conversation prefix and
+   * abort the question that is still in flight.
+   */
+  public closeBtw(segmentId: string): void {
+    this.aiManager.releaseBtwSegment(segmentId);
   }
 
   /**
@@ -2119,9 +1793,6 @@ export class Agent {
 
   /**
    * Get all available slash commands.
-   *
-   * Async because `command.describe` runs on every draw and its answer has to be
-   * in hand before the list is handed out.
    */
   public async getSlashCommands(): Promise<SlashCommand[]> {
     return this.slashCommandManager.getCommands();
@@ -2215,6 +1886,52 @@ export class Agent {
    */
   public getRewindCheckpoints(): Promise<RewindCheckpoint[]> {
     return this.messageManager.getRewindCheckpoints();
+  }
+
+  /** Get the full message thread including parent sessions */
+  public async getFullMessageThread(): Promise<{
+    messages: Message[];
+    sessionIds: string[];
+  }> {
+    return this.messageManager.getFullMessageThread();
+  }
+
+  /** 按 id 找回滚目标（位置 + 文本），供「回滚到这条消息」用。 */
+  public findRewindTarget(
+    messageId: string,
+  ): Promise<{ index: number; content: string } | undefined> {
+    return this.messageManager.findRewindTarget(messageId);
+  }
+
+  /** Answer a `getMessages` request: the whole list, or one page of it. */
+  public async getMessagePage(
+    window: MessageWindow,
+  ): Promise<MessageWindowResult> {
+    return this.messageManager.getMessagePage(window);
+  }
+
+  /** 会话消息大纲的索引：整份转录里每条带文本用户消息的 id 与文本首段。 */
+  public getTranscriptOutline(): Promise<TranscriptOutlineEntry[]> {
+    return this.messageManager.getTranscriptOutline();
+  }
+
+  /** 这一刻有谁在看这条会话（基础集 + 附加集）。 */
+  public sessionConsumers(): readonly SessionConsumerKind[] {
+    return this.sessionConsumersState.current();
+  }
+
+  /** 覆盖运行期附加消费者；没变化时不触发回调。 */
+  public setAttachedConsumers(kinds: readonly string[]): void {
+    const valid = kinds.filter(isSessionConsumerKind);
+    if (this.sessionConsumersState.setAttached(valid)) {
+      this.options.callbacks?.onSessionConsumersChange?.(
+        this.sessionConsumers(),
+      );
+    }
+  }
+
+  private get sessionConsumersState(): SessionConsumers {
+    return this.container.get<SessionConsumers>("SessionConsumers")!;
   }
 
   /** Totals for the session list (the list starts at the last compaction). */

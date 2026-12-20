@@ -40,7 +40,7 @@ function pin(
   });
 }
 
-describe("Agent getSessionUsage ($.session.usage 的数据源)", () => {
+describe("Agent getSessionUsage", () => {
   let activeAgent: Agent | undefined;
 
   beforeEach(() => {
@@ -80,7 +80,7 @@ describe("Agent getSessionUsage ($.session.usage 的数据源)", () => {
     });
 
     expect(agent.getSessionUsage()).toEqual({
-      // 会话起点：社区 mod 拿它算「$/小时」这类速率，所以它必须在快照里。
+      // 会话起点：快照里必须始终存在。
       startedAt: expect.any(Number),
       // 额度窗口要企业端接口，我们没有：空数组是「这个账号没有配额窗口可报」。
       rateLimits: [],
@@ -102,20 +102,5 @@ describe("Agent getSessionUsage ($.session.usage 的数据源)", () => {
       context: { tokens: 0, window: 200_000, percent: 0 },
       tokens: { prompt: 0, completion: 0, cacheRead: 0, cacheCreation: 0 },
     });
-  });
-
-  it("构造时就把这个取数点接到 ModManager 上", async () => {
-    const agent = await Agent.create({ workdir });
-    activeAgent = agent;
-    const spy = vi.spyOn(agent, "getSessionUsage");
-    const modManager = (
-      agent as unknown as {
-        modManager: { sessionUsageProvider?: () => unknown };
-      }
-    ).modManager;
-
-    expect(modManager.sessionUsageProvider).toBeTypeOf("function");
-    modManager.sessionUsageProvider?.();
-    expect(spy).toHaveBeenCalled();
   });
 });

@@ -8,7 +8,7 @@ import { Container } from "@core/utils/container.js";
 import * as markdownParser from "@core/utils/markdownParser.js";
 import type { SubagentManager } from "@core/managers/subagentManager.js";
 import type { SkillManager } from "@core/managers/skillManager.js";
-import type { NoticeBlock, TextBlock } from "@core/types/index.js";
+import type { TextBlock } from "@core/types/index.js";
 import type { MemoryService } from "@core/services/memory.js";
 import { BASH_TOOL_NAME } from "@core/constants/tools.js";
 import type { PermissionManager } from "@core/managers/permissionManager.js";
@@ -104,10 +104,6 @@ describe("SlashCommandManager", () => {
         content: "Skill content",
         allowedTools: ["tool1", "tool2"],
       }),
-      // `skill.prompt` 钩子的落点：没有 ModManager 时原样返回正文
-      applySkillPrompt: vi
-        .fn()
-        .mockImplementation(async (_skill, text) => text),
       on: vi.fn(),
     } as unknown as SkillManager;
 
@@ -535,12 +531,6 @@ describe("SlashCommandManager", () => {
       );
       expect(menuIds).toContain("test-skill");
       expect(menuIds).not.toContain("ts");
-
-      const modRowNames = slashCommandManager
-        .listCommandsForMods()
-        .map((row) => row.name);
-      expect(modRowNames).toContain("test-skill");
-      expect(modRowNames).not.toContain("ts");
     });
 
     it("leaves an alias alone when another command already took the name", async () => {
@@ -1333,137 +1323,6 @@ describe("SlashCommandManager", () => {
     });
   });
 
-  describe("registerModCommand（mod 注册的命令）", () => {
-    /** 注册只给菜单元数据，逻辑在 `command.run` 钩子里。 */
-    const modCommand = (
-      overrides: Partial<
-        Parameters<SlashCommandManager["registerModCommand"]>[0]
-      > = {},
-    ) => ({
-      name: "standup",
-      description: "站会摘要",
-      plugin: "todo",
-      run: vi.fn(async () => ({ text: "总结今天的提交" })),
-      ...overrides,
-    });
-
-    it("注册成裸名字的命令，来源标成插件", () => {
-      expect(slashCommandManager.registerModCommand(modCommand())).toEqual({
-        ok: true,
-      });
-      expect(slashCommandManager.hasCommand("standup")).toBe(true);
-      expect(slashCommandManager.isModCommand("standup")).toBe(true);
-      expect(slashCommandManager.listCommandsForMods()).toContainEqual({
-        name: "standup",
-        description: "站会摘要",
-        source: "plugin",
-        plugin: "todo",
-      });
-    });
-
-    it("重名即拒，三种原因分别说清楚", () => {
-      slashCommandManager.registerModCommand(modCommand());
-
-      // 同一个插件的另一个 mod。
-      expect(
-        slashCommandManager.registerModCommand(modCommand({ plugin: "todo" })),
-      ).toMatchObject({
-        ok: false,
-        reason: expect.stringContaining("本插件的另一个 mod"),
-      });
-
-      // 别的插件先占了。
-      expect(
-        slashCommandManager.registerModCommand(modCommand({ plugin: "other" })),
-      ).toMatchObject({
-        ok: false,
-        reason: expect.stringContaining("插件 todo 已经注册了 /standup"),
-      });
-
-      // 撞内置 / 技能 / 自定义 / 插件 markdown 命令。
-      slashCommandManager.registerCommand({
-        id: "taken",
-        name: "taken",
-        description: "别人先占了",
-        handler: vi.fn(),
-      });
-      expect(
-        slashCommandManager.registerModCommand(
-          modCommand({ name: "taken", plugin: "other" }),
-        ),
-      ).toMatchObject({
-        ok: false,
-        reason: expect.stringContaining("已经被占用"),
-      });
-    });
-
-    it("执行时把钩子答的文字当用户消息送进主对话", async () => {
-      const run = vi.fn(async (args: string) => ({
-        text: `总结 ${args} 的提交`,
-      }));
-      slashCommandManager.registerModCommand(modCommand({ run }));
-
-      await slashCommandManager.executeCommand("standup", "周一");
-
-      expect(run).toHaveBeenCalledWith("周一");
-      const messages = messageManager.getMessages();
-      const textBlock = messages[messages.length - 1].blocks[0] as TextBlock;
-      expect(textBlock.customCommandContent).toBe("总结 周一 的提交");
-      expect(aiManager.sendAIMessage).toHaveBeenCalledTimes(1);
-    });
-
-    it("没人回答时给一条错误提示，不把空消息发出去", async () => {
-      slashCommandManager.registerModCommand(
-        modCommand({ run: vi.fn(async () => undefined) }),
-      );
-
-      await slashCommandManager.executeCommand("standup", "");
-
-      const messages = messageManager.getMessages();
-      const notice = messages[messages.length - 1].blocks[0] as NoticeBlock;
-      expect(notice.level).toBe("error");
-      expect(notice.content).toContain("没有任何 command.run 钩子回答它");
-      expect(notice.content).toContain(`{ command: "/standup" }`);
-      expect(aiManager.sendAIMessage).not.toHaveBeenCalled();
-    });
-
-    it("返回 `{}` 是本地动作：什么都不发，也不报「没人回答」", async () => {
-      // `/diff` 那种「只开面板、不进对话」的命令就是这一档，
-      // 与 Claude Code 同形 —— 它不是「钩子没答」，不该长出错误提示。
-      const before = messageManager.getMessages().length;
-      slashCommandManager.registerModCommand(
-        modCommand({ run: vi.fn(async () => ({})) }),
-      );
-
-      await slashCommandManager.executeCommand("standup", "");
-
-      expect(messageManager.getMessages()).toHaveLength(before);
-      expect(aiManager.sendAIMessage).not.toHaveBeenCalled();
-    });
-
-    it("撤销之后命令消失，非 mod 命令不会被误删", () => {
-      slashCommandManager.registerCommand({
-        id: "mine",
-        name: "mine",
-        description: "宿主自己的命令",
-        handler: vi.fn(),
-      });
-      slashCommandManager.registerModCommand(modCommand());
-
-      slashCommandManager.unregisterModCommand("standup");
-      expect(slashCommandManager.hasCommand("standup")).toBe(false);
-      expect(slashCommandManager.isModCommand("standup")).toBe(false);
-      expect(
-        slashCommandManager
-          .listCommandsForMods()
-          .some((r) => r.name === "standup"),
-      ).toBe(false);
-
-      // 不是 mod 注册的名字：撤销是空操作，命令还在。
-      slashCommandManager.unregisterModCommand("mine");
-      expect(slashCommandManager.hasCommand("mine")).toBe(true);
-    });
-  });
 });
 
 /**

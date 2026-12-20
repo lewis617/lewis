@@ -53,8 +53,12 @@ export const INTERNAL_ERROR = -32603;
 // unions, so a method added on one side without the other does not build.
 export type {
   ClientNotificationMethod,
+  ContextUsage,
+  InitializeParams,
+  InitializeResult,
   RequestMethod,
   ServerNotificationMethod,
+  StartupStage,
 } from "../core/index.js";
 
 // ── Helper: is this a request (has id)? ─────────────────────────

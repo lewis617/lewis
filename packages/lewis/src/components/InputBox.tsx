@@ -2,7 +2,6 @@ import React, {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useCallback,
 } from "react";
 import { Box, Text } from "ink";
@@ -29,7 +28,6 @@ import { PlanView } from "./PlanView.js";
 import { ExportCommand } from "./ExportCommand.js";
 import { useInputManager } from "../hooks/useInputManager.js";
 import { useChat } from "../contexts/useChat.js";
-import { MOD_PROMPT_HINT_DEBOUNCE_MS } from "../core/index.js";
 
 import type {
   McpServerStatus,
@@ -153,10 +151,6 @@ export const InputBox: React.FC<InputBoxProps> = ({
     copyExportToClipboard,
     saveExportToFile,
     closeExportDialog,
-    modFocusPaneId,
-    modStatuses,
-    modToasts,
-    renderModPromptHint,
   } = useChat();
 
   // Ref to hold setInputText so queue callbacks can access it before useInputManager returns
@@ -280,10 +274,8 @@ export const InputBox: React.FC<InputBoxProps> = ({
   // These views have their own useInput handlers that handle escape and
   // navigation. While one is open it owns the keyboard: InputBox must skip its
   // own handling to avoid duplicate dispatches or state update conflicts.
-  // 插件面板拿到键盘（`$.ui.open({ focus: true })`）时同理：`Esc`/`↑↓` 归面板。
   const overlayOwnsKeyboard = Boolean(
-    modFocusPaneId ||
-      planView ||
+    planView ||
       exportDialog ||
       showRewindManager ||
       showResumeSelector ||
@@ -325,39 +317,6 @@ export const InputBox: React.FC<InputBoxProps> = ({
       setShowRewindManager(false);
     }
   };
-
-  // 插件贴的状态行与一次性提示：状态持久可见、最多摆两条再收成 `+N`；提示复用既有 hint 槽位，
-  // 且比宿主自己的提示优先（用户刚点了面板里的按钮，最该看到的是操作结果）。
-  const modStatusLine = useMemo(() => {
-    if (modStatuses.length === 0) return null;
-    const shown = modStatuses
-      .slice(0, 2)
-      .map((line) => `${line.plugin}: ${line.text}`);
-    const rest = modStatuses.length - shown.length;
-    return rest > 0 ? `${shown.join("  ·  ")} +${rest}` : shown.join("  ·  ");
-  }, [modStatuses]);
-
-  const modToast =
-    modToasts.length > 0 ? modToasts[modToasts.length - 1]! : null;
-
-  // 插件贴在输入框那行的提示：草稿态或
-  // 忙碌态一变就按 300ms 节流问一次 mod（与 Claude Code 同一个数）——按每个按键
-  // 跑一遍 hook 太贵，等用户停手再问足够。晚到的回包按序号丢弃：两次输入之间 mod
-  // 可能给出不同的句子，顺序错了会停在上一拍的提示上。
-  const [modPromptHint, setModPromptHint] = useState("");
-  const modHintSeq = useRef(0);
-  const isDraft = Boolean(inputText?.trim());
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const seq = ++modHintSeq.current;
-      void renderModPromptHint({ isDraft, isWorking: !isIdle })
-        .then((text) => {
-          if (modHintSeq.current === seq) setModPromptHint(text);
-        })
-        .catch(() => undefined);
-    }, MOD_PROMPT_HINT_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [isDraft, isIdle, renderModPromptHint]);
 
   const isPlaceholder = !inputText;
   const placeholderText = INPUT_PLACEHOLDER_TEXT;
@@ -609,25 +568,17 @@ export const InputBox: React.FC<InputBoxProps> = ({
                     </Text>
                   </Box>
                   <Box justifyContent="space-between">
-                    {/* 权限模式提示与 mod 那句提示同走左侧：Claude Code 的
-                        `PromptHint` 就贴在模式指示之后，右端留给通知类。 */}
                     <Box>
                       <StatusLine
                         permissionMode={permissionMode}
                         isShellCommand={isShellCommand}
                       />
-                      {modPromptHint ? (
-                        <Text color="gray"> · {modPromptHint}</Text>
-                      ) : null}
                     </Box>
                     <Notifications
                       latestTotalTokens={latestTotalTokens}
                       contextWindow={contextWindow}
                       maxOutputTokens={maxOutputTokens}
-                      hint={
-                        modToast ? `${modToast.plugin}: ${modToast.text}` : hint
-                      }
-                      modStatus={modStatusLine}
+                      hint={hint}
                     />
                   </Box>
                 </Box>

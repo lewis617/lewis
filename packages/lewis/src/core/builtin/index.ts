@@ -16,7 +16,6 @@ import {
 } from "./skills/lewis-daemon.js";
 import { workflowAuthoringSkill } from "./skills/workflow-authoring.js";
 import { subagents } from "./subagents.js";
-import { diffPlugin } from "./plugins.js";
 import type { BuiltinSkillHook } from "./skillHooks.js";
 
 /**
@@ -44,5 +43,4 @@ export const BUILTIN_CONTENT: Record<string, string> = {
   ...lewisDaemonSkill,
   ...workflowAuthoringSkill,
   ...subagents,
-  ...diffPlugin,
 };

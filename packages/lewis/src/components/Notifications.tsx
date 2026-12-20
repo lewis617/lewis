@@ -59,11 +59,6 @@ export interface NotificationsProps {
    * 清除，不提供持久可见标识。多个来源共用这一个槽位：谁最后设置谁显示。
    */
   hint?: string | null;
-  /**
-   * 插件贴的持久状态（`$.ui.status(...)`）：`插件名: 文本`，多个用 ` · ` 并排，
-   * 超出的收成 `+N`。由 `InputBox` 拼好传入。
-   */
-  modStatus?: string | null;
 }
 
 export const Notifications: React.FC<NotificationsProps> = ({
@@ -71,7 +66,6 @@ export const Notifications: React.FC<NotificationsProps> = ({
   contextWindow = 200000,
   maxOutputTokens = 32000,
   hint = null,
-  modStatus = null,
 }) => {
   // 剩余百分比（分母 = 自动压缩阈值，与图形界面的窗口分母不是一个口径 —— 见）。术语照抄 Claude Code 的 CLI：句子里带
   // 「until auto-compact」，用户不会把 76% 读成「窗口用了 76%」。
@@ -87,7 +81,6 @@ export const Notifications: React.FC<NotificationsProps> = ({
 
   return (
     <Box gap={1}>
-      {modStatus && <Text color="gray">{modStatus}</Text>}
       {hint && <Text color="gray">{hint}</Text>}
       {remaining !== undefined && (
         <Text color={contextColor}>

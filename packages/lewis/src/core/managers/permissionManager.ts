@@ -32,12 +32,6 @@ import {
 } from "../telemetry/metrics.js";
 import { languageFromPath } from "../telemetry/language.js";
 import type { MessageManager } from "./messageManager.js";
-import type { ModManager } from "./modManager.js";
-import type {
-  ModPermissionDeniedReason,
-  ModToolCheckDecision,
-  ModToolCheckEvent,
-} from "../types/mods.js";
 import {
   splitBashCommand,
   stripEnvVars,
@@ -176,64 +170,23 @@ function userSourceOf(decision: PermissionDecision): PermissionDecisionSource {
 }
 
 /**
- * 规则（deny / allow 列表）+ 权限模式算出来的**三档**结论，「第二判定源」。
- *
- * 三档而不是两档，是因为 `ask` 在我们这里的含义是「这张卡片必须弹」：`tool.check`
- * 能把它抬上来，`bypassPermissions` / `dontAsk` 下原本不弹的那条路也照弹。所以
- * 这个形状是**问过人之前**的结论，`ask` 之后才交给 {@link askUserForPermission}。
+ * 规则（deny / allow 列表）+ 权限模式算出来的三档结论，「问过人之前」的结论。
+ * `ask` 之后才交给 {@link askUserForPermission}。
  */
 interface HostVerdict {
-  decision: ModToolCheckDecision;
+  decision: "allow" | "deny" | "ask";
   /** 结论的理由：`deny` 时是规则名、`ask` 时是模式名（同）。 */
   reason?: string;
   /** 遥测口径（`lewis.code_edit_tool.decision` 的 `source`）。 */
   source: PermissionDecisionSource;
-  /** `deny` 时：`classic.PermissionDenied` 的四档短码之一。 */
-  denyReason?: ModPermissionDeniedReason;
   /** `deny` 时：宿主自己给模型看的那段拒绝文本。 */
   message?: string;
 }
-
-/**
- * `tool.check` 判了 `deny` 却没给 `reason` 时，模型读到的那句话。
- */
-const PLUGIN_DENIED_MESSAGE =
-  "This tool call was denied by a plugin's tool.check hook.";
 
 /** A resolved decision plus where it came from — the latter telemetry-only. */
 interface PermissionResolution {
   decision: PermissionDecision;
   source: PermissionDecisionSource;
-  /**
-   * 只在 `deny` 时有意义：它是哪一档拒绝（`classic.PermissionDenied` 的
-   * `reason`）。
-   *
-   * 省掉时按 `source` 推（见 {@link denyReasonOf}）：规则与安全边界一律算「规则
-   * 拒」、用户点的算「用户拒」、没人能答的算「没有审批人」。模式不给问（plan /
-   * `dontAsk`）与「没有回调」这两种必须显式给，否则会被推成规则拒。
-   */
-  denyReason?: ModPermissionDeniedReason;
-}
-
-/**
- * `deny` 的 `reason` 兜底：按 `PermissionDecisionSource` 推。
- *
- * `config` 是最常见的那个（实例规则、deny 规则、worktree 安全边界都走它）——
- * 这三者本来就是「规则不许」，所以默认归 `denied_by_rule`；真正属于「模式不给
- * 问」的两条在各自的返回点上显式标注。
- */
-function denyReasonOf(
-  source: PermissionDecisionSource,
-): ModPermissionDeniedReason {
-  switch (source) {
-    case "user_abort":
-    case "user_reject":
-      return "user_denied";
-    case "unknown":
-      return "no_permission_prompt";
-    default:
-      return "denied_by_rule";
-  }
 }
 
 export interface PermissionManagerOptions {
@@ -269,10 +222,9 @@ export interface PermissionManagerOptions {
   /** Path to the current plan file */
   planFilePath?: string;
   /**
-   * 这一份判定属于哪个子代理（`tool.check` 的 `e.agentId`）。
+   * 这一份判定属于哪个子代理。
    *
-   * 只有子代理容器里的那一份会带：主会话的调用上这个字段不出现 —— 插件据此认
-   * 出「这次调用是哪个子代理发起的」。
+   * 只有子代理容器里的那一份会带，主会话那份不带。
    */
   agentId?: string;
   /** Optional logger */
@@ -318,7 +270,6 @@ export class PermissionManager {
   private instanceAdditionalDirectories: string[] = [];
   private systemAdditionalDirectories: string[] = [];
   private planFilePath?: string;
-  private readonly agentId?: string;
   private hasExitedPlanMode: boolean = false;
   private needsPlanModeExitAttachment: boolean = false;
   private workdir?: string;
@@ -352,7 +303,6 @@ export class PermissionManager {
     this.instanceAllowedRules = options.instanceAllowedRules || [];
     this.instanceDeniedRules = options.instanceDeniedRules || [];
     this.planFilePath = options.planFilePath;
-    this.agentId = options.agentId;
     this._logger = options.logger;
     // Read workdir first so relative additional directories resolve against it.
     this.workdir = this.container.get<string>("CurrentWorkdir");
@@ -830,20 +780,11 @@ export class PermissionManager {
   async checkPermission(
     context: ToolPermissionContext,
   ): Promise<PermissionDecision> {
-    // 三段落：规则 + 模式先算出结论（不碰人）→ 第二判定源 `tool.check` 换掉它
-    // → 结论是 `ask` 才去找人。插件能多问一次或
-    // 多拒一次，但只在这张卡片弹出来之前 —— 弹过了再收紧就等于用户白按了一次。
     const host = await this.resolvePermission(context);
-    const verdict = await this.applyToolCheck(context, host);
     const resolution =
-      verdict.decision === "ask"
-        ? // `dontAsk` / `bypassPermissions` 下宿主原本不弹卡；插件抬成 `ask` 就走
-          // 到这里，卡片照弹。
-          await this.askUserForPermission(
-            context,
-            verdict.reason === host.reason ? undefined : verdict.reason,
-          )
-        : this.resolutionFrom(host, verdict);
+      host.decision === "ask"
+        ? await this.askUserForPermission(context)
+        : this.resolutionFrom(host);
     const { decision, source } = resolution;
 
     recordCodeEditDecision(
@@ -884,13 +825,6 @@ export class PermissionManager {
       ).catch(() => {}); // Non-blocking
     }
 
-    // 影子事件 `classic.PermissionDenied`：判定落到 deny
-    // 之后报一次。放在这个唯一收口里而不是每条拒绝分支上 —— 规则、模式、没人能
-    // 答、用户点了拒绝最后都经过这里，漏一条就等于某个插件永远收不到。
-    if (decision.behavior === "deny") {
-      this.notifyPermissionDenied(context, resolution);
-    }
-
     if (context.toolCallId) {
       this.permissionDecisions.set(context.toolCallId, {
         source: source ?? "unknown",
@@ -923,128 +857,18 @@ export class PermissionManager {
     return found;
   }
 
-  /**
-   * 把「问过人之前」的三档结论落成一份最终结果。
-   *
-   * `allow` / `deny` 两条不需要人：`deny` 的模型侧文本优先用插件的 `reason`，插件没说才保留宿主自己那段 —— 于是「插件把结论换成 deny 但
-   * 没给理由」的调用拿到的拒绝文本与没有这个钩子时逐字相同（场景 2b）。
-   */
-  private resolutionFrom(
-    host: HostVerdict,
-    verdict: HostVerdict,
-  ): PermissionResolution {
-    if (verdict.decision === "allow") {
-      return { decision: { behavior: "allow" }, source: verdict.source };
+  /** 把「问过人之前」的结论落成一份最终结果。 */
+  private resolutionFrom(host: HostVerdict): PermissionResolution {
+    if (host.decision === "allow") {
+      return { decision: { behavior: "allow" }, source: host.source };
     }
-    const pluginReason =
-      verdict.reason === host.reason ? undefined : verdict.reason;
     return {
       decision: {
         behavior: "deny",
-        message: pluginReason ?? host.message ?? PLUGIN_DENIED_MESSAGE,
+        message: host.message ?? "This tool call was denied.",
       },
-      source: verdict.source,
-      // `classic.PermissionDenied` 的 `reason` 只由宿主自己定：插件的理由落在
-      // 模型读到的那段文本上，不改这个短码。
-      denyReason: host.denyReason,
+      source: host.source,
     };
-  }
-
-  /**
-   * 第二判定源：把宿主已经算出来的结论交给 `tool.check`
-   * 链，拿回一个替换用的结论。
-   *
-   * 三个方向都算数（含放宽）由 `ModManager.dispatchToolCheck` 兑现；这里只负责
-   * 「宿主结论 → 插件结论 → 最终结果/卡片」这一段。没接 ModManager（单测、老宿
-   * 主）就原样用宿主的结论。
-   */
-  private async applyToolCheck(
-    context: ToolPermissionContext,
-    host: HostVerdict,
-  ): Promise<HostVerdict> {
-    const modManager = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    if (!modManager || typeof modManager.dispatchToolCheck !== "function") {
-      return host;
-    }
-    const event: ModToolCheckEvent = {
-      tool: context.toolName,
-      tool_use_id: context.toolCallId ?? "",
-      input: context.toolInput ?? {},
-      decision: host.decision,
-      ...(host.reason === undefined ? {} : { reason: host.reason }),
-      // 主会话的调用上这个键不出现（不是空串），插件据此分辨是谁发起的。
-      ...(this.agentId === undefined ? {} : { agentId: this.agentId }),
-      // 只读是「工具自己报了」：不在 `RESTRICTED_TOOLS` 里的工具就是这一个口径。
-      // 不是只读时不出现这个键，而不是给 `false`。
-      ...(this.isRestrictedTool(context.toolName) ? {} : { isReadOnly: true }),
-    };
-    let result: { decision: ModToolCheckDecision; reason?: string };
-    try {
-      result = await modManager.dispatchToolCheck(event);
-    } catch (error) {
-      // 钩子抛错 / 超时：CC 给 `tool.check` 的兜底结果就是
-      // `{ decision: "deny", reason }` —— 一个守卫坏了不能等于放行。
-      // `ModManager` 内部已经逐 mod 兜过一层，这里是它自己炸了时的最后一档。
-      const message = error instanceof Error ? error.message : String(error);
-      logger?.warn("tool.check 链失败，按拒绝处理", {
-        toolName: context.toolName,
-        error: message,
-      });
-      return {
-        decision: "deny",
-        reason: `tool.check hook chain failed: ${message}`,
-        source: host.source,
-        denyReason: host.denyReason,
-      };
-    }
-    logger?.debug("tool.check verdict", {
-      toolName: context.toolName,
-      host: host.decision,
-      verdict: result.decision,
-    });
-    // 「本身就是提问」的工具（AskUserQuestion / ExitPlanMode 那几种）没有「不问
-    // 就跑」的形态：放宽成 allow 会让它去执行一个没有答案的提问。所以这一类只接
-    // 收紧（插件仍能拒），放宽按宿主的 `ask` 走。
-    const relaxedPastAsk =
-      result.decision === "allow" &&
-      (USER_INTERACTION_REQUIRED_TOOLS as readonly string[]).includes(
-        context.toolName,
-      );
-    if (relaxedPastAsk) {
-      logger?.debug("tool.check 想放宽一个必须问人的工具，按 ask 走", {
-        toolName: context.toolName,
-      });
-    }
-    return {
-      ...host,
-      decision: relaxedPastAsk ? host.decision : result.decision,
-      reason: relaxedPastAsk ? host.reason : (result.reason ?? host.reason),
-    };
-  }
-
-  /**
-   * 影子事件 `classic.PermissionDenied`：一次工具调用被拒
-   * 之后，只读、不阻塞。
-   *
-   * `reason` 是四档短码（见 {@link ModPermissionDeniedReason}）：插件据此区分
-   * 「规则不许」与「用户刚拒了」—— 后者才值得弹一条提示让人重试。
-   */
-  private notifyPermissionDenied(
-    context: ToolPermissionContext,
-    resolution: PermissionResolution,
-  ): void {
-    if (!this.container.has("ModManager")) return;
-    const modManager =
-      this.container.get<import("./modManager.js").ModManager>("ModManager");
-    if (!modManager) return;
-    modManager.notifyMods("classic.PermissionDenied", {
-      tool_name: context.toolName,
-      tool_input: context.toolInput ?? {},
-      tool_use_id: context.toolCallId ?? "",
-      reason: resolution.denyReason ?? denyReasonOf(resolution.source),
-    });
   }
 
   /**
@@ -1052,9 +876,6 @@ export class PermissionManager {
    * host) and turn its answer into a resolution. The single exit
    * for every path that has to reach a person — an automatic allow here would
    * strand the caller with an answer nobody gave.
-   *
-   * `cardReason` 是插件给的「为什么还要问一次」（`tool.check` 抬成 `ask` 时的那
-   * 句 reason），作为卡片上的一行提示带下去；宿主自己决定问的时候没有这一行。
    */
 
   /**
@@ -1089,7 +910,6 @@ export class PermissionManager {
 
   private async askUserForPermission(
     context: ToolPermissionContext,
-    cardReason?: string,
   ): Promise<PermissionResolution> {
     // 收窄到局部常量：`await` 之后再读属性上的收窄会作废（属性可能被改）。
     const canUseToolCallback = context.canUseToolCallback;
@@ -1115,7 +935,6 @@ export class PermissionManager {
             .join(" "),
         },
         source: "unknown",
-        denyReason: "no_permission_prompt",
       };
     }
 
@@ -1131,13 +950,7 @@ export class PermissionManager {
       // 询问模式墙钟冻住（Claude Code 的 `holdWhileHostIsAsked`——等人的时间
       // 不算脚本预算）；不是嵌套调用时这是空操作。
       const answered = await waitOnHostAnswer(() =>
-        canUseToolCallback(
-          // 一行插件给的提示走 `warning` 这条现成的通道（宿主把它画在卡片上）；
-          // 不动调用方那份 context。
-          cardReason === undefined
-            ? promptContext
-            : { ...promptContext, warning: cardReason },
-        ),
+        canUseToolCallback(promptContext),
       );
       if (answered.behavior !== "allow") {
         logger?.debug("Custom callback returned decision", {
@@ -1162,8 +975,6 @@ export class PermissionManager {
           message: "Error in permission callback",
         },
         source: "unknown",
-        // 回调本身炸了：没人给出答案，与「没有审批人」同一档。
-        denyReason: "no_permission_prompt",
       };
     } finally {
       endUserWait(telemetry);
@@ -1176,8 +987,7 @@ export class PermissionManager {
    * recording happens exactly once.
    *
    * Returns the **three-valued** {@link HostVerdict}: nothing here reaches the
-   * user. `ask` means "this needs a person"; whether that card is actually shown
-   * (and with what note) is decided afterwards by `tool.check`.
+   * user. `ask` means "this needs a person".
    */
   private async resolvePermission(
     context: ToolPermissionContext,
@@ -1201,8 +1011,7 @@ export class PermissionManager {
         context.toolName,
       )
     ) {
-      // 这几种工具**就是**那次提问本身，一律要走人这一关。它照样过 `tool.check`
-      // —— 插件能拒掉，但放宽不到 `allow`（见 `applyToolCheck` 里那一档）。
+      // 这几种工具**就是**那次提问本身，一律要走人这一关。
       return {
         decision: "ask",
         reason: "requires-user-interaction",
@@ -1440,7 +1249,6 @@ export class PermissionManager {
           message: verdict.message ?? "This PowerShell command was denied.",
           reason: verdict.reason,
           source: "config",
-          denyReason: "denied_by_rule",
         };
       }
 
@@ -1459,7 +1267,6 @@ export class PermissionManager {
           message: `Tool '${context.toolName}' was automatically denied because 'dontAsk' permission mode is active and no pre-approved rule matches this call.`,
           reason: "dontAsk",
           source: "config",
-          denyReason: "denied_by_mode",
         };
       }
 
@@ -1498,8 +1305,6 @@ export class PermissionManager {
           message: `In plan mode, you are only allowed to edit the designated plan file: ${this.planFilePath || "not set"}.`,
           reason: "plan",
           source: "config",
-          // 不是哪条规则写的，是这个模式本身只许改计划文件。
-          denyReason: "denied_by_mode",
         };
       }
     }
@@ -1519,13 +1324,12 @@ export class PermissionManager {
         message: `Tool '${context.toolName}' was automatically denied because 'dontAsk' permission mode is active and no pre-approved rule matches this call.`,
         reason: "dontAsk",
         source: "config",
-        denyReason: "denied_by_mode",
       };
     }
 
     // 3. This one needs a person: the host's user-facing callback is the only place
     // one can answer (it also carries the no-callback deny for headless callers).
-    // Which mode asked is the reason a mod sees on `e.reason`.
+    // Which mode asked.
     return {
       decision: "ask",
       reason: context.permissionMode,
@@ -1617,7 +1421,6 @@ export class PermissionManager {
         message,
         reason: "dangerous-removal",
         source: "config",
-        denyReason: "denied_by_mode",
       };
     }
 

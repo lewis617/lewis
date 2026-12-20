@@ -34,7 +34,6 @@ import { createBashCommandGate } from "../utils/bashCommandGate.js";
 import type { PermissionManager } from "./permissionManager.js";
 import type { ToolManager } from "./toolManager.js";
 import type { HookManager } from "./hookManager.js";
-import type { ModManager } from "./modManager.js";
 import { getBuiltinSkillsDir } from "../utils/configPaths.js";
 import { getRemoteUrl } from "../utils/gitUtils.js";
 import { BUILTIN_SKILL_HOOKS } from "../builtin/index.js";
@@ -918,11 +917,7 @@ export class SkillManager extends EventEmitter {
           : "";
 
       return {
-        // 正文定型（参数替换、`!`cmd`` 展开都跑完）之后才问插件：把 hook 放在
-        // 前面就会让插件写的文本进宿主 shell。
-        content:
-          (await this.applySkillPrompt(prepared.skill, finalContent)) +
-          budgetNotice,
+        content: finalContent + budgetNotice,
         context: {
           skillName: skill_name,
         },
@@ -960,31 +955,6 @@ export class SkillManager extends EventEmitter {
       `over the per-skill limit of ${HOOK_SOURCE_LIMITS.maxHooks} hooks / ${HOOK_SOURCE_LIMITS.maxMatcherChars} matcher characters. ` +
       "None of them are active, and its `allowed-tools` were not applied either — its own commands will ask for confirmation. Tell the user, and suggest trimming the skill's `hooks` field."
     );
-  }
-
-  /**
-   * 派发 `skill.prompt`：一个技能的正文要展开给模型时问一次，返回 `text` 换掉正文。
-   *
-   * 与 `tool.describe` 同一条纪律：宿主不缓存，每次重新问。`path` 是技能文件；
-   * 内置技能没有真实文件，不给。
-   */
-  async applySkillPrompt(skill: Skill, text: string): Promise<string> {
-    const mods = this.container.has("ModManager")
-      ? this.container.get<ModManager>("ModManager")
-      : undefined;
-    if (!mods) return text;
-    return mods.collectSkillText({
-      skill: skill.name,
-      text,
-      source: skill.pluginName
-        ? "plugin"
-        : skill.type === "personal"
-          ? "user"
-          : skill.type,
-      ...(skill.type === "builtin"
-        ? {}
-        : { path: join(skill.skillPath, "SKILL.md") }),
-    });
   }
 
   /**

@@ -8,7 +8,6 @@ import type {
   PermissionDecision,
   PermissionMode,
 } from "@core/types/permissions.js";
-import type { ModManager } from "@core/managers/modManager.js";
 
 /**
  * The verdict a call asked for, handed to the call's own telemetry record.
@@ -30,9 +29,6 @@ vi.mock("@core/utils/globalLogger.js", () => ({
 
 function createManager(options: PermissionManagerOptions = {}) {
   const container = new Container();
-  container.register("ModManager", {
-    notifyMods: vi.fn(),
-  } as unknown as ModManager);
   return new PermissionManager(container, options);
 }
 

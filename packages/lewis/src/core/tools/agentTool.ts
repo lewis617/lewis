@@ -264,18 +264,6 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       };
     }
 
-    // 「mod 派的子代理不再派（深度 1），防递归」：插件自己
-    // 起了个子代理，那个子代理就不能再往下起，否则一个 mod 能指数级地开进程。
-    if ((context.modAgentDepth ?? 0) > 0) {
-      return {
-        success: false,
-        content: "",
-        error:
-          "This agent was started by a plugin ($.agent.spawn) and cannot delegate further (depth is limited to 1).",
-        shortResult: "Agent delegation depth limit",
-      };
-    }
-
     try {
       // Subagent selection logic with explicit name matching only. `fork` is the
       // one reserved name: it is not a definition anything can resolve — the
@@ -312,35 +300,6 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
       const worktreeIsolation =
         configuration.isolation === "worktree" || isolationArg === "worktree";
 
-      // `agent.offer`: the model sees this type in the
-      // subagent listing once, and names it at dispatch again — the engine asks
-      // at both moments. A plugin's `{ isOffered: false }` refuses here without
-      // waiting for `agent.spawn`, which then decides this one call.
-      const modManager = context.modManager;
-      if (modManager && !isFork) {
-        const isOffered = await modManager.dispatchAgentOffer(
-          {
-            agent: configuration.name,
-            description: configuration.description,
-            // What the definition came from, so a matcher tells a built-in
-            // from a user's agent of the same name (Claude Code's `source`).
-            source:
-              configuration.scope === "builtin"
-                ? "built-in"
-                : configuration.scope,
-          },
-          context.abortSignal,
-        );
-        if (!isOffered) {
-          return {
-            success: false,
-            content: "",
-            error: `Agent type "${subagent_type}" is hidden by a plugin (agent.offer returned { isOffered: false }).`,
-            shortResult: "Agent not offered",
-          };
-        }
-      }
-
       // CC 的 `AgentTool.tsx:753`：调用方手里有没有能把输出文件读回来的工具，
       // 决定后台结果里给不给 `output_file` 那几行。
       const canReadOutputFile =
@@ -353,35 +312,13 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
 
       return new Promise<ToolResult>((resolve) => {
         void (async () => {
-          /** Whether the chain's tail ran: a hook answering without `next` started none. */
-          let dispatched = false;
-
-          /**
-           * The chain's tail — the real dispatch. `agent.spawn`'s `next(e)` hands
-           * the rewritten event to it, so the subagent runs with the prompt,
-           * description and model the plugins left behind.
-           */
-          const spawn = async (spawnEvent: unknown): Promise<unknown> => {
-            dispatched = true;
+          const spawn = async (): Promise<unknown> => {
             const startedAt = Date.now();
-            const rewritten =
-              typeof spawnEvent === "object" && spawnEvent !== null
-                ? (spawnEvent as Record<string, unknown>)
-                : {};
-            const finalPrompt =
-              typeof rewritten.prompt === "string" ? rewritten.prompt : prompt;
-            const finalDescription =
-              typeof rewritten.description === "string"
-                ? rewritten.description
-                : description;
+            const finalPrompt = prompt;
+            const finalDescription = description;
             // A fork runs on the session's own model: a model override is
-            // ignored for forks (Claude Code's wording), so neither the
-            // definition nor a plugin-rewritten event may switch it.
-            const finalModel = isFork
-              ? undefined
-              : typeof rewritten.model === "string" && rewritten.model
-                ? rewritten.model
-                : configuration.model;
+            // ignored for forks (Claude Code's wording).
+            const finalModel = isFork ? undefined : configuration.model;
 
             // Create subagent instance and execute agent
             const instance = await subagentManager.createInstance(
@@ -684,40 +621,8 @@ When using the Agent tool, you must specify a subagent_type parameter to select 
             return { model: finalModel ?? "", agentId: instance.subagentId };
           };
 
-          const spawnEvent: Record<string, unknown> = {
-            tool_use_id: context.toolCallId ?? "",
-            prompt,
-            description,
-            subagentType: subagent_type,
-            ...(configuration.model ? { model: configuration.model } : {}),
-          };
-
           try {
-            if (!modManager) {
-              await spawn(spawnEvent);
-              return;
-            }
-            const decision = await modManager.dispatchAgentSpawn(
-              spawnEvent,
-              spawn,
-              context.abortSignal,
-            );
-            // The tail never ran: either a `{ deny }`, or a hook that answered
-            // without `next` — which started no subagent at all (Claude Code's
-            // "a hook that answers without next started none"). Both leave the
-            // model without an agent, so neither reads as success.
-            if (!dispatched) {
-              const reason =
-                decision.deny ?? "插件接管了这次派发，但没有启动子代理";
-              resolve({
-                success: false,
-                content: "",
-                error: reason,
-                shortResult: decision.deny
-                  ? "Agent delegation denied"
-                  : "Agent not started",
-              });
-            }
+            await spawn();
           } catch (error) {
             resolve({
               success: false,
