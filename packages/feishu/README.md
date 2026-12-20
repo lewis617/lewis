@@ -144,6 +144,13 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 - **打断（latest-wins）**：正在回复时又收到新消息，会中止旧回合（旧回合剩余的缓冲不再
   发出），立刻用新消息开始新回合；新消息的图片/文件会替换尚未开始的旧消息附件，对应
   daemon 的 `sendMessage { text, images?, force: true }`。
+- **无活动回合的助手输出（后台任务唤醒）**：聊天没有活动回合时 daemon 自己起的那一轮
+  （如 Bash `run_in_background` + `task_notification` 唤醒会话）同样会送到飞书：桥在
+  `loadingChange(true)` 且无活动回合时开一个「自动回合」（不发 `sendMessage`、不伪造用户
+  消息），其后的 `assistantMessageAdded` / `assistantContentUpdated` / `toolBlockUpdated` /
+  `noticeAdded` 照常渲染（有过程卡就照常走卡），`loadingChange(false)` 时正常收尾；自动回合
+  没有输出时不发「lewis 没有返回结果」这类兜底文案。已有活动回合时不另开回合，用户发新消息
+  仍按 latest-wins 打断自动回合。
 - **超时与存活性**：默认不按回合总时长杀回合（`LEWIS_BRIDGE_TIMEOUT_MS=0`），长任务
   可以一直跑，只由 daemon 的真实状态决定是否中断：
   - 链路断开：daemon socket 关闭 / daemon 进程退出时，活动回合立刻结束并提示

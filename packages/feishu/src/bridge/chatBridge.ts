@@ -126,6 +126,11 @@ interface Turn {
   id: number;
   chatId: string;
   sessionId: string;
+  /**
+   * True for a turn the daemon started on its own (a background-task wake-up),
+   * with no user message behind it: no sendMessage, no "no result" fallback.
+   */
+  auto: boolean;
   userMessageId?: string;
   /** Assistant message ids announced for this turn; filters stale frames. */
   assistantMessageIds: Set<string>;
@@ -405,6 +410,14 @@ export class ChatBridge {
           // latest message (with its attachments) wins and no stale turn starts.
           continue;
         }
+        const spawned = state.activeTurn;
+        if (spawned && !spawned.finished && !spawned.aborted) {
+          // An auto turn started while we were attaching; the user's message
+          // wins and interrupts it, as with any other latest-wins preemption.
+          this.abortTurn(spawned);
+          state.activeTurn = undefined;
+          state.needForce = true;
+        }
         const force = state.needForce || state.loading;
         state.needForce = false;
         this.startTurn(state, message, sessionId, force);
@@ -514,17 +527,17 @@ export class ChatBridge {
     }
   }
 
-  private startTurn(
+  private beginTurn(
     state: ChatState,
-    message: IncomingUserMessage,
     sessionId: string,
-    force: boolean,
-  ): void {
+    options: { auto: boolean; force?: boolean },
+  ): Turn {
     this.turnCounter += 1;
     const turn: Turn = {
       id: this.turnCounter,
       chatId: state.chatId,
       sessionId,
+      auto: options.auto,
       assistantMessageIds: new Set(),
       startedAt: Date.now(),
       aborted: false,
@@ -543,14 +556,38 @@ export class ChatBridge {
     // turns it into `正在思考 · 用时 Ns`, and a run without tool calls settles
     // as `思考完成 · 用时 Ns`.
     if (this.cardEnabled && !this.stopped) this.startCard(turn);
-    this.log("turn start", state.chatId, `session=${sessionId}`, `force=${force}`);
+    this.log(
+      "turn start",
+      state.chatId,
+      `session=${sessionId}`,
+      options.auto ? "auto=true" : `force=${Boolean(options.force)}`,
+    );
     if (this.turnTimeoutMs > 0) {
       turn.timeoutTimer = setTimeout(() => {
         void this.onTurnTimeout(turn);
       }, this.turnTimeoutMs);
     }
     this.startLivenessProbe(turn);
+    return turn;
+  }
+
+  private startTurn(
+    state: ChatState,
+    message: IncomingUserMessage,
+    sessionId: string,
+    force: boolean,
+  ): void {
+    const turn = this.beginTurn(state, sessionId, { auto: false, force });
     this.sendTurnRequest(state, turn, message, force, 0);
+  }
+
+  /**
+   * Open a turn for a daemon-initiated run with no chat message behind it (e.g.
+   * a background-task wake-up): the notifications that follow render and end
+   * exactly like a normal turn, so the output still reaches the chat.
+   */
+  private startAutoTurn(state: ChatState, sessionId: string): Turn {
+    return this.beginTurn(state, sessionId, { auto: true });
   }
 
   private sendTurnRequest(
@@ -755,11 +792,23 @@ export class ChatBridge {
     return chatId ? this.chats.get(chatId) : undefined;
   }
 
-  private activeTurnForSession(sessionId?: string): Turn | undefined {
+  /**
+   * Turn that should receive this session's assistant output: the active turn,
+   * or a fresh auto turn when the daemon is loading the session without one
+   * (a background-task wake-up). Undefined while the chat is idle, mid-attach,
+   * or the session id does not match the chat's current binding.
+   */
+  private outputTurnForSession(sessionId?: string): Turn | undefined {
+    if (!sessionId) return undefined;
     const state = this.chatForSession(sessionId);
-    const turn = state?.activeTurn;
-    if (!state || !turn || turn.finished || turn.aborted) return undefined;
-    return turn;
+    if (!state) return undefined;
+    const turn = state.activeTurn;
+    if (turn && !turn.finished && !turn.aborted) return turn;
+    // Mid-attach (e.g. the replay of a still-loading restored session) must not
+    // spawn an auto turn: the chat's own message is about to start its turn.
+    if (!state.loading || state.draining) return undefined;
+    if (state.sessionId !== sessionId) return undefined;
+    return this.startAutoTurn(state, sessionId);
   }
 
   private onUserMessageAdded(params: unknown, sessionId?: string): void {
@@ -775,7 +824,7 @@ export class ChatBridge {
 
   private onAssistantMessageAdded(params: unknown, sessionId?: string): void {
     if (this.stopped) return;
-    const turn = this.activeTurnForSession(sessionId);
+    const turn = this.outputTurnForSession(sessionId);
     if (!turn) return;
     const message = (params as AssistantMessageAddedParams | undefined)?.message;
     if (
@@ -808,7 +857,7 @@ export class ChatBridge {
     sessionId?: string,
   ): void {
     if (this.stopped) return;
-    const turn = this.activeTurnForSession(sessionId);
+    const turn = this.outputTurnForSession(sessionId);
     if (!turn) return;
     const messageId = (params as AssistantMessageDiscardedParams | undefined)
       ?.messageId;
@@ -824,7 +873,7 @@ export class ChatBridge {
     sessionId?: string,
   ): void {
     if (this.stopped) return;
-    const turn = this.activeTurnForSession(sessionId);
+    const turn = this.outputTurnForSession(sessionId);
     if (!turn) return;
     const update = params as Partial<AssistantContentUpdate> | undefined;
     if (
@@ -845,7 +894,7 @@ export class ChatBridge {
 
   private onToolBlockUpdated(params: unknown, sessionId?: string): void {
     if (this.stopped) return;
-    const turn = this.activeTurnForSession(sessionId);
+    const turn = this.outputTurnForSession(sessionId);
     if (!turn) return;
     const update = params as Partial<ToolBlockUpdate> | undefined;
     if (!update || typeof update.id !== "string") return;
@@ -919,11 +968,19 @@ export class ChatBridge {
     const loading = Boolean((params as { loading?: unknown } | undefined)?.loading);
     state.loading = loading;
     const turn = state.activeTurn;
-    if (!turn || turn.finished || turn.aborted) return;
-    if (loading) return;
-    if (turn.userMessageId) {
-      // Without userMessageId this is the stale loadingChange(false) emitted by
-      // an aborted turn before our replacement message was registered.
+    const active = Boolean(turn && !turn.finished && !turn.aborted);
+    if (loading) {
+      // The daemon started a run on its own (e.g. a background task woke the
+      // session): open an auto turn so its output is not dropped.
+      if (!active && !state.draining && sessionId && state.sessionId === sessionId) {
+        this.startAutoTurn(state, sessionId);
+      }
+      return;
+    }
+    if (!active || !turn) return;
+    if (turn.auto || turn.userMessageId) {
+      // For a user turn, no userMessageId yet means the stale loadingChange(false)
+      // emitted by an aborted turn before our replacement message was registered.
       void this.endTurn(turn);
     }
   }
@@ -1190,7 +1247,8 @@ export class ChatBridge {
         this.settleCard(turn);
         if (options.errorText) this.queueOutgoing(turn, [options.errorText]);
         await turn.sendChain;
-        if (!turn.sentAnything) {
+        if (!turn.sentAnything && !turn.auto) {
+          // An auto turn that said nothing needs no "no result" noise.
           this.queueOutgoing(turn, ["lewis 没有返回结果"]);
           await turn.sendChain;
         }
