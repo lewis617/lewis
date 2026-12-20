@@ -2,8 +2,10 @@
  * WorkflowAgentDetail — one workflow agent's own card, rendered for the terminal.
  *
  * Information model: title, `Prompt`, `Activity`, `Outcome`. The carrier is Ink
- * text lines, and the activity tail is capped at 10 lines because a TUI panel
- * does not scroll (matching this panel's OUTPUT block convention).
+ * text lines. A panel has no pager, so Activity is a fixed-height tail viewport
+ * like the panel's OUTPUT block: the last 8 KiB / last 10 lines, one row per
+ * line, with "Showing N lines of X" — an agent log that is one long line or
+ * thousands of lines cannot grow the card past the terminal.
  *
  * Activity is the tail of `agents/<index>.log`, read in-process (CLI embeds the
  * Agent) on the same 1.5 s cadence the run itself is rendered at, and only
@@ -12,9 +14,10 @@
 
 import React, { useEffect, useState } from "react";
 import { Box, Text } from "ink";
-import { getLastLines } from "../core/index.js";
-import type { WorkflowAgentState } from "../core/index.js";
+import { displayWidthOf, type WorkflowAgentState } from "../core/index.js";
 import { useChat } from "../contexts/useChat.js";
+import { useTerminalSize } from "../contexts/useTerminalSize.js";
+import { LOG_BLOCK_CHROME_ROWS, TaskLogViewport } from "./TaskLogViewport.js";
 import { agentStatusColor } from "./WorkflowRunDetail.js";
 
 /** Activity lines an Ink panel can afford — see `MAX_RUN_LOG_LINES`. */
@@ -47,7 +50,13 @@ export const agentOutcomeText = (agent: WorkflowAgentState): string => {
 const WorkflowAgentDetail: React.FC<{
   runId: string;
   agent: WorkflowAgentState;
-}> = ({ runId, agent }) => {
+  /**
+   * Rows this card may occupy — the panel's body budget once the task header
+   * is paid for. The activity viewport gives up lines until the card fits;
+   * omitted means "no budget" (the full 10-line tail).
+   */
+  maxRows?: number;
+}> = ({ runId, agent, maxRows }) => {
   const { getWorkflowAgentActivity } = useChat();
   const running = agent.status === "running";
 
@@ -71,8 +80,33 @@ const WorkflowAgentDetail: React.FC<{
     return () => clearInterval(timer);
   }, [runId, agent.index, agent.cached, running, getWorkflowAgentActivity]);
 
-  const lines = getLastLines(activity, MAX_AGENT_ACTIVITY_LINES).trim();
+  const { columns } = useTerminalSize();
   const outcome = agentOutcomeText(agent);
+  // A host that cannot read the log answers "", and an older host answered an
+  // object — either way there is no activity text to show, not a crash.
+  const activityText = typeof activity === "string" ? activity : "";
+
+  // Rows the card spends besides the activity lines: the title, the Prompt
+  // block and the Outcome block. Prompt and Outcome wrap, so they are counted
+  // by display width at the width they are indented into; the panel's own
+  // viewport clamp stays as the backstop.
+  const wrappedRows = (text: string) =>
+    Math.max(1, Math.ceil(displayWidthOf(text) / Math.max(1, columns - 2)));
+  const cardFixedRows =
+    1 +
+    (agent.promptPreview ? 2 + wrappedRows(agent.promptPreview) : 0) +
+    2 +
+    wrappedRows(outcome);
+  const activityRows =
+    maxRows === undefined
+      ? MAX_AGENT_ACTIVITY_LINES
+      : Math.max(
+          1,
+          Math.min(
+            MAX_AGENT_ACTIVITY_LINES,
+            maxRows - cardFixedRows - LOG_BLOCK_CHROME_ROWS,
+          ),
+        );
 
   return (
     <>
@@ -97,17 +131,28 @@ const WorkflowAgentDetail: React.FC<{
       )}
 
       {/* No log file exists for an agent replayed from the journal, so the block
-          is dropped rather than shown empty. */}
-      {!agent.cached && (
-        <Box flexDirection="column" marginTop={1}>
-          <Text color="cyan" bold>
-            Activity (last {MAX_AGENT_ACTIVITY_LINES} lines):
-          </Text>
-          <Box marginLeft={2}>
-            <Text dimColor={!lines}>{lines || "暂无活动"}</Text>
+          is dropped rather than shown empty. An agent that has not written yet
+          keeps the old one-row placeholder. */}
+      {!agent.cached &&
+        (activityText.trim() ? (
+          <TaskLogViewport
+            text={activityText}
+            columns={columns}
+            maxRows={activityRows}
+            title={`Activity (last ${MAX_AGENT_ACTIVITY_LINES} lines):`}
+            titleColor="cyan"
+            borderColor="cyan"
+          />
+        ) : (
+          <Box flexDirection="column" marginTop={1}>
+            <Text color="cyan" bold>
+              Activity (last {MAX_AGENT_ACTIVITY_LINES} lines):
+            </Text>
+            <Box marginLeft={2}>
+              <Text dimColor>暂无活动</Text>
+            </Box>
           </Box>
-        </Box>
-      )}
+        ))}
 
       <Box flexDirection="column" marginTop={1}>
         <Text color="cyan" bold>
