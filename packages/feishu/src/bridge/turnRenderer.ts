@@ -38,8 +38,16 @@ export function formatNotice(level: unknown, rawContent: unknown): string | unde
   return `${NOTICE_PREFIX[normalizeNoticeLevel(level)]}${content}`;
 }
 
-function isToolBlockReady(block: ToolBlock): boolean {
+function isToolBlockReady(block: ToolBlock, allowStreaming = false): boolean {
   const stage = block.stage ?? "end";
+  if (stage === "streaming" && !allowStreaming) {
+    // Streaming frames only carry parameter deltas: `compactParams` is
+    // computed once the arguments are complete and rides on the next
+    // authoritative frame (`running` / `end`, or non-streaming `start`).
+    // Emitting as soon as the accumulated deltas happen to parse would print
+    // the bare tool name (e.g. `**Skill**`) and never use that summary.
+    return false;
+  }
   const params = typeof block.parameters === "string" ? block.parameters : "";
   if (parseToolParameters(params)) return true;
   return stage === "running" || stage === "end";
@@ -261,7 +269,7 @@ export class TurnRenderer {
       }
       this.lastAssistantMessageId = message.id;
     }
-    return this.render();
+    return this.render(true);
   }
 
   finish(options: { aborted?: boolean } = {}): string[] {
@@ -316,7 +324,12 @@ export class TurnRenderer {
     return this.bufferSegments.map((segment) => segment.text).join("");
   }
 
-  private render(): string[] {
+  /**
+   * Snapshot rendering (`apply`) keeps the old readiness rule: a snapshot is
+   * the whole state there is, so a parseable `streaming` block renders
+   * instead of waiting for a follow-up frame that may never come.
+   */
+  private render(allowStreamingTool = false): string[] {
     const outgoing: string[] = [];
     for (const messageId of this.messageOrder) {
       const message = this.messages.get(messageId);
@@ -346,7 +359,7 @@ export class TurnRenderer {
         if (isToolBlock(block)) {
           const key = block.id ? `tool-id:${block.id}` : `${message.id}:${index}`;
           if (this.emittedTools.has(key)) continue;
-          if (!isToolBlockReady(block)) {
+          if (!isToolBlockReady(block, allowStreamingTool)) {
             // Preserve ordering: later blocks wait until this tool has its args.
             blockedByTool = true;
             break;

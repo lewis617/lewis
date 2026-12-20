@@ -145,6 +145,129 @@ describe("TurnRenderer", () => {
     ).toEqual([]);
   });
 
+  it("waits for the authoritative running frame before emitting a streamed tool", () => {
+    const renderer = new TurnRenderer();
+    renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
+
+    // Real Skill notification sequence: streamed deltas accumulate into a
+    // complete JSON object (no description, no compactParams yet).
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "streaming",
+        parametersChunk: '{"skill_name":',
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "streaming",
+        parametersChunk: '"settings"}',
+      }),
+    ).toEqual([]);
+
+    // The authoritative running frame carries compactParams; only now does the
+    // tool emit, and it uses compactParams rather than the bare tool name.
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "running",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+      }),
+    ).toEqual(["**Skill** settings"]);
+
+    // end must not re-emit, and late updates must not reopen the block.
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "end",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+        success: true,
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Skill",
+        stage: "running",
+        shortResult: "late",
+      }),
+    ).toEqual([]);
+  });
+
+  it("emits a streamed Bash tool once on the running frame with compactParams", () => {
+    const renderer = new TurnRenderer();
+    renderer.onAssistantMessageAdded({ id: "a1", role: "assistant", blocks: [] });
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "streaming",
+        parametersChunk: '{"command":"ls",',
+      }),
+    ).toEqual([]);
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "streaming",
+        parametersChunk: '"description":"list files"}',
+      }),
+    ).toEqual([]);
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "running",
+        parameters: JSON.stringify({ command: "ls", description: "list files" }),
+        compactParams: "ls",
+      }),
+    ).toEqual(["**Bash** ls"]);
+
+    expect(
+      renderer.onToolBlockUpdated({
+        id: "t1",
+        messageId: "a1",
+        name: "Bash",
+        stage: "end",
+        parameters: JSON.stringify({ command: "ls", description: "list files" }),
+        compactParams: "ls",
+        success: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("still renders a parseable streaming tool block in an apply() snapshot", () => {
+    const renderer = new TurnRenderer();
+    const message = assistant("a1", [
+      {
+        type: "tool",
+        id: "t1",
+        name: "Skill",
+        parameters: JSON.stringify({ skill_name: "settings" }),
+        compactParams: "settings",
+        stage: "streaming",
+      },
+    ]);
+    expect(renderer.apply([message])).toEqual(["**Skill** settings"]);
+  });
+
   it("formats tool without description as bold tool name only", () => {
     const renderer = new TurnRenderer();
     const message = assistant("a1", [
