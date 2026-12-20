@@ -398,6 +398,69 @@ describe("DesktopHost S1 core message dispatch", () => {
     });
   });
 
+  it("desktopRestartDaemon restarts the local daemon, interrupts running sessions and toasts success", async () => {
+    const host = makeHost();
+    const restartDaemon = vi.fn(async () => ({
+      version: "1.7.7",
+      buildId: "bundle-hash",
+      pid: 99,
+    }));
+    host.client = { restartDaemon, dispose: vi.fn() } as never;
+    host.router = {} as never;
+    host.initPromise = Promise.resolve();
+    const agent = fakeAgent();
+    agent.isStreaming = true;
+    host.agents.set(`${LOCAL_HOST}:${agent.sessionId}`, agent as never);
+    host.agentHosts.set(agent as never, LOCAL_HOST);
+    host.panes[0].agent = agent as never;
+
+    await host.handleWebviewMessage({ command: "desktopRestartDaemon" });
+
+    expect(restartDaemon).toHaveBeenCalledTimes(1);
+    expect(host.agents.size).toBe(0);
+    const toasts = messagesFor("showToast").map(
+      (m) => m.toast as { type?: string; message?: string; id?: string },
+    );
+    expect(toasts).toContainEqual(
+      expect.objectContaining({
+        type: "info",
+        id: "daemon-restart",
+        message: expect.stringContaining("1 个正在运行的本地会话"),
+      }),
+    );
+    expect(toasts).toContainEqual(
+      expect.objectContaining({
+        type: "success",
+        id: "daemon-restart",
+        message: "本地 lewis daemon 已重启",
+      }),
+    );
+  });
+
+  it("desktopRestartDaemon reports restart failures instead of staying silent", async () => {
+    const host = makeHost();
+    const restartDaemon = vi.fn(async () => {
+      throw new Error("spawn failed");
+    });
+    host.client = { restartDaemon, dispose: vi.fn() } as never;
+    host.router = {} as never;
+    host.initPromise = Promise.resolve();
+
+    await host.handleWebviewMessage({ command: "desktopRestartDaemon" });
+
+    expect(restartDaemon).toHaveBeenCalledTimes(1);
+    const toasts = messagesFor("showToast").map(
+      (m) => m.toast as { type?: string; message?: string; id?: string },
+    );
+    expect(toasts).toContainEqual(
+      expect.objectContaining({
+        type: "error",
+        id: "daemon-restart",
+        message: expect.stringContaining("重启本地 lewis daemon 失败：spawn failed"),
+      }),
+    );
+  });
+
   it("onLocalClientClosed drops agents, clears the client and tells the user", () => {
     const host = makeHost();
     const agent = fakeAgent();

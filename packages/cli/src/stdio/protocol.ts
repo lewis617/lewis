@@ -54,6 +54,7 @@ export const INTERNAL_ERROR = -32603;
 export type {
   ClientNotificationMethod,
   ContextUsage,
+  DaemonInfo,
   InitializeParams,
   InitializeResult,
   RequestMethod,

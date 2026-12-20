@@ -21,10 +21,15 @@ import {
   LewisDaemonClient,
   type ClientNotificationMethod,
   type DaemonClientOptions,
+  type DaemonInfo,
   type RequestMethod,
   type ServerNotificationMethod,
 } from "@lewis617/lewis/host";
 import { hostLog } from "../hostLog";
+import {
+  daemonIdentityMatches,
+  readLocalCliIdentity,
+} from "./cliIdentity";
 
 export type NotificationHandler = (params: unknown, sessionId?: string) => void;
 export type ClosedHandler = (reason: string) => void;
@@ -88,13 +93,23 @@ export function defaultDaemonLogPath(): string {
 
 export class DaemonTransport implements RpcClient {
   private readonly client: LewisDaemonClient;
+  private readonly lewisBin: string;
+  private readonly autoStart: boolean;
+  private readonly log: (...args: unknown[]) => void;
   private readonly closedHandlers: ClosedHandler[] = [];
   private disposed = false;
   private closed = false;
 
   constructor(options: DaemonTransportOptions = {}) {
+    this.lewisBin = options.lewisBin ?? resolveLewisBin();
+    this.autoStart = options.autoStart ?? true;
+    this.log =
+      options.log ??
+      ((...args: unknown[]) => {
+        hostLog.info("[lewis-daemon]", ...args);
+      });
     const clientOptions: DaemonClientOptions = {
-      lewisBin: options.lewisBin ?? resolveLewisBin(),
+      lewisBin: this.lewisBin,
       socketPath: options.socketPath,
       autoStart: options.autoStart ?? true,
       connectTimeoutMs: options.connectTimeoutMs,
@@ -103,11 +118,7 @@ export class DaemonTransport implements RpcClient {
       // reconnected still shows approval cards that outlive the client socket.
       replayPendingApprovals: true,
       env: options.env,
-      log:
-        options.log ??
-        ((...args: unknown[]) => {
-          hostLog.info("[lewis-daemon]", ...args);
-        }),
+      log: this.log,
     };
     this.client =
       options.daemonClient ?? new LewisDaemonClient(clientOptions);
@@ -121,6 +132,66 @@ export class DaemonTransport implements RpcClient {
   async connect(): Promise<void> {
     if (this.disposed) throw new Error("Daemon transport has been disposed");
     await this.client.ensureConnected();
+    // Remote transports (autoStart:false) are provisioned by remoteHosts.ts and
+    // must never be restarted here; local connections verify once per connect.
+    if (this.autoStart) await this.verifyLocalDaemonIdentity();
+  }
+
+  /**
+   * Compare the running local daemon's version/bundle hash with the CLI this
+   * transport would spawn. On mismatch restart it once; if it still disagrees
+   * after that, log and keep the connection instead of looping.
+   */
+  private async verifyLocalDaemonIdentity(): Promise<void> {
+    const expected = readLocalCliIdentity(this.lewisBin);
+    if (!expected) {
+      // Packaged app without a reachable CLI: cannot spawn a replacement, and
+      // must not kill a daemon the CLI may be sharing.
+      return;
+    }
+    const info = await this.client.getDaemonInfo();
+    if (daemonIdentityMatches(info, expected)) return;
+    const seen = info
+      ? `${info.version}/${info.buildId ?? "no-build-id"}`
+      : "no identity (old daemon or unresponsive)";
+    this.log(
+      `local lewis daemon identity mismatch (daemon: ${seen}, expected: ${expected.version}/${expected.buildId}); restarting once — any active local sessions on the old daemon will be interrupted`,
+    );
+    let restarted: DaemonInfo | undefined;
+    try {
+      restarted = await this.client.restartDaemon({ knownInfo: info });
+    } catch (error) {
+      this.log(
+        "automatic local lewis daemon restart failed; giving up",
+        error instanceof Error ? error.message : String(error),
+      );
+      throw error;
+    }
+    if (!daemonIdentityMatches(restarted, expected)) {
+      const got = restarted
+        ? `${restarted.version}/${restarted.buildId ?? "no-build-id"}`
+        : "no identity";
+      this.log(
+        `local lewis daemon still mismatched after restart (got ${got}, expected: ${expected.version}/${expected.buildId}); giving up without retrying`,
+      );
+      return;
+    }
+    this.log(
+      "local lewis daemon restarted",
+      restarted?.version,
+      restarted?.buildId,
+    );
+  }
+
+  /** User-requested local daemon restart (command palette action). */
+  async restartDaemon(): Promise<DaemonInfo | undefined> {
+    if (this.disposed) throw new Error("Daemon transport has been disposed");
+    if (this.closed) {
+      throw new Error(
+        "连接已断开。lewis daemon 连接已关闭，请重新打开该会话。",
+      );
+    }
+    return await this.client.restartDaemon();
   }
 
   async request(

@@ -8,6 +8,7 @@ import { splitWorkdir } from "../utils/workdirPath";
 import {
   ContextDirectoryIcon,
   NewSessionIcon,
+  RefreshIcon,
   SearchIcon,
   SettingsGlobalIcon,
   SidebarExpandIcon,
@@ -52,6 +53,8 @@ const iconForAction = (action: DesktopAction): PaletteIcon => {
       return SidebarExpandIcon;
     case "focusComposer":
       return SlashBoxIcon;
+    case "restartDaemon":
+      return RefreshIcon;
     case "settings":
       switch (target.nav) {
         case "global":

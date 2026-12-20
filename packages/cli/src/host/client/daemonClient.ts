@@ -22,6 +22,7 @@ import {
 } from "../../daemon/socketPath.js";
 import { spawnHidden } from "../../core/utils/execFileHidden.js";
 import type {
+  DaemonInfo,
   InitializeParams,
   InitializeResult,
   RequestMethod,
@@ -77,6 +78,19 @@ export interface DaemonRequestOptions {
   timeoutMs?: number;
 }
 
+export interface DaemonRestartOptions {
+  /** Identity captured before shutdown, used for its pid fallback. */
+  knownInfo?: DaemonInfo;
+  /** How long to await the shutdown RPC (daemon exits before replying). */
+  shutdownTimeoutMs?: number;
+  /** How long to wait for the socket to stop accepting connections. */
+  waitTimeoutMs?: number;
+  /** How long to wait after SIGTERM before escalating to SIGKILL. */
+  killWaitTimeoutMs?: number;
+  /** Poll interval while waiting for the socket to disappear. */
+  pollIntervalMs?: number;
+}
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -115,6 +129,10 @@ export class LewisDaemonClient {
   private sessionId: string | undefined;
   private initializeReplyValue: InitializeResult | undefined;
   private reconnectCount = 0;
+  /** True while restartDaemon tears down the old socket: close handlers are
+   * suppressed for that expected drop so hosts do not treat it as a failure. */
+  private restarting = false;
+  private restartPromise: Promise<DaemonInfo | undefined> | undefined;
 
   constructor(options: DaemonClientOptions = {}) {
     this.options = options;
@@ -133,6 +151,11 @@ export class LewisDaemonClient {
 
   get isConnected(): boolean {
     return Boolean(this.socket && !this.socket.destroyed);
+  }
+
+  /** Resolved unix socket path / Windows pipe name this client talks to. */
+  get resolvedSocketPath(): string {
+    return this.socketPath;
   }
 
   get currentSessionId(): string | undefined {
@@ -173,6 +196,55 @@ export class LewisDaemonClient {
     this.disconnect();
     await this.ensureConnected();
     return this.initializeReplyValue;
+  }
+
+  /**
+   * Identity handshake (`version` + bundle hash). Returns undefined for an old
+   * daemon that does not implement `getDaemonInfo` or does not answer in time —
+   * callers treat that as a mismatch without turning it into an error.
+   */
+  async getDaemonInfo(timeoutMs = 3_000): Promise<DaemonInfo | undefined> {
+    try {
+      const raw = await this.request("getDaemonInfo", undefined, "", {
+        timeoutMs,
+      });
+      if (!raw || typeof raw !== "object") return undefined;
+      const info = raw as {
+        version?: unknown;
+        buildId?: unknown;
+        pid?: unknown;
+      };
+      if (typeof info.version !== "string" || !info.version) return undefined;
+      return {
+        version: info.version,
+        buildId: typeof info.buildId === "string" ? info.buildId : undefined,
+        pid:
+          typeof info.pid === "number" && Number.isFinite(info.pid)
+            ? info.pid
+            : undefined,
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Gracefully replace the running daemon (or start one when absent):
+   * shutdown RPC → wait until the socket is unreachable → SIGTERM/SIGKILL
+   * fallback when the daemon advertised a pid → reconnect (spawning the
+   * configured CLI if needed). The old socket's close event is suppressed so
+   * hosts keep using this client after the new connection is adopted.
+   */
+  async restartDaemon(
+    options: DaemonRestartOptions = {},
+  ): Promise<DaemonInfo | undefined> {
+    if (this.restartPromise) return this.restartPromise;
+    let run: Promise<DaemonInfo | undefined>;
+    run = this.performRestart(options).finally(() => {
+      if (this.restartPromise === run) this.restartPromise = undefined;
+    });
+    this.restartPromise = run;
+    return run;
   }
 
   async initialize(params?: InitializeParams): Promise<InitializeResult> {
@@ -280,6 +352,106 @@ export class LewisDaemonClient {
   }
 
   // ── connection lifecycle ──────────────────────────────────────
+
+  private async performRestart(
+    options: DaemonRestartOptions,
+  ): Promise<DaemonInfo | undefined> {
+    if (this.disposed) throw new Error("Daemon client has been disposed");
+    await this.ensureConnected();
+    const knownInfo = options.knownInfo ?? (await this.getDaemonInfo());
+    const pid = knownInfo?.pid;
+    const pollMs = options.pollIntervalMs ?? 100;
+    const waitTimeoutMs = options.waitTimeoutMs ?? 10_000;
+    const killWaitTimeoutMs = options.killWaitTimeoutMs ?? 2_000;
+    this.restarting = true;
+    try {
+      this.log(
+        "restarting lewis daemon",
+        this.socketPath,
+        pid ? `pid ${pid}` : "",
+      );
+      try {
+        await this.request("shutdown", {}, "", {
+          timeoutMs: options.shutdownTimeoutMs ?? 10_000,
+        });
+      } catch (error) {
+        // Expected: the daemon tears its socket down and exits instead of
+        // replying. A daemon too old for shutdown falls through to the wait
+        // and pid kill below.
+        this.log("shutdown request ended", errorMessage(error));
+      }
+      this.rejectPending(new Error("Lewis daemon is restarting"));
+      this.disconnect();
+      let down = await this.waitForSocketDown(waitTimeoutMs, pollMs);
+      if (!down && pid && pid > 0 && pid !== process.pid) {
+        this.log("lewis daemon still reachable; sending SIGTERM", pid);
+        this.sendSignal(pid, "SIGTERM");
+        down = await this.waitForSocketDown(killWaitTimeoutMs, pollMs);
+        if (!down) {
+          this.log("lewis daemon still reachable; sending SIGKILL", pid);
+          this.sendSignal(pid, "SIGKILL");
+          down = await this.waitForSocketDown(1_000, pollMs);
+        }
+      }
+      if (!down) {
+        throw new Error(
+          `Timed out waiting for lewis daemon on ${this.socketPath} to stop`,
+        );
+      }
+      await this.ensureConnected();
+      return await this.getDaemonInfo();
+    } finally {
+      this.restarting = false;
+    }
+  }
+
+  private rejectPending(error: Error): void {
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      clearTimer(pending);
+      pending.reject(error);
+    }
+  }
+
+  private async waitForSocketDown(
+    timeoutMs: number,
+    pollMs: number,
+  ): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      if (!(await this.isSocketReachable())) return true;
+      if (Date.now() >= deadline) return false;
+      await sleep(pollMs);
+    }
+  }
+
+  private isSocketReachable(): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const socket = net.createConnection(this.socketPath);
+      const finish = (reachable: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        socket.removeAllListeners();
+        socket.destroy();
+        resolve(reachable);
+      };
+      timer = setTimeout(() => finish(false), 300);
+      timer.unref?.();
+      socket.once("connect", () => finish(true));
+      socket.once("error", () => finish(false));
+    });
+  }
+
+  private sendSignal(pid: number, signal: NodeJS.Signals): void {
+    try {
+      process.kill(pid, signal);
+    } catch (error) {
+      this.log("failed to signal lewis daemon", pid, signal, errorMessage(error));
+    }
+  }
 
   private async ensureConnectedRaw(): Promise<void> {
     if (this.disposed) throw new Error("Daemon client has been disposed");
@@ -532,11 +704,8 @@ export class LewisDaemonClient {
     this.socket = undefined;
     this.closeLineReader();
     const error = new Error("Connection to lewis daemon closed");
-    for (const [id, pending] of this.pending) {
-      this.pending.delete(id);
-      clearTimer(pending);
-      pending.reject(error);
-    }
+    this.rejectPending(error);
+    if (this.restarting) return;
     for (const handler of [...this.closeHandlers]) {
       try {
         handler();

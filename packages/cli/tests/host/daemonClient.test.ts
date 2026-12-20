@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import net from "node:net";
 import readline from "node:readline";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -89,6 +89,58 @@ async function startFakeServer(dir: string): Promise<FakeServer> {
         server.close(() => resolve());
       }),
   };
+}
+
+
+const FAKE_LIFECYCLE_DAEMON = "import net from \"node:net\";\nimport readline from \"node:readline\";\nimport fs from \"node:fs\";\nimport path from \"node:path\";\n\nconst args = process.argv.slice(2);\nconst socketPath = args[args.indexOf(\"--daemon\") + 1];\nconst dir = path.dirname(socketPath);\nconst spawnLog = path.join(dir, \"spawns.log\");\nconst initLog = path.join(dir, \"initialize.log\");\nconst identityPath = path.join(dir, \"identity.json\");\nconst noInfo = path.join(dir, \"no-info\");\nconst ignoreShutdown = path.join(dir, \"ignore-shutdown\");\nfs.appendFileSync(spawnLog, process.pid + \"\\n\");\nlet identity = null;\ntry { identity = JSON.parse(fs.readFileSync(identityPath, \"utf8\")); } catch {}\nif (identity && typeof identity === \"object\") identity = { ...identity, pid: process.pid };\nconst sockets = new Set();\nconst server = net.createServer((socket) => {\n  sockets.add(socket);\n  socket.on(\"close\", () => sockets.delete(socket));\n  const send = (payload) => {\n    if (!socket.destroyed) socket.write(JSON.stringify(payload) + \"\\n\");\n  };\n  const rl = readline.createInterface({ input: socket });\n  rl.on(\"line\", (line) => {\n    const message = JSON.parse(line);\n    if (message.id === undefined) return;\n    const id = message.id;\n    if (message.method === \"initialize\") {\n      fs.appendFileSync(initLog, JSON.stringify(message.params || {}) + \"\\n\");\n      const sid = (message.params && message.params.restoreSessionId) || \"sess-1\";\n      send({ id, result: { sessionId: sid, currentWorkdir: \"/repo\", sessionCwd: \"/repo\", workspaceRoot: \"/repo\", permissionMode: \"default\", latestTotalTokens: 0 } });\n    } else if (message.method === \"listPendingPermissions\") {\n      send({ id, result: { requests: [] } });\n    } else if (message.method === \"getDaemonInfo\") {\n      if (fs.existsSync(noInfo) || !identity) {\n        send({ id, error: { code: -32601, message: \"Method not found: getDaemonInfo\" } });\n      } else {\n        send({ id, result: identity });\n      }\n    } else if (message.method === \"shutdown\") {\n      if (fs.existsSync(ignoreShutdown)) return;\n      for (const s of sockets) s.destroy();\n      server.close(() => {\n        try { fs.unlinkSync(socketPath); } catch {}\n        process.exit(0);\n      });\n    } else {\n      send({ id, result: { echoed: message.params ?? null } });\n    }\n  });\n});\nserver.listen(socketPath);\n";
+
+function writeLifecycleDaemon(dir: string): string {
+  const bin = path.join(dir, "fake-daemon.mjs");
+  writeFileSync(bin, FAKE_LIFECYCLE_DAEMON);
+  return bin;
+}
+
+function writeDaemonIdentity(
+  dir: string,
+  identity: { version: string; buildId?: string },
+): void {
+  writeFileSync(path.join(dir, "identity.json"), JSON.stringify(identity));
+}
+
+function readDaemonPids(dir: string): number[] {
+  try {
+    return readFileSync(path.join(dir, "spawns.log"), "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map(Number);
+  } catch {
+    return [];
+  }
+}
+
+function readInitializeParams(dir: string): Array<Record<string, unknown>> {
+  try {
+    return readFileSync(path.join(dir, "initialize.log"), "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+  } catch {
+    return [];
+  }
+}
+
+function stopLifecycleDaemons(dir: string): void {
+  for (const pid of readDaemonPids(dir)) {
+    if (pid > 0 && pid !== process.pid) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  }
 }
 
 let cleanup: Array<() => Promise<void> | void> = [];
@@ -262,5 +314,194 @@ server.listen(socketPath);
     expect(dirs).toEqual({ resolvedPath: "/repo", dirs: ["src"] });
     await expect(client.request("shutdown")).resolves.toBeNull();
     client.dispose();
+  });
+
+  it("reports daemon identity via getDaemonInfo and treats a legacy daemon as unknown", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-info-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    writeDaemonIdentity(dir, { version: "1.2.3", buildId: "build-abc" });
+    const client = new LewisDaemonClient({
+      socketPath: path.join(dir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(dir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+    });
+    cleanup.push(() => client.dispose());
+
+    await client.connect();
+    const info = await client.getDaemonInfo();
+    expect(info).toEqual({
+      version: "1.2.3",
+      buildId: "build-abc",
+      pid: readDaemonPids(dir)[0],
+    });
+
+    const legacyDir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-legacy-"));
+    cleanup.push(() => rmSync(legacyDir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(legacyDir));
+    writeFileSync(path.join(legacyDir, "no-info"), "");
+    const legacy = new LewisDaemonClient({
+      socketPath: path.join(legacyDir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(legacyDir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(legacyDir, "daemon.log"),
+      connectTimeoutMs: 5000,
+    });
+    cleanup.push(() => legacy.dispose());
+
+    await legacy.connect();
+    await expect(legacy.getDaemonInfo()).resolves.toBeUndefined();
+  });
+
+  it("restartDaemon shuts the daemon down, respawns it, reconnects and suppresses close handlers", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-restart-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    writeDaemonIdentity(dir, { version: "1.2.3", buildId: "build-abc" });
+    const log = vi.fn();
+    const client = new LewisDaemonClient({
+      socketPath: path.join(dir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(dir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+      log,
+    });
+    cleanup.push(() => client.dispose());
+    const closed = vi.fn();
+    client.onClosed(closed);
+
+    const initialized = await client.connect();
+    expect(initialized?.sessionId).toBe("sess-1");
+    const oldPid = readDaemonPids(dir)[0];
+
+    const restarted = await client.restartDaemon({
+      shutdownTimeoutMs: 1000,
+      waitTimeoutMs: 5000,
+      killWaitTimeoutMs: 1000,
+      pollIntervalMs: 20,
+    });
+
+    const pids = readDaemonPids(dir);
+    expect(pids).toHaveLength(2);
+    expect(pids[1]).not.toBe(oldPid);
+    expect(restarted).toEqual({
+      version: "1.2.3",
+      buildId: "build-abc",
+      pid: pids[1],
+    });
+    expect(client.isConnected).toBe(true);
+    expect(client.currentSessionId).toBe("sess-1");
+    expect(closed).not.toHaveBeenCalled();
+    const initParams = readInitializeParams(dir);
+    expect(initParams).toHaveLength(2);
+    expect(initParams[1].restoreSessionId).toBe("sess-1");
+    await expect(client.request("echo", { ok: 1 })).resolves.toEqual({
+      echoed: { ok: 1 },
+    });
+    await vi.waitFor(() => {
+      expect(() => process.kill(oldPid, 0)).toThrow();
+    });
+  });
+
+  it("restartDaemon replaces a legacy daemon that has no getDaemonInfo method", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-restart-legacy-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    writeFileSync(path.join(dir, "no-info"), "");
+    const client = new LewisDaemonClient({
+      socketPath: path.join(dir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(dir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+    });
+    cleanup.push(() => client.dispose());
+
+    await client.connect();
+    const oldPid = readDaemonPids(dir)[0];
+    const restarted = await client.restartDaemon({
+      shutdownTimeoutMs: 1000,
+      waitTimeoutMs: 5000,
+      killWaitTimeoutMs: 1000,
+      pollIntervalMs: 20,
+    });
+
+    expect(restarted).toBeUndefined();
+    const pids = readDaemonPids(dir);
+    expect(pids).toHaveLength(2);
+    expect(pids[1]).not.toBe(oldPid);
+    expect(client.isConnected).toBe(true);
+    await expect(client.request("echo", { ok: 2 })).resolves.toEqual({
+      echoed: { ok: 2 },
+    });
+  });
+
+  it("fails once when the daemon ignores shutdown and has no pid, without respawning", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-restart-fail-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    writeFileSync(path.join(dir, "no-info"), "");
+    writeFileSync(path.join(dir, "ignore-shutdown"), "");
+    const log = vi.fn();
+    const client = new LewisDaemonClient({
+      socketPath: path.join(dir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(dir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+      log,
+    });
+    cleanup.push(() => client.dispose());
+    const closed = vi.fn();
+    client.onClosed(closed);
+
+    await client.connect();
+    await expect(
+      client.restartDaemon({
+        shutdownTimeoutMs: 100,
+        waitTimeoutMs: 250,
+        killWaitTimeoutMs: 100,
+        pollIntervalMs: 20,
+      }),
+    ).rejects.toThrow("Timed out waiting for lewis daemon");
+    expect(readDaemonPids(dir)).toHaveLength(1);
+    expect(
+      log.mock.calls.filter((call) => call[0] === "restarting lewis daemon"),
+    ).toHaveLength(1);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("coalesces concurrent restartDaemon calls into a single restart", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-restart-concurrent-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    writeDaemonIdentity(dir, { version: "1.2.3", buildId: "build-abc" });
+    const client = new LewisDaemonClient({
+      socketPath: path.join(dir, "daemon.sock"),
+      lewisBin: writeLifecycleDaemon(dir),
+      initialize: { workdir: "/repo" },
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+    });
+    cleanup.push(() => client.dispose());
+
+    await client.connect();
+    const options = {
+      shutdownTimeoutMs: 1000,
+      waitTimeoutMs: 5000,
+      killWaitTimeoutMs: 1000,
+      pollIntervalMs: 20,
+    };
+    const [first, second] = await Promise.all([
+      client.restartDaemon(options),
+      client.restartDaemon(options),
+    ]);
+
+    expect(readDaemonPids(dir)).toHaveLength(2);
+    expect(first).toEqual(second);
+    expect(first?.pid).toBe(readDaemonPids(dir)[1]);
   });
 });

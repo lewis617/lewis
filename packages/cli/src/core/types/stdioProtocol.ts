@@ -81,6 +81,9 @@ export type RequestMethod =
   | "listPendingPermissions"
   // Daemon (global — list in-memory session registry, no session required)
   | "listDaemonSessions"
+  // Daemon identity (global — version + build hash of the running CLI bundle).
+  // Answered only by the daemon transport, which registers `daemonInfo`.
+  | "getDaemonInfo"
   // Daemon-only graceful exit; answered only when the transport registered
   // `onShutdownRequest`.
   | "shutdown"
@@ -130,6 +133,16 @@ export type RequestMethod =
 export type ClientNotificationMethod = "permissionResponse";
 
 // ── Shared protocol payload types ───────────────────────────────
+
+/** Identity reported by a daemon via `getDaemonInfo`. */
+export interface DaemonInfo {
+  /** package.json version of the CLI that launched the daemon. */
+  version: string;
+  /** sha256 of dist/bundle/lewis.mjs the daemon is running, when bundled. */
+  buildId?: string;
+  /** OS process id — lets a client kill a daemon that ignores shutdown. */
+  pid?: number;
+}
 
 export interface InitializeParams {
   workdir?: string;

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -14,6 +16,11 @@ const hoisted = vi.hoisted(() => {
     disposed = false;
     requestResult: unknown = { ok: true };
     requestError: unknown = null;
+    getDaemonInfoCalls = 0;
+    daemonInfo: unknown = undefined;
+    restartCalls: unknown[][] = [];
+    restartResult: unknown = undefined;
+    restartError: unknown = null;
     constructor(options: Record<string, unknown>) {
       this.options = options;
       FakeLewisDaemonClient.instances.push(this);
@@ -28,6 +35,15 @@ const hoisted = vi.hoisted(() => {
     }
     notify(...args: unknown[]): void {
       this.notifyCalls.push(args);
+    }
+    async getDaemonInfo(): Promise<unknown> {
+      this.getDaemonInfoCalls += 1;
+      return this.daemonInfo;
+    }
+    async restartDaemon(...args: unknown[]): Promise<unknown> {
+      this.restartCalls.push(args);
+      if (this.restartError) throw this.restartError;
+      return this.restartResult;
     }
     onNotification(method: string, handler: unknown): void {
       this.notificationCalls.push({ method, handler });
@@ -142,6 +158,222 @@ describe("DaemonTransport adapter (lewis daemon client)", () => {
     expect(client.notificationCalls).toEqual([
       { method: "startupStage", handler },
     ]);
+  });
+
+  function makeFakeCli(
+    version = "2.0.0",
+    bundle = "bundle-v2",
+  ): { bin: string; dir: string; version: string; buildId: string } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lewis-desktop-cli-"));
+    fs.mkdirSync(path.join(dir, "bin"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "bin", "lewis.js"), "// fake cli\n");
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: "@lewis617/lewis", version }),
+    );
+    fs.mkdirSync(path.join(dir, "dist", "bundle"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "dist", "bundle", "lewis.mjs"), bundle);
+    return {
+      bin: path.join(dir, "bin", "lewis.js"),
+      dir,
+      version,
+      buildId: createHash("sha256").update(bundle).digest("hex"),
+    };
+  }
+
+  it("skips identity checks when no launchable CLI can be resolved", async () => {
+    const transport = new DaemonTransport({
+      lewisBin: "/definitely/missing/lewis.js",
+    });
+    const client = FakeClient.instances[0];
+    await transport.connect();
+    expect(client.getDaemonInfoCalls).toBe(0);
+    expect(client.restartCalls).toHaveLength(0);
+  });
+
+  it("never identity-checks remote transports (autoStart:false)", async () => {
+    const cli = makeFakeCli();
+    try {
+      const transport = new DaemonTransport({
+        lewisBin: cli.bin,
+        autoStart: false,
+      });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: "1.0.0",
+        buildId: "old",
+        pid: 1,
+      };
+      await transport.connect();
+      expect(client.getDaemonInfoCalls).toBe(0);
+      expect(client.restartCalls).toHaveLength(0);
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not restart when version and bundle hash match", async () => {
+    const cli = makeFakeCli();
+    try {
+      const logs: string[] = [];
+      const transport = new DaemonTransport({
+        lewisBin: cli.bin,
+        log: (...args) => logs.push(args.join(" ")),
+      });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 42,
+      };
+      await transport.connect();
+      expect(client.getDaemonInfoCalls).toBe(1);
+      expect(client.restartCalls).toHaveLength(0);
+      expect(logs).toEqual([]);
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restarts once when the daemon runs a different version, noting session interruption", async () => {
+    const cli = makeFakeCli();
+    try {
+      const logs: string[] = [];
+      const transport = new DaemonTransport({
+        lewisBin: cli.bin,
+        log: (...args) => logs.push(args.join(" ")),
+      });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: "1.0.0",
+        buildId: cli.buildId,
+        pid: 42,
+      };
+      client.restartResult = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 43,
+      };
+      await transport.connect();
+      expect(client.restartCalls).toHaveLength(1);
+      expect(client.restartCalls[0][0]).toMatchObject({
+        knownInfo: { version: "1.0.0", buildId: cli.buildId, pid: 42 },
+      });
+      const text = logs.join("\n");
+      expect(text).toContain("identity mismatch");
+      expect(text).toContain("active local sessions");
+      expect(text).toContain("restarted");
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restarts once when the daemon has the same version but a different bundle", async () => {
+    const cli = makeFakeCli();
+    try {
+      const transport = new DaemonTransport({ lewisBin: cli.bin });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: cli.version,
+        buildId: "stale-bundle-hash",
+        pid: 42,
+      };
+      client.restartResult = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 43,
+      };
+      await transport.connect();
+      expect(client.restartCalls).toHaveLength(1);
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restarts once when an old daemon has no identity fields", async () => {
+    const cli = makeFakeCli();
+    try {
+      const transport = new DaemonTransport({ lewisBin: cli.bin });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = undefined;
+      client.restartResult = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 43,
+      };
+      await transport.connect();
+      expect(client.restartCalls).toHaveLength(1);
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("gives up without looping when the restarted daemon still mismatches", async () => {
+    const cli = makeFakeCli();
+    try {
+      const logs: string[] = [];
+      const transport = new DaemonTransport({
+        lewisBin: cli.bin,
+        log: (...args) => logs.push(args.join(" ")),
+      });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: "1.0.0",
+        buildId: "old",
+        pid: 42,
+      };
+      client.restartResult = {
+        version: "1.0.0",
+        buildId: "old",
+        pid: 43,
+      };
+      await transport.connect();
+      expect(client.restartCalls).toHaveLength(1);
+      expect(logs.join("\n")).toContain("still mismatched after restart");
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails after one restart attempt instead of retrying in a loop", async () => {
+    const cli = makeFakeCli();
+    try {
+      const logs: string[] = [];
+      const transport = new DaemonTransport({
+        lewisBin: cli.bin,
+        log: (...args) => logs.push(args.join(" ")),
+      });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: "1.0.0",
+        buildId: "old",
+        pid: 42,
+      };
+      client.restartError = new Error("spawn failed");
+      await expect(transport.connect()).rejects.toThrow("spawn failed");
+      expect(client.restartCalls).toHaveLength(1);
+      expect(logs.join("\n")).toContain("automatic local lewis daemon restart failed");
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("delegates manual restartDaemon to the client", async () => {
+    const cli = makeFakeCli();
+    try {
+      const transport = new DaemonTransport({ lewisBin: cli.bin });
+      const client = FakeClient.instances[0];
+      client.restartResult = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 99,
+      };
+      const info = await transport.restartDaemon();
+      expect(client.restartCalls).toHaveLength(1);
+      expect(info).toMatchObject({ version: cli.version, buildId: cli.buildId });
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
   });
 
   it("surfaces daemon close and dispose exactly once, and rejects afterwards", async () => {

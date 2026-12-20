@@ -17,6 +17,8 @@
 import net from "net";
 import * as fs from "fs";
 import { AgentBridge, type AgentBridgeOptions } from "./agentBridge.js";
+import type { DaemonInfo } from "../core/types/stdioProtocol.js";
+import { readDaemonIdentity } from "../daemon/daemonIdentity.js";
 import { JsonRpcConnection } from "./jsonRpcConnection.js";
 import {
   describeListenError,
@@ -26,6 +28,8 @@ import {
 export interface DaemonServerOptions {
   socketPath: string;
   bridgeOptions?: AgentBridgeOptions;
+  /** Override identity advertised by `getDaemonInfo` (tests). */
+  daemonInfo?: DaemonInfo;
 }
 
 export class DaemonServer {
@@ -39,6 +43,10 @@ export class DaemonServer {
     this.socketPath = options.socketPath;
     this.bridge = new AgentBridge({
       ...options.bridgeOptions,
+      daemonInfo:
+        options.daemonInfo ??
+        options.bridgeOptions?.daemonInfo ??
+        readDaemonIdentity(),
       // Notifications go to every attached client; a fully detached daemon
       // has none, and the write is dropped silently (the attach snapshot
       // re-syncs state on reconnect).

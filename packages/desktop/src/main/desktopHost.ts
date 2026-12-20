@@ -70,6 +70,9 @@ router: NotificationRouter | null = null;
 
 initPromise: Promise<void> | null = null;
 
+/** Serializes user-requested local daemon restarts (command palette action). */
+restartDaemonPromise: Promise<void> | null = null;
+
 /**
    * Per-remote-host daemon clients (SSH hosts and WSL distros), keyed by host
    * id. The local host keeps using client / router above.

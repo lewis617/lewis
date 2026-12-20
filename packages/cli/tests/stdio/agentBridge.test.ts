@@ -128,7 +128,12 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
   return agent as unknown as Agent;
 }
 
-function createBridge(extra: { onShutdownRequest?: () => void } = {}) {
+function createBridge(
+  extra: {
+    onShutdownRequest?: () => void;
+    daemonInfo?: { version: string; buildId?: string; pid?: number };
+  } = {},
+) {
   const notifications: Array<{
     method: string;
     params: unknown;
@@ -140,6 +145,7 @@ function createBridge(extra: { onShutdownRequest?: () => void } = {}) {
     ...(extra.onShutdownRequest
       ? { onShutdownRequest: extra.onShutdownRequest }
       : {}),
+    ...(extra.daemonInfo ? { daemonInfo: extra.daemonInfo } : {}),
   });
   return { bridge, notifications };
 }
@@ -661,6 +667,22 @@ test("destroy { removeWorktree } removes the worktree the session was created in
     // 创建时记下的那个分支（由 worktree 路径推导），不是工作树此刻的 HEAD。
     branch: "worktree-feat",
     repoRoot: REPO_ROOT,
+  });
+});
+
+test("getDaemonInfo answers the configured identity and is absent in stdio mode", async () => {
+  const info = { version: "2.1.0", buildId: "abc123", pid: 4242 };
+  const { bridge } = createBridge({ daemonInfo: info });
+  await expect(bridge.handleRequest("getDaemonInfo", {})).resolves.toEqual(
+    info,
+  );
+
+  const { bridge: stdioBridge } = createBridge();
+  await expect(
+    stdioBridge.handleRequest("getDaemonInfo", {}),
+  ).rejects.toMatchObject({
+    code: METHOD_NOT_FOUND,
+    message: "Method not found: getDaemonInfo",
   });
 });
 

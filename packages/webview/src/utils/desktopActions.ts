@@ -8,6 +8,8 @@ export type DesktopActionTarget =
   | { kind: "focusSidebar" }
   /** 焦点跳转：把焦点搬到当前对话的输入框 */
   | { kind: "focusComposer" }
+  /** 重启本机 lewis daemon（不动远端主机） */
+  | { kind: "restartDaemon" }
   | { kind: "settings"; nav: NavKey };
 
 export interface DesktopAction {
@@ -79,6 +81,14 @@ const navigationActions: DesktopAction[] = [
       "focus",
     ],
     target: { kind: "focusComposer" },
+  },
+  {
+    key: "restartDaemon",
+    label: "Restart daemon",
+    group: "navigation",
+    groupLabel: "Local daemon",
+    hints: ["重启", "daemon", "restart", "local", "本地"],
+    target: { kind: "restartDaemon" },
   },
 ];
 

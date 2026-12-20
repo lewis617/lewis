@@ -19,15 +19,16 @@ const isSettings = (
 const labels = (actions: DesktopAction[]) => actions.map((a) => a.label);
 
 describe("buildDesktopActions", () => {
-  it("lists the 11 desktop actions and keeps both focus jumps at the end of navigation", () => {
+  it("lists the 12 desktop actions and keeps both focus jumps before the local-only restart action", () => {
     const actions = buildDesktopActions();
-    expect(actions).toHaveLength(11);
+    expect(actions).toHaveLength(12);
     const navigation = actions.filter((a) => a.group === "navigation");
     expect(navigation.map((a) => a.key)).toEqual([
       "newSession",
       "pluginMarket",
       "focusSidebar",
       "focusComposer",
+      "restartDaemon",
     ]);
     expect(actions.map((a) => a.key)).not.toContain("artifacts");
     expect(actions.map((a) => a.key)).not.toContain("settings.remoteControl");
@@ -40,7 +41,27 @@ describe("buildDesktopActions", () => {
       .map((a) => a.group)
       .lastIndexOf("navigation");
     expect(firstSettings).toBeGreaterThan(lastNavigation);
-    expect(lastNavigation).toBe(3);
+    expect(lastNavigation).toBe(4);
+  });
+
+  it("exposes the local-only Restart daemon action and matches its aliases", () => {
+    const all = buildDesktopActions();
+    const action = all.find((a) => a.key === "restartDaemon");
+    expect(action).toMatchObject({
+      label: "Restart daemon",
+      group: "navigation",
+      groupLabel: "Local daemon",
+      target: { kind: "restartDaemon" },
+    });
+    expect(labels(matchDesktopActions(all, "restart daemon"))).toEqual([
+      "Restart daemon",
+    ]);
+    expect(labels(matchDesktopActions(all, "重启"))).toEqual([
+      "Restart daemon",
+    ]);
+    expect(labels(matchDesktopActions(all, "local"))).toEqual([
+      "Restart daemon",
+    ]);
   });
 
   it("attaches focus targets and matches jump / 跳转 / 侧栏 / 输入框", () => {

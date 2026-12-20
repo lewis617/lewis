@@ -451,6 +451,74 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
     });
   }
 
+  /**
+   * User-requested restart of the LOCAL lewis daemon (command palette action).
+   * Remote SSH/WSL daemons are deliberately untouched. The client tears the old
+   * daemon down (shutdown → wait for the socket → kill fallback) and spawns a
+   * fresh one through the existing connectWithStart path; active local sessions
+   * are interrupted, which the initial toast states up front.
+   */
+  async handleRestartDaemon(this: DesktopHost): Promise<void> {
+    if (this.disposed) return;
+    if (this.restartDaemonPromise) return this.restartDaemonPromise;
+    const run = (async () => {
+      const running = this.countRunningLocalSessions();
+      hostLog.info(
+        "[DesktopHost] restarting local lewis daemon",
+        running > 0
+          ? "(" + running + " running local session(s) will be interrupted)"
+          : "",
+      );
+      this.showToast({
+        id: "daemon-restart",
+        type: "info",
+        message:
+          running > 0
+            ? "正在重启本地 lewis daemon…（将中断 " +
+              running +
+              " 个正在运行的本地会话）"
+            : "正在重启本地 lewis daemon…",
+      });
+      try {
+        await this.ensureClient();
+        const client = this.client;
+        if (!client) throw new Error("lewis daemon client not initialized");
+        // Detach local agents first: the shutdown destroys every daemon-side
+        // session, and their notifications must not race the teardown.
+        this.dropHostAgents(LOCAL_HOST);
+        await client.restartDaemon();
+        this.refreshSessionTree();
+        this.pushPanes();
+        hostLog.info("[DesktopHost] local lewis daemon restarted");
+        this.showToast({
+          id: "daemon-restart",
+          type: "success",
+          message: "本地 lewis daemon 已重启",
+        });
+      } catch (error) {
+        hostLog.error(
+          "[DesktopHost] restarting local lewis daemon failed:",
+          error,
+        );
+        this.showToast({
+          id: "daemon-restart",
+          type: "error",
+          message:
+            "重启本地 lewis daemon 失败：" +
+            this.errorSummary(
+              error instanceof Error ? error.message : String(error),
+            ),
+        });
+      }
+    })();
+    this.restartDaemonPromise = run;
+    try {
+      await run;
+    } finally {
+      if (this.restartDaemonPromise === run) this.restartDaemonPromise = null;
+    }
+  }
+
 /**
    * 订阅 CLI 侧的进程级事件：它们是这件事**只在这个进程里知道**、且早于任何会话
    * 绑定的，通知不带 sessionId，走全局处理器。

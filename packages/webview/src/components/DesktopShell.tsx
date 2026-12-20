@@ -769,6 +769,11 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
           requestAnimationFrame(() => focusPaneComposer(focusedPaneId));
         });
         return;
+      case "restartDaemon":
+        // Local daemon only; the host tears it down, respawns it and toasts
+        // progress/success/failure back to the window.
+        vscode.postMessage({ command: "desktopRestartDaemon" });
+        return;
       case "settings":
         onOpenSettings(target.nav);
         return;

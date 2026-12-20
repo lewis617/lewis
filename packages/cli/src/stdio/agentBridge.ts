@@ -81,6 +81,7 @@ import {
 import { isFocusViewMode } from "../core/constants/viewMode.js";
 import {
   type ClientNotificationMethod,
+  type DaemonInfo,
   type JsonRpcError,
   type RequestMethod,
   type ServerNotificationMethod,
@@ -141,6 +142,9 @@ export type NotificationEmitter = (
 
 export interface AgentBridgeOptions {
   emit: NotificationEmitter;
+  /** Daemon transport only: identity answered by `getDaemonInfo`. stdio mode
+   * leaves it unset, so `getDaemonInfo` is "Method not found" there. */
+  daemonInfo?: DaemonInfo;
   /** Daemon transport only (`lewis daemon stop`/`restart`): invoked by the
    * `shutdown` RPC after every session has been destroyed — the server tears
    * down its socket and exits. stdio mode leaves it unset, so `shutdown` is
@@ -323,12 +327,14 @@ export class AgentBridge {
   >();
   private permissionCounter = 0;
   private emit: NotificationEmitter;
+  private daemonInfo: DaemonInfo | undefined;
   private onShutdownRequest: (() => void) | undefined;
   private pluginCore: PluginCore | undefined;
   private pluginCoreWorkdir: string | undefined;
 
   constructor(options: AgentBridgeOptions) {
     this.emit = options.emit;
+    this.daemonInfo = options.daemonInfo;
     this.onShutdownRequest = options.onShutdownRequest;
     // 进程级一次性提示（配置文件解析失败等）：这些来源都发生在任何会话绑定
     // 之前或由进程自己持有的子系统发出，所以只能走不带 sessionId 的全局通知。
@@ -397,6 +403,14 @@ export class AgentBridge {
         return this.listPendingPermissions();
       case "listDaemonSessions":
         return this.listDaemonSessions();
+      case "getDaemonInfo":
+        if (!this.daemonInfo) {
+          throw new RpcError(
+            PROTOCOL_METHOD_NOT_FOUND,
+            "Method not found: getDaemonInfo",
+          );
+        }
+        return { ...this.daemonInfo };
       case "shutdown":
         // Daemon-level graceful exit (`lewis daemon stop` / `restart`): destroy
         // every session first (each agent saves its transcript and drains

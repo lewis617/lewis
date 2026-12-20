@@ -397,6 +397,34 @@ test("daemon stays resident after clients detach and the session settles", async
   await s.stop();
 });
 
+// ── Daemon identity ─────
+
+test("getDaemonInfo reports the daemon's version, bundle hash and pid", async () => {
+  const localPath = daemonTestSocketPath("info");
+  const info = { version: "9.9.9", buildId: "bundle-sha", pid: 4321 };
+  const s = new DaemonServer({ socketPath: localPath, daemonInfo: info });
+  await s.start();
+  const client = connectClient(localPath);
+  const msgs = await client.send({ id: 1, method: "getDaemonInfo" });
+  expect(msgs[0]).toEqual({ id: 1, result: info });
+  client.close();
+  await s.stop();
+});
+
+test("getDaemonInfo defaults to this CLI's version and process id", async () => {
+  const client = connectClient(socketPath);
+  const msgs = await client.send({ id: 1, method: "getDaemonInfo" });
+  const reply = msgs[0] as {
+    id: number;
+    result: { version?: unknown; buildId?: unknown; pid?: unknown };
+  };
+  expect(reply.id).toBe(1);
+  expect(typeof reply.result.version).toBe("string");
+  expect((reply.result.version as string).length).toBeGreaterThan(0);
+  expect(reply.result.pid).toBe(process.pid);
+  client.close();
+});
+
 // ── Graceful shutdown RPC ─────
 
 test("shutdown RPC destroys sessions, removes the socket and exits", async () => {

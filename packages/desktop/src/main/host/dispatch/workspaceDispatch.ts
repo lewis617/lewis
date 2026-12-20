@@ -49,6 +49,12 @@ export class WorkspaceDispatchDomain {
         break;
 
 
+      case "desktopRestartDaemon":
+        // User-requested local daemon restart from the webview command palette.
+        await this.handleRestartDaemon();
+        break;
+
+
       case "desktopShowHint":
         // Webview-side local validations (pane/panel min-size refusals, preview
         // URL checks) route through the same global toast so desktop hints share
