@@ -35,7 +35,9 @@ chmod 600 ~/.lewis/feishu.json
 ```
 
 可选字段 `workdir` 可作为工作目录的兜底（优先级：`LEWIS_BRIDGE_WORKDIR` > 凭据里的
-`workdir` > 启动 bridge 时的当前目录 `process.cwd()`）。
+`workdir` > 默认目录 `~/.lewis/workspace`，不存在时启动自动创建）。默认值不看启动时的
+`process.cwd()`：常驻进程从哪儿起都一样，也不会把整个家目录交给会话。要指定仓库就在
+env 或凭据里显式写 `workdir`。
 
 飞书应用需要开启「机器人」能力，事件订阅选「使用长连接接收事件」并订阅
 `im.message.receive_v1`。出站上传图片/文件还需要应用拥有 `im:resource` 或
@@ -83,7 +85,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | --- | --- | --- |
 | `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
 | `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js`（向上查找同级的 `packages/cli` / `packages/lewis` 布局，当前仓库为 `packages/cli`） | 自动拉起 daemon 时执行的脚本 |
-| `LEWIS_BRIDGE_WORKDIR` | 启动 bridge 时的当前目录（`process.cwd()`） | 会话工作目录 |
+| `LEWIS_BRIDGE_WORKDIR` | `~/.lewis/workspace`（不存在时自动创建） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「lewis 超时（N 秒），已中断」 |
 | `LEWIS_FEISHU_CREDS` | `~/.lewis/feishu.json` | 凭据文件路径 |

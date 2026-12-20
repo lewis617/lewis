@@ -6,18 +6,14 @@ import { fileURLToPath } from "node:url";
 import { resolveDaemonSocket } from "./bridge/daemonClient.js";
 
 /**
- * Fallback workdir when neither `LEWIS_BRIDGE_WORKDIR` nor the credentials
- * file names one: the directory the bridge was started from, so the default is
- * portable across machines.
+ * Default workdir when neither `LEWIS_BRIDGE_WORKDIR` nor the credentials
+ * file names one: a dedicated `~/.lewis/workspace` directory, created at
+ * startup. Unlike the launch cwd it does not depend on where the bridge was
+ * started from, and unlike `$HOME` it does not hand the whole home directory
+ * to a `bypassPermissions` session.
  */
 export function defaultWorkdir(): string {
-  try {
-    const cwd = process.cwd();
-    if (cwd) return cwd;
-  } catch {
-    // cwd is unreadable (e.g. the directory was removed after start).
-  }
-  return os.homedir();
+  return path.join(os.homedir(), ".lewis", "workspace");
 }
 
 export interface FeishuBridgeConfig {

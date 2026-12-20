@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { defaultLewisBin, defaultWorkdir, loadConfig } from "../src/config.js";
 
 describe("loadConfig", () => {
-  it("defaults lewisBin to packages/cli/bin/lewis.js and falls back to the startup cwd", () => {
+  it("defaults lewisBin to packages/cli/bin/lewis.js and workdir to ~/.lewis/workspace", () => {
     const config = loadConfig({}, undefined);
 
     expect(config.lewisBin).toBe(
@@ -29,8 +29,9 @@ describe("loadConfig", () => {
       ),
     );
     expect(existsSync(config.lewisBin)).toBe(true);
-    expect(defaultWorkdir()).toBe(process.cwd());
-    expect(config.workdir).toBe(process.cwd());
+    const expectedWorkdir = path.join(os.homedir(), ".lewis", "workspace");
+    expect(defaultWorkdir()).toBe(expectedWorkdir);
+    expect(config.workdir).toBe(expectedWorkdir);
     expect(loadConfig({ LEWIS_BIN: "/custom/lewis.js" }, undefined).lewisBin).toBe(
       "/custom/lewis.js",
     );
@@ -71,18 +72,21 @@ describe("loadConfig", () => {
     }
   });
 
-  it("resolves workdir as env > credentials file > startup cwd", () => {
-    // env wins over both the credentials file and the cwd fallback.
+  it("resolves workdir as env > credentials file > ~/.lewis/workspace", () => {
+    const expectedWorkdir = path.join(os.homedir(), ".lewis", "workspace");
+    // env wins over both the credentials file and the default fallback.
     expect(
       loadConfig({ LEWIS_BRIDGE_WORKDIR: "/env/workdir" }, "/creds/workdir").workdir,
     ).toBe("/env/workdir");
-    // credentials file wins over the cwd fallback and is trimmed.
+    // credentials file wins over the default fallback and is trimmed.
     expect(loadConfig({}, "  /creds/workdir  ").workdir).toBe("/creds/workdir");
-    // blank env / creds values fall through to the cwd fallback.
+    // blank env / creds values fall through to the default fallback.
     expect(
       loadConfig({ LEWIS_BRIDGE_WORKDIR: "   " }, "   ").workdir,
-    ).toBe(process.cwd());
-    expect(loadConfig({}, undefined).workdir).toBe(process.cwd());
+    ).toBe(expectedWorkdir);
+    expect(loadConfig({}, undefined).workdir).toBe(expectedWorkdir);
+    // the default does not depend on where the bridge was started from.
+    expect(loadConfig({}, undefined).workdir).not.toBe(process.cwd());
   });
 
   it("disables the per-turn wall-clock timeout by default and keeps it opt-in", () => {
