@@ -1,9 +1,18 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { defaultWorkdir, loadConfig } from "../src/config.js";
+import { defaultLewisBin, defaultWorkdir, loadConfig } from "../src/config.js";
 
 describe("loadConfig", () => {
   it("defaults lewisBin to packages/lewis/bin/lewis.js and falls back to the startup cwd", () => {
@@ -22,6 +31,44 @@ describe("loadConfig", () => {
     expect(existsSync(config.lewisBin)).toBe(true);
     expect(defaultWorkdir()).toBe(process.cwd());
     expect(config.workdir).toBe(process.cwd());
+    expect(loadConfig({ LEWIS_BIN: "/custom/lewis.js" }, undefined).lewisBin).toBe(
+      "/custom/lewis.js",
+    );
+  });
+
+  it("keeps defaultLewisBin working from the bundled dist location", () => {
+    const packageRoot = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+    );
+    const expected = path.resolve(packageRoot, "..", "lewis", "bin", "lewis.js");
+
+    // Source layout (src/config.ts) and bundled layout (dist/index.js) both
+    // live one directory under the package root.
+    expect(defaultLewisBin()).toBe(expected);
+    expect(defaultLewisBin(path.join(packageRoot, "dist"))).toBe(expected);
+  });
+
+  it("finds the sibling CLI in either packages/cli or packages/lewis layout", () => {
+    const workspace = mkdtempSync(path.join(os.tmpdir(), "lewis-feishu-config-"));
+    try {
+      const moduleDir = path.join(workspace, "packages", "feishu", "dist");
+      const cliBin = path.join(workspace, "packages", "cli", "bin", "lewis.js");
+      mkdirSync(moduleDir, { recursive: true });
+      mkdirSync(path.dirname(cliBin), { recursive: true });
+      writeFileSync(cliBin, "#!/usr/bin/env node\n");
+      expect(defaultLewisBin(moduleDir)).toBe(cliBin);
+
+      const lewisBin = path.join(workspace, "packages", "lewis", "bin", "lewis.js");
+      mkdirSync(path.dirname(lewisBin), { recursive: true });
+      writeFileSync(lewisBin, "#!/usr/bin/env node\n");
+      expect(defaultLewisBin(moduleDir)).toBe(cliBin);
+
+      rmSync(path.dirname(cliBin), { recursive: true, force: true });
+      expect(defaultLewisBin(moduleDir)).toBe(lewisBin);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 
   it("resolves workdir as env > credentials file > startup cwd", () => {

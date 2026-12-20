@@ -181,6 +181,9 @@ importers:
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       tsrs:
         specifier: 7.1.0-rc.1
         version: 7.1.0-rc.1

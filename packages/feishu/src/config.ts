@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,10 +30,30 @@ export interface FeishuBridgeConfig {
   turnTimeoutMs: number;
 }
 
-function defaultLewisBin(): string {
-  // packages/feishu/src/config.ts -> packages/ -> packages/lewis/bin/lewis.js
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "..", "lewis", "bin", "lewis.js");
+/**
+ * Resolve the sibling CLI entry point: `packages/lewis/bin/lewis.js` (or
+ * `packages/cli/bin/lewis.js` when the package directory is named `cli`).
+ *
+ * Works from source (`packages/feishu/src/config.ts` under tsx) and from the
+ * bundle (`packages/feishu/dist/index.js` under plain node): walk up from the
+ * module directory and return the first sibling package that has
+ * `bin/lewis.js`. Falls back to the historical `../../lewis/bin/lewis.js`
+ * path relative to the module when neither sibling exists.
+ */
+export function defaultLewisBin(
+  moduleDir: string = path.dirname(fileURLToPath(import.meta.url)),
+): string {
+  let dir = moduleDir;
+  while (true) {
+    for (const packageDirName of ["cli", "lewis"]) {
+      const candidate = path.join(dir, packageDirName, "bin", "lewis.js");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(moduleDir, "..", "..", "lewis", "bin", "lewis.js");
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {

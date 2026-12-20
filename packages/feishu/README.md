@@ -14,8 +14,11 @@
 
 ```bash
 pnpm install
-pnpm run build        # 生成 packages/lewis/dist/bundle/lewis.mjs，packages/lewis/bin/lewis.js 依赖它
+pnpm run build        # 生成 packages/lewis/dist/bundle/lewis.mjs 和 packages/feishu/dist/index.js
 ```
+
+`packages/lewis/bin/lewis.js` 依赖前者，`pnpm --filter @lewis617/feishu-bridge start`
+依赖后者。
 
 ## 准备凭据
 
@@ -40,11 +43,30 @@ chmod 600 ~/.lewis/feishu.json
 
 ## 启动
 
+日常常驻推荐直接用 `node` 起打包后的单文件（只有 1 个 node 进程，无
+pnpm/tsx/esbuild 进程链；实测 RSS 约 100 MB，tsx 进程链约 425 MB）：
+
 ```bash
 # 在仓库根目录
+pnpm --filter @lewis617/feishu-bridge build   # 生成 packages/feishu/dist/index.js（首次/改源码后）
+node packages/feishu/bin/lewis-feishu-bridge.js   # 薄壳 bin，加载 dist/index.js
+node packages/feishu/dist/index.js                # 也可以直接跑构建产物
+# 或等价写法
 pnpm --filter @lewis617/feishu-bridge start
 # 或
 cd packages/feishu && pnpm start
+```
+
+`main` 指向 `dist/index.js`，`bin` 提供 `lewis-feishu-bridge` 薄壳命令；在
+`packages/feishu` 下执行 `pnpm link --global` 后可以把 `lewis-feishu-bridge` 当全局命令用。
+
+`start` 直接执行 `node bin/lewis-feishu-bridge.js`（加载 `dist/index.js`），不会自动重新打包；修改
+`packages/feishu/src` 后需重新执行 `pnpm --filter @lewis617/feishu-bridge build`
+（在仓库根目录跑 `pnpm run build` 也会一起打包）。临时调试可直接用 tsx 跑源码，
+内存占用明显更高，不建议常驻：
+
+```bash
+cd packages/feishu && pnpm dev   # tsx src/index.ts
 ```
 
 启动后飞书长连接就绪，收到的文本、图片和文件消息会映射到
@@ -60,7 +82,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
-| `LEWIS_BIN` | 仓库内 `packages/lewis/bin/lewis.js` | 自动拉起 daemon 时执行的脚本 |
+| `LEWIS_BIN` | 仓库内 `packages/lewis/bin/lewis.js`（若存在 `packages/cli` 布局则优先 `packages/cli/bin/lewis.js`） | 自动拉起 daemon 时执行的脚本 |
 | `LEWIS_BRIDGE_WORKDIR` | 启动 bridge 时的当前目录（`process.cwd()`） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「❌ lewis 超时（N 秒），已中断」 |

@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "lewis": "pnpm --filter @lewis617/lewis lewis",
-    "build": "pnpm --filter @lewis617/lewis build",
+    "build": "pnpm --filter @lewis617/lewis build && pnpm --filter @lewis617/feishu-bridge build",
     "type-check": "pnpm --filter @lewis617/lewis type-check",
     "test": "pnpm --filter @lewis617/lewis test",
     "lint": "pnpm --filter @lewis617/lewis lint",
