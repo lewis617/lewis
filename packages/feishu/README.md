@@ -2,8 +2,9 @@
 
 把飞书私聊/群聊里的文本、图片和文件消息接到 lewis 的 daemon 会话上：每条消息驱动
 一个 lewis session，流式把回复（文本增量 + 工具行）发回飞书；新消息会打断正在进行的
-回合并立刻执行。通过 `lewis --daemon` 的 JSON-RPC（unix socket / Windows 命名管道）驱动会话，
-不再每条消息起一个 `lewis -p` 子进程。
+回合并立刻执行。也支持 agent 在会话里通过 MCP 工具 `sendFile` 把本地生成的图片/文件
+发回当前飞书会话（见「出站图片/文件」）。通过 `lewis --daemon` 的 JSON-RPC
+（unix socket / Windows 命名管道）驱动会话，不再每条消息起一个 `lewis -p` 子进程。
 
 这是仓库内的 **私有 workspace 包**，不随 `@lewis617/lewis` 发布。
 
@@ -34,7 +35,8 @@ chmod 600 ~/.lewis/feishu.json
 `workdir` > 默认 `/home/liuyiqi/github/lewis`）。
 
 飞书应用需要开启「机器人」能力，事件订阅选「使用长连接接收事件」并订阅
-`im.message.receive_v1`。
+`im.message.receive_v1`。出站上传图片/文件还需要应用拥有 `im:resource` 或
+`im:resource:upload` 权限（scope）。
 
 ## 启动
 
@@ -105,6 +107,36 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
     收到任何 JSON-RPC 响应（包括旧 daemon 对未知方法返回的 `-32601`）都算存活，
     不会误报；探活定时器在回合结束、中断和桥 shutdown 时清理，不会残留；
   - 回合总时长硬上限仍可通过 `LEWIS_BRIDGE_TIMEOUT_MS` 显式开启（opt-in）。
+- **出站图片/文件（MCP 工具 `sendFile`）**：
+  - 桥启动时在 `127.0.0.1` 上选一个空闲端口起进程内 MCP HTTP 服务，启动日志会打印
+    `feishu sendFile MCP server listening http://127.0.0.1:<port>/mcp/<chatId>`。
+    每个 chat 对应一个端点 `/mcp/<chatId>`，chat 上下文由 URL 绑定，模型不需要知道或猜
+    chatId。
+  - 每个 chat 新建会话以及恢复会话时的 daemon `initialize` 都会带上
+    `mcpServers: { feishu: { type: "http", url: "http://127.0.0.1:<port>/mcp/<chatId>" } }`。
+    在会话里工具全名是 `mcp__feishu__sendFile`（MCP 服务名 `feishu`，工具名 `sendFile`）。
+    需要 daemon 支持 `initialize.mcpServers`（本仓库已支持）。
+  - 入参 `filePath: string | string[]`，必须是本机**绝对路径**。逐个校验路径是否绝对、
+    是否存在、是否是普通文件/目录；非法路径会被跳过，发送失败不会吞错：工具返回
+    `isError: true` 和具体原因，并列出哪些已发送、哪些跳过、哪些失败。多文件按数组顺序
+    发送。
+  - 分流规则：`.jpg/.jpeg/.png/.webp/.gif/.bmp/.ico/.tif/.tiff/.heic` 走图片消息
+    （`POST /open-apis/im/v1/images`，`image_type=message`，≤10MB）；非图片走文件消息
+    （`POST /open-apis/im/v1/files`，≤30MB）。图片超过 10MB 但不超过 30MB 时自动回退为
+    文件消息（`file_type=stream`）；代码内 `sendFile(chatId, path, { asFile: true })` 可
+    强制按文件发送。所有文件都不能是 0 字节，缺失/目录/0 字节/超限都会在本地直接给出
+    含路径和原因的中文错误，不会静默失败。
+  - 文件 `file_type` 按扩展名映射：`pdf→pdf`、`doc/docx→doc`、`xls/xlsx→xls`、
+    `ppt/pptx→ppt`、`mp4→mp4`、`opus→opus`，其余（包括 txt/zip/图片回退等）为
+    `stream`。非 OPUS 音频（如 mp3/wav）按 `stream` 发送，不做转码。
+  - 上传使用 `fs.createReadStream`；飞书返回 `code !== 0` 或 HTTP 错误时会抛出带
+    code/msg 的错误并作为工具失败返回。发送消息复用 `im/v1/messages`：
+    `msg_type=image` + `content=JSON.stringify({ image_key })`，或 `msg_type=file` +
+    `content=JSON.stringify({ file_key })`。
+  - 已知限制：不做图片分辨率本地校验（GIF ≤ 2000x2000、其他 ≤ 12000x12000，超限由飞书
+    接口报错）；不做音频转码。端口每次启动随机分配，若复用同一个仍在运行的 daemon
+    里已存在的旧会话，旧会话保存的 MCP 地址可能指向上一次桥进程的端口；此时在飞书里
+    删除该 chat 的 session 映射重开会话（或重启 daemon）即可恢复 `sendFile`。
 - **权限**：默认 `bypassPermissions`，正常情况下不会产生待审批请求。若极端情况下
   daemon 里出现挂起的权限请求（`listPendingPermissions` 可见），桥会在工具开始执行
   （`toolBlockUpdated` 的 `running`）时立即并做有限次延迟重查，发现挂起请求就
@@ -122,5 +154,8 @@ pnpm test
 
 测试覆盖平台无关层（`src/bridge/`）与飞书 adapter：渲染/分片/会话映射/打断/权限拒绝/
 存活性探测（长回合不误杀、连续探活失败判失联、断连报错、定时器清理）/可选硬超时/
-daemon 客户端（假 socket 服务、自动拉起与请求超时），以及注入 fake 客户端后的图片/文件
-下载与失败分支；不连接真实飞书或真实模型。
+daemon 客户端（假 socket 服务、自动拉起与请求超时），注入 fake 客户端后的图片/文件
+下载与失败分支，出站 `sendImage`/`sendFile`（上传调用、`msg_type` 与 content JSON、
+`file_type` 映射、大小/路径/飞书错误码失败分支、图片回退为文件），初始化携带
+`mcpServers`（新建与 restore 路径），以及 `sendFile` MCP 工具（单/多路径、按 chat
+绑定、图片/文件分流、非法路径与部分失败上报、端口生命周期）；不连接真实飞书或真实模型。

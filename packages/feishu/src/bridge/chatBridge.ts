@@ -38,12 +38,32 @@ export interface BridgeDaemon {
   onClosed(handler: () => void): void;
 }
 
+/** MCP server entry forwarded to daemon `initialize` (`mcpServers`). */
+export interface ChatMcpServerConfig {
+  type: "http" | "sse" | "stdio";
+  url?: string;
+  headers?: Record<string, string>;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  alwaysLoad?: boolean;
+}
+
 export interface ChatBridgeOptions {
   daemon: BridgeDaemon;
   sessions: SessionStore;
   /** Channel adapter: send a text reply to one chat. */
   send: (chatId: string, text: string) => Promise<void>;
   workdir: string;
+  /**
+   * Per-chat MCP servers passed to daemon `initialize` (both fresh sessions
+   * and restores). Used to bind chat-scoped tools such as `sendFile` to the
+   * chat without the model having to know its chat id. Empty/undefined omits
+   * the field from `initialize`.
+   */
+  mcpServersForChat?: (
+    chatId: string,
+  ) => Record<string, ChatMcpServerConfig> | undefined;
   permissionMode?: string;
   entrypoint?: string;
   /**
@@ -364,6 +384,7 @@ export class ChatBridge {
         workdir: this.options.workdir,
         permissionMode: this.permissionMode,
         entrypoint: this.entrypoint,
+        ...this.mcpServersParams(state.chatId),
       })) as { sessionId?: unknown } | undefined;
       const freshId = typeof init?.sessionId === "string" ? init.sessionId : "";
       if (!freshId) throw new Error("initialize did not return a sessionId");
@@ -387,6 +408,7 @@ export class ChatBridge {
         restoreSessionId: storedSessionId,
         permissionMode: this.permissionMode,
         entrypoint: this.entrypoint,
+        ...this.mcpServersParams(state.chatId),
       })) as { sessionId?: unknown } | undefined;
     } catch (error) {
       this.log(
@@ -416,6 +438,14 @@ export class ChatBridge {
     }
     this.log("restored session", state.chatId, sessionId);
     return sessionId;
+  }
+
+  private mcpServersParams(
+    chatId: string,
+  ): { mcpServers?: Record<string, ChatMcpServerConfig> } {
+    const servers = this.options.mcpServersForChat?.(chatId);
+    if (!servers || Object.keys(servers).length === 0) return {};
+    return { mcpServers: servers };
   }
 
   private bindSession(state: ChatState, sessionId: string): void {

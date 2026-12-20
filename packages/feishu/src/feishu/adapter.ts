@@ -41,6 +41,33 @@ export interface FeishuResourceResponse {
   headers?: unknown;
 }
 
+export type FeishuFileType =
+  | "opus"
+  | "mp4"
+  | "pdf"
+  | "doc"
+  | "xls"
+  | "ppt"
+  | "stream";
+
+/**
+ * Upload responses seen through the bridge.
+ *
+ * The SDK returns the unwrapped `data` object (`{ image_key }` / `{ file_key }`)
+ * and throws on non-2xx HTTP responses; a fake/alternate client may also return
+ * the raw body `{ code, msg, data }`, so both shapes are accepted.
+ */
+export interface FeishuUploadResponse {
+  code?: number;
+  msg?: string;
+  data?: {
+    image_key?: string;
+    file_key?: string;
+  };
+  image_key?: string;
+  file_key?: string;
+}
+
 export interface FeishuApiClient {
   im: {
     message: {
@@ -60,12 +87,81 @@ export interface FeishuApiClient {
           params: { type: "image" | "file" };
         }) => Promise<FeishuResourceResponse>;
       };
+      image: {
+        create: (payload: {
+          data: {
+            image_type: "message";
+            image: fs.ReadStream;
+          };
+        }) => Promise<FeishuUploadResponse | null | undefined>;
+      };
+      file: {
+        create: (payload: {
+          data: {
+            file_type: FeishuFileType;
+            file_name: string;
+            duration?: number;
+            file: fs.ReadStream;
+          };
+        }) => Promise<FeishuUploadResponse | null | undefined>;
+      };
     };
   };
 }
 
 const MAX_RESOURCE_BYTES = 100 * 1024 * 1024;
+const MAX_OUTBOUND_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_OUTBOUND_FILE_BYTES = 30 * 1024 * 1024;
 const TEMP_ROOT_NAME = "lewis-feishu";
+
+/** Extensions the Feishu image upload API accepts (SVG is not supported). */
+const OUTBOUND_IMAGE_EXTENSIONS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".bmp",
+  ".ico",
+  ".tif",
+  ".tiff",
+  ".heic",
+]);
+
+const FILE_TYPE_BY_EXTENSION: Record<string, FeishuFileType> = {
+  ".pdf": "pdf",
+  ".doc": "doc",
+  ".docx": "doc",
+  ".xls": "xls",
+  ".xlsx": "xls",
+  ".ppt": "ppt",
+  ".pptx": "ppt",
+  ".mp4": "mp4",
+  ".opus": "opus",
+};
+
+/** Map a local file name to the Feishu upload `file_type` enum. */
+export function feishuFileTypeForFileName(fileName: string): FeishuFileType {
+  return FILE_TYPE_BY_EXTENSION[path.extname(fileName).toLowerCase()] ?? "stream";
+}
+
+/** Whether the file should be sent as an image message when possible. */
+export function isFeishuImageFileName(fileName: string): boolean {
+  return OUTBOUND_IMAGE_EXTENSIONS.has(path.extname(fileName).toLowerCase());
+}
+
+class FeishuOutboundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FeishuOutboundError";
+  }
+}
+
+interface OutboundFileInfo {
+  path: string;
+  name: string;
+  size: number;
+}
 
 const IMAGE_EXTENSIONS: Record<string, string> = {
   "image/png": ".png",
@@ -311,10 +407,93 @@ function resourceErrorText(details: ErrorDetails, kind: "image" | "file"): strin
   return "下载失败";
 }
 
+function outboundErrorText(
+  details: ErrorDetails,
+  action: "上传" | "发送",
+  label: "图片" | "文件",
+): string {
+  const code = details.code === undefined ? "" : String(details.code);
+  const cleanMessage = collapseWhitespace(details.msg);
+  const brief =
+    cleanMessage.length > 160
+      ? cleanMessage.slice(0, 160) + "…"
+      : cleanMessage;
+  if (code && brief) return `${action}${label}失败（错误码 ${code}）：${brief}`;
+  if (code) return `${action}${label}失败（错误码 ${code}）`;
+  if (brief) return `${action}${label}失败：${brief}`;
+  return `${action}${label}失败`;
+}
+
+async function inspectOutboundPath(filePath: string): Promise<OutboundFileInfo> {
+  let stats: fs.Stats;
+  try {
+    stats = await fs.promises.stat(filePath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
+      throw new FeishuOutboundError(`文件不存在：${filePath}`);
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new FeishuOutboundError(`无法访问文件 ${filePath}：${reason}`);
+  }
+  if (!stats.isFile()) {
+    throw new FeishuOutboundError(`路径不是普通文件（可能是目录）：${filePath}`);
+  }
+  if (stats.size === 0) {
+    throw new FeishuOutboundError(`文件大小为 0 字节，无法发送：${filePath}`);
+  }
+  return {
+    path: filePath,
+    name: path.basename(filePath) || "file",
+    size: stats.size,
+  };
+}
+
+function assertOutboundSize(
+  info: OutboundFileInfo,
+  limitBytes: number,
+  label: "图片" | "文件",
+): void {
+  if (info.size <= limitBytes) return;
+  const limitMb = Math.round(limitBytes / (1024 * 1024));
+  const actualMb = (info.size / (1024 * 1024)).toFixed(1);
+  throw new FeishuOutboundError(
+    `${label}超过飞书 ${limitMb}MB 上限（当前 ${actualMb}MB）：${info.path}`,
+  );
+}
+
+function parseUploadResponse(
+  response: FeishuUploadResponse | null | undefined,
+  keyName: "image_key" | "file_key",
+  label: "图片" | "文件",
+): string {
+  if (response && typeof response.code === "number" && response.code !== 0) {
+    throw new FeishuOutboundError(
+      outboundErrorText(
+        { code: response.code, msg: response.msg ?? "" },
+        "上传",
+        label,
+      ),
+    );
+  }
+  const direct = response ? response[keyName] : undefined;
+  const nested = response?.data ? response.data[keyName] : undefined;
+  const key =
+    typeof direct === "string" && direct
+      ? direct
+      : typeof nested === "string" && nested
+        ? nested
+        : "";
+  if (!key) {
+    throw new FeishuOutboundError(`上传${label}失败：飞书响应中缺少 ${keyName}`);
+  }
+  return key;
+}
+
 /**
  * Feishu channel adapter: long-connection event ingress (`im.message.receive_v1`)
  * for text/image/file messages, plus outgoing post/markdown replies with a
- * plain-text fallback.
+ * plain-text fallback, and outbound image/file uploads.
  *
  * Image/file resources are downloaded to
  * `os.tmpdir()/lewis-feishu/<chatId>/<messageId>/` and referenced by local path
@@ -573,6 +752,153 @@ export class FeishuAdapter {
         // Best-effort cleanup of a partial download.
       }
       throw error;
+    }
+  }
+
+  /**
+   * Validate and upload a local image for a message (`image_type=message`).
+   * Local checks enforce existence, regular file, non-empty and <= 10MB.
+   */
+  async uploadImage(filePath: string): Promise<string> {
+    const info = await inspectOutboundPath(filePath);
+    assertOutboundSize(info, MAX_OUTBOUND_IMAGE_BYTES, "图片");
+    return this.performImageUpload(info);
+  }
+
+  /**
+   * Validate and upload a local file as a file message resource.
+   * Local checks enforce existence, regular file, non-empty and <= 30MB.
+   * `file_type` is derived from the file extension unless overridden.
+   */
+  async uploadFile(
+    filePath: string,
+    options: { fileType?: FeishuFileType; fileName?: string } = {},
+  ): Promise<string> {
+    const info = await inspectOutboundPath(filePath);
+    assertOutboundSize(info, MAX_OUTBOUND_FILE_BYTES, "文件");
+    return this.performFileUpload(info, options);
+  }
+
+  /** Upload an image and send it to the chat as an `image` message. */
+  async sendImage(chatId: string, filePath: string): Promise<void> {
+    const imageKey = await this.uploadImage(filePath);
+    await this.sendOutboundMessage(
+      chatId,
+      "image",
+      JSON.stringify({ image_key: imageKey }),
+      "图片",
+    );
+  }
+
+  /**
+   * Upload and send a local file to the chat. Supported image extensions are
+   * sent as image messages when <= 10MB; a larger image falls back to a file
+   * message (<= 30MB). Pass `{ asFile: true }` to always send as a file.
+   */
+  async sendFile(
+    chatId: string,
+    filePath: string,
+    options: { asFile?: boolean } = {},
+  ): Promise<void> {
+    const info = await inspectOutboundPath(filePath);
+    if (!options.asFile && isFeishuImageFileName(info.name)) {
+      if (info.size <= MAX_OUTBOUND_IMAGE_BYTES) {
+        const imageKey = await this.performImageUpload(info);
+        await this.sendOutboundMessage(
+          chatId,
+          "image",
+          JSON.stringify({ image_key: imageKey }),
+          "图片",
+        );
+        return;
+      }
+      if (info.size > MAX_OUTBOUND_FILE_BYTES) {
+        assertOutboundSize(info, MAX_OUTBOUND_FILE_BYTES, "文件");
+      }
+      this.log(
+        "image exceeds 10MB image limit, sending as file",
+        info.path,
+        info.size,
+      );
+    } else {
+      assertOutboundSize(info, MAX_OUTBOUND_FILE_BYTES, "文件");
+    }
+    const fileKey = await this.performFileUpload(info);
+    await this.sendOutboundMessage(
+      chatId,
+      "file",
+      JSON.stringify({ file_key: fileKey }),
+      "文件",
+    );
+  }
+
+  private async performImageUpload(info: OutboundFileInfo): Promise<string> {
+    const stream = fs.createReadStream(info.path);
+    let response: FeishuUploadResponse | null | undefined;
+    try {
+      response = await this.client.im.v1.image.create({
+        data: { image_type: "message", image: stream },
+      });
+    } catch (error) {
+      stream.destroy();
+      const details = detailsFromUnknown(error);
+      throw new FeishuOutboundError(outboundErrorText(details, "上传", "图片"));
+    }
+    return parseUploadResponse(response, "image_key", "图片");
+  }
+
+  private async performFileUpload(
+    info: OutboundFileInfo,
+    options: { fileType?: FeishuFileType; fileName?: string } = {},
+  ): Promise<string> {
+    const fileType = options.fileType ?? feishuFileTypeForFileName(info.name);
+    const fileName = options.fileName ?? info.name;
+    const stream = fs.createReadStream(info.path);
+    let response: FeishuUploadResponse | null | undefined;
+    try {
+      response = await this.client.im.v1.file.create({
+        data: {
+          file_type: fileType,
+          file_name: fileName,
+          file: stream,
+        },
+      });
+    } catch (error) {
+      stream.destroy();
+      const details = detailsFromUnknown(error);
+      throw new FeishuOutboundError(outboundErrorText(details, "上传", "文件"));
+    }
+    return parseUploadResponse(response, "file_key", "文件");
+  }
+
+  private async sendOutboundMessage(
+    chatId: string,
+    msgType: "image" | "file",
+    content: string,
+    label: "图片" | "文件",
+  ): Promise<void> {
+    let response: SendResponse | undefined;
+    try {
+      response = await this.client.im.message.create({
+        params: { receive_id_type: "chat_id" },
+        data: {
+          receive_id: chatId,
+          msg_type: msgType,
+          content,
+        },
+      });
+    } catch (error) {
+      const details = detailsFromUnknown(error);
+      throw new FeishuOutboundError(outboundErrorText(details, "发送", label));
+    }
+    if (response && typeof response.code === "number" && response.code !== 0) {
+      throw new FeishuOutboundError(
+        outboundErrorText(
+          { code: response.code, msg: response.msg ?? "" },
+          "发送",
+          label,
+        ),
+      );
     }
   }
 
