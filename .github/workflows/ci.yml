@@ -2,8 +2,14 @@ name: CI
 
 # PR gate for the repository. The CLI package lives in `packages/cli`
 # (`@lewis617/lewis`); `check` runs its test suite in two halves (vitest
-# `--shard`, one runner each) and `check-extras` runs the two static gates
-# (type-check, lint), which are platform-agnostic and need no shard.
+# `--shard`, one runner each). `check-extras` runs the static gates
+# (type-check, lint) for every workspace package, builds the CLI + webview +
+# desktop artifacts in dependency order, and runs the test suites of the
+# desktop-side packages (webview, desktop, feishu) — all platform-agnostic, so
+# once outside the sharded matrix. Folding those into the existing required
+# `check-extras` job is deliberate: the branch ruleset pins five required
+# contexts (`check (1)`, `check (2)`, `check-extras`, `check-windows (1)`,
+# `check-windows (2)`), so a brand-new job would not gate merges.
 #
 # Windows gets its own workflow (ci-windows.yml): the suite spawns real `git`,
 # shells and daemon sockets, and that is the part that can differ per platform.
@@ -113,10 +119,12 @@ jobs:
 
   check-extras:
     runs-on: ubuntu-latest
-    # type-check + lint, platform-agnostic, so once for the whole repo and
-    # outside the sharded matrix: running them per shard would only double the
-    # same result. Lint is `--type-aware`, so it needs the same install as
-    # type-check and nothing else (no build: both read `src` directly).
+    # Static gates + desktop-side workspace builds/tests, platform-agnostic, so
+    # once for the whole repo and outside the sharded matrix: running them per
+    # shard would only double the same result. Lint is `--type-aware`, so it
+    # needs the same install as type-check; the builds below come first because
+    # webview/desktop type-check and tests read the generated bundles
+    # (CLI dist/host + dist/types, webview/dist, desktop/webview, desktop/dist).
     if: github.event_name != 'push'
 
     steps:
@@ -173,8 +181,35 @@ jobs:
         if: steps.filter.outputs.code == 'true'
         run: pnpm install --frozen-lockfile
 
+      # Build order matters: desktop's sync:webview needs webview/dist, and both
+      # webview's and desktop's type-check resolve @lewis617/lewis via the built
+      # dist/types + dist/host that the CLI build emits.
+      - name: Build CLI, webview, and desktop
+        if: steps.filter.outputs.code == 'true'
+        run: |
+          pnpm --filter @lewis617/lewis build
+          pnpm --filter @lewis617/lewis-webview compile
+          pnpm --filter @lewis617/lewis-desktop compile
+
       - name: Type-check and lint
         if: steps.filter.outputs.code == 'true'
         run: |
           pnpm run type-check
+          pnpm --filter @lewis617/feishu-bridge type-check
+          pnpm --filter @lewis617/lewis-webview type-check
+          pnpm --filter @lewis617/lewis-desktop type-check
           pnpm run lint
+          pnpm --filter @lewis617/feishu-bridge lint
+          pnpm --filter @lewis617/lewis-webview lint
+          pnpm --filter @lewis617/lewis-desktop lint
+
+      # Must run after the build step: desktop's brandingGuard test inspects the
+      # generated webview/index.html and built dist/main bundles for forbidden
+      # brand / auto-update residue, and skips those assertions when the
+      # artifacts do not exist.
+      - name: Tests (desktop, webview, feishu)
+        if: steps.filter.outputs.code == 'true'
+        run: |
+          pnpm --filter @lewis617/lewis-desktop test
+          pnpm --filter @lewis617/lewis-webview test
+          pnpm --filter @lewis617/feishu-bridge test

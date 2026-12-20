@@ -3,6 +3,7 @@
   "productName": "Lewis",
   "private": true,
   "description": "Lewis code desktop app (Electron)",
+  "author": "Lewis Liu",
   "version": "1.7.7",
   "type": "module",
   "main": "./dist/main/index.cjs",
@@ -59,6 +60,7 @@
       "**/node_modules/node-pty/build/**",
       "**/node_modules/node-pty/prebuilds/**"
     ],
+    "npmRebuild": false,
     "afterPack": "scripts/afterPack.js",
     "protocols": [
       {

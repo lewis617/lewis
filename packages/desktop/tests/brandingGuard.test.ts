@@ -86,6 +86,8 @@ describe("Lewis desktop branding and packaging guard", () => {
       };
       win: { target: unknown; icon: string };
       asar?: boolean;
+      asarUnpack?: string[];
+      npmRebuild?: boolean;
     };
   };
 
@@ -105,6 +107,14 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(pkg.build.files).toContain("assets/icon.png");
     expect(pkg.build.mac.icon).toBe("assets/icon.png");
     expect(pkg.build.win.icon).toBe("assets/icon.png");
+    // node-pty ships N-API prebuilds for every target, so packaging must not
+    // trigger an @electron/rebuild node-gyp pass: local mac/win builds stay
+    // possible without Xcode CLT / Visual Studio build tools.
+    expect(pkg.build.npmRebuild).toBe(false);
+    expect(pkg.build.asarUnpack).toEqual([
+      "**/node_modules/node-pty/build/**",
+      "**/node_modules/node-pty/prebuilds/**",
+    ]);
     expect(JSON.stringify(pkg.build)).not.toMatch(/electron-updater|autoUpdate/i);
   });
 
