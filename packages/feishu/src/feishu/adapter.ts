@@ -34,6 +34,9 @@ interface IncomingEventMessage {
 interface SendResponse {
   code?: number;
   msg?: string;
+  data?: { message_id?: string };
+  /** A fake/alternate client may hand back the unwrapped message row instead. */
+  message_id?: string;
 }
 
 export interface FeishuResourceResponse {
@@ -78,6 +81,11 @@ export interface FeishuApiClient {
           msg_type: string;
           content: string;
         };
+      }) => Promise<SendResponse | undefined>;
+      /** Update an already-sent card message in place. */
+      patch: (payload: {
+        path: { message_id: string };
+        data: { content: string };
       }) => Promise<SendResponse | undefined>;
     };
     v1: {
@@ -409,8 +417,8 @@ function resourceErrorText(details: ErrorDetails, kind: "image" | "file"): strin
 
 function outboundErrorText(
   details: ErrorDetails,
-  action: "上传" | "发送",
-  label: "图片" | "文件",
+  action: "上传" | "发送" | "更新",
+  label: "图片" | "文件" | "卡片",
 ): string {
   const code = details.code === undefined ? "" : String(details.code);
   const cleanMessage = collapseWhitespace(details.msg);
@@ -897,6 +905,66 @@ export class FeishuAdapter {
           { code: response.code, msg: response.msg ?? "" },
           "发送",
           label,
+        ),
+      );
+    }
+  }
+
+  /**
+   * Send one interactive card and resolve to its message id — the handle
+   * `updateCard` patches. Throws `FeishuOutboundError` when Feishu rejects it.
+   */
+  async sendCard(
+    chatId: string,
+    card: Record<string, unknown>,
+  ): Promise<string | undefined> {
+    let response: SendResponse | undefined;
+    try {
+      response = (await this.client.im.message.create({
+        params: { receive_id_type: "chat_id" },
+        data: {
+          receive_id: chatId,
+          msg_type: "interactive",
+          content: JSON.stringify(card),
+        },
+      })) as SendResponse | undefined;
+    } catch (error) {
+      const details = detailsFromUnknown(error);
+      throw new FeishuOutboundError(outboundErrorText(details, "发送", "卡片"));
+    }
+    if (response && typeof response.code === "number" && response.code !== 0) {
+      throw new FeishuOutboundError(
+        outboundErrorText(
+          { code: response.code, msg: response.msg ?? "" },
+          "发送",
+          "卡片",
+        ),
+      );
+    }
+    return response?.data?.message_id ?? response?.message_id;
+  }
+
+  /** Replace a card message's content in place (Feishu `im.message.patch`). */
+  async updateCard(
+    messageId: string,
+    card: Record<string, unknown>,
+  ): Promise<void> {
+    let response: SendResponse | undefined;
+    try {
+      response = (await this.client.im.message.patch({
+        path: { message_id: messageId },
+        data: { content: JSON.stringify(card) },
+      })) as SendResponse | undefined;
+    } catch (error) {
+      const details = detailsFromUnknown(error);
+      throw new FeishuOutboundError(outboundErrorText(details, "更新", "卡片"));
+    }
+    if (response && typeof response.code === "number" && response.code !== 0) {
+      throw new FeishuOutboundError(
+        outboundErrorText(
+          { code: response.code, msg: response.msg ?? "" },
+          "更新",
+          "卡片",
         ),
       );
     }

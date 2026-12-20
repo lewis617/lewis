@@ -1,5 +1,11 @@
 import { TurnRenderer, formatNotice } from "./turnRenderer.js";
 import { BRIDGE_DISALLOWED_TOOLS } from "./toolPolicy.js";
+import {
+  ProcessCard,
+  buildProcessCard,
+  type CardToolInfo,
+  type TurnCardJson,
+} from "./turnCard.js";
 import { collapseWhitespace } from "./render.js";
 import type { SessionStore } from "./sessions.js";
 import type {
@@ -55,6 +61,17 @@ export interface ChatBridgeOptions {
   sessions: SessionStore;
   /** Channel adapter: send a text reply to one chat. */
   send: (chatId: string, text: string) => Promise<void>;
+  /**
+   * Channel adapter: send one interactive card, resolving to its message id.
+   * Given together with `updateCard`, the tool calls between two assistant
+   * texts share one card: it shows the latest tool plus elapsed time while they
+   * run and is patched to the tool count once the text goes out.
+   */
+  sendCard?: (chatId: string, card: TurnCardJson) => Promise<string | undefined>;
+  /** Channel adapter: replace a card message's content in place. */
+  updateCard?: (messageId: string, card: TurnCardJson) => Promise<void>;
+  /** Card heartbeat: how often an open card is rewritten (default 1000ms). */
+  cardUpdateIntervalMs?: number;
   workdir: string;
   /**
    * Per-chat MCP servers passed to daemon `initialize` (both fresh sessions
@@ -94,6 +111,8 @@ export const DEFAULT_LIVENESS_PROBE_INTERVAL_MS = 30_000;
 export const DEFAULT_LIVENESS_PROBE_TIMEOUT_MS = 10_000;
 /** Default consecutive probe failures that declare the daemon unresponsive. */
 export const DEFAULT_LIVENESS_PROBE_MAX_FAILURES = 3;
+/** Default card heartbeat: one refresh per second. */
+export const DEFAULT_CARD_UPDATE_INTERVAL_MS = 1000;
 
 /**
  * Lightweight, side-effect-free RPC used as the liveness probe: answered from
@@ -117,12 +136,26 @@ interface Turn {
   renderer: TurnRenderer;
   sendChain: Promise<void>;
   sentAnything: boolean;
+  /** The process card currently open for this turn; absent between segments. */
+  card?: OpenCard;
   timeoutTimer?: ReturnType<typeof setTimeout>;
   livenessTimer?: ReturnType<typeof setInterval>;
   livenessFailures: number;
   livenessProbing: boolean;
   permissionTimers: Array<ReturnType<typeof setTimeout>>;
   deniedPermissions: Set<string>;
+}
+
+/** One process card while the tools of a segment are still running. */
+interface OpenCard {
+  state: ProcessCard;
+  /** Set once the card message exists; every later write patches it. */
+  messageId?: string;
+  /** Serialized payload the channel accepted last, so repeats are skipped. */
+  lastContent?: string;
+  tick?: ReturnType<typeof setInterval>;
+  /** The channel refused a write: stop updating, settle as a text summary. */
+  failed: boolean;
 }
 
 interface ChatState {
@@ -233,6 +266,7 @@ export class ChatBridge {
   private readonly permissionMode: string;
   private readonly entrypoint: string;
   private readonly disallowedTools: string[];
+  private readonly cardUpdateIntervalMs: number;
   private readonly chats = new Map<string, ChatState>();
   private readonly sessionToChat = new Map<string, string>();
   private turnCounter = 0;
@@ -252,6 +286,8 @@ export class ChatBridge {
     this.entrypoint = options.entrypoint ?? "cli";
     this.disallowedTools =
       options.disallowedTools ?? BRIDGE_DISALLOWED_TOOLS;
+    this.cardUpdateIntervalMs =
+      options.cardUpdateIntervalMs ?? DEFAULT_CARD_UPDATE_INTERVAL_MS;
 
     const daemon = options.daemon;
     daemon.onNotification("userMessageAdded", (params, sessionId) =>
@@ -494,7 +530,7 @@ export class ChatBridge {
       aborted: false,
       finishing: false,
       finished: false,
-      renderer: new TurnRenderer(),
+      renderer: new TurnRenderer({ omitToolLines: this.cardEnabled }),
       sendChain: Promise.resolve(),
       sentAnything: false,
       livenessFailures: 0,
@@ -503,6 +539,10 @@ export class ChatBridge {
       deniedPermissions: new Set(),
     };
     state.activeTurn = turn;
+    // Every turn opens a card right away, tools or not: the first heartbeat tick
+    // turns it into `正在思考 · 用时 Ns`, and a run without tool calls settles
+    // as `思考完成 · 用时 Ns`.
+    if (this.cardEnabled && !this.stopped) this.startCard(turn);
     this.log("turn start", state.chatId, `session=${sessionId}`, `force=${force}`);
     if (this.turnTimeoutMs > 0) {
       turn.timeoutTimer = setTimeout(() => {
@@ -561,6 +601,9 @@ export class ChatBridge {
     // Drop any still-buffered partial text; notices were already emitted in
     // real time and never sit in the renderer's buffer.
     turn.renderer.finish({ aborted: true });
+    // The process card is already in the chat: close it out instead of leaving
+    // a running line behind.
+    this.settleCard(turn, { aborted: true });
     this.log("turn aborted", turn.chatId, `turn=${turn.id}`);
   }
 
@@ -746,6 +789,18 @@ export class ChatBridge {
     turn.assistantMessageIds.add(message.id);
     const outgoing = turn.renderer.onAssistantMessageAdded(message);
     if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+    // A full (non-streaming) message carries its tool blocks itself; the
+    // incremental path reports them through toolBlockUpdated instead.
+    const blocks = Array.isArray(message.blocks) ? message.blocks : [];
+    blocks.forEach((block, index) => {
+      if (!block || typeof block !== "object" || block.type !== "tool") return;
+      const tool = block as ToolBlockUpdate;
+      const key =
+        typeof tool.id === "string" && tool.id
+          ? `tool-id:${tool.id}`
+          : `${message.id}:${index}`;
+      this.noteTool(turn, key, tool);
+    });
   }
 
   private onAssistantMessageDiscarded(
@@ -800,6 +855,15 @@ export class ChatBridge {
       update as ToolBlockUpdate,
     );
     if (outgoing.length > 0) this.queueOutgoing(turn, outgoing);
+    // After the text flush: any text this call flushed belongs above the card
+    // the call opens. The card reads the merged block, not this frame: a
+    // progress frame carries no `parameters`, and the card line still needs
+    // the description the call named itself with.
+    const block = turn.renderer.toolBlock(
+      update.messageId,
+      update.id,
+    );
+    this.noteTool(turn, `tool-id:${update.id}`, block ?? (update as ToolBlockUpdate));
     if (update.stage === "running") this.schedulePermissionChecks(turn);
   }
 
@@ -836,6 +900,12 @@ export class ChatBridge {
     const text = update.isCompacting ? "开始压缩" : "压缩结束";
     const turn = state.activeTurn;
     if (turn && !turn.finished && !turn.aborted) {
+      // Inside a turn the card carries compaction in the line before the clock;
+      // the heartbeat patches it on its next tick like any other change.
+      if (this.cardEnabled && !this.stopped && turn.card) {
+        turn.card.state.setLine(update.isCompacting ? "压缩中" : undefined);
+        return;
+      }
       this.queueOutgoing(turn, [text]);
       return;
     }
@@ -957,6 +1027,120 @@ export class ChatBridge {
     }
   }
 
+  /** Card mode needs both halves of the card API from the channel adapter. */
+  private get cardEnabled(): boolean {
+    return Boolean(this.options.sendCard && this.options.updateCard);
+  }
+
+  /** Feed one tool-block snapshot into the open card, opening one if needed. */
+  private noteTool(turn: Turn, key: string, tool: CardToolInfo): void {
+    if (!this.cardEnabled || this.stopped) return;
+    if (turn.finished || turn.aborted) return;
+    const card = turn.card ?? this.startCard(turn);
+    card.state.noteTool(key, tool);
+  }
+
+  /**
+   * Open a card for the run starting now (the turn itself, or the next tool run
+   * after an assistant text). Nothing is written here: the heartbeat is the
+   * only writer, its first tick creates the message and later ones patch it, so
+   * a new tool or a moving elapsed time lands on the next tick (and a payload
+   * that did not change is skipped before it hits the channel). A run that
+   * carries a tool and settles before the first tick sends the settled card
+   * straight away instead.
+   */
+  private startCard(turn: Turn): OpenCard {
+    if (turn.card) return turn.card;
+    const card: OpenCard = {
+      state: new ProcessCard(Date.now()),
+      failed: false,
+    };
+    turn.card = card;
+    const tick = setInterval(() => {
+      if (this.stopped || card.failed || turn.card !== card) return;
+      this.queueCardWrite(turn, card, () => card.state.runningText(Date.now()));
+    }, this.cardUpdateIntervalMs);
+    tick.unref?.();
+    card.tick = tick;
+    return card;
+  }
+
+  private clearCardHeartbeat(card: OpenCard): void {
+    if (card.tick) {
+      clearInterval(card.tick);
+      card.tick = undefined;
+    }
+  }
+
+  /** Card writes ride the turn's send chain, so they never overlap a text send. */
+  private queueCardWrite(
+    turn: Turn,
+    card: OpenCard,
+    text: () => string,
+  ): void {
+    turn.sendChain = turn.sendChain.then(() =>
+      this.writeCard(turn, card, text()),
+    );
+  }
+
+  /**
+   * Write one card payload. `final` marks the settled write: when the channel
+   * refuses the card (now or on an earlier write), the summary is sent as a
+   * plain chat message instead of being lost.
+   */
+  private async writeCard(
+    turn: Turn,
+    card: OpenCard,
+    text: string,
+    final = false,
+  ): Promise<void> {
+    if (this.stopped) return;
+    const sendCard = this.options.sendCard;
+    const updateCard = this.options.updateCard;
+    if (!sendCard || !updateCard) return;
+    if (card.failed) {
+      if (final) await this.sendSafe(turn.chatId, text);
+      return;
+    }
+    const payload = buildProcessCard(text);
+    const content = JSON.stringify(payload);
+    if (card.messageId !== undefined && card.lastContent === content) return;
+    try {
+      if (card.messageId === undefined) {
+        const messageId = await sendCard(turn.chatId, payload);
+        if (!messageId) throw new Error("sendCard 未返回 message_id");
+        card.messageId = messageId;
+      } else {
+        await updateCard(card.messageId, payload);
+      }
+      card.lastContent = content;
+    } catch (error) {
+      card.failed = true;
+      this.clearCardHeartbeat(card);
+      this.log("card write failed", turn.chatId, errorMessage(error));
+      if (final) await this.sendSafe(turn.chatId, text);
+    }
+  }
+
+  /**
+   * Close the open card: patch it to the settled line (tool count plus total
+   * time) and stop the heartbeat. The next tool call opens a fresh card.
+   */
+  private settleCard(turn: Turn, options: { aborted?: boolean } = {}): void {
+    const card = turn.card;
+    if (!card) return;
+    turn.card = undefined;
+    this.clearCardHeartbeat(card);
+    // A run that neither reached the chat nor called a tool (over before the
+    // first tick) has nothing to settle: opening a card now would only add a
+    // message the user never saw running.
+    if (card.messageId === undefined && card.state.toolCount === 0) return;
+    const text = card.state.settledText(Date.now(), options.aborted === true);
+    turn.sendChain = turn.sendChain.then(() =>
+      this.writeCard(turn, card, text, true),
+    );
+  }
+
   private queueOutgoing(
     turn: Turn,
     texts: string[],
@@ -968,6 +1152,9 @@ export class ChatBridge {
       if (!text) continue;
       if (this.stopped) break;
       if (turn.aborted && !surviveAbort) break;
+      // The card carries the tools that came before this text: settle it first
+      // so it lands above the message.
+      this.settleCard(turn);
       turn.sentAnything = true;
       turn.sendChain = turn.sendChain.then(async () => {
         if (this.stopped) return;
@@ -999,6 +1186,8 @@ export class ChatBridge {
           aborted: options.dropPartial === true,
         });
         this.queueOutgoing(turn, tail);
+        // No trailing text to carry it: the card still has to be closed out.
+        this.settleCard(turn);
         if (options.errorText) this.queueOutgoing(turn, [options.errorText]);
         await turn.sendChain;
         if (!turn.sentAnything) {

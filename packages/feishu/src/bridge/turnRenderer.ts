@@ -90,7 +90,17 @@ interface BufferSegment {
  * text and tools; notices are not deduped, so re-applying a snapshot repeats
  * any notice blocks it contains.
  */
+export interface TurnRendererOptions {
+  /**
+   * Leave tool lines out of the emitted text: the process card carries them.
+   * Any text buffered before the call is still flushed, and the call still
+   * gates the blocks behind it (its readiness rules are unchanged).
+   */
+  omitToolLines?: boolean;
+}
+
 export class TurnRenderer {
+  private readonly omitToolLines: boolean;
   private readonly messages = new Map<string, Message>();
   private readonly messageOrder: string[] = [];
   private readonly emittedTools = new Set<string>();
@@ -98,6 +108,10 @@ export class TurnRenderer {
   private readonly discardedMessages = new Set<string>();
   private bufferSegments: BufferSegment[] = [];
   private lastAssistantMessageId?: string;
+
+  constructor(options: TurnRendererOptions = {}) {
+    this.omitToolLines = options.omitToolLines === true;
+  }
 
   /** Incremental: a new assistant message shell (or full non-streaming message). */
   onAssistantMessageAdded(message?: Message): string[] {
@@ -208,6 +222,20 @@ export class TurnRenderer {
     }
     this.lastAssistantMessageId = params.messageId;
     return this.render();
+  }
+
+  /**
+   * The merged state of one tool block. A frame is not the block: progress
+   * frames for a long call (a REPL script reporting in through
+   * `onShortResultUpdate`) carry no `parameters`, while the block still holds
+   * the arguments the call named itself with.
+   */
+  toolBlock(messageId: string, id: string): ToolBlock | undefined {
+    const message = this.messages.get(messageId);
+    if (!message) return undefined;
+    return newMessageBlocks(message).find(
+      (item): item is ToolBlock => isToolBlock(item) && item.id === id,
+    );
   }
 
   /**
@@ -365,14 +393,18 @@ export class TurnRenderer {
             break;
           }
           this.emittedTools.add(key);
+          const existing = this.bufferText().trim();
+          this.bufferSegments = [];
+          if (this.omitToolLines) {
+            if (existing) outgoing.push(existing);
+            continue;
+          }
           const line = formatToolLine(
             block.name,
             typeof block.parameters === "string" ? block.parameters : undefined,
             block.compactParams,
           );
-          const existing = this.bufferText().trim();
           const flushed = existing ? `${existing}\n\n${line}` : line;
-          this.bufferSegments = [];
           if (flushed) outgoing.push(flushed);
           continue;
         }

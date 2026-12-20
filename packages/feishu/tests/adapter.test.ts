@@ -21,7 +21,13 @@ interface FakeClientOptions {
   isChatBusy?: (chatId: string) => boolean;
   imageResponse?: () => Promise<FeishuUploadResponse | null | undefined>;
   fileResponse?: () => Promise<FeishuUploadResponse | null | undefined>;
-  messageResponse?: (payload: SentPayload) => Promise<{ code?: number; msg?: string } | undefined>;
+  messageResponse?: (payload: SentPayload) => Promise<{ code?: number; msg?: string; data?: { message_id?: string } } | undefined>;
+  patchResponse?: () => Promise<{ code?: number; msg?: string } | undefined>;
+}
+
+interface PatchedPayload {
+  path: { message_id: string };
+  data: { content: string };
 }
 
 interface SentPayload {
@@ -70,6 +76,7 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
     params: { type: "image" | "file" };
   }> = [];
   const sent: SentPayload[] = [];
+  const patched: PatchedPayload[] = [];
   const imageUploads: ImageUploadCall[] = [];
   const fileUploads: FileUploadCall[] = [];
   const client: FeishuApiClient = {
@@ -78,6 +85,11 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
         create: async (payload) => {
           sent.push(payload);
           if (options.messageResponse) return await options.messageResponse(payload);
+          return { code: 0 };
+        },
+        patch: async (payload) => {
+          patched.push(payload);
+          if (options.patchResponse) return await options.patchResponse();
           return { code: 0 };
         },
       },
@@ -135,6 +147,7 @@ function setup(chatId: string, options: FakeClientOptions = {}) {
     logs,
     resourceCalls,
     sent,
+    patched,
     imageUploads,
     fileUploads,
   };
@@ -619,6 +632,55 @@ describe("FeishuAdapter outbound", () => {
       "230002",
       "bot not in chat",
     );
+  });
+
+  it("sends an interactive card and returns its message id", async () => {
+    const id = chatId("card-send");
+    const card = { schema: "2.0", body: { elements: [] } };
+    const { adapter, sent } = setup(id, {
+      messageResponse: async () => ({ code: 0, data: { message_id: "om_card_1" } }),
+    });
+
+    const messageId = await adapter.sendCard(id, card);
+
+    expect(messageId).toBe("om_card_1");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.data).toEqual({
+      receive_id: id,
+      msg_type: "interactive",
+      content: JSON.stringify(card),
+    });
+  });
+
+  it("throws code/msg when Feishu rejects a card send or patch", async () => {
+    const id = chatId("card-error");
+    const card = { schema: "2.0", body: { elements: [] } };
+    const sendSetup = setup(id, {
+      messageResponse: async () => ({ code: 230099, msg: "card invalid" }),
+    });
+    await expectRejects(sendSetup.adapter.sendCard(id, card), "230099", "card invalid");
+
+    const patchSetup = setup(id, {
+      patchResponse: async () => ({ code: 230100, msg: "message not found" }),
+    });
+    await expectRejects(
+      patchSetup.adapter.updateCard("om_card_1", card),
+      "230100",
+      "message not found",
+    );
+  });
+
+  it("patches an existing card message in place", async () => {
+    const id = chatId("card-patch");
+    const card = { schema: "2.0", body: { elements: [{ tag: "markdown" }] } };
+    const { adapter, patched, sent } = setup(id);
+
+    await adapter.updateCard("om_card_1", card);
+
+    expect(sent).toEqual([]);
+    expect(patched).toEqual([
+      { path: { message_id: "om_card_1" }, data: { content: JSON.stringify(card) } },
+    ]);
   });
 
   it("throws upload code/msg when the SDK throws on non-2xx upload", async () => {
