@@ -1,0 +1,177 @@
+/* Header */
+.chat-header {
+  /* Prototype workspace-header height (tokens --cc-topbar-height: 44px). */
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--vscode-widget-border);
+  background-color: var(--vscode-panel-background);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+}
+
+.header-title {
+  /* 不撑满剩余宽度：标题是「点一下改名」的入口（role=button），撑满时 hover 高亮
+     糊满整个头部，且分屏下 DesktopShell 挂在 .chat-header 上的 pane 拖拽会被
+     「按下落在 [role=button] 上即否决」挡掉——头部没有可抓的地方就没法拖拽换位。
+     改用 margin-right:auto 吸收剩余宽度（文字位置与右侧按钮位置都不变）。 */
+  flex: 0 1 auto;
+  margin-right: auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--vscode-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 顶栏图标按钮组：这是四端共用的基类，插件端维持 22×22 盒 + 4px 间距的原档位
+   （插件端的尺寸不跟桌面设计稿走）。桌面端的 8px 间距在 host-desktop.css，与
+   盒宽 24×24 那条覆盖放在一起 —— 取值对齐品牌行图标组
+   （`.desktop-sidebar-actions`，Figma 17097 itemSpacing 8：两处都是 24×24 盒 +
+   16px 图标的独立操作按钮，同一档 `--cc-space-2`）。 */
+.header-buttons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* 会话标题就地编辑（spec session-management.md「会话重命名入口：CLI 与插件端
+   插件」场景 8/9）：标题本身是入口，hover 给一点反馈暗示可点击；编辑态用同样
+   的字号/行高，标题位置不跳动（面板布局不变）。 */
+.header-title-editable {
+  cursor: text;
+  border-radius: 4px;
+}
+
+.header-title-editable:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.header-title-input {
+  /* 标题盒由 flex:1 撑开；输入框的边框与内边距靠 box-sizing 收在盒内，
+     否则会在头部里撑出额外宽度。编辑态仍占满剩余宽度（右侧按钮不位移），
+     与上面「显示态只包住文字」的改动互补。 */
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  padding: 0 4px;
+  border: 1px solid var(--vscode-focusBorder, #007fd4);
+  border-radius: 4px;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font-family: inherit;
+  outline: none;
+}
+
+/* 保存失败的可见提示（场景 9：不得静默回滚）。 */
+.header-title-error {
+  flex: 0 0 auto;
+  max-width: 40%;
+  margin-left: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vscode-errorForeground, #f14c4c);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sidebar collapsed → 收起态 leading（展开按钮 + 分割线）：对齐原型
+   workspace-header-start（flex gap 8）。分割线两侧间距由容器 gap 提供。
+   2026-09 评论：leading 中的「新建对话」钮已移除。 */
+.header-collapsed-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-collapsed-divider {
+  width: 1px;
+  height: 16px;
+  /* 右侧 8px：divider 是 leading 末子元素，容器 gap 只提供其左侧间距；
+     与后面的标题（header-title 在 leading 容器外）之间需显式留 8px，
+     对齐 desktop workspace-header-start 的 gap 8。 */
+  margin-right: 8px;
+  flex-shrink: 0;
+  background-color: var(--vscode-widget-border, rgba(128, 128, 128, 0.4));
+}
+
+.header-button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background-color: transparent;
+  color: var(--vscode-foreground);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.header-button .header-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.header-button.active {
+  background-color: var(--vscode-toolbar-activeBackground);
+  color: var(--vscode-button-background);
+}
+
+.header-button:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.button-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background-color: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 9px;
+  min-width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  font-weight: bold;
+}
+
+.header-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.header-button:disabled:hover {
+  background-color: transparent;
+}
+
+/* Desktop panel toggle: Figma 功能图标「收起面板/展开面板」(13383:4517 组件集，
+   24×24 artboard，内层 16×16 icon canvas + ~15px glyph)，按钮 24×24 与其余
+   header-button 同一 hover/active 规范。点击展开/收起右侧面板：
+   expanded → 收起面板图标（13383:4717），collapsed → 展开面板图标（13383:4720）。 */
+.header-panel-toggle {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+/* The generic .header-button .header-icon rule (16×16) would shrink the
+   24-artboard icon; keep it at native artboard size (glyph keeps 16×16
+   inner-canvas proportions, matching the Figma 24 button + 16 icon box). */
+.header-panel-toggle .header-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 无选中态：展开/收起状态仅由图标切换表达（Figma 功能按钮 normal/hover
+   无持久 active 底），不再设 expanded 高亮背景。 */

@@ -1,0 +1,1899 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+import { createPortal } from "react-dom";
+import hljs from "../utils/highlight";
+import type {
+  FileItem,
+  FileViewState,
+  OpenFileTab,
+  ToastKind,
+  VsCodeApi,
+} from "../types";
+import { copyTextToClipboard } from "../utils/clipboard";
+import { commentLocationLabel, formatCodeComment } from "../utils/codeComment";
+import { toRelativePath } from "../utils/messageUtils";
+import { isMarkdownPath } from "../utils/filePathLinks";
+import { resolveMarkdownLinkTarget } from "../utils/markdownLinkTarget";
+import { useCodeCommentEntry } from "../utils/useCodeCommentEntry";
+import { useHostMessage } from "../utils/useHostMessage";
+import { ancestorsWithin, isUnder } from "../utils/fileTreePaths";
+import { isDesktopHost } from "../utils/platform";
+import { CodeCommentEntry } from "./CodeCommentEntry";
+import { FileEditor } from "./fileEditor/FileEditor";
+import { loadEditorLib } from "./fileEditor/editorLoader";
+import {
+  ReadOnlyCodeView,
+  type ReadOnlyCodeViewRef,
+} from "./fileEditor/ReadOnlyCodeView";
+import {
+  CodeIcon,
+  CommentIcon,
+  CopyContentIcon,
+  CopyPathIcon,
+  EyeIcon,
+  RevealInTreeIcon,
+  TreeToggleIcon,
+} from "./FilePaneToolbarIcons";
+import { FileTree, type DirEntryState } from "./FileTree";
+import { OpenBrowserIcon, QueueEditIcon, SearchIcon } from "./HeaderIcons";
+import { LineCommentBox } from "./LineCommentBox";
+import { PanelKindIcon } from "./PanelKindIcon";
+import { PanePlaceholder, PaneShell } from "./PaneShell";
+import { Tooltip } from "./Tooltip";
+import { ZoomPanViewer } from "./ZoomPanViewer";
+import {
+  clampTreeWidth,
+  draggedTooNarrow,
+  shouldShowTree,
+  treeDeferredForSpace,
+  treeFits,
+} from "../utils/fileTreeLayout";
+import { FILE_TREE_DEFAULT_WIDTH } from "../utils/sessionUiStore";
+import "../styles/FilePane.css";
+// 语法高亮调色板与对话流的代码块共用一份（块高亮本身在下方 renderCodeHighlight）。
+import "../styles/code-highlight.css";
+
+/**
+ * Debounce for the panel search requests. Shorter than the message input's:
+ * the host answers from a prebuilt index (tens of milliseconds), so at 200 ms
+ * the input felt laggy while the wait, not the search, was the latency.
+ */
+const SEARCH_DEBOUNCE_MS = 50;
+
+/** Extension → highlight.js language name (registered in utils/highlight.ts). */
+export const EXT_LANGUAGE: Record<string, string> = {
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  jsx: "javascript",
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  tsx: "typescript",
+  json: "json",
+  jsonc: "json",
+  html: "xml",
+  htm: "xml",
+  // highlight.js ships no Vue grammar; markup highlighting is the closest one.
+  vue: "xml",
+  svg: "xml",
+  xml: "xml",
+  css: "css",
+  scss: "scss",
+  less: "less",
+  yml: "yaml",
+  yaml: "yaml",
+  py: "python",
+  java: "java",
+  go: "go",
+  rs: "rust",
+  c: "c",
+  h: "c",
+  cpp: "cpp",
+  cc: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  cs: "csharp",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  sql: "sql",
+  rb: "ruby",
+  php: "php",
+  kt: "kotlin",
+  kts: "kotlin",
+  swift: "swift",
+  toml: "ini",
+  ini: "ini",
+  diff: "diff",
+  patch: "diff",
+  makefile: "makefile",
+  mk: "makefile",
+  proto: "protobuf",
+};
+
+/** Trim the middle of an over-long path so the file name stays intact; the
+    full path remains available on hover (title). Falls back to a plain split
+    when the file name alone exceeds the limit. */
+const middleEllipsis = (text: string, max = 48): string => {
+  if (text.length <= max) return text;
+  const fileName = text.slice(text.lastIndexOf("/") + 1);
+  const headMax = max - fileName.length - 1; // -1 for the ellipsis
+  if (headMax > 8) return `${text.slice(0, headMax)}…${fileName}`;
+  const head = Math.ceil((max - 1) / 2);
+  return `${text.slice(0, head)}…${text.slice(-(max - 1 - head))}`;
+};
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The text both the line table and the code surface are built from: the file
+ *  without its final newline, so doc line N is panel line N. */
+const contentText = (content: string) => content.replace(/\n$/, "");
+
+/** Sanitizer whitelist mirrors Message.tsx, plus <span> for hljs highlight classes. */
+const sanitizeFileMarkdown = (html: string): string => {
+  const clean = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      "p",
+      "br",
+      "strong",
+      "b",
+      "em",
+      "i",
+      "code",
+      "pre",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "ul",
+      "ol",
+      "li",
+      "a",
+      "blockquote",
+      "hr",
+      "img",
+      "span",
+      "table",
+      "thead",
+      "tbody",
+      "tr",
+      "th",
+      "td",
+      "del",
+      "input",
+    ],
+    ALLOWED_ATTR: [
+      "href",
+      "title",
+      "align",
+      "type",
+      "checked",
+      "disabled",
+      "class",
+      "src",
+      "alt",
+      // start = 有序列表的起始编号（PlanPane 也走这里）：不放行时 DOMPurify
+      // 静默剥掉，接着 9 往下写的 10. 会显示成 1.。
+      "start",
+    ],
+    ALLOW_DATA_ATTR: false,
+  });
+  return typeof clean === "string" ? clean : "";
+};
+
+/** Syntax-highlight fenced code blocks (the message list renders them plain). */
+const fileMarkdownRenderer = new marked.Renderer();
+fileMarkdownRenderer.code = (code: string, infostring: string | undefined) => {
+  const lang = infostring?.trim().split(/\s+/)[0] ?? "";
+  const language = lang && hljs.getLanguage(lang) ? lang : "";
+  const highlighted = language
+    ? hljs.highlight(code, { language, ignoreIllegals: true }).value
+    : escapeHtml(code);
+  return `<pre><code class="hljs${language ? ` language-${language}` : ""}">${highlighted}</code></pre>`;
+};
+
+/**
+ * 一份**没有 markdown 结构**的文件（代码、日志、配置）→ 高亮后的内层 HTML。
+ *
+ * 文件面板自己逐行 split（查找跳行要高亮后的行边界），预览弹层只要一段能滚的
+ * HTML，所以这里只做「按扩展名选语言 → hljs → 消毒」三步，共用同一份
+ * `EXT_LANGUAGE` 与消毒白名单——两边的高亮配色因此永远一致。
+ *
+ * 认不出扩展名或高亮抛错时退回转义后的纯文本：高亮是锦上添花，读不到内容才是
+ * 事故。
+ */
+export const renderCodeHighlight = (
+  content: string,
+  filePath: string,
+): string => {
+  const ext = (filePath.split(".").pop() ?? "").toLowerCase();
+  const mapped = EXT_LANGUAGE[ext];
+  if (!mapped || !hljs.getLanguage(mapped)) return escapeHtml(content);
+  try {
+    return sanitizeFileMarkdown(
+      hljs.highlight(content, { language: mapped, ignoreIllegals: true }).value,
+    );
+  } catch {
+    return escapeHtml(content);
+  }
+};
+
+/** Shared markdown renderer (marked → hljs → DOMPurify). Reused by PlanPane. */
+export const renderFileMarkdown = (content: string): string => {
+  const raw = marked.parse(content, {
+    gfm: true,
+    breaks: true,
+    renderer: fileMarkdownRenderer,
+  });
+  return sanitizeFileMarkdown(typeof raw === "string" ? raw : content);
+};
+
+/** Per-file find-bar state (spec「文件面板内查找与跳行」). */
+interface FindState {
+  open: boolean;
+  query: string;
+  /** 1-based index of the current match among all matches. */
+  current: number;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+}
+
+const EMPTY_FIND: FindState = {
+  open: false,
+  query: "",
+  current: 1,
+  caseSensitive: false,
+  wholeWord: false,
+  regex: false,
+};
+
+export interface FilePaneProps {
+  /** The file this tab shows (spec「文件以一级 Tab 排列」: one file per tab).
+   *  Undefined ⇒ this is the conversation file **list** tab. */
+  file?: OpenFileTab;
+  width: number;
+  /** Local sessions only: open the file in the OS default app. */
+  onOpenExternal?: (path: string) => void;
+  /** Owning pane's effective cwd, for the relative-path title display. */
+  workdir?: string;
+  /** Host bridge (desktop only); absent → the panel is not a desktop surface. */
+  vscode?: VsCodeApi;
+  /** Owning pane, used to filter pane-scoped host replies (directory levels). */
+  paneId?: string;
+  /** Open a file in the panel (same flow as clicking a message file path). */
+  onOpenFileInPanel?: (path: string) => void;
+  /**
+   * 对话里有没有可点的文件路径（消息里的 read/edit/write 路径）。空面板的引导
+   * 句按它改口：有 → 连「消息里的文件路径」一起提；没有 → 只提目录树。
+   * 见 spec desktop-file-panel.md「文件面板的引导空态」场景 1。
+   */
+  hasConversationFilePaths?: boolean;
+  /**
+   * Receives a formatted line comment; appended to the chat input. Absent →
+   * the code view renders no comment buttons at all.
+   */
+  onAddComment?: (text: string) => void;
+
+  /** 关掉这个 tab（「文件已不存在」时的关闭动作）。 */
+  onCloseTab?: () => void;
+
+  // ---- 目录树（spec「文件面板工作区目录树」）--------------------------------
+  /** Workspace root = the session's working tree (moves on EnterWorktree, not on
+   *  a bash `cd`); absent → no tree column. */
+  treeRoot?: string;
+  treeVisible?: boolean;
+  onTreeVisibleChange?: (visible: boolean) => void;
+  treeWidth?: number;
+  onTreeWidthChange?: (width: number) => void;
+
+  // ---- 面板内编辑（spec desktop-file-panel.md「文件面板内编辑与保存」）--------
+  // 全部由桌面端 ChatApp 接线；缺省即面板只读（插件端根本没有这个面板）。
+  /** 进入编辑态：宿主在 `fileView.editable` 里说这个文件可以改。 */
+  onStartEdit?: () => void;
+  /** 起草稿；编辑器是受控之外的（CodeMirror 自己持有文本），这里只镜像到宿主态。 */
+  onDraftChange?: (value: string) => void;
+  /** 保存草稿。`content` 是编辑器此刻的全文，避免差一次状态提交。 */
+  onSaveDraft?: (content: string) => void;
+  /** 退出编辑态（有未保存修改时，宿主负责先弹确认）。 */
+  onCancelEdit?: () => void;
+  /** 磁盘已被改动后用户选择「重新加载」：丢弃草稿并重读。 */
+  onReloadDraft?: () => void;
+
+  // ---- markdown 预览/源码切换（spec「文件面板 markdown 预览与源码切换」）-----
+  /** 切档。档位由宿主存在 tab 上（OpenFileTab.markdownView），面板只读它。 */
+  onMarkdownViewChange?: (view: "preview" | "source") => void;
+
+  // ---- 轻提示（spec desktop-file-panel.md 场景 8「复制路径」）----------------
+  /** 走窗口级的全局 toast（桌面端顶部居中提示）。缺省时面板只做复制、不弹提示。 */
+  onToast?: (message: string, kind?: ToastKind) => void;
+}
+
+/**
+ * Desktop file panel: the session's directory tree on the left and a read-only
+ * viewer that jumps to a requested line. The open files themselves are the
+ * panel's first-level tabs (spec「文件以一级 Tab 排列」), so this component holds
+ * exactly one file — `file` — or none (the list tab).
+ *
+ * The file's own state lives on that tab's `file`; this component only holds
+ * view-local state — the tree's expansions and listings, the filter box, and the
+ * find bar.
+ */
+export const FilePane: React.FC<FilePaneProps> = ({
+  file,
+  width,
+  onOpenExternal,
+  workdir,
+  vscode,
+  paneId,
+  onOpenFileInPanel,
+  hasConversationFilePaths,
+  onAddComment,
+  onCloseTab,
+  treeRoot,
+  treeVisible = true,
+  onTreeVisibleChange,
+  treeWidth = FILE_TREE_DEFAULT_WIDTH,
+  onTreeWidthChange,
+  onStartEdit,
+  onDraftChange,
+  onSaveDraft,
+  onCancelEdit,
+  onReloadDraft,
+  onMarkdownViewChange,
+  onToast,
+}) => {
+  // PaneShell's body (the whole layout) and the code surface's imperative
+  // handle — jumps and find marks work against the latter, whose scroll box is
+  // CodeMirror's own (the tree column scrolls independently).
+  // body 用回调 ref：面板挂载时会先渲染占位、再渲染骨架，`useRef` + `[]` 的
+  // effect 会永远拿到 null，量宽度（场景 2/3）就一次都跑不起来。
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  const codeViewRef = useRef<ReadOnlyCodeViewRef>(null);
+
+  // 预热桌面端编辑器 chunk：只读正文和编辑态共用它，先拉一次，第一次打开文件
+  // 就不用先看到「正在加载…」。插件端没有这个 chunk（构建时被过滤），也就没有
+  // 文件面板，所以只在桌面宿主预热。
+  useEffect(() => {
+    if (!isDesktopHost()) return;
+    void loadEditorLib().catch(() => {});
+  }, []);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
+
+  // 一个 tab 只承载一个文件（清单 tab 没有 file），所以「当前文件」就是 prop。
+  const activeFile = file;
+  const fileView: FileViewState | null = activeFile?.fileView ?? null;
+  const activePath = activeFile?.path;
+
+  // 图片大图（场景 27）：点内联图片打开的缩放查看器。存下 src / alt 与所属文件
+  // 的快照——查看器盖住面板期间文件可能被自动刷新，重新渲染不该把图换掉。
+  // 记下 path 是为了在渲染期就能判断「这张图还属于当前文件吗」：换了文件派生值
+  // 直接变空，不用在 effect 里 setState 再补一次渲染。
+  const [imageZoom, setImageZoom] = useState<{
+    src: string;
+    alt: string;
+    path?: string;
+  } | null>(null);
+  const activeZoom = imageZoom?.path === activePath ? imageZoom : null;
+
+  // 复制路径（spec desktop-file-panel.md 场景 8）：原来只吞掉 clipboard 的
+  // Promise、成功失败都不说话（设计师 1028 评论：「点击复制路径后现在是否有
+  // 全局提示？没有的话需要加一下成功失败提示」）。现在两种结果都回一条窗口级
+  // toast，失败时退回 execCommand，两路都失败才报错。
+  const handleCopyPath = useCallback(async () => {
+    const path = activeFile?.path;
+    if (!path) return;
+    const ok = await copyTextToClipboard(path);
+    onToast?.(
+      ok ? "路径已复制" : "复制失败，请手动复制",
+      ok ? "success" : "error",
+    );
+  }, [activeFile?.path, onToast]);
+
+  // ---- 目录树（左栏）--------------------------------------------------------
+  // 展开集合与已取到的层级都留在组件里：树的每一次展开才发一次列目录请求，
+  // 面板打开时只读根目录一层。会话切换会重建本组件，树按需重新取。
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [dirs, setDirs] = useState<Record<string, DirEntryState>>({});
+  const pendingDirsRef = useRef<Set<string>>(new Set());
+  const [revealTick, setRevealTick] = useState(0);
+  const [treeDragWidth, setTreeDragWidth] = useState<number | null>(null);
+  // 面板正文区的宽度：树宽上限、以及「还有没有并排余地」都看它（场景 2/3）。
+  // 0 = 还没量到（首帧、面板处于隐藏态），规则里当成「宽度未知」。
+  const [bodyWidth, setBodyWidth] = useState(0);
+
+  useEffect(() => {
+    if (!bodyEl) return;
+    const measure = () => setBodyWidth(bodyEl.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bodyEl);
+    return () => observer.disconnect();
+  }, [bodyEl]);
+
+  const requestDir = useCallback(
+    (path: string) => {
+      if (!vscode || !path) return;
+      if (pendingDirsRef.current.has(path)) return;
+      pendingDirsRef.current.add(path);
+      setDirs((prev) =>
+        prev[path]?.entries || prev[path]?.error
+          ? prev
+          : { ...prev, [path]: { loading: true } },
+      );
+      vscode.postMessage({ command: "desktopListDirectory", path });
+      // A dropped request must not wedge the row in 「正在加载…」 forever: the
+      // reply clears it, and this timer is the only other way out.
+      setTimeout(() => pendingDirsRef.current.delete(path), 5000);
+    },
+    [vscode],
+  );
+
+  const toggleDir = useCallback((path: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  useHostMessage(
+    (data) => {
+      if (data.command !== "desktopDirEntries") return;
+      const path = data.path as string;
+      pendingDirsRef.current.delete(path);
+      setDirs((prev) => ({
+        ...prev,
+        [path]: data.error
+          ? { error: data.error }
+          : { entries: data.entries ?? [], total: data.total ?? 0 },
+      }));
+    },
+    { paneId },
+  );
+
+  /** Root level: list it once the tree is on screen (no click to expand it). */
+  useEffect(() => {
+    if (!treeRoot || !treeVisible) return;
+    requestDir(treeRoot);
+  }, [treeRoot, treeVisible, requestDir]);
+
+  // Opening a file keeps the tree honest without a click: its ancestors are
+  // expanded (and listed) so the row shows up selected (scenario 6's first half).
+  //
+  // 展开只对**每一份新打开的 path** 做一次（树重新显示时也重来一次，与原来按
+  // `treeVisible` 依赖重跑等价）：之后用户手动收起其中一层必须生效，所以每帧
+  // 都把祖先并进 `expanded` 是不行的（那会让祖先收不起来）。用「已经为哪份
+  // path 展开过」的标记在渲染期做这一次调整（React 的「props 变了就调整自己的
+  // state」），比 effect 早一帧。
+  const openedPath = fileView?.path;
+  const revealTarget =
+    openedPath && treeRoot && treeVisible && isUnder(openedPath, treeRoot)
+      ? { path: openedPath, root: treeRoot }
+      : null;
+  const [revealApplied, setRevealApplied] = useState<{
+    path: string;
+    root: string;
+  } | null>(null);
+  // 标记为 null（没打开文件 / 树没显示 / 文件在树外）时清空，所以树重新显示、
+  // 同一份文件再次进入视野时也会重来一次 —— 与原来依赖 `treeVisible` 重跑等价。
+  if (
+    revealTarget === null
+      ? revealApplied !== null
+      : !revealApplied ||
+        revealApplied.path !== revealTarget.path ||
+        revealApplied.root !== revealTarget.root
+  ) {
+    setRevealApplied(revealTarget);
+    if (revealTarget) {
+      const ancestors = ancestorsWithin(revealTarget.path, revealTarget.root);
+      setExpanded((prev) => {
+        const missing = ancestors.filter((d) => !prev.has(d));
+        if (missing.length === 0) return prev;
+        const next = new Set(prev);
+        for (const dir of ancestors) next.add(dir);
+        return next;
+      });
+    }
+  }
+
+  /** 祖先目录要列出来才有内容可展开（列表请求与展开分开：前者是外部系统同步）。 */
+  useEffect(() => {
+    const path = fileView?.path;
+    if (!path || !treeRoot || !treeVisible) return;
+    if (!isUnder(path, treeRoot)) return;
+    for (const dir of ancestorsWithin(path, treeRoot)) requestDir(dir);
+  }, [fileView?.path, treeRoot, treeVisible, requestDir]);
+
+  // Splitter drag: local mirror while dragging, persisted on release. Dragging
+  // below the collapse threshold is a collapse gesture, not a 140px column
+  // (Claude's divider behaves the same way) — release then hides the tree.
+  //
+  // The live width lives in a ref, not in the state updater: the host callbacks
+  // must not be invoked from inside `setState(fn)` (React runs that during the
+  // render phase ⇒ "Cannot update a component while rendering a different
+  // component" in the console).
+  const treeWidthRef = useRef(treeWidth);
+  treeWidthRef.current = treeWidth;
+  const bodyWidthRef = useRef(bodyWidth);
+  bodyWidthRef.current = bodyWidth;
+  // 桌面端的树挂在正文（文件预览）**右侧**（host-desktop.css：
+  // `[data-host="desktop"] .file-pane-layout { flex-direction: row-reverse }`，
+  // 设计师 1028 评论「整个树 包括搜索放在预览区域右侧」），所以横向拖拽的
+  // 方向要反过来：往左拖才是变宽、往右拖是变窄。命中区宽度与夹取逻辑不变。
+  const treeOnRight = isDesktopHost();
+  const treeDragWidthRef = useRef<number | null>(null);
+  const handleTreeResizeStart = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = treeWidthRef.current;
+      const onMove = (move: MouseEvent) => {
+        const delta = treeOnRight
+          ? startX - move.clientX
+          : move.clientX - startX;
+        const raw = startWidth + delta;
+        const next = draggedTooNarrow(raw)
+          ? 0
+          : clampTreeWidth(raw, bodyWidthRef.current);
+        treeDragWidthRef.current = next;
+        setTreeDragWidth(next);
+      };
+      const onUp = () => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        const released = treeDragWidthRef.current;
+        treeDragWidthRef.current = null;
+        setTreeDragWidth(null);
+        if (released === 0) onTreeVisibleChange?.(false);
+        else if (released !== null) onTreeWidthChange?.(released);
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    },
+    [onTreeVisibleChange, onTreeWidthChange, treeOnRight],
+  );
+
+  // 树收起后那条恢复带：VS Code 档在面板左缘（往右拖），桌面端树在右侧，
+  // 带子落在面板右缘（往左拖）。
+  const handleTreeEdgeResizeStart = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      let opened = false;
+      let width: number | null = null;
+      const onMove = (move: MouseEvent) => {
+        const raw = treeOnRight ? startX - move.clientX : move.clientX - startX;
+        if (!opened) {
+          if (draggedTooNarrow(raw)) return;
+          opened = true;
+          onTreeVisibleChange?.(true);
+        }
+        width = clampTreeWidth(raw, bodyWidthRef.current);
+        treeDragWidthRef.current = width;
+        setTreeDragWidth(width);
+      };
+      const onUp = () => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        treeDragWidthRef.current = null;
+        setTreeDragWidth(null);
+        if (width !== null) onTreeWidthChange?.(width);
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    },
+    [onTreeVisibleChange, onTreeWidthChange, treeOnRight],
+  );
+
+  // ---- 过滤框：复用 @ 文件搜索的数据流（spec「文件面板按名字查找」）--------
+  const [searchFilter, setSearchFilter] = useState("");
+  const [searchSuggestions, setSearchSuggestions] = useState<FileItem[]>([]);
+  const [searchSelectedIndex, setSearchSelectedIndex] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | undefined>(undefined);
+  const searchRequestIdRef = useRef("");
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const requestSearch = useCallback(
+    (filterText: string) => {
+      if (!vscode) return;
+      const requestId = Date.now().toString();
+      searchRequestIdRef.current = requestId;
+      setSearchLoading(true);
+      setSearchError(undefined);
+      vscode.postMessage({
+        command: "requestFileSuggestions",
+        filterText,
+        requestId,
+      });
+    },
+    [vscode],
+  );
+
+  const handleFilterChange = useCallback(
+    (value: string) => {
+      setSearchFilter(value);
+      setSearchSelectedIndex(0);
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (!value) {
+        // 清空即回到目录树（场景 3），不重新查一次空关键字。
+        setSearchSuggestions([]);
+        setSearchLoading(false);
+        return;
+      }
+      searchDebounceRef.current = setTimeout(() => {
+        searchDebounceRef.current = null;
+        requestSearch(value);
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    [requestSearch],
+  );
+
+  const handlePickFilterResult = useCallback(
+    (file: FileItem) => {
+      setSearchFilter("");
+      setSearchSuggestions([]);
+      onOpenFileInPanel?.(file.path);
+    },
+    [onOpenFileInPanel],
+  );
+
+  // 「在文件树中显示」只对**树能画出来的**文件有意义：行不在工作根之下就永远
+  // 不会出现在树里，露一个点了没反应的入口比不露更让人困惑（场景 15，与场景 3
+  // 「不可用要写明原因」同一取向）。判据与 revealActiveInTree 里的守卫同源。
+  const canRevealInTree =
+    !!treeRoot && !!fileView?.path && isUnder(fileView.path, treeRoot);
+
+  // 「在文件树中显示」: expand every ancestor inside the root and let the tree
+  // scroll + flash the row (scenario 8) — 行本来就是选中态，没有那次闪烁时
+  // 「本来就看得见」和「刚刚定位过去」在画面上完全相同。
+  const revealActiveInTree = useCallback(() => {
+    const path = fileView?.path;
+    if (!path || !treeRoot) return;
+    if (!isUnder(path, treeRoot)) return;
+    // 筛选框有字时树画的是命中列表、目标行根本不在画面上：先清筛选再定位，
+    // 否则展开只作用在没被画出来的行上（场景 16）。
+    if (searchFilter) handleFilterChange("");
+    const ancestors = ancestorsWithin(path, treeRoot);
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      for (const dir of ancestors) next.add(dir);
+      return next;
+    });
+    for (const dir of ancestors) requestDir(dir);
+    setRevealTick((tick) => tick + 1);
+  }, [fileView?.path, treeRoot, requestDir, searchFilter, handleFilterChange]);
+
+  // Listen for the host's file suggestions reply (same channel as @ mention).
+  // Routing is by requestId (request correlation), not message.paneId.
+  useHostMessage((data) => {
+    if (!vscode) return;
+    if (data.command === "fileSuggestionsResponse") {
+      if (data.requestId !== searchRequestIdRef.current) return;
+      setSearchSuggestions(data.suggestions || []);
+      setSearchSelectedIndex(0);
+      setSearchLoading(false);
+    } else if (data.command === "fileSuggestionsError") {
+      if (data.requestId !== searchRequestIdRef.current) return;
+      setSearchSuggestions([]);
+      setSearchLoading(false);
+      setSearchError("搜索文件失败");
+    }
+  });
+
+  useEffect(
+    () => () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    },
+    [],
+  );
+
+  // ---- 查找与跳行（spec「文件面板内查找与跳行」）---------------------------
+  const [find, setFind] = useState<FindState>(EMPTY_FIND);
+  const [gotoValue, setGotoValue] = useState("");
+  const [gotoError, setGotoError] = useState<string | undefined>(undefined);
+
+  // Per-line plain text. Syntax colouring is the code surface's job now (the
+  // CodeMirror chunk, on both the read-only and the editing path); the panel
+  // keeps the text because find matches run over it and a line comment quotes
+  // the source rather than highlighted markup.
+  const contentLines = useMemo(() => {
+    const content = fileView?.content;
+    if (!content) return null;
+    const raw = contentText(content);
+    return raw.split("\n").map((text) => ({ text }));
+  }, [fileView?.content]);
+
+  const relativePath = useMemo(
+    () => (fileView ? toRelativePath(fileView.path, workdir) : ""),
+    [fileView, workdir],
+  );
+  const isLocal = fileView?.host === "local";
+  const markdown = fileView?.content ? isMarkdownPath(fileView.path) : false;
+  // markdown 的显示档位：默认渲染预览；切到源码就用普通代码视图（行号、查找、
+  // 三种行评论入口都在）。档位存在 tab 上，所以切 tab 再切回来、宿主重读同一份
+  // 文件都不会翻档。
+  const markdownSource = markdown && activeFile?.markdownView === "source";
+  /** 正文是不是该走代码视图（代码文件恒是；markdown 只有切到源码才是）。 */
+  const codeViewing = !markdown || markdownSource;
+
+  // 点内联图片打开大图（场景 27）。图片的放大入口只有这一个：工具条不加缩放
+  // 按钮，内联保持「按面板宽等比缩放」，像素级查看交给全屏查看器。
+  const handleImageClick = useCallback(() => {
+    const src = fileView?.imageBase64;
+    if (!src) return;
+    setImageZoom({
+      src,
+      alt: relativePath || fileView?.path || "图片",
+      path: fileView?.path,
+    });
+  }, [fileView?.imageBase64, fileView?.path, relativePath]);
+
+  // ---- 查找：配对与命中（spec「文件面板内查找与跳行」）----------------------
+  // 命中按「行 + 行内起始位置」记录，作用在纯文本上（`contentLines[].text`）；
+  // 渲染是把这些坐标交给代码视图，由它换成文档偏移再画成 mark 装饰（语法高亮
+  // 归 CodeMirror，不再有「往渲染好的 HTML 文本节点里塞 <mark>」这一步）。
+  const searchMatcher = useMemo(() => {
+    const query = find.query;
+    if (!query) return null;
+    const flags = find.caseSensitive ? "g" : "gi";
+    const source = find.regex
+      ? query
+      : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = find.wholeWord ? `\\b(?:${source})\\b` : source;
+    try {
+      return {
+        regex: new RegExp(pattern, flags),
+        error: undefined as string | undefined,
+      };
+    } catch {
+      // 非法正则给出可读提示且不匹配任何内容（场景 3）。
+      return { regex: null, error: "正则表达式无效" };
+    }
+  }, [find.query, find.caseSensitive, find.regex, find.wholeWord]);
+
+  const matches = useMemo(() => {
+    const regex = searchMatcher?.regex;
+    if (!regex || !contentLines) return [];
+    const out: Array<{ line: number; index: number; length: number }> = [];
+    for (let i = 0; i < contentLines.length; i++) {
+      const text = contentLines[i].text;
+      regex.lastIndex = 0;
+      let hit = regex.exec(text);
+      let guard = 0;
+      while (hit && guard++ < 500) {
+        if (hit[0].length === 0) {
+          regex.lastIndex++;
+        } else {
+          out.push({ line: i + 1, index: hit.index, length: hit[0].length });
+        }
+        hit = regex.exec(text);
+      }
+    }
+    return out;
+  }, [searchMatcher, contentLines]);
+
+  const matchCount = matches.length;
+  const currentIndex = find.current;
+  const currentMatch = useMemo(() => {
+    if (matchCount === 0) return null;
+    const index = Math.min(Math.max(currentIndex, 1), matchCount) - 1;
+    return matches[index] ?? null;
+  }, [matches, matchCount, currentIndex]);
+
+  const scrollToLine = useCallback((line: number) => {
+    codeViewRef.current?.scrollToLine(line);
+  }, []);
+
+  // Hits in the panel's own coordinates, with the one the find bar sits on
+  // marked: the code surface paints it with the stronger of the two styles.
+  const findHits = useMemo(
+    () => matches.map((hit) => ({ ...hit, current: hit === currentMatch })),
+    [matches, currentMatch],
+  );
+
+  const stepMatch = useCallback(
+    (delta: number) => {
+      if (matchCount === 0) return;
+      setFind((prev) => {
+        // 到末尾循环（场景 2）。
+        const next = ((prev.current - 1 + delta + matchCount) % matchCount) + 1;
+        return { ...prev, current: next };
+      });
+    },
+    [matchCount],
+  );
+
+  useEffect(() => {
+    if (currentMatch) scrollToLine(currentMatch.line);
+  }, [currentMatch, scrollToLine]);
+
+  /** `Ctrl/Cmd+F` opens the find bar; `Esc` closes it (scenarios 1/5). */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f")
+        return;
+      // 面板没在显示文本时沿用视图既有行为（markdown / 图片，场景 6）。
+      if (!contentLines || !codeViewing || fileView?.imageBase64) return;
+      event.preventDefault();
+      setFind((prev) => ({ ...prev, open: true }));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [contentLines, codeViewing, fileView?.imageBase64]);
+
+  // 查找条一打开就把焦点放进输入框（场景 1）。入口有两个——工具条按钮与
+  // `Ctrl/Cmd+F`——焦点只在这一处给，两条入口才不会一个有一处没有。
+  useEffect(() => {
+    if (!find.open) return;
+    findInputRef.current?.focus();
+    findInputRef.current?.select();
+  }, [find.open]);
+
+  // 换文件 / 换标签时重新计数，高亮不残留（场景 9）。在读到新 path 的那一次
+  // 渲染里就复位，省掉「先画一帧旧计数、再把 effect 跑一遍」的中间态。
+  const [findSourcePath, setFindSourcePath] = useState(fileView?.path);
+  if (findSourcePath !== fileView?.path) {
+    setFindSourcePath(fileView?.path);
+    setFind((prev) => (prev.open ? { ...prev, current: 1 } : prev));
+    setGotoValue("");
+    setGotoError(undefined);
+  }
+
+  const handleGoto = useCallback(() => {
+    const total = contentLines?.length ?? 0;
+    const target = Number(gotoValue.trim());
+    if (!Number.isFinite(target) || target < 1 || target > total) {
+      setGotoError(`有效范围 1-${total}`);
+      return;
+    }
+    setGotoError(undefined);
+    scrollToLine(target);
+    setFind((prev) => ({ ...prev, open: true }));
+  }, [contentLines, gotoValue, scrollToLine]);
+
+  // 没有绑定文件的 tab 就是这个面板的「空面板」：正文是目录树 ＋ 引导空态。
+  // 绑定文件的 tab 永远显示那个文件，不会退回空面板——回空面板就是点 tab 栏上
+  // 那个标签为「文件」的 tab（spec「文件面板的引导空态」）。
+  const showFile = !!activeFile;
+
+  // ---- 面板内编辑（spec「文件面板内编辑与保存」）------------------------------
+  // 编辑入口只认宿主给的 `fileView.editable`：里面已经包含了「本地会话 + 路径在
+  // 工作目录内 + 读到的是完整文本」，可写性由宿主一处判定，webview 不重新推导一
+  // 份规则（否则远端会话、截断文件迟早各漏一处）。`draft !== undefined` 就是
+  // 「处于编辑态」：草稿放在 tab 态里而不是组件内部，切一级 tab 再切回来仍在。
+  const editing = fileView?.draft !== undefined;
+  const canEdit =
+    !!onStartEdit &&
+    !!fileView &&
+    fileView.editable === true &&
+    !fileView.error &&
+    !fileView.truncated &&
+    !fileView.imageBase64 &&
+    !!fileView.content;
+
+  // 只读代码视图（含行号、选区、评论入口）正在显示：正文高度交给它自己滚，
+  // 面板外层容器不再兼作滚动容器，否则会出现两条滚动条。
+  const showCodeView =
+    !!fileView?.content &&
+    !fileView.error &&
+    codeViewing &&
+    !editing &&
+    !!contentLines;
+
+  // 编辑器不受控（文本由 CodeMirror 持有），保存读的是这里的镜像而不是 React
+  // state：onChange 与点击保存/按 Cmd+S 是两次事件，走 state 会有一段「慢一次提
+  // 交」的窗口，快手指令下会把旧内容写回磁盘。
+  const draftRef = useRef("");
+  useEffect(() => {
+    draftRef.current = fileView?.draft ?? "";
+  }, [fileView?.draft]);
+
+  const handleEditorChange = useCallback(
+    (value: string) => {
+      draftRef.current = value;
+      onDraftChange?.(value);
+    },
+    [onDraftChange],
+  );
+
+  // 工具条的「保存」与编辑器内的 Cmd/Ctrl+S 是同一条路径。
+  const handleEditorSave = useCallback(() => {
+    onSaveDraft?.(draftRef.current);
+  }, [onSaveDraft]);
+
+  // 复制文件内容（spec desktop-file-panel.md 场景 23–25）。对齐 Claude 桌面端
+  // 文件查看器的 `Copy file contents`：
+  //   - 编辑态复制**编辑器当前值**（含未保存修改），不是磁盘上的旧内容；
+  //   - markdown 复制源文本，图片没有内容可复制（走「复制图片」右键）；
+  //   - 截断展示的文件只复制已加载部分，成功提示里说清楚，免得用户以为拿到了全量。
+  const canCopyContent =
+    showFile &&
+    !!fileView &&
+    !!fileView.content &&
+    !fileView.error &&
+    !fileView.imageBase64;
+  const handleCopyContent = useCallback(async () => {
+    const text = editing ? draftRef.current : fileView?.content;
+    if (text === undefined) return;
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      onToast?.("复制失败，请手动复制", "error");
+      return;
+    }
+    onToast?.(
+      fileView?.truncated && !editing
+        ? "内容已复制（文件已截断，仅复制已加载内容）"
+        : "内容已复制",
+      "success",
+    );
+  }, [editing, fileView?.content, fileView?.truncated, onToast]);
+
+  // Inline line comments — the same entries as the diff pane: right-clicking a
+  // line (or selecting several, then clicking the button that follows the
+  // selection) opens a box under that line or range, and the submitted comment
+  // is appended to the chat input (never sent directly, never kept in the
+  // panel). Nothing is parked in the gutter, which is what lets the line numbers
+  // sit flush against the panel's left edge. Only the code view can host them by
+  // line: an image has no lines at all, and a markdown file's rendered preview has
+  // no line numbers either — comment it from the source view instead.
+  const [commentRange, setCommentRange] = useState<{
+    from: number;
+    to: number;
+  } | null>(null);
+  const [commentDraft, setCommentDraft] = useState("");
+  // Where the inline comment box is portalled to: a block slot the code surface
+  // inserts right after the commented line, so the box pushes the following
+  // lines down (and scrolls with them) instead of covering them.
+  const [commentSlot, setCommentSlot] = useState<HTMLElement | null>(null);
+  // Hover-revealed ＋ (spec「文件面板评论」场景 10): CodeMirror owns the rows, so the
+  // line under the pointer comes from it and the panel draws the button beside
+  // that line. Held in panel coordinates (top is measured against
+  // `.file-pane-code`), which is why scrolling clears it.
+  const [hoverLine, setHoverLine] = useState<{
+    line: number;
+    top: number;
+  } | null>(null);
+  const {
+    containerRef: commentContainerRef,
+    containerProps: commentContainerProps,
+    menu: commentMenu,
+    chip: commentChip,
+    anchor: commentAnchor,
+    menuRef: commentMenuRef,
+    closeMenu: closeCommentMenu,
+    clearChip: clearCommentChip,
+    syncChip: syncCommentChip,
+  } = useCodeCommentEntry({
+    enabled:
+      Boolean(onAddComment) && codeViewing && !editing && !!fileView?.content,
+  });
+
+  // The box follows the open range: opening it asks the code surface for a slot
+  // after that line, closing it takes the slot away again.
+  useEffect(() => {
+    codeViewRef.current?.setCommentBox(commentRange?.to ?? null);
+  }, [commentRange?.to, fileView?.path]);
+
+  // The comment entries live in a container that does not scroll itself
+  // (CodeMirror owns the scrolling), so they re-anchor when the text moves under
+  // them: the floating button recomputes against the live selection, and the
+  // right-click menu — anchored to a click point that no longer means anything —
+  // closes, like a native menu.
+  const handleCodeScroll = useCallback(() => {
+    syncCommentChip();
+    closeCommentMenu();
+    // The ＋ is placed in the panel's own box, not in the text: once the text
+    // moves under it the button points at the wrong line, so it goes away
+    // (spec 场景 10「内容滚动后按钮消失」).
+    setHoverLine(null);
+  }, [syncCommentChip, closeCommentMenu]);
+
+  /** Which line the pointer is on — the code surface resolves it from the Y. */
+  const handleCodeHover = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!onAddComment) return;
+      const hit = codeViewRef.current?.lineAtClientY(event.clientY);
+      if (!hit) {
+        setHoverLine((prev) => (prev ? null : prev));
+        return;
+      }
+      const top =
+        hit.top -
+        event.currentTarget.getBoundingClientRect().top +
+        (hit.height - 16) / 2;
+      setHoverLine((prev) =>
+        prev && prev.line === hit.line && Math.abs(prev.top - top) < 0.5
+          ? prev
+          : { line: hit.line, top },
+      );
+    },
+    [onAddComment],
+  );
+
+  const mdHtml = useMemo(
+    () =>
+      fileView?.content && markdown ? renderFileMarkdown(fileView.content) : "",
+    [fileView?.content, markdown],
+  );
+
+  /**
+   * A link inside rendered markdown is a click on the *app document*, not on the
+   * file being read: left alone, a relative href resolves against the app's own
+   * URL and navigates the whole window away from the chat UI (spec
+   * `desktop-file-panel.md`「文件面板」场景 22). Local targets open in the panel —
+   * resolved against this file's directory — while external links keep their own
+   * handler.
+   */
+  const handleMarkdownClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      const href = anchor?.getAttribute("href");
+      if (!href || !fileView?.path || !onOpenFileInPanel) return;
+      const target = resolveMarkdownLinkTarget(href, fileView.path);
+      if (!target) return;
+      event.preventDefault();
+      onOpenFileInPanel(target);
+    },
+    [fileView?.path, onOpenFileInPanel],
+  );
+
+  const closeComment = useCallback(() => {
+    setCommentRange(null);
+    setCommentDraft("");
+  }, []);
+
+  const openComment = useCallback(
+    (target: { from: number; to: number }) => {
+      // Clicking the ＋ again on the line whose box is already open re-activates
+      // that box instead of starting over: the draft is the user's own typing and
+      // only the user discards it. CC's openDraft is idempotent the same way —
+      // there the ＋ and the open box are deliberately not mutually exclusive.
+      if (
+        commentRange &&
+        commentRange.from === target.from &&
+        commentRange.to === target.to
+      ) {
+        commentSlot?.querySelector("textarea")?.focus();
+        closeCommentMenu();
+        clearCommentChip();
+        return;
+      }
+      setCommentRange(target);
+      setCommentDraft("");
+      closeCommentMenu();
+      clearCommentChip();
+    },
+    [commentRange, commentSlot, closeCommentMenu, clearCommentChip],
+  );
+
+  // A different file — or a fresh read of the same one — invalidates the open
+  // box, its draft and the hover ＋: the line they pointed at may no longer be
+  // there, and the ＋ keeps the pixel offset of the old text (spec「文件面板行评论」
+  // 场景 5). The code surface only reports a line on the next mouse move, so the
+  // reset has to happen here. Reset in the render pass that sees the new content,
+  // so no frame shows the stale box.
+  const [commentSource, setCommentSource] = useState({
+    path: fileView?.path,
+    content: fileView?.content,
+  });
+  if (
+    commentSource.path !== fileView?.path ||
+    commentSource.content !== fileView?.content
+  ) {
+    setCommentSource({ path: fileView?.path, content: fileView?.content });
+    setCommentRange(null);
+    setCommentDraft("");
+    setHoverLine(null);
+  }
+
+  const submitComment = useCallback(() => {
+    const comment = commentDraft.trim();
+    if (!commentRange || !comment || !onAddComment || !fileView) return;
+    const { from, to } = commentRange;
+    onAddComment(
+      formatCodeComment({
+        path: relativePath || fileView.path,
+        from,
+        to,
+        // A range contributes its own lines, joined so the quote stays one
+        // readable fragment (formatCodeComment clips it to 30 characters).
+        text: contentLines
+          ?.slice(from - 1, to)
+          .map((line) => line.text)
+          .join(" ")
+          .trim(),
+        comment,
+      }),
+    );
+    closeComment();
+  }, [
+    commentDraft,
+    commentRange,
+    onAddComment,
+    fileView,
+    relativePath,
+    contentLines,
+    closeComment,
+  ]);
+
+  const commentTag = relativePath || fileView?.path || "";
+  // One naming rule for the chip's label, the toolbar tooltip and the box's
+  // placeholder: 「评论第 12 行」 / 「评论第 12–15 行」.
+  const commentLabel = (target: { from: number; to: number }) =>
+    `评论${commentLocationLabel(target.from, target.to)}`;
+
+  // Layout inputs: the tree column takes its width out of the body, the content
+  // column gets the rest. `treeDragWidth` is the live drag value (0 = the user is
+  // dragging it shut).
+  const treeColumnWidth = clampTreeWidth(treeDragWidth ?? treeWidth, bodyWidth);
+  // 树默认可见：宿主要么显式关掉，要么给一个根就够（老宿主不下发也不至于没树）。
+  // 宽度不够并排时它自己让位，但**不改写**用户的手动开关（场景 3）。
+  const treeLayout = {
+    hasTree: !!treeRoot && !!vscode,
+    wantsTree: treeVisible !== false,
+    available: bodyWidth,
+    hasOpenFile: !!activeFile,
+  };
+  const showTree =
+    shouldShowTree(treeLayout) && treeDragWidth !== 0 && !!vscode;
+  const treeDeferred = treeDeferredForSpace(treeLayout);
+  // 收起后的拖拽带只在「用户关掉了树、而且面板放得下」时给：因为太窄而让位时
+  // 拖出来也没地方摆，给条带等于骗人（场景 3）。
+  const showTreeEdge =
+    !showTree &&
+    treeLayout.hasTree &&
+    treeLayout.wantsTree === false &&
+    treeFits(bodyWidth) &&
+    !!onTreeVisibleChange;
+  // 空面板的引导句（spec「文件面板的引导空态」场景 1）：只说此刻真能点的那条路。
+  // 三个轴：这个宿主有没有树列 → 树现在在不在屏上 → 对话里有没有可点的文件路径。
+  // 没有树列的宿主（只给消息里的路径是唯一入口）不能叫用户去按树开关。
+  const emptyHint = !treeLayout.hasTree
+    ? "点击消息里的文件路径"
+    : showTree
+      ? hasConversationFilePaths
+        ? "点击目录树中的文件，或点击消息里的文件路径"
+        : "点击目录树中的文件"
+      : hasConversationFilePaths
+        ? "点击消息里的文件路径，或用工具条的树开关展开文件树"
+        : "用工具条的树开关展开文件树，再点其中的文件";
+
+  return (
+    <PaneShell
+      kind="file-pane"
+      dataTestId="file-pane"
+      width={width}
+      toolbarRef={toolbarRef}
+      toolbar={
+        <>
+          {showFile && activeFile ? (
+            <>
+              <span className="file-pane-host">
+                {isLocal ? "本地" : activeFile.fileView?.host}
+              </span>
+              <span className="file-pane-path" title={activeFile.path}>
+                {middleEllipsis(relativePath || activeFile.path)}
+              </span>
+            </>
+          ) : (
+            <span className="desktop-panel-toolbar-title">文件</span>
+          )}
+          {/* 树隐藏时给一条回来的路（场景 1 的显隐切换）；没有工具条按钮的话，
+              隐藏后只能改配置文件才能恢复。面板太窄、树被迫让位时按钮画成不可用
+              并写明原因——点了没反应比没有按钮更让人困惑（场景 3）。 */}
+          {!!treeRoot && !!onTreeVisibleChange && (
+            <Tooltip
+              text={
+                treeDeferred
+                  ? "面板过窄，加宽后显示文件树"
+                  : treeVisible
+                    ? "隐藏文件树"
+                    : "显示文件树"
+              }
+              position="bottom"
+            >
+              <button
+                type="button"
+                className={`preview-pane-button${treeVisible ? " active" : ""}${
+                  treeDeferred ? " file-pane-toolbar-deferred" : ""
+                }`}
+                aria-label={
+                  treeDeferred
+                    ? "面板过窄，加宽后显示文件树"
+                    : treeVisible
+                      ? "隐藏文件树"
+                      : "显示文件树"
+                }
+                aria-pressed={treeVisible}
+                aria-disabled={treeDeferred || undefined}
+                data-testid="file-pane-tree-toggle"
+                onClick={() => {
+                  if (treeDeferred) return;
+                  onTreeVisibleChange(!treeVisible);
+                }}
+              >
+                {isDesktopHost() ? (
+                  // 1029 第十三轮：桌面端用官方矢量（显示/隐藏文件树，源图标
+                  // 「显示隐藏文件树.svg」）；插件端保留 codicon。
+                  <TreeToggleIcon className="preview-pane-icon" />
+                ) : (
+                  <i
+                    className="codicon codicon-files preview-pane-icon"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </Tooltip>
+          )}
+          {/* 「在文件树中显示」（场景 8）：只在树真能画出这一行时出现——工作根
+              之外的文件（/tmp 里的临时图、换过根的会话）点了也没有任何去处，
+              所以不给入口（场景 15）。 */}
+          {showFile && activeFile && !treeDeferred && canRevealInTree && (
+            <Tooltip text="在文件树中显示" position="bottom">
+              <button
+                type="button"
+                className="preview-pane-button"
+                aria-label="在文件树中显示"
+                data-testid="file-pane-reveal-in-tree"
+                onClick={() => {
+                  if (!treeVisible) onTreeVisibleChange?.(true);
+                  revealActiveInTree();
+                }}
+              >
+                {isDesktopHost() ? (
+                  // 1029 第十三轮：桌面端用官方矢量（在文件树中显示）；
+                  // 插件端保留 codicon。
+                  <RevealInTreeIcon className="preview-pane-icon" />
+                ) : (
+                  <i
+                    className="codicon codicon-list-selection preview-pane-icon"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </Tooltip>
+          )}
+          {/* markdown 预览/源码切换（spec「文件面板 markdown 预览与源码切换」）：
+              预览态是渲染后的正文，没有行号，行评论入口因此不可用；切到源码就是
+              普通代码视图，行 ＋ / 右键 / 选区浮条三个入口齐全。档位存在 tab 上，
+              面板只负责上报。切档前先收起开着的评论框与查找条 —— 它们锚在另一种
+              正文的行上。 */}
+          {showFile &&
+            markdown &&
+            !editing &&
+            !!fileView?.content &&
+            !fileView.error &&
+            onMarkdownViewChange && (
+              <Tooltip
+                text={markdownSource ? "预览" : "查看源码"}
+                position="bottom"
+              >
+                <button
+                  type="button"
+                  className="preview-pane-button"
+                  aria-label={markdownSource ? "预览" : "查看源码"}
+                  data-testid="file-pane-markdown-view"
+                  onClick={() => {
+                    closeComment();
+                    setFind((prev) => ({ ...prev, open: false }));
+                    onMarkdownViewChange(markdownSource ? "preview" : "source");
+                  }}
+                >
+                  {isDesktopHost() ? (
+                    // 与同排其余按钮同一处分叉：桌面端走官方矢量（图标自己不携带
+                    // 颜色，三态由按钮统一控制），插件端保留 codicon。
+                    markdownSource ? (
+                      <EyeIcon className="preview-pane-icon" />
+                    ) : (
+                      <CodeIcon className="preview-pane-icon" />
+                    )
+                  ) : (
+                    <i
+                      className={`codicon ${
+                        markdownSource ? "codicon-eye" : "codicon-code"
+                      } preview-pane-icon`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </Tooltip>
+            )}
+          {/* 查找（spec「文件面板内查找与跳行」场景 1）：只对文本视图出现，
+              markdown 渲染与图片沿用各自既有行为（场景 6）。 */}
+          {showFile && contentLines && codeViewing && (
+            <Tooltip text="查找" position="bottom">
+              <button
+                type="button"
+                className={`preview-pane-button${find.open ? " active" : ""}`}
+                aria-label="查找"
+                aria-expanded={find.open}
+                data-testid="file-pane-find-trigger"
+                onClick={() =>
+                  setFind((prev) => ({ ...prev, open: !prev.open }))
+                }
+              >
+                <SearchIcon className="preview-pane-icon" />
+              </button>
+            </Tooltip>
+          )}
+          {/* 评论入口的兜底（spec「文件面板评论」场景 3）：入口改成右键/选中之后
+              一眼看不见，工具条上留一颗按钮——打在当前选区或最近点过的那一行上，
+              两者都没有时呈不可用并写明原因。 */}
+          {showFile &&
+            contentLines &&
+            codeViewing &&
+            !editing &&
+            onAddComment && (
+              <Tooltip
+                text={
+                  commentAnchor
+                    ? commentLabel(commentAnchor)
+                    : "点击代码行后可在此评论"
+                }
+                position="bottom"
+              >
+                <button
+                  type="button"
+                  className="preview-pane-button"
+                  aria-label="评论"
+                  data-testid="file-pane-comment"
+                  disabled={!commentAnchor}
+                  onClick={() => {
+                    if (commentAnchor) openComment(commentAnchor);
+                  }}
+                >
+                  {isDesktopHost() ? (
+                    // 1029 第十三轮：桌面端用官方矢量（评论）；插件端保留 codicon。
+                    <CommentIcon className="preview-pane-icon" />
+                  ) : (
+                    <i
+                      className="codicon codicon-comment preview-pane-icon"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </Tooltip>
+            )}
+          {/* 复制文件内容（spec 场景 23–25，对齐 Claude 桌面端 `Copy file contents`）：
+              与「复制路径」并列的两颗独立按钮；图片、读取中/失败、空文件都没有内容
+              可复制，因此不出现（图片的复制走「复制图片」右键）。 */}
+          {canCopyContent && fileView && (
+            <Tooltip text="复制文件内容" position="bottom">
+              <button
+                type="button"
+                className="preview-pane-button"
+                aria-label="复制文件内容"
+                data-testid="file-copy-content"
+                onClick={() => {
+                  void handleCopyContent();
+                }}
+              >
+                {isDesktopHost() ? (
+                  <CopyContentIcon className="preview-pane-icon" />
+                ) : (
+                  <i
+                    className="codicon codicon-clippy preview-pane-icon"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </Tooltip>
+          )}
+          {/* 复制路径：原来的复制按钮在工具条合并那次被删掉，规格场景仍有这条
+              （spec desktop-file-panel.md 场景 8）。 */}
+          {showFile && activeFile && (
+            <Tooltip text="复制路径" position="bottom">
+              <button
+                type="button"
+                className="preview-pane-button"
+                aria-label="复制路径"
+                data-testid="file-copy-path"
+                onClick={() => {
+                  void handleCopyPath();
+                }}
+              >
+                {isDesktopHost() ? (
+                  // 1029 第十三轮：桌面端用官方矢量（复制路径）；插件端保留
+                  // codicon。
+                  <CopyPathIcon className="preview-pane-icon" />
+                ) : (
+                  <i
+                    className="codicon codicon-copy preview-pane-icon"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </Tooltip>
+          )}
+          {showFile && fileView && isLocal && onOpenExternal && (
+            <Tooltip text="在默认应用中打开" position="bottom">
+              <button
+                className="preview-pane-button"
+                aria-label="在默认应用中打开"
+                data-testid="file-open-external"
+                onClick={() => onOpenExternal(fileView.path)}
+              >
+                <OpenBrowserIcon className="preview-pane-icon" />
+              </button>
+            </Tooltip>
+          )}
+          {/* 编辑入口是**显式动作**：只有宿主说可写时才出现，且点击正文不会进入
+              编辑（场景 3）——避免浏览时误触把面板变成草稿态。进入后工具条右端换
+              成「取消 / 保存」，编辑态不再显示编辑按钮。 */}
+          {showFile && canEdit && !editing && (
+            <Tooltip text="编辑" position="bottom">
+              <button
+                type="button"
+                className="preview-pane-button"
+                aria-label="编辑"
+                data-testid="file-pane-edit"
+                onClick={onStartEdit}
+              >
+                <QueueEditIcon className="preview-pane-icon" />
+              </button>
+            </Tooltip>
+          )}
+          {showFile && editing && (
+            <>
+              <button
+                type="button"
+                className="file-pane-edit-action"
+                data-testid="file-pane-edit-cancel"
+                onClick={onCancelEdit}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="file-pane-edit-action file-pane-edit-action--primary"
+                data-testid="file-pane-edit-save"
+                disabled={fileView?.saving}
+                onClick={handleEditorSave}
+              >
+                {fileView?.saving ? "保存中…" : "保存"}
+              </button>
+            </>
+          )}
+        </>
+      }
+      bodyClassName={`preview-pane-body file-pane-body${editing ? " file-pane-body--editing" : ""}${showCodeView ? " file-pane-body--code-view" : ""}`}
+      bodyRef={setBodyEl}
+    >
+      <div className="file-pane-layout">
+        {showTree && treeRoot && (
+          <>
+            <div
+              className="file-pane-tree-col"
+              data-testid="file-pane-tree-col"
+              style={{ width: treeColumnWidth }}
+            >
+              <FileTree
+                root={treeRoot}
+                expanded={expanded}
+                onToggleDir={toggleDir}
+                dirs={dirs}
+                onNeedDir={requestDir}
+                activePath={fileView?.path}
+                onOpenFile={(path) => onOpenFileInPanel?.(path)}
+                revealTick={revealTick}
+                filter={searchFilter}
+                onFilterChange={handleFilterChange}
+                filterResults={searchSuggestions}
+                filterLoading={searchLoading}
+                filterError={searchError}
+                selectedIndex={searchSelectedIndex}
+                onSelectedIndexChange={setSearchSelectedIndex}
+                onPickResult={handlePickFilterResult}
+              />
+            </div>
+            <div
+              className="file-pane-tree-splitter"
+              data-testid="file-pane-tree-splitter"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整文件树宽度"
+              onMouseDown={handleTreeResizeStart}
+            />
+          </>
+        )}
+        {showTreeEdge && (
+          <div
+            className="file-pane-tree-edge"
+            data-testid="file-pane-tree-edge"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖出文件树"
+            onMouseDown={handleTreeEdgeResizeStart}
+          />
+        )}
+        <div className="file-pane-content-col">
+          {find.open && contentLines && !editing && (
+            <div className="file-pane-find" data-testid="file-pane-find">
+              <div className="file-pane-find-row">
+                <input
+                  ref={findInputRef}
+                  className="file-pane-find-input"
+                  data-testid="file-pane-find-input"
+                  placeholder="查找…"
+                  value={find.query}
+                  onChange={(e) => {
+                    const query = e.target.value;
+                    setFind((prev) => ({ ...prev, query, current: 1 }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      stepMatch(e.shiftKey ? -1 : 1);
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setFind((prev) => ({ ...prev, open: false, query: "" }));
+                    }
+                  }}
+                />
+                <span
+                  className="file-pane-find-count"
+                  data-testid="file-pane-find-count"
+                >
+                  {searchMatcher?.error
+                    ? searchMatcher.error
+                    : matchCount === 0
+                      ? find.query
+                        ? "无匹配结果"
+                        : "0/0"
+                      : `${currentMatch ? Math.min(Math.max(find.current, 1), matchCount) : 0}/${matchCount}`}
+                </span>
+                <button
+                  type="button"
+                  className="file-pane-find-btn"
+                  data-testid="file-pane-find-prev"
+                  aria-label="上一个匹配"
+                  onClick={() => stepMatch(-1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="file-pane-find-btn"
+                  data-testid="file-pane-find-next"
+                  aria-label="下一个匹配"
+                  onClick={() => stepMatch(1)}
+                >
+                  ↓
+                </button>
+                {(
+                  [
+                    ["caseSensitive", "case", "Aa", "区分大小写"],
+                    ["wholeWord", "word", "ab", "整词匹配"],
+                    ["regex", "regex", ".*", "正则表达式"],
+                  ] as const
+                ).map(([key, testId, label, title]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    title={title}
+                    className={`file-pane-find-btn${find[key] ? " active" : ""}`}
+                    data-testid={`file-pane-find-${testId}`}
+                    aria-pressed={find[key]}
+                    aria-label={title}
+                    onClick={() =>
+                      setFind((prev) => ({
+                        ...prev,
+                        [key]: !prev[key],
+                        current: 1,
+                      }))
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="file-pane-goto-sep" aria-hidden="true" />
+                <input
+                  className="file-pane-goto-input"
+                  data-testid="file-pane-goto-input"
+                  placeholder="跳行"
+                  value={gotoValue}
+                  onChange={(e) => {
+                    setGotoValue(e.target.value);
+                    setGotoError(undefined);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleGoto();
+                    }
+                  }}
+                  aria-label="跳转到行"
+                />
+                {gotoError && (
+                  <span
+                    className="file-pane-find-count file-pane-find-count--error"
+                    data-testid="file-pane-goto-error"
+                  >
+                    {gotoError}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="file-pane-find-btn"
+                  data-testid="file-pane-find-close"
+                  aria-label="关闭查找"
+                  onClick={() =>
+                    setFind((prev) => ({ ...prev, open: false, query: "" }))
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+              {fileView?.truncated && (
+                <div className="file-pane-find-note">
+                  只在已加载的内容内查找（文件已截断）
+                </div>
+              )}
+            </div>
+          )}
+          <div className="file-pane-scroll">
+            {!activeFile && (
+              <PanePlaceholder className="file-pane-placeholder-empty">
+                {/* 空态：一个文件都没打开（场景 14 /「文件面板的引导空态」）。
+                    只剩一句引导（评论 1030：原来那行「打开的文件会显示在这里」与它
+                    重复，设计师要求拿掉）；这句按树显隐 × 有没有对话文件改口，
+                    `data-testid` 留在引导句上供断言定位。本组件两个宿主共用。 */}
+                <PanelKindIcon
+                  kind="file"
+                  size={24}
+                  className="file-pane-placeholder-icon"
+                />
+                <span
+                  className="file-pane-placeholder-hint"
+                  data-testid="file-pane-empty-none"
+                >
+                  {emptyHint}
+                </span>
+              </PanePlaceholder>
+            )}
+            {/* 「已删除」的标签：内容区给出提示与关标签动作（场景 13）。 */}
+            {activeFile?.deleted && (
+              <div
+                className="file-pane-status file-pane-status--deleted"
+                data-testid="file-pane-deleted"
+              >
+                <i className="codicon codicon-warning file-pane-status-icon" />
+                <span>文件已不存在</span>
+                <button
+                  type="button"
+                  className="file-pane-banner-action"
+                  data-testid="file-pane-deleted-close"
+                  onClick={() => onCloseTab?.()}
+                >
+                  关闭标签
+                </button>
+              </div>
+            )}
+            {/* 文件正文整组只在「有文件、且没被删掉」时渲染：状态、图片、Markdown、
+                代码行各自都靠 `fileView` 判空。 */}
+            {!activeFile?.deleted && (
+              <>
+                {fileView?.error && (
+                  // 1030 第三轮：同族口径（见 host-desktop.css 的 1030 块）。
+                  <div className="file-pane-status file-pane-status--error">
+                    <i className="codicon codicon-error file-pane-status-icon" />
+                    <span>{fileView.error}</span>
+                  </div>
+                )}
+                {fileView &&
+                  !fileView.error &&
+                  !fileView.content &&
+                  !fileView.imageBase64 && (
+                    <PanePlaceholder>
+                      <i className="codicon codicon-loading codicon-modifier-spin" />
+                      <span>正在读取文件…</span>
+                    </PanePlaceholder>
+                  )}
+                {fileView?.imageBase64 && !fileView.error && (
+                  <img
+                    className="file-pane-image"
+                    src={fileView.imageBase64}
+                    alt={relativePath || fileView.path}
+                    title="点击查看大图"
+                    onClick={handleImageClick}
+                  />
+                )}
+                {/* 编辑态：正文换成 CodeMirror（markdown 也是源文本编辑，保存后回
+                    到渲染态）。正文整块替换掉，行评论入口随之消失（场景
+                    12）——评论锚定的是只读正文的行区间，草稿里的行号随时在变。 */}
+                {fileView && editing && !fileView.error && (
+                  <div className="file-pane-editor-wrap">
+                    {fileView.diskChanged && (
+                      <div
+                        className="file-pane-banner"
+                        data-testid="file-pane-disk-changed"
+                      >
+                        <i className="codicon codicon-warning file-pane-banner-icon" />
+                        <span className="file-pane-banner-text">
+                          文件已在磁盘上更新，保存将覆盖磁盘上的改动
+                        </span>
+                        {/* 「覆盖」按回包里的磁盘哈希再写一次（与工具条保存同一条
+                            路径）；「重新加载」丢弃草稿重读。 */}
+                        <button
+                          type="button"
+                          className="file-pane-banner-action"
+                          data-testid="file-pane-overwrite"
+                          onClick={handleEditorSave}
+                        >
+                          覆盖
+                        </button>
+                        <button
+                          type="button"
+                          className="file-pane-banner-action"
+                          data-testid="file-pane-reload"
+                          onClick={onReloadDraft}
+                        >
+                          重新加载
+                        </button>
+                      </div>
+                    )}
+                    {fileView.saveError && (
+                      <div
+                        className="file-pane-banner file-pane-banner--error"
+                        data-testid="file-pane-save-error"
+                      >
+                        <i className="codicon codicon-error file-pane-banner-icon" />
+                        <span className="file-pane-banner-text">
+                          {fileView.saveError}
+                        </span>
+                      </div>
+                    )}
+                    <FileEditor
+                      path={fileView.path}
+                      initialValue={fileView.draft ?? ""}
+                      onChange={handleEditorChange}
+                      onSave={handleEditorSave}
+                    />
+                  </div>
+                )}
+                {fileView?.content &&
+                  !fileView.error &&
+                  markdown &&
+                  !markdownSource &&
+                  !editing && (
+                    <div
+                      className="message-content markdown-content file-pane-markdown"
+                      onClick={handleMarkdownClick}
+                      dangerouslySetInnerHTML={{ __html: mdHtml }}
+                    />
+                  )}
+                {fileView?.content &&
+                  !fileView.error &&
+                  codeViewing &&
+                  !editing &&
+                  contentLines && (
+                    <div
+                      className="file-pane-code"
+                      ref={commentContainerRef}
+                      {...commentContainerProps}
+                      onMouseMove={handleCodeHover}
+                      onMouseLeave={() => setHoverLine(null)}
+                    >
+                      {/* 只读正文交给 CodeMirror：一个可聚焦的 contenteditable（只
+                          设 `readOnly`、不设 `editable(false)`）才会把 `Ctrl/Cmd+A`
+                          收在这份文件里 —— 否则全选是整页选区，把工具栏路径、标签
+                          带、行号和截断提示一起圈进去（客户反馈的那条）。行号在
+                          gutter 里、`user-select: none`，永远不进选区。 */}
+                      <ReadOnlyCodeView
+                        ref={codeViewRef}
+                        path={fileView.path}
+                        content={contentText(fileView.content)}
+                        commentUnits={Boolean(onAddComment)}
+                        activeFrom={fileView.startLine}
+                        activeTo={fileView.endLine ?? fileView.startLine}
+                        startLine={fileView.startLine}
+                        hits={findHits}
+                        onScroll={handleCodeScroll}
+                        onCommentSlot={setCommentSlot}
+                      />
+                      {/* 评论框挂进正文里那一行的后面（CM 的 block widget 插槽），
+                          所以它把下面的行往下推、并跟着正文一起滚，而不是浮在上
+                          面挡住内容。 */}
+                      {commentSlot &&
+                        commentRange &&
+                        createPortal(
+                          <LineCommentBox
+                            draft={commentDraft}
+                            onDraftChange={setCommentDraft}
+                            onSubmit={submitComment}
+                            onCancel={closeComment}
+                            tag={commentTag}
+                            placeholder={`${commentLabel(commentRange)}…`}
+                          />,
+                          commentSlot,
+                        )}
+                      {hoverLine !== null && onAddComment && (
+                        <button
+                          type="button"
+                          className="line-comment-add is-hovering"
+                          data-testid="file-pane-line-add"
+                          style={{ top: hoverLine.top }}
+                          aria-label={commentLabel({
+                            from: hoverLine.line,
+                            to: hoverLine.line,
+                          })}
+                          // 与差异面板同一口径：按下不抢正在拖的选区。
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            openComment({
+                              from: hoverLine.line,
+                              to: hoverLine.line,
+                            });
+                            setHoverLine(null);
+                          }}
+                        >
+                          <span aria-hidden="true">+</span>
+                        </button>
+                      )}
+                      <CodeCommentEntry
+                        chip={commentChip}
+                        menu={commentMenu}
+                        menuRef={commentMenuRef}
+                        labelOf={commentLabel}
+                        onOpen={openComment}
+                        onCloseMenu={closeCommentMenu}
+                      />
+                    </div>
+                  )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      {/* 截断说明挂在正文滚动区之外、面板底部：跟 Claude 桌面端文件查看器一致，
+          是一行次要色小字而不是通栏横幅，也不报总行数 —— 用户要判断的是「我看
+          到的是不是全文」，行数是实现细节。放这里同时意味着它不会跟着正文滚走
+          （要一直可见），也不会被代码区的全选圈进去（见只读查看器的选区故事）。 */}
+      {showCodeView && fileView?.truncated && (
+        <div
+          className="file-pane-truncated-hint"
+          data-testid="file-pane-truncated-hint"
+        >
+          文件较大，末尾内容可能缺失
+        </div>
+      )}
+      {/* 图片大图（场景 27）：覆盖整个窗口的缩放查看器，与 Mermaid 图全屏共用
+          同一套手势与控件。走 portal 挂到 body —— 面板本身是右侧的裁剪容器
+          （滚动与尺寸约束都在 PaneShell 上），全屏层留在里面会被这些约束和祖先
+          的 transform 包含块吃掉。 */}
+      {activeZoom &&
+        createPortal(
+          <ZoomPanViewer isOpen onClose={() => setImageZoom(null)} label="图片">
+            <img
+              className="fullscreen-image"
+              data-testid="zoom-viewer-image"
+              src={activeZoom.src}
+              alt={activeZoom.alt}
+            />
+          </ZoomPanViewer>,
+          document.body,
+        )}
+    </PaneShell>
+  );
+};
+
+export default FilePane;

@@ -1,0 +1,603 @@
+/* Input Area */
+.input-container {
+  padding: 10px 0;
+  background-color: var(--vscode-panel-background);
+}
+
+.input-wrapper {
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+  position: relative;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+/* Single bordered box wrapping the text area + toolbar (设计稿 2237-5088).
+   No overflow:hidden here — the toolbar's upward-expanding dropdowns (permission
+   mode, "+" menu) must be able to escape the box top; the inner .message-input
+   handles its own scrolling via overflow-y:auto. */
+.input-content {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--vscode-input-background);
+  /* Some themes (e.g. Visual Studio Light) don't define input.border, which would
+       invalidate the whole shorthand — fall back through other border vars. */
+  border: 1px solid
+    var(
+      --vscode-input-border,
+      var(
+        --vscode-panel-border,
+        var(--vscode-widget-border, rgba(128, 128, 128, 0.4))
+      )
+    );
+  border-radius: 16px;
+  max-height: 176px;
+}
+
+/* Focus state: neutral border emphasis + a soft popover shadow (prototype
+   composer focus) — the brand red stays reserved for blocking confirmations. */
+.input-content:focus-within {
+  border-color: color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.2));
+}
+
+/* Desktop host, new-session state: quiet context bar pinned to the BOTTOM of
+   the input card (prototype welcome composer) — host/workdir selectors in a
+   footer strip with its own top divider and bottom-rounded corners. Its
+   dropdowns expand upward, escaping the card like the toolbar menus. */
+.input-workdir-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  min-width: 0;
+  border-top: 1px solid
+    var(
+      --vscode-panel-border,
+      var(--vscode-widget-border, rgba(128, 128, 128, 0.2))
+    );
+  border-radius: 0 0 16px 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+}
+
+.message-input {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: transparent;
+  color: var(--vscode-input-foreground);
+  border: none;
+  padding: 12px;
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  line-height: 16px;
+  min-height: 40px;
+  max-height: 112px;
+  overflow-y: auto;
+  word-break: break-word;
+  white-space: pre-wrap;
+  field-sizing: content;
+}
+
+/* 占位灰字。判据是 JS 算出的 `data-empty`（无可见文本且没有引用标签/图片，见
+   MessageInput.tsx 的 `isComposerVisuallyEmpty`）；`:empty` 只兜「观察器还没跑」的
+   首次渲染。别只写 `:empty` —— contenteditable 清空后常剩空壳节点或零宽字符，
+   `:empty` 为假，占位就再也不出现（缺陷：输入文字后手动清空，占位不再提示）。 */
+.content-editable-input:empty:before,
+.content-editable-input[data-empty="true"]:before {
+  content: attr(data-placeholder);
+  color: var(--vscode-input-placeholderForeground);
+  pointer-events: none;
+  display: block;
+}
+
+/* Position anchor for absolutely positioned children of the input card. */
+.input-content {
+  position: relative;
+}
+
+/* 参数提示（spec ui/slash-commands.md「参数提示」）：选中带 `argumentHint` 的命令
+   后，灰字跟在 `/命令 ` 后面，用户一打字就消失。
+   - 文案走 `content: attr()`，**不进 DOM** —— 与上面 placeholder 同一族做法，
+     所以草稿序列化、`innerText`、发送内容都天然拿不到它，不用在每个取值点过滤。
+   - 半透明 + 不吃指针/选区：它是个提示，不是可编辑内容（CC 桌面端同样把 hint
+     排成 `user-select:none` 的装饰）。 */
+.content-editable-input[data-argument-hint]::after {
+  content: attr(data-argument-hint);
+  opacity: 0.5;
+  pointer-events: none;
+  user-select: none;
+}
+
+.message-input:focus {
+  outline: none;
+}
+
+/* Buttons */
+.send-button,
+.abort-button {
+  background-color: transparent;
+  color: var(--vscode-foreground);
+  border: none;
+  padding: 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.send-button i.codicon,
+.abort-button i.codicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  opacity: 1;
+  font-size: 16px;
+}
+
+.send-button:hover,
+.abort-button:hover {
+  background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.send-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.send-button:disabled:hover {
+  background-color: transparent;
+}
+
+/* Send/abort: neutral dark square (prototype — red is NOT a button), 32x32
+   with an 8px radius; colors map to the theme's button tokens. */
+.ai-send-btn,
+.ai-abort-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground, #fff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.ai-send-btn:hover:not(:disabled),
+.ai-abort-btn:hover {
+  background: var(
+    --vscode-button-hoverBackground,
+    var(--vscode-button-background)
+  );
+}
+
+.ai-send-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-send-btn:disabled:hover {
+  background: var(--vscode-button-background);
+}
+
+.ai-send-icon,
+.ai-send-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.abort-glyph {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  /* 与发送按钮图标同源（currentColor → 按钮 --vscode-button-foreground），
+     勿硬编码 #fff，否则自定义/深色主题下与发送按钮不同色。 */
+  background: currentColor;
+}
+
+/* Toolbar row inside the bordered box: 40px tall, 12px horizontal padding (设计稿) */
+.input-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+}
+
+/* ── 底栏「空间不足 → 图标档」（1023 评论）─────────────────────────────
+   「这里最小时会有重叠的情况，可以参考 codex，在空间不足时，模型和权限都只
+     显示图标，点击图标进行切换，模型可以用类似大脑那种图标」
+   判定由 MessageInput 按实际内容量宽后写在行上的 `.is-compact` 触达（纯 CSS 判不了
+   「模型名多长时放不下」）。这里只放**两个宿主都一样**的结构规则；图标档的尺寸按宿主
+   密度分档：桌面端 32×32（host-desktop.css）、插件端 22×22（本文件下方
+   `desktop host` 那组，与 + / / 的 `.toolbar-icon-button` 同档）。
+   `.is-measuring` 只在量宽那一帧存在（子项解除收缩），不会绘制到屏幕。 */
+.input-buttons-row.is-measuring > * {
+  flex-shrink: 0;
+}
+.input-buttons-row.is-compact .permission-mode-label {
+  display: none;
+}
+/* 插件端的权限按钮自带一个下拉箭头（桌面端不画，见 host-desktop.css）；图标档只剩
+   图标，箭头留在 22px 里会被挤出来，一并藏掉。 */
+.input-buttons-row.is-compact .permission-mode-caret {
+  display: none;
+}
+.input-buttons-row.is-compact .permission-mode-container {
+  flex: 0 0 auto;
+}
+/* 图标档下权限菜单右对齐到按钮：菜单是 `left: 0` 从左边缘往右长的，图标档把权限按钮
+   推到行右半侧后，菜单会跑出窗口（桌面 620 宽实测右缘 683 > 视口 620）。右对齐后回到
+   卡片内（387…551）。模型菜单仍保持左对齐：它本来就靠左，右对齐会把菜单甩进左侧栏、
+   被浮层盖住 —— 它的出界（620 时 4.9px）在改前就是这个位置，见报告残留。 */
+.input-buttons-row.is-compact .permission-mode-menu {
+  left: auto;
+  right: 0;
+}
+
+/* 图标档 · 插件端尺寸（图标按钮 22×22，与 `.toolbar-icon-button` 同档）。
+   `editor` = 插件端宿主；不叫 ide（会和产品名 Lewis IDE 混），也不叫 plugin（那词留给插件市场）。 */
+
+
+.button-spacer {
+  flex: 1;
+}
+
+.context-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.permission-mode-container {
+  position: relative;
+  display: flex;
+}
+
+.permission-mode-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  padding: 4px 6px;
+  /* 键盘聚焦提示走浏览器原生焦点环（与其余按钮/复选框一致），不在此关掉
+     outline；hover/focus 底色由下方 / desktop host 层各自定义 */
+  font-family: inherit;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.permission-mode-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.permission-mode-caret {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.permission-mode-select:hover,
+.permission-mode-select:focus {
+  background-color: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-focusBorder);
+}
+
+/* Context-usage indicator — ring progress glyph + percentage number, matching
+   the designer's compact glyph. A button: clicking opens the `/context`
+   breakdown popover anchored to it (spec commands/context-command.md 场景 1);
+   the description lives in aria-label, the hover tooltip is owned by Tooltip.
+   Sits between the spacer and the permission selector. The button reset keeps
+   the geometry identical to the old display-only span (host-desktop.css sizes
+   it at 59×32 / 32-high — a native border+padding would change that). */
+.compress-context-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--vscode-foreground);
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 不写数字时按钮里只剩环：热区收成正圆（左右 padding 归零、图标居中），
+   否则 16px 的环带单侧 4px padding 会缩成一条窄边、点击区也跟着歪。桌面端再按
+   底栏那排图标按钮的 32×32 定宽（host-desktop.css）。 */
+.compress-context-button.is-icon-only {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.compress-context-ring {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.compress-context-ring-track {
+  fill: none;
+  stroke: var(--vscode-descriptionForeground);
+  stroke-opacity: 0.4;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.compress-context-ring-fill {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+/* 阈值分档（spec ui/context-usage-indicator.md 场景 8）：≥75 warning、≥90 danger，
+   与 rail 卡头那行百分比同一套阈值。环的描边是 `currentColor`，所以只改按钮的文字
+   色就能把环与数字一起染色；normal 档不写规则，沿用底栏前景色。 */
+.compress-context-button.is-warning {
+  color: var(--vscode-list-warningForeground, #e5ba7d);
+}
+
+.compress-context-button.is-danger {
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+.compress-context-pct {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.permission-mode-select.mode-default {
+  color: var(--vscode-testing-iconPassed, #73c991);
+}
+
+.permission-mode-select.mode-acceptEdits {
+  color: var(--vscode-list-warningForeground, #e5ba7d);
+}
+
+.permission-mode-select.mode-plan {
+  color: var(--vscode-textLink-foreground, #48a0c7);
+}
+
+.permission-mode-select.mode-bypassPermissions {
+  color: var(--vscode-errorForeground, #f48771);
+  font-weight: bold;
+}
+
+/* Custom permission dropdown — expands upward (bottom:100%) so it is not clipped at
+   the bottom of the webview viewport in JCEF, where a native <select> popup expands
+   downward and gets cut off. */
+.permission-mode-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  list-style: none;
+  margin-top: 0;
+  padding: 2px 0;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  z-index: 10000;
+  min-width: 140px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* 菜单项 = 图标 + 文案一行。**必须显式 flex + 居中**：不写 display 时 `<li>` 是
+   list-item，16/20px 的图标与 12/14px 的文案就按基线排，图标底边压在文字基线上、
+   圆心比文字中心高 5px（远控页 390 宽实测：图标中心 654 / 文字中心 659），看起来
+   「图标浮在文字上面」；gap 也没有，字形盒紧贴文字。桌面端一直是对的 —— 它自己在
+   host-desktop.css 声明了 `display:flex; align-items:center; gap:8px`，所以只有插件端
+   与远控页（走这条 base 规则）错位。gap 取 8px，与桌面下拉项、`.more-menu-item` 同档。 */
+.permission-mode-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--vscode-dropdown-foreground);
+}
+
+.permission-mode-item:hover,
+.permission-mode-item.selected {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.permission-mode-item.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+/* Toolbar icon buttons ("+" and "/") — 22px square, 16px icon.
+   图标色与圆角统一由 `--cc-composer-icon*` 决定：插件端/远控页不声明，回落到图标
+   token / 4px；桌面端自己声明成 Figma 图标色与 8px（host-desktop.css）。图标档的模型
+   与权限按钮也取这两个变量 —— 它们跟这两个按钮是同一类控件（只有图标），不能一个用
+   图标 token、另一个继承模型按钮的文字色，也不能一个 hover 只加底色、另一个还要冒出一
+   圈 focusBorder 蓝框（见 ModelPicker.css `.is-compact` 那段）。 */
+.toolbar-icon-button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  color: var(--cc-composer-icon, var(--vscode-icon-foreground));
+  border: none;
+  border-radius: var(--cc-composer-icon-radius, 4px);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toolbar-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.toolbar-icon-button:hover {
+  background-color: var(
+    --cc-composer-icon-hover,
+    var(--vscode-toolbar-hoverBackground)
+  );
+}
+
+/* "+" add menu — expands upward (bottom:100%) so it is not clipped at the bottom of
+   the webview viewport in JCEF. Reuses the permission dropdown visual language. */
+.plus-menu-container {
+  position: relative;
+  display: flex;
+}
+
+.plus-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  margin-top: 0;
+  list-style: none;
+  padding: 8px;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  border: 1px solid var(--vscode-widget-border);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  z-index: 10000;
+  width: 160px;
+  white-space: nowrap;
+}
+
+.plus-menu-item {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vscode-menu-foreground);
+}
+
+.plus-menu-item:hover {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+/* Selection Tag */
+.selection-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  margin-bottom: 8px;
+  user-select: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selection-tag.enabled {
+  background-color: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+
+.selection-tag.disabled {
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid var(--vscode-input-border);
+  opacity: 0.7;
+}
+
+.selection-tag:hover {
+  opacity: 0.9;
+}
+
+/* Image Preview Modal */
+.image-preview-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  /* 与 body 同一档：高度取可视区（dvh），否则 iOS Safari 上这层全屏浮层比可视区
+     高一条工具栏，居中放大的图会被顶到折叠线以下——浮层里没有第二条滚动路径把
+     它救回来。本地四端两个单位同值。 */
+  height: 100vh;
+  height: 100dvh;
+  background-color: rgba(0, 0, 0, 0.85);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+  cursor: zoom-out;
+}
+
+.image-preview-modal img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.image-preview-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.image-preview-close:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.queued-edit-chip {
+  color: var(--vscode-textLink-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  user-select: none;
+  cursor: default;
+}

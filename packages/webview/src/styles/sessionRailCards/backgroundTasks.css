@@ -1,0 +1,115 @@
+/* 对话信息栏「后台任务」卡（spec desktop-session-rail.md）。行借卡片壳的
+   .session-rail-row（可点行：点一行就进那条任务的详情），这里只补行首类型图标、
+   行尾停止槽与卡底那行汇总。颜色只取 vscode 主题变量。 */
+
+/* 卡内只剩进行中的行（场景 85），所以这里没有「跑完的行压成次要色」那一类规则了
+   —— 已结束的不占行，折成卡底一行汇总（样式在本文件末尾）。 */
+
+/* 行首的类型图标（规格场景 83）：14px 字形 + 14px 定宽列，与卡头「⋯」同一档。
+   `.codicon` 自己写死 16px 字号，这里覆盖掉；颜色不写 —— 字形跟着 currentColor
+   走（卡里只剩进行中的行，就落在常规前景上）。定宽列是为了让所有行的任务名左缘对齐：
+   当初「行首不放圆点」防的就是「只有部分行有」，改成每行都有就不成立了。 */
+.session-rail-task-kind-icon {
+  flex: 0 0 14px;
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
+}
+
+/* 行尾的操作槽（spec desktop-session-rail.md 场景 53–56）。它是对齐的**唯一**来源：
+   槽宽先写死成 20px、且每一行都渲染（不能停的行留空），状态字的右端因此恒等于
+   槽左缘减去行内 6px 间距 —— 运行中与已完成逐行重合，不随按钮文案长短变。 */
+.session-rail-task-slot {
+  flex: 0 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+/* 停止按钮＝纯图标钮（图标 12px、按钮 20px），与右侧面板的 `.background-task-stop`
+   是同一件事、同一条宿主命令：那列只有 280 宽，装不下「停止」两个字，也装不下
+   「停止中...」，文字一换宽度就抖。
+   颜色取**次要前景**（不是最弱的 descriptionForeground）：这颗按钮是常显的 ——
+   不做 hover 才现（CC 同样常显，它的 className 里只有 `shrink-0`）。10px + #999 那版
+   白底对比只有 2.9:1，一悬停又变色出底，看着就像「刚冒出来」；12px + 次要前景
+   （白底 5.2:1）才读得出「这是常驻的一颗钮」。hover 只在自己的底色与字色上反馈。 */
+.session-rail-task-stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cc-text-secondary, var(--vscode-descriptionForeground, #999));
+  cursor: pointer;
+}
+
+.session-rail-task-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.session-rail-task-stop:not(:disabled):hover {
+  background: var(--cc-fill-hover, rgba(128, 128, 128, 0.14));
+  color: var(--cc-text-primary, inherit);
+}
+
+.session-rail-task-stop:not(:disabled):active {
+  background: var(--cc-fill-pressed, rgba(128, 128, 128, 0.2));
+}
+
+/* 带槽的行里状态字优先保住：它是这一行的状态判据，被压成「运...」就失去意义。
+   空间不够时让左侧任务名先让位 —— 任务名还有 title 全文与省略号，状态字没有
+   第二条表达途径（圆点只在运行中行有）。 */
+.session-rail-background-task-row:has(.session-rail-task-slot)
+  .session-rail-row-secondary {
+  flex-shrink: 0;
+}
+
+/* 禁用态＝命令已发出、等宿主回执：图标换成转圈（原地、尺寸不变），可点性一眼可见。
+   转圈只出现在点击之后这几百毫秒里，与「常驻圆点不许动」那条不是一回事。 */
+.session-rail-task-stop:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.session-rail-task-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: session-rail-task-spin 0.8s linear infinite;
+}
+
+@keyframes session-rail-task-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-rail-task-spinner {
+    animation: none;
+  }
+}
+
+.session-rail-task-stop:focus-visible {
+  outline: 2px solid var(--cc-border-focus, #a0a5a8);
+  outline-offset: 1px;
+}
+
+/* 卡底「N 个已完成」汇总（场景 85）。几何借 `.session-rail-row`（button 的内衬、
+   负外边距、悬停底色都在那儿），这里只补两件事：失败数换危险色、条数在空间不够时
+   优先保住（它是这一行的主信息）。整行用常规前景，不压灰 —— 它列的是记录，不是
+   「跑完了所以变次要」的一行。 */
+.session-rail-finished-tasks .session-rail-finished-tasks-failed {
+  flex-shrink: 0;
+  color: var(--cc-color-danger, var(--vscode-errorForeground, #d93025));
+  font-variant-numeric: tabular-nums;
+}

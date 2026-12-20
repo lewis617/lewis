@@ -21,6 +21,7 @@
     ".": "./dist/bundle/lewis.mjs",
     "./host": {
       "types": "./dist/types/host/index.d.ts",
+      "browser": "./dist/host/browser.mjs",
       "import": "./dist/host/index.mjs",
       "default": "./dist/host/index.mjs"
     },

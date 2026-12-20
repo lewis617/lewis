@@ -1,0 +1,2158 @@
+/* SettingsPage - full-height settings page (left navigation + right content)
+   Visual details follow the designer's prototype (desktop-ui settings.css):
+   grid layout with --cc-settings-navigation-width left column, 32px nav items,
+   radius 6px nav / radius 12px cards, 3px tab underline. All colors map to VS
+   Code theme tokens (--vscode-*) - no hardcoded color values. */
+
+/* 布局 token 由两个宿主共享：设置页，以及整页形态的插件市场（`.plugin-market-page`
+   直接复用同一份插件市场视图，spec ecosystem/plugin.md「插件市场」场景 1/2——视图内
+   的页签/卡片都吃这组变量，缺了会在整页形态下退化成无边框）。 */
+.settings-page,
+.plugin-market-page {
+  --cc-settings-navigation-width: 240px;
+  --cc-settings-bg: var(--vscode-editor-background);
+  --cc-settings-surface: var(--vscode-panel-background);
+  --cc-settings-navigation-bg: var(--vscode-sideBar-background);
+  --cc-settings-selected-bg: var(--vscode-list-activeSelectionBackground);
+  --cc-settings-selected-text: var(--vscode-list-activeSelectionForeground);
+  --cc-settings-border: var(--vscode-panel-border);
+  --cc-settings-border-light: var(--vscode-widget-border);
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  background: var(--cc-settings-bg);
+  color: var(--vscode-foreground);
+  /* 市场切换条两端渐隐的底色（spec ecosystem/plugin 场景 5）：谁是切换条身后的
+     背景谁就给出这个色——设置页自己画的背景是 --cc-settings-bg。插件市场整页里
+     背景由 .plugin-market-content 画（见 PluginMarketPage.css），故那边另有一份。 */
+  --cc-tabs-fade-bg: var(--cc-settings-bg);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: var(--cc-settings-navigation-width) minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── 键盘焦点环（0915-F-06，含同日「双圈 + 空隙」修正）──────────────────
+   按控件有没有自身边界分两种语言：
+   ① 无边界控件（返回 / 导航项 / 页签 / 筛选胶囊 / 主次按钮 / 弹窗关闭）走契约
+      的外移环：skill theme/layout.css:211 与 desktop-ui global.css:44 均为
+      `outline: 2px solid var(--cc-border-focus); outline-offset: 2px`。
+   ② 自身带 1px 边界的表单控件（输入类 / 行内操作按钮 / 作用域胶囊 / 单选卡 /
+      安装按钮）不套外移环，焦点色落在自身边框上——此前一刀切套外移环，与控件
+      自身边框叠成「1px 边框 + 2px 空隙 + 2px 外环」的双圈（设计师 0915 走查）。
+      参考实现同语言：desktop-ui settings.css:566 `border-color: var(--cc-border-focus)`；
+      skill element-plus.css:114 亦把焦点落在控件自身边界上。
+   范围仅限设置页；对话流有自己的焦点处理，不在本规则内。
+   `.plugin-market-page` 是同一份插件市场视图在整页形态下的宿主（spec ecosystem/
+   plugin.md「插件市场」场景 1/2），两处入口的键盘焦点必须同源，故并列在每组选择器内。 */
+.settings-page button:focus-visible,
+.settings-page input:focus-visible,
+.settings-page select:focus-visible,
+.settings-page textarea:focus-visible,
+.plugin-market-page button:focus-visible,
+.plugin-market-page input:focus-visible,
+.plugin-market-page select:focus-visible,
+.plugin-market-page textarea:focus-visible {
+  outline: 2px solid var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  outline-offset: 2px;
+}
+
+/* 输入类不套外移环：焦点由 .settings-select/:focus 一族的边框变色表达 */
+.settings-page input:focus-visible,
+.settings-page select:focus-visible,
+.settings-page textarea:focus-visible,
+.plugin-market-page input:focus-visible,
+.plugin-market-page select:focus-visible,
+.plugin-market-page textarea:focus-visible {
+  outline: none;
+}
+
+/* 自身带 1px 边界的按钮 / 胶囊 / 单选卡：焦点色落在边框上（单圈、无空隙） */
+.settings-page .settings-row-btn:focus-visible,
+.settings-page .settings-scope-option:focus-visible,
+.settings-page .settings-plugin-act:focus-visible,
+.plugin-market-page .settings-row-btn:focus-visible,
+.plugin-market-page .settings-scope-option:focus-visible,
+.plugin-market-page .settings-plugin-act:focus-visible {
+  outline: none;
+  border-color: var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+}
+
+/* 危险操作（移除市场）保住红色语义：红边不动，焦点环贴边同色加粗（单圈、无空隙） */
+.settings-page .settings-row-btn-danger:focus-visible,
+.plugin-market-page .settings-row-btn-danger:focus-visible {
+  border-color: var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+  outline: 2px solid
+    var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+  outline-offset: 0;
+}
+
+/* ---- Left navigation ---- */
+
+.settings-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--cc-settings-navigation-bg);
+  border-right: 1px solid var(--cc-settings-border);
+}
+
+/* 字级修正（设计师 0915 指示，分三批；依据见 docs/desktop-density-restore.md「第八处」）：
+   ① 正文类 13 → 14/22：skill design-system.md:66「Body text defaults to 14px」；
+   ② 控件与标题类 13 → 14：skill theme/element-plus.css:50 基线 --el-font-size-base =
+      --cc-font-size-md(14px)，且标题不得小于正文（conversation-typography.md:35）；
+   ③ 代码/等宽类仍是 13px（本文件无代码角色），未动。
+   规则：非等宽的 UI 文字不再用 13px；紧凑元信息/描述走辅助档 12/20
+   （conversation-typography.md:37「时间、数量、依赖等辅助信息 12 / 20」、
+   design-system.md:67「Compact metadata may use 12px」）。
+   ④ 追加（设计师 0915 对本列表的评论「这里属于描述，应该都是 12px」）：
+   `.settings-plugin-desc` 由 14/22 收到辅助档 12/20——插件行描述归辅助而非正文。
+   （原同组的 `.settings-modal-hint` 已随「添加插件市场」弹窗顶部说明文案一并移除。） */
+.settings-back {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 24px);
+  min-height: 32px;
+  margin: 4px 12px 0;
+  padding: 0 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* macOS 隐藏标题栏 + 设置页占满整个 view（spec「macOS 隐藏标题栏」设置页
+   场景 8）：系统红绿灯改由设置页左导航顶部承接。窗口行（44px，与侧边栏窗口行
+   同规格）位于导航最顶部、整行不放任何控件——即红绿灯让位区兼窗口拖拽区
+   （-webkit-app-region: drag，浏览器环境忽略），背景随导航同色一体无条带；
+   「返回」按钮在该行下方单独一行（不与红绿灯同排）。进入系统全屏（红绿灯
+   隐藏）时让位行整行收起（高度归零、内容上移贴顶）；退出全屏恢复。
+   仅 desktop+darwin 真机渲染。 */
+.settings-window-row {
+  flex: 0 0 44px;
+  height: 44px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.settings-window-row.is-fullscreen {
+  flex-basis: 0;
+  height: 0;
+}
+
+.settings-back:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+.settings-back svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.settings-navigation {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 12px 32px;
+  overflow: auto;
+}
+
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-nav-group h2 {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.settings-nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.settings-nav-item svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--vscode-icon-foreground);
+}
+
+.settings-nav-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.settings-nav-item.is-active {
+  color: var(--cc-settings-selected-text);
+  font-weight: 500;
+  background: var(--cc-settings-selected-bg);
+}
+
+.settings-nav-item.is-active svg {
+  color: var(--cc-settings-selected-text);
+}
+
+/* ---- Right content ---- */
+
+.settings-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--cc-settings-surface);
+}
+
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 40px 24px 72px;
+  box-sizing: border-box;
+}
+
+.settings-page-header-text {
+  min-width: 0;
+}
+
+.settings-page-header h1,
+.settings-page-header p {
+  margin: 0;
+}
+
+/* 设计师 0916 评论（点页头 `h1`「全局设置」）「这里是否绑定了全局的字体，字重500就好」：
+   ① 字体族：h1 无自身 `font-family` 声明，继承 `body`（globals.css:4）的
+      `var(--vscode-font-family)` —— 实测 computed 与 body 逐字相同
+      （`-apple-system, "system-ui", sans-serif`，宿主注入的 UI 栈），随宿主字体设置变
+      ⇒ **已绑全局字体**（本项为审计结论，无需改动）。
+   ② 字重：600 → 500（`--cc-font-weight-medium`，var 带 500 fallback；与同页
+      `.settings-section-heading h2` / `.settings-row-copy h3` 的 token 写法一致）。
+   字号 20 / 行高 25 / 颜色（1 级 `--vscode-foreground`）/ 盒 712×25 均未动。
+   本条对所有使用 `.settings-page-header` 的设置视图（全局设置 / 记忆 / 项目设置 /
+   插件市场 / 技能 / 子代理 / 钩子 / MCP 服务）统一生效。 */
+.settings-page-header h1 {
+  color: var(--vscode-foreground);
+  font-size: 20px;
+  font-weight: var(--cc-font-weight-medium, 500);
+  line-height: 25px;
+}
+
+.settings-page-header p {
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+  /* 0915-D-03：页头说明按契约 design-system.md:179 的 supporting 档 14px / 22px
+     （原 13px / 22px） */
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-section-heading h2,
+.settings-section-heading p {
+  margin: 0;
+}
+
+/* 设计师 0916 评论（点 `h2`「基础设置」）「这里」+（点 `h3`「AI 回复语言」）
+   「下面类似的地方都不要加粗」：设置页的**分节标题**与**卡片内行标题**都不再加粗，
+   600 → 400（`--cc-font-weight-regular`）。两者只靠字号（14px）与位置表达层级，
+   与同页正文/说明同级；导航分组标题（`.settings-nav-group h2` 500）与页头主标题
+   （`.settings-page-header h1` 600）不在本条范围，未动。
+   注：skill `common-components.md:11` 有「group headings retain their own typography」
+   的保留句，若契约把设置页分节标题也算 group heading，需 codex 一并回写。 */
+.settings-section-heading h2 {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  font-weight: var(--cc-font-weight-regular, 400);
+  line-height: 25px;
+}
+
+.settings-section-heading p {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 设计师 0916 评论（点「AI 回复语言」卡片）「设置里面类似布局这里的圆角是 12px，
+   全局统一修改」：卡片容器 8px → 12px。12px = `--cc-radius-lg`
+   （skill design-system.md:116 弹层/容器口径），与本页弹窗 `.settings-modal`
+   （SettingsPage.css:1223）同档；卡内行 / 控件（按钮 8px、输入 6px、导航项 6px）
+   的圆角不在本条范围内，未动。
+   作用域：设置页基础样式 → 桌面与插件端同时生效（设置页是共享视觉）。 */
+.settings-card {
+  overflow: hidden;
+  padding: 0 12px;
+  background: var(--cc-settings-surface);
+  border: 1px solid var(--cc-settings-border-light);
+  border-radius: 12px;
+}
+
+/* ---- Rows inside cards ---- */
+
+.settings-row {
+  display: flex;
+  min-height: 59px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--cc-settings-border-light);
+}
+
+/* 卡内分组标题（桌面端设置 → 「系统通知」，spec desktop-notifications.md 故事 3
+   场景 1）：同一张卡片里用一行小标题把一组同类行（三类等级 + 提示音 + 提醒开关）与上方行分开，
+   不另起一张卡。分隔线仍走行间那条；字号/行高与行说明同级（12/20）、字色用前景色
+   以区别于说明文字，不加粗（与分节标题 / 行标题同一条「不要加粗」口径）。上内衬
+   与行的上内衬同为 12px，使标题在视觉上更靠近它引领的第一行。 */
+.settings-row + .settings-row-group-title {
+  border-top: 1px solid var(--cc-settings-border-light);
+}
+
+.settings-row-group-title {
+  padding-top: 12px;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  font-weight: var(--cc-font-weight-regular, 400);
+  line-height: 20px;
+}
+
+/* 细化项缩进（spec desktop-keep-awake.md 故事 1）：总开关下面两行是它的细化项，
+   电池行再缩进一级挂在「工作时保持电脑唤醒」之下。只缩内容，行间分隔线仍贯通
+   整张卡片，避免看起来像另起一张卡。 */
+.settings-row-nested {
+  padding-left: 24px;
+}
+
+.settings-row-nested-deep {
+  padding-left: 48px;
+}
+
+.settings-row-copy {
+  min-width: 0;
+}
+
+.settings-row-copy h3,
+.settings-row-copy p {
+  margin: 0;
+}
+
+/* 同一条评论（点 `h3`「AI 回复语言」）「下面类似的地方都不要加粗」：卡片内行标题
+   600 → 400（与分节标题同档，见 `.settings-section-heading h2` 上方注释）。
+   行盒 26px / 字号 14px / 颜色未动；行右控件由 `space-between` 定位，字重变轻只收窄
+   标题自身文字宽，不动控件列与行高。 */
+.settings-row-copy h3 {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  font-weight: var(--cc-font-weight-regular, 400);
+  line-height: 26px;
+}
+
+.settings-row-copy p {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 行内补充说明（见 spec agent-config「上下文长度的落点」）。设计师 0916 评论（点
+   「全局默认；当前模型自带上下文上限时以模型配置为准」）：「这里用了不一致的字体
+   颜色，和其他说明保持一致」——原实现在本行叠了 `opacity: 0.75`，同色被渲成更淡的
+   一层，比同页其他说明（`.settings-row-copy p` / `.settings-plugin-desc`，
+   都直接走 `--vscode-descriptionForeground` 不加透明度）
+   明显更浅（实测：浅色 #888888 / 3.56:1 对同级说明 #606060 / 6.29:1；深色
+   #7C8183 / 4.7:1 对 #A0A5A8 / 7.49:1，卡面浅 #FFFFFF / 深 #111314）。
+   去掉该透明度后渲染色与其余说明逐值一致；档位差异只保留字号行高（说明 12/20
+   对正文 14/22）。 */
+.settings-row-copy .settings-row-hint {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.settings-control,
+.settings-number-control {
+  width: 260px;
+  flex: 0 0 260px;
+}
+
+.settings-number-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+}
+
+.settings-select,
+.settings-select-trigger,
+.settings-number-input,
+.settings-text-input {
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 6px;
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+}
+
+/* 设计师 0921 评论（点 `select.settings-select` 的「中文English」）：「下拉菜单的左右边距不一致，
+   三角太靠右」——原生外观的三角被系统钉在右框内缘，padding 管不到（实测浅色档墨迹右内衬仅 3.5px，
+   而文字左内衬 13px）。改为自绘三角，右内衬与文字左内衬同为 8px。仅作用于 select，
+   不动同组的 number/text 输入框。
+   评论②（点 `svg.desktop-session-group-chevron`）：「三角可以用这个三角吗？还要注意箭头的方向，
+   现在反了」——三角改用会话分组 chevron 的**同一条官方矢量**（墨迹 8×4.5、描边 1.33、圆角端点，
+   见 DesktopSidebar.tsx GroupChevron），并翻转成朝下（下拉的语义方向；侧栏展开态那条是朝上的「^」）。
+   画法说明：原生 select 只能画背景图，而背景图里的 SVG 不继承 currentColor（实测 fill=currentColor
+   渲染为黑），所以改用「独立元素 + mask」：挂在 `.settings-control` 上，且只在其中是下拉时生效
+   （`:has()` 仓库内已在用；`.settings-control` 也承载文本框，故必须限定）。 */
+.settings-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 24px; /* 8 内衬 + 8 三角 + 8 间隔 */
+}
+
+.settings-control:has(> .settings-select) {
+  position: relative;
+}
+
+/* 桌面端自绘下拉的触发器（SettingsSelect.tsx，弹层皮肤在 host-desktop.css 末尾的块里）。
+   沿用上一条规则里的控件盒（260×32 / r6 / 1px / 14px / 同一组 `--vscode-input-*` token），
+   此处只补 flex 垂直居中、文字省略与焦点（焦点那条见下方注释）。 */
+.settings-select-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-right: 24px; /* 8 内衬 + 8 三角 + 8 间隔（与原生 select 同） */
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-select-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 焦点与原生 select 逐值同源（`.settings-select:focus` 那条）：输入类控件鼠标点也算
+   （host-desktop.css 的两种焦点语言：输入类 `:focus`、按钮/卡片类 `:focus-visible`），
+   因此替换自绘触发器后焦点行为与改前完全一致。 */
+.settings-select-trigger:focus {
+  outline: none;
+  border-color: var(--vscode-focusBorder);
+}
+
+.settings-control:has(> .settings-select)::after,
+.settings-select-trigger::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  /* +1 = 让墨迹距输入框内缘 8px（与文字左内衬对称）：伪元素定位基于 border box */
+  right: 9px;
+  width: 8px;
+  height: 4.5px;
+  transform: translateY(-50%);
+  background: var(--vscode-input-foreground);
+  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><g transform='translate(0,16) scale(1,-1)'><path d='M7.99977 7.22354L5.17108 10.0522C4.91078 10.3125 4.48875 10.3125 4.22844 10.0522C3.96813 9.79192 3.96812 9.36988 4.22843 9.10957L7.29266 6.04533C7.68318 5.65481 8.31635 5.65481 8.70687 6.04534L11.7711 9.10957C12.0314 9.36988 12.0314 9.79192 11.7711 10.0522C11.5108 10.3125 11.0888 10.3125 10.8285 10.0522L7.99977 7.22354Z' fill='%23000'/></g></svg>")
+    center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><g transform='translate(0,16) scale(1,-1)'><path d='M7.99977 7.22354L5.17108 10.0522C4.91078 10.3125 4.48875 10.3125 4.22844 10.0522C3.96813 9.79192 3.96812 9.36988 4.22843 9.10957L7.29266 6.04533C7.68318 5.65481 8.31635 5.65481 8.70687 6.04534L11.7711 9.10957C12.0314 9.36988 12.0314 9.79192 11.7711 10.0522C11.5108 10.3125 11.0888 10.3125 10.8285 10.0522L7.99977 7.22354Z' fill='%23000'/></g></svg>")
+    center / 16px 16px no-repeat;
+  pointer-events: none; /* 只是装饰：点击照旧落到原生 select（含三角所在区域） */
+}
+
+/* 同一条矢量的第二处落点：桌面端自绘触发器（其 ::after 的包含块是按钮自身的
+   padding box，即已在内缘内侧，故 8px 就是「距内缘 8px」；上面那条挂在
+   `.settings-control` 上，包含块是 border box，故为 9px） */
+.settings-select-trigger::after {
+  right: 8px;
+}
+
+/* 停用态与下拉自身的 opacity: .6 对齐（三角不在 select 内，不会跟着降透明度） */
+.settings-control:has(> .settings-select:disabled)::after {
+  opacity: 0.6;
+}
+
+.settings-select:focus,
+.settings-number-input:focus,
+.settings-text-input:focus,
+.settings-textarea:focus {
+  outline: none;
+  border-color: var(--vscode-focusBorder);
+}
+
+/* 「未设置」态的灰字占位符（spec agent-config 场景 7：文件里没有该键时显示系统
+   默认而不是假装一个真实值）：与同行的说明文字/单位同色，弱于输入值本身。 */
+.settings-number-input::placeholder,
+.settings-text-input::placeholder {
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.75;
+}
+
+.settings-select:disabled,
+.settings-number-input:disabled,
+.settings-text-input:disabled,
+.settings-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---- Save actions ---- */
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.settings-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 4px 16px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-save-btn:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* 0915 审计后修复（设计师授权「添加按钮补按压态」）：契约 dark-theme.md:30 给了
+   pointer-down 档 --cc-action-primary-active（浅 #111318 / 深 #C7CCCF），此前未接，
+   按下时底色与 hover 同色、无按压反馈。
+   注意：深色档已定义该 token（host-desktop.css:155 #c7cccf），**浅色档没有定义**
+   （浅色块只有 primary / primary-hover），故 fallback 必须写字面量 #111318
+   （= skill tokens.css:20 的浅色 active 值），不能回落 hover 色——回落 hover
+   会让浅色下的按压态与 hover 无差别（首版就是这么写的，实测按压仍是 #34383F）。
+   作用域为整个 .settings-save-btn 类（含全局设置 / MCP / 钩子 / 记忆 的「保存」），
+   如只想要弹窗内那一颗，说一声收窄。 */
+.settings-save-btn:active:not(:disabled) {
+  background: var(--cc-action-primary-active, #111318);
+}
+
+.settings-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---- AGENTS.md editor (tabs + project list + textarea) ---- */
+
+.settings-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  height: 59px;
+  padding-top: 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--cc-settings-border-light);
+}
+
+.settings-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 2px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  /* 设计师 0915 评论（插件市场「lewis-plugins-official」tab）：「tab 里面的字号
+     也应该是 14px」。这是公共 tab 组件（SettingsTabs / 规则范围 / 来源范围 共用
+     同一条规则），故按组件规格抬到正文档 14px，不是单视图覆盖；行高保持 22px
+     （14/22 = 契约正文档），59px 的 tab 条高度由容器给定，不受字号影响。 */
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.settings-tab.is-active {
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
+
+.settings-tab.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: var(--vscode-foreground);
+  /* 设计师 0916 评论（点 MCP 视图的 `button.settings-tab.is-active`「用户级」）：
+     「调整 tab 选中高亮条的样式，左下右下圆角是 0，上面不变，高度不变」。
+     原 `border-radius: 999px`（四角胶囊）在本条 3px 高的盒上被浏览器按「圆角收缩」
+     规则折算成 **1.5px**（= 高的一半）；改为只保留上面两角，下面两角直角，
+     高亮条下缘与 tab 条自身的 1px 分隔线平齐成一条直线。
+     注意**不能写 `999px 999px 0 0`**：那样左侧相邻两角之和 999px 仍大于盒高 3px，
+     收缩系数变成 3/999，上两角会被放大到 **3px**（顶角明显变圆，实测像素差 100+）——
+     必须写回折算后的真实值 `1.5px`，才满足「上面不变」。
+     高度 3px、`bottom: -1px`、颜色 `--vscode-foreground`、宽度（right/left: 0）均未动。 */
+  border-radius: 1.5px 1.5px 0 0;
+  content: "";
+}
+
+.agents-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+/* 个人级（AGENTS.local.md）提示行（spec memory-management「设置页三档记忆编辑器」
+   场景 7：漏配 .gitignore 时给一行可读提示，不拦截保存）。只在个人级 tab 显示，
+   是 `.agents-editor` 的兄弟节点（该容器 `align-items: flex-end` 会把提示行挤到
+   右边，故放在容器外、独占一行左对齐），同辅助说明行的字号档。 */
+.agents-local-hint {
+  margin: 8px 0 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* AGENTS.md 编辑器状态行（spec memory-management 场景 9–11）：读取中 / 无校验值 /
+   读取失败 / 尚未创建。与 `.agents-local-hint` 一样是 `.agents-editor` 的兄弟节点
+   （该容器 `align-items: flex-end` 会把整行挤到右边），独占一行左对齐。读取失败
+   用错误色：它是唯一会让用户误判「文件是空的」的形态。 */
+.agents-editor-status {
+  margin: 8px 0 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.agents-editor-status.is-read-error {
+  color: var(--vscode-errorForeground);
+}
+
+/* 并发冲突提示（场景 12）：保存被拒 + 磁盘已重读，草稿还留着可恢复。独占一行，
+   文案与「恢复我的编辑」按钮同一行、按钮跟随文字不换行到下一行右端。 */
+.agents-editor-conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--vscode-errorForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.agents-editor-restore {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.agents-editor-restore:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
+
+.project-list {
+  display: flex;
+  align-self: stretch;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.project-item {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 8px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.project-item:hover,
+.project-item.is-active {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+.settings-textarea {
+  display: block;
+  width: 100%;
+  height: 120px;
+  min-height: 120px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  resize: vertical;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 6px;
+  outline: none;
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* ---- Auto-memory rules ---- */
+
+.memory-card {
+  padding: 0 12px;
+}
+
+.settings-switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 20px;
+}
+
+.settings-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.settings-switch-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 20px;
+  box-sizing: border-box;
+  transition: 0.2s;
+  cursor: pointer;
+}
+
+.settings-switch-slider::before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 2px;
+  bottom: 2px;
+  background: var(--vscode-icon-foreground);
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.settings-switch input:checked + .settings-switch-slider {
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+
+.settings-switch input:checked + .settings-switch-slider::before {
+  background: var(--vscode-button-foreground);
+  transform: translateX(20px);
+}
+
+.settings-switch input:focus-visible + .settings-switch-slider {
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+}
+
+/* 置灰不可切换 */
+.settings-switch input:disabled + .settings-switch-slider {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.memory-turns {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+}
+
+.memory-turns .memory-turns-input {
+  width: 120px;
+}
+
+/* ---- Read-only value (settings page is a read-only browser) ---- */
+
+.settings-readonly-value {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+/* ---- Coming-soon placeholder ---- */
+
+.settings-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+}
+
+.settings-placeholder .codicon {
+  font-size: 32px;
+  color: var(--vscode-icon-foreground);
+}
+
+.settings-placeholder p {
+  margin: 0;
+}
+
+/* ---- Narrow panels ---- */
+
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  }
+
+  .settings-view {
+    width: 100%;
+    padding-inline: 16px;
+  }
+
+  .settings-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .settings-control,
+  .settings-number-control {
+    width: 100%;
+    flex: none;
+  }
+}
+
+/* ---- Settings manage views (skills/subagents/hooks/MCP) ---- */
+
+.settings-card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.settings-toolbar-actions {
+  flex: 0 0 auto;
+}
+
+.settings-toolbar-actions .settings-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 项目分组卡片 */
+.settings-project-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-project-card {
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.settings-project-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-project-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-project-card-action {
+  flex: 0 0 auto;
+}
+
+.settings-project-card-body {
+  padding: 4px 12px;
+}
+
+.settings-project-card-body .mcp-server-item:last-child {
+  border-bottom: none;
+}
+
+/* 卡片头/行内链接按钮 */
+.settings-card-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: var(--vscode-button-foreground, #fff);
+  background: var(--vscode-button-background, #0e639c);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.settings-card-link-btn:hover {
+  background: var(--vscode-button-hoverBackground, #1177bb);
+}
+
+/* 列表行操作按钮：0915-D-02 统一到 8px / 28px（原 4px / 23px 均越契约刻度） */
+.settings-row-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  background: none;
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-row-btn:hover {
+  /* 0915-T-01：普通 hover 面 → --cc-fill-hover（桌面宿主语义层；插件宿主回落
+     宿主 token，行为不变） */
+  background: var(
+    --cc-fill-hover,
+    var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+  );
+}
+
+.settings-row-btn-danger {
+  /* 0915-T-01：危险语义 → --cc-color-danger（桌面宿主）；插件宿主回落
+     --vscode-errorForeground，行为不变 */
+  color: var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+  border-color: var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+}
+
+/* 来源/状态小标签 */
+.settings-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+  color: var(--vscode-descriptionForeground);
+}
+
+.settings-tag-off {
+  background: var(
+    --vscode-inputValidation-errorBackground,
+    rgba(244, 135, 113, 0.2)
+  );
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+/* 行内小型开关（钩子） */
+.settings-switch-small {
+  flex: 0 0 auto;
+}
+
+/* ---- 插件市场（spec ecosystem/plugin「设置页插件市场」）----
+   形制取自设计师原型（市场分段 tab + 计数角标 / 胶囊操作按钮 / 弹窗卡片），
+   颜色全部映射 --vscode-* token。 */
+
+/* 市场 tab 与筛选胶囊上的计数角标（原型 .market-count / .tab-count）
+   0915-F-07：字号 11px → 12px（紧凑元信息下限）；行高保持 16px，胶囊高度不变。
+   0915-T-01：普通计数角标 = 中性 fill + regular 文字（原借 --vscode-badge-*
+   的编辑器蓝/灰；badge-* 仍归宿主，状态徽标另行处理）。 */
+.settings-tab-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cc-fill, var(--vscode-badge-background));
+  color: var(--cc-text-regular, var(--vscode-badge-foreground));
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* 市场栏：更新/移除紧跟市场切换（当前市场的上下文操作），新建市场是全局入口
+   靠右分层（对齐原型 .market-ops / .market-add） */
+.settings-plugin-view .settings-toolbar-actions {
+  /* 设计师 0915 评论「tab 显示不下的时候应该出现滚动，但不要影响到按钮」的第二半：
+     改前本区 `flex: 1` 参与收缩分配，市场名长时被挤出内容右界（实测 1440 溢 8px /
+     994 溢 14px，按钮右缘超出页面内容右界，与页头「新建市场」、卡片不再对齐）。
+     改后不参与收缩（`flex: 0 0 auto`），剩余空间全部让给可滚动的 tab 条。 */
+  flex: 0 0 auto;
+  min-width: 0;
+  /* 设计师 0915 评论「这两个按钮和 tab 居中对齐」：改前 .settings-card-toolbar 的
+     `align-items: center` 把操作区居中在 tab 条的**边框盒**（59px）上，而 tab 按钮盒
+     落在去掉 `padding-top: 12px` 的内容区里（46px，其中心比条中心低 6px）→ 实测按钮
+     中心 144.5 vs tab 文案中心 150（**低 5.5px**，视觉上按钮偏上）。
+     改后 = 操作区撑满条高并镜像 tab 条自身的纵向内衬（12px 上内衬 + 1px 下边框），
+     使按钮中心与 tab 按钮盒中心重合（150）。 */
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding-top: 12px;
+  padding-bottom: 1px;
+}
+
+/* 市场 tab 条：显示不下时**自身横向滚动**（设计师 0915 评论「tab 显示不下的时候应该
+   出现滚动，但不要影响到按钮」的上半句）。改前 tab 条与操作区同为内容宽、都在 flex 行里
+   抢空间 → 溢出时按钮被推出去、480 下整条换行且 tab 文案在 46px 高的盒里折行。
+   改后 = 本区允许收缩到容器可用宽（min-width: 0）并成为滚动容器（overflow-x: auto），
+   段落保持单行且不收缩（flex: 0 0 auto + white-space: nowrap）→ tab 超出部分横向滚动查看，
+   右侧按钮位置固定。活跃段的下划线随内容一起滚动（下划线挂在段盒底部，条自身的
+   1px 分隔线仍是条盒的边框、不滚动）。
+   作用域仅插件市场视图；共用 .settings-tabs 的其余视图（MCP / 规则范围 / 来源范围）未改。 */
+/* 本视图的工具栏不换行：评论要求「不要影响到按钮」，而改前 480/994 宽度不足时
+   `.settings-card-toolbar` 的 `flex-wrap: wrap` 会把按钮整条甩到第二行（实测 994/1440
+   都换行、工具条高 59 → 112）。不换行后宽度不足由 tab 条自己滚动消化，按钮始终留在
+   第一行、右缘与页头「新建市场」/卡片同一条内容右界。 */
+.settings-plugin-view .settings-card-toolbar {
+  flex-wrap: nowrap;
+}
+
+.settings-plugin-view .settings-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* 滚动容器只把子元素裁到 **padding box**，而活跃段的下划线是 `bottom: -1px`、正好压在
+     条自身的 `border-bottom` 分隔线上（分隔线在边框区、裁剪区之外）→ 直接加滚动会让
+     下划线被裁掉 1px（实测 3px → 2px）且分隔线在下方重新露出。
+     本档把分隔线从 `border-bottom` 换成 inset 阴影（属于条自身绘制、排在子元素之前），
+     并补 1px 下内衬把裁剪区延伸到条的下缘：段盒仍是 46px、中心仍是 150，
+     下划线 3px 完整可见并继续盖住分隔线（逐行像素核对与改动前一致）。 */
+  padding-bottom: 1px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--cc-settings-border-light);
+  /* 滚动条隐藏，与桌面面板标签条同一口径（DesktopPanelTabs.css:28-35「滚动条会压
+     在 tab 下方、像裁掉了内容」）：条内只有 1px 的余量留给下划线，经典滚动条
+     （Windows/Linux 会占 ~8px 布局空间）会把段盒压扁、下划线重新被裁。
+     横向滚动仍可用触控板 / Shift+滚轮，键盘可达性由 tab 按钮自身保证。 */
+  scrollbar-width: none;
+}
+
+.settings-plugin-view .settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-plugin-view .settings-tabs .settings-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  /* 滚动容器会裁掉外移的焦点环（全局 `.settings-page button:focus-visible` 是
+     `outline-offset: 2px`，首/末个 tab 的环会落在裁切区外）→ 本档改贴边内环，
+     键盘走查时焦点仍完整可见。 */
+  outline-offset: -2px;
+}
+
+/* 市场切换条两端的渐隐提示（spec ecosystem/plugin 场景 5）：切换条横向滚动但滚动条
+   被隐藏，用户无从知道一侧还有市场 → 还有未展示切换项的那一端盖一层渐隐，滚到该端
+   即消失。纯提示层：`position: absolute` 不占布局宽度（切换项与右侧入口位置完全
+   不变），`pointer-events: none` 让点在渐隐覆盖处等于点其下的切换项。
+   渐隐盖的是整条盒（59px），但底部分隔线要照旧连到条的尽端，故在本层重画一遍同款
+   1px 内阴影——否则线会在渐隐区里淡掉，看着像断了。
+   两端锚点不同，各自贴住切换条盒的那条边：
+   - 左端挂 section：section 左缘与切换条左缘同列（切换条是工具栏首个子元素、
+     无外边距），但 section 高度包含下方插件列表，故显式写切换条盒高；
+   - 右端挂操作区：`right: calc(100% + 12px)` 退掉工具条 12px 间距，让渐隐层的右缘
+     正好落在切换条右缘上（与左端一样是完整的 48px 渐变，且不铺到按钮区），纵向贴满
+     操作区盒（它镜像切换条的 12px/1px 内衬）。 */
+.settings-plugin-view .settings-section,
+.settings-plugin-view .settings-toolbar-actions {
+  position: relative;
+}
+
+.settings-plugin-tabs-fade {
+  position: absolute;
+  width: 48px;
+  pointer-events: none;
+  /* 切换段落自身是 `position: relative` 的定位元素，只靠 DOM 顺序定层级会让左端那层
+     （挂在 section 上、DOM 里排在工具栏之前）被切换项盖住、渐隐失效 → 显式抬到
+     定位层之上（弹窗仍是 2000，不受影响）。 */
+  z-index: 1;
+  /* 与 `.settings-plugin-view .settings-tabs` 的底部分隔线同款、同色、同高度位置 */
+  box-shadow: inset 0 -1px 0 var(--cc-settings-border-light);
+}
+
+.settings-plugin-tabs-fade.is-start {
+  top: 0;
+  left: 0;
+  /* 切换条盒高 59px（12px 上内衬 + 46px 段盒 + 1px 下内衬），同
+     `.settings-plugin-view .settings-tabs` */
+  height: 59px;
+  background: linear-gradient(to right, var(--cc-tabs-fade-bg), transparent);
+}
+
+.settings-plugin-tabs-fade.is-end {
+  top: 0;
+  bottom: 0;
+  right: calc(100% + 12px);
+  background: linear-gradient(to left, var(--cc-tabs-fade-bg), transparent);
+}
+
+.settings-plugin-ops {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+}
+
+.settings-plugin-market-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* tab 行右侧的入口：两个纯图标按钮（加号 = 添加插件市场 / 齿轮 = 管理插件市场，
+   spec 场景 16/18；见参考图：白底、浅色描边、圆角方形，与列表行按钮同档
+   8px/28px 刻度）。图标按钮内不出现可见文字，文案由 aria-label 与悬浮提示
+   （Tooltip 组件，不用原生 title）承载，不占布局宽度。
+   （「更新」不在这行，在筛选行的分段器右侧，见 .settings-plugin-update-btn。） */
+.settings-plugin-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+
+.settings-plugin-icon-btn:hover {
+  background: var(
+    --cc-fill-hover,
+    var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+  );
+}
+
+/* 筛选（全部/已安装/未安装，各带计数）+ 当前市场内搜索 */
+.settings-plugin-toolbar {
+  display: flex;
+  align-items: center;
+  /* 左起排列：筛选分段器 → 搜索框（搜索框靠 margin-left: auto 贴最右端） */
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+/* 插件筛选（全部/已安装/未安装）：与添加插件市场弹窗的分段 tab 同一形制
+   （.settings-modal-seg 一族：静态轨道 = --cc-fill + 3px 内衬；激活段 =
+   --cc-bg-segment-active 面 + --cc-text-segment-active 字 + 600 字重），
+   设计师 0915 走查指定「也用这个 tab，高度 32px，宽度和现在差不多」。
+   轨道总高 32px：32 = 3px 内衬 ×2 + 26px 段高，与右侧 32px 搜索框同高；
+   段内左右内衬沿用原胶囊的 12px，故整组宽度与改前基本一致。 */
+.settings-plugin-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: var(--cc-fill, var(--vscode-toolbar-hoverBackground));
+  border-radius: 8px;
+}
+
+.settings-plugin-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-plugin-chip:hover {
+  /* 分段轨道上的 hover 只提文字色（与 .settings-modal-seg-item 同口径）；
+     原胶囊的填充式 hover 会在轨道上叠成第二层面 */
+  color: var(--vscode-foreground);
+}
+
+.settings-plugin-chip.is-active {
+  /* 设计师 0915 追加指示：浅色档 = 白面 + 炭黑字（这个组件的特殊规范，与主按钮反相）；
+     深色档 = 主按钮档（浅灰面 + 深字，即上一轮定的「反白」），两档都由
+     --cc-bg-segment-active / --cc-text-segment-active 一对角色管（写在 host-desktop.css）。
+     浅色 #1F2329/#FFFFFF 实测 15.78:1、深色 #191C1E/#E0E3E5 13.28:1（≥13:1）。
+     宿主回退仍落到 button 变量，非 desktop 宿主外观不变。 */
+  color: var(--cc-text-segment-active, var(--vscode-button-foreground));
+  background: var(--cc-bg-segment-active, var(--vscode-button-background));
+  font-weight: 600;
+}
+
+.settings-plugin-chip.is-active .settings-tab-count {
+  /* 激活段内的计数继承同一文字色（透明底），不再二次反相 */
+  color: inherit;
+  background: transparent;
+}
+
+/* 当前市场批量「更新」（spec 场景 15）：纯文字动作按钮（链接蓝文字 + 计数，无边框/
+   底色），排在筛选行里、筛选分段器右侧、搜索框之前（搜索框仍由 margin-left: auto
+   贴最右端）；高度对齐同排的 32px 分段器与搜索框（文字按钮自身 28px 盒子居中即可）。
+   计数与文字同色。焦点环走 `.settings-page button:focus-visible`
+   的默认外移环（无边界可染色，故不挂 .settings-row-btn 那条「焦点色落边框」的分支）。 */
+.settings-plugin-update-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-plugin-update-btn:hover {
+  text-decoration: underline;
+}
+
+.settings-plugin-update-btn .settings-tab-count {
+  margin-left: 4px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+/* 搜索框贴工具栏最右端（左起排列后由本行把剩余空间吃掉） */
+.settings-plugin-search {
+  margin-left: auto;
+  width: 180px;
+  flex: 0 0 auto;
+}
+
+/* ── 桌面端：插件市场搜索框按侧栏「搜索会话」字段的形制重做 ────────────────────
+   设计师 2026-11-16 两条评论：先点 `input.settings-text-input.settings-plugin-search`
+   「优化搜索框样式和」，再点 `div.desktop-sidebar-search-field`「这里保持一致」。
+   参照物是那个侧栏字段（它已随侧栏搜索框删除，SidebarSessionSearch.css 一并删掉）实测：191×30 / r8 / 描边
+   --cc-field-border / 底 --cc-field-bg / 0 8 内衬 / gap 6 / 放大镜 16×16 取
+   --cc-text-secondary / 14·400 / 占位 --cc-field-placeholder / hover 只换描边
+   --cc-field-border-hover / 聚焦 --cc-field-border-focus（1px，无外扩环）。
+   改前实测（浅色）：180×32 / 描边 #DCDFE6（hover 无任何反馈）/ 聚焦近黑 #1F2329 +
+   3px 外框 / 底 #FFFFFF / 占位 #606060 / 没有放大镜 / 有内容时是浏览器原生 search
+   的蓝色 ✕；深色底 #313131（参照物是 #1B1D1E）、描边 #414649、占位 #A0A5A8。
+   圆角改前已是 8（设置页桌面档此前已收到 --cc-radius-md，不是 6）。
+
+   几何 30：照参照物那一档（设置页其它字段是 32，两者差 2 —— 这里跟参照物走）。
+   几何与配色都只挂桌面端点名的那一颗，不扩散到设置页其它字段。 */
+[data-host="desktop"] .settings-plugin-search-field {
+  margin-left: auto;
+  width: 180px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--cc-field-border, #c5c9ce);
+  border-radius: var(--cc-radius-md, 8px);
+  background: var(--cc-field-bg);
+  /* 盒色同时供左侧放大镜取色（次级文字档，与侧栏字段同一个取值） */
+  color: var(--cc-text-secondary, #6c7076);
+}
+
+/* hover 只换描边、不动底色；`:not(:focus-within)` 让聚焦优先 */
+[data-host="desktop"] .settings-plugin-search-field:hover:not(:focus-within) {
+  border-color: var(--cc-field-border-hover, #6c7076);
+}
+
+/* 聚焦：就地 1px 变色（与既有边对齐），不外扩环、不位移 */
+[data-host="desktop"] .settings-plugin-search-field:focus-within {
+  border-color: var(--cc-field-border-focus, #565a60);
+}
+
+[data-host="desktop"] .settings-plugin-search-icon {
+  display: flex;
+  flex: none;
+}
+
+/* 盒里只剩输入区：把 `.settings-text-input` 自带的外框 / 内衬 / 32 最小高全部收回，
+   字色与占位接桌面字段映射。 */
+[data-host="desktop"] .settings-plugin-search {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin-left: 0;
+  width: auto;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--cc-field-text);
+  font-size: 14px;
+}
+
+[data-host="desktop"] .settings-plugin-search::placeholder {
+  color: var(--cc-field-placeholder);
+  opacity: 1;
+}
+
+/* 清空键改用自绘那颗（形态同已删掉的侧栏清空键 / 创作集 SearchField：
+   16×16 命中盒 / 12×12 墨水 / 1.5 描边 / r4），并把浏览器原生 search 的 ✕ 与装饰关掉，
+   免得两颗 ✕ 并排。 */
+[data-host="desktop"] .settings-plugin-search::-webkit-search-cancel-button,
+[data-host="desktop"] .settings-plugin-search::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+[data-host="desktop"] .settings-plugin-search-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cc-text-secondary, #6c7076);
+  cursor: pointer;
+}
+
+[data-host="desktop"] .settings-plugin-search-clear:hover {
+  color: var(--cc-text-primary, #1f2329);
+  background: var(--cc-fill-hover, #eef0f3);
+}
+
+/* 键盘焦点：外移 1px 环、走 --cc-border-focus（同一行其它控件的既有语言） */
+[data-host="desktop"] .settings-plugin-search-clear:focus-visible {
+  outline: 2px solid var(--cc-border-focus, var(--vscode-focusBorder, #005fb8));
+  outline-offset: 1px;
+}
+
+/* 打开视图触发的后台清单刷新进行中（spec 插件市场场景 12）：界面内轻量状态，
+   不阻塞列表浏览与操作，刷新完成后由宿主补发的列表（refreshed 标记）收起它。
+   归辅助档 12/20，与 .settings-plugin-desc 同口径。 */
+.settings-plugin-checking {
+  flex: 1 1 auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 当前市场更新确认弹窗里的待更新清单（spec ecosystem/plugin 场景 21）：每行
+   名称独占一行，第二行是「v旧 → v新 → 作用域」（作用域贴右）。作用范围由弹窗
+   标题 / 正文给出，不再逐行重复市场名。列表自身滚动、不把弹窗撑出屏幕。
+   弹窗正文列宽在 360px 弹窗里约 300px，故不做三列并排。 */
+.settings-plugin-update-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.settings-plugin-update-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.settings-plugin-update-name {
+  flex: 1 1 100%;
+  color: var(--vscode-foreground, #bfbfbf);
+}
+
+.settings-plugin-update-versions,
+.settings-plugin-update-scope {
+  color: var(--vscode-descriptionForeground, #8c8c8c);
+}
+
+.settings-plugin-update-scope {
+  margin-left: auto;
+}
+
+.settings-plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-plugin-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 10px;
+  border-radius: 8px;
+}
+
+.settings-plugin-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.settings-plugin-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-plugin-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-plugin-name {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 版本胶囊（spec 场景 9–11）：插件名右侧的「当前版本」——中性 fill + regular 文字的
+   小圆角胶囊（与计数角标同 token；圆角按 0917 参考图取 6px，不是角标的 999px）。
+   只在两态出现：未安装 = 可安装版本 / 已安装且最新 = 已安装版本；**已安装且有新版**
+   走升级胶囊（见下），不再单独出现灰胶囊。
+
+   历史：0915-F-03 曾把「已安装 vX · 最新 vY」的**文字**从
+   --vscode-editorWarning-foreground 改回正文色（浅色 3.11:1 不达 4.5，依
+   desktop-theme-bridge.md「信号色不自动等于可读文字色：字面信息用既有
+   primary/regular，状态语义交给带标签的图标/指示」）。0917 参考图把可更新语义
+   改成「带底色的徽标 + 描边徽标」，橙色只用在徽标上（见下），文字本身回到中性档。 */
+.settings-plugin-version {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--cc-fill, var(--vscode-badge-background));
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 升级胶囊（spec 场景 10，0917 用户两次改口径）：已安装且有新版时**只给一个**胶囊
+   ——「v旧 → v新」。① 旧/新各自成胶囊时，两个版本号并排看不出哪个是已安装、哪个是
+   最新 → 合并成一个、用向右箭头表达方向；② 用户随后要求它与下面普通版本胶囊
+   （`.settings-plugin-version`）**同形制**：同一套灰底 / 圆角 6px / 行高 18px /
+   内边距 0 6px、无描边，胶囊内的两个版本号与箭头也一律**中性色**——橙色只由右侧
+   实心的「可更新」徽标承载（浅色下橙字落在浅灰底上对比不足，这也是 0915-F-03 的
+   既有结论）。所以这里的值刻意与 `.settings-plugin-version` 逐条对齐，改一处要
+   两处一起改。 */
+.settings-plugin-upgrade {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--cc-fill, var(--vscode-badge-background));
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 两段版本号继承胶囊的中性色（`.settings-plugin-upgrade-from` / `-to` 只作为语义与
+   测试锚点，不单独着色）。箭头要单独写：`.codicon` 基线把它染成
+   --vscode-icon-foreground，与胶囊文字色不是同一档。字号提到 (0,3,0) 是因为
+   codicons.css 的 `.codicon[class*="codicon-"]` (0,2,0) 会把图标钉在 16px
+   （同档先例见 DiffPane.css:166）。 */
+.settings-plugin-upgrade .settings-plugin-upgrade-arrow.codicon {
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+  font-size: 12px;
+}
+
+/* 「可更新」徽标（spec 场景 10）：橙底 + 配对前景。用 VS Code 自带配对的
+   --vscode-activityWarningBadge-*（浅色 #f2c94c/#202020、深色 #b27c00/#ffffff），
+   不自己拼「橙底白字」——浅色下白字落在亮橙上不足 4.5:1。 */
+.settings-plugin-update-badge {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--vscode-activityWarningBadge-background, #b27c00);
+  color: var(--vscode-activityWarningBadge-foreground, #ffffff);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.settings-plugin-desc {
+  /* 描述行（2026-12-10 定稿）：这一行只放描述本身。真实插件的 description 可能很长，
+     和「· 分隔的短元信息」挤同一行时点的位置不可控（长描述把作用域 / 已停用推到行尾
+     甚至换行）⇒ 短标记已上移到名称行做胶囊（.settings-plugin-scope / -off），此处
+     单行省略。 */
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+  /* 设计师 0915 评论（点插件行描述）「这里属于描述，应该都是 12px」：描述归辅助档
+     12/20（conversation-typography.md:37 辅助 12/20；design-system.md:67 compact
+     metadata 12px），不做正文 14/22。副作用：13px 时临界换行的三行（Code Reviewer /
+     Monorepo / Performance Profiler）在 12px 下所需宽度更小，列表恢复全 1 行。 */
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* Tooltip 的容器默认 inline-flex + flex-shrink: 0：它不收缩，文本就永远量不到溢出
+   （省略号锁死、气泡判据恒为「没省略」）。这里让它成为描述行里可收缩的一格。 */
+.settings-plugin-desc .tooltip-container {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.settings-plugin-desc-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 作用域胶囊（spec 场景 8/21）：与版本号（.settings-plugin-version）**同形制**
+   ——同一类短元信息，同一套灰底 / r6 / 12·18 / 0 6px / 500。它是信息不是控件：
+   没有 hover 面、不随 hover 变色（悬浮只出工程归属气泡，见场景 22）。 */
+.settings-plugin-scope {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--cc-fill, var(--vscode-badge-background));
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* 「已停用」胶囊（spec ecosystem/plugin A-019）：与版本号 / 作用域**逐值同形制**
+   （灰底 + r6 + 12·18 + 0 6px + 500）。曾是中性描边，实测深色下描边 49 对行背景
+   31 只差一档、读不出「胶囊」而像一行灰字——正是「看起来像普通文本」的老毛病。
+   状态与信息的区别交给文字本身（已停用 / 项目 / 可更新），形态不必再分层。 */
+.settings-plugin-off {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--cc-fill, var(--vscode-badge-background));
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.settings-plugin-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+/* 行操作胶囊的形制沿革：0915-D-02 把 999px / 32px 收到 8px / 28px；0915-F-02 又把
+   「已安装」态从「编辑器测试绿当文字色」（浅色 1.51:1）改成 soft success 底 + regular
+   文字。0917 起「已安装」按钮整体取消（spec 场景 8：该状态由作用域下拉本身表达），
+   soft success 那套样式（.settings-plugin-act.is-installed）随之删除，本族按作用域
+   弹窗那三颗的分档组成：is-primary（安装 / 更新 = 主色实心）、is-secondary（停用 /
+   启用 = 次要描边）、is-danger（卸载 = 危险）。 */
+/* 插件行主操作按钮（安装 / 更新——「已安装」态自 0917 起不再有按钮，见 spec 场景 8）
+   字重 600 → 500（设计师 0915 评论「检查按钮字重，和新建市场保持一致」，点名
+   `button.settings-plugin-act.is-primary`「安装」）：同页「新建市场」是
+   `.settings-save-btn` 的 **500**，而本族此前是 600 —— 同页两个 14px 级按钮两种字重。
+   口径改以「新建市场」为准（500 = `tokens/tokens.css:105` `--cc-font-weight-medium`，
+   也是 `.settings-save-btn` / `.settings-scope-pill` 的既有值）。
+   注：skill `theme/element-plus.css:61` 的 `.el-button` 基线是 `--cc-font-weight-regular`
+   （400）；本页按钮历来走 medium（500），此处不据契约改档、只与「新建市场」对齐。
+   字重变轻会收窄文字，但本族有 min-width（文案均 2 字），故宽度不变。
+   0922：min-width 88 → 68px（当时与同行作用域胶囊逐值同宽；该胶囊已随「更换安装
+   作用域」一并移除）。字体族（本按钮此前落 UA 默认 Arial）在
+   `host-desktop.css` 的 0922 桌面白名单里补 `font-family: inherit`——她要求「仅作用在
+   桌面端」，故不写进本文件（base 改动会连同插件端一起变）。 */
+.settings-plugin-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-plugin-act.is-primary {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.settings-plugin-act.is-primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* 行内次要操作直接沿用「更换安装作用域」弹窗底部那三颗的分档 —— 设计师 0915 对
+   那一行按钮的定档：「卸载按钮放在最左边，按钮圆角统一 8px，字号 14px」+「层级只靠
+   填充区分」（见 .settings-modal-actions 的注释）：
+     · 停用 / 启用 = 「取消」那一档（Secondary outlined，.settings-row-btn）；
+     · 卸载 = 「卸载」那一档（Danger，.settings-row-btn-danger）；
+     · 安装 / 更新 = 「保存」那一档（Primary 实心，.settings-plugin-act.is-primary）。
+   这里只搬两档的**颜色语义**（描边 / 危险色 / hover 面直接读两档既有 token），
+   盒尺寸仍归本行的紧凑基线（14px / 28 / 与主操作同 min-width），所以观感与弹窗同族、
+   行内三颗仍逐像素对齐。不另立色值：改 token 就同时改了弹窗和本行。 */
+.settings-plugin-act.is-secondary {
+  color: var(--ccp-secondary-text, var(--vscode-foreground));
+  background: var(--ccp-secondary-bg, none);
+  border-color: var(
+    --ccp-secondary-border,
+    var(--vscode-panel-border, rgba(128, 128, 128, 0.35))
+  );
+}
+
+.settings-plugin-act.is-secondary:hover:not(:disabled) {
+  background: var(
+    --ccp-secondary-hover-bg,
+    var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15))
+  );
+}
+
+.settings-plugin-act.is-secondary:active:not(:disabled) {
+  background: var(
+    --ccp-secondary-active-bg,
+    var(--vscode-toolbar-activeBackground, rgba(128, 128, 128, 0.2))
+  );
+}
+
+.settings-plugin-act.is-danger {
+  color: var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+  background: none;
+  border-color: var(--cc-color-danger, var(--vscode-errorForeground, #f48771));
+}
+
+/* 托管锁定（spec A-026）：置灰按本行尺寸表达，描边留着、文字落到常态禁用语。
+   插件宿主另有 .settings-plugin-act:disabled 的专用禁用面（plugin-controls.css），
+   那条带宿前缀、特异性更高，会接管这里的底色。 */
+.settings-plugin-act.is-secondary:disabled,
+.settings-plugin-act.is-danger:disabled {
+  color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  background: none;
+  border-color: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  cursor: not-allowed;
+}
+
+/* 已安装插件的作用域按钮（显示当前作用域，点击更换）
+   0915-D-02：999px → 8px（高度 28px 不变）
+   设计师 0915 评论：「里面字号应该是 14px，字体颜色应该是最高级的，宽度和后面的
+   按钮保持一致，可以窄一点，看按钮里最多的文本是多少，不抖动的情况下保持宽度一致」。
+   → 字号 12 → 14px；字色由 description 提到最高级 --cc-text-primary（桌面宿主下
+     与 --vscode-foreground 同值 = hover 色，故 hover 不再变色）；宽度与同行
+     .settings-plugin-act 对齐（同为 88px），并居中承载「文字 + 下箭头」。
+   设计师 0922 评论（同一条线）：「下拉左右内边距是 8px 的话大概是多宽？按钮也改成
+   相同的宽度，现在选项和按钮都太宽了」→ 内衬 12 → **8px**、两颗 **min-width 88 → 68px**。
+   68 的来路（实测，浅深同）：文字「项目」14px/500 宽 28 + gap 6 + chevron 16 = 内容 50，
+   + 内衬 8×2 + 描边 1×2 = **68**（= 本胶囊自然宽，无余量）；同行按钮内容 28 +
+   内衬 8×2 + 描边 1×2 = 46，靠同值 min-width 拉到 68 与胶囊取齐。
+   四种作用域文案（用户/项目/本地/未知）均 2 字，两档均恒定 68px（无抖动）。
+   共用同一 min-width 而非写死 width：文案若将来变长，两个控件同步长高长大，仍对齐。
+   同一条评论里的「字体检查」结论：本胶囊与同行按钮都落 UA 默认 Arial（`<button>` 不
+   继承页面字体）→ 修在 `host-desktop.css` 的 0922 桌面白名单里，本文件不写 font-family
+   （她要求「仅作用在桌面端」，base 改动会连同插件端一起变）。 */
+/* ---- 设置页弹窗（添加插件市场 / 安装作用域；原型 .mask + .dialog）---- */
+
+.settings-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  /* 0915-D-06：遮罩保持模态遮罩（0.4 黑）。desktop-theme-bridge.md 明确
+     「editorWidget → overlay 的映射不授权把遮罩换成轻量 approval scrim；
+     modal / nonmodal 由面契约决定」——设置弹窗是模态（拦截交互、Esc 关闭），
+     故不接入 --cc-overlay-scrim（浅 5% / 深 30%）。 */
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.settings-modal {
+  width: min(540px, 92vw);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  color: var(--vscode-foreground);
+  /* 0915-D-06：弹窗面接入产品语义角色（原 --vscode-editorWidget-background
+     是编辑器面：浅 #FAFAFD / 深 #202020）。
+     0915：改取新增的「模态弹窗面」角色（浅 #FFFFFF / 深 #181A1B）——深色底下
+     弹窗与侧边导航同色。不能改共享的 --cc-bg-overlay：那是菜单/气泡/确认卡共用
+     的 floating surface，深色档 #232526 是 dark-theme.md:11 的已接受决策。 */
+  background: var(
+    --cc-bg-modal,
+    var(
+      --cc-bg-overlay,
+      var(--vscode-editorWidget-background, var(--vscode-dropdown-background))
+    )
+  );
+  border: 1px solid var(--cc-settings-border-light);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+}
+
+.settings-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 「管理插件市场」弹窗（spec ecosystem/plugin 场景 16）：市场一多，整弹窗滚动会把
+   标题和底部「添加插件市场」一起滚出视野——滚动区收到市场列表这一块上。
+   弹窗本体仍是 flex 列、`max-height: 80vh` 不变（改动只发生在「谁滚」），
+   头的标题行与尾的操作行不参与滚动，列表区拿到剩余高度后自身纵向滚动。 */
+.settings-modal.is-manage {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.settings-modal.is-manage .settings-modal-header,
+.settings-modal.is-manage .settings-modal-row {
+  flex: 0 0 auto;
+}
+
+.settings-modal-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.settings-modal-close:hover {
+  color: var(--vscode-foreground);
+  /* 0915-T-01：普通 hover 面 → --cc-fill-hover（插件宿主回落宿主 token） */
+  background: var(--cc-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+
+.settings-modal-seg {
+  display: flex;
+  gap: 3px;
+  margin-top: 14px;
+  padding: 3px;
+  /* 0915-T-01：静态轨道是 resting 填充面（非 hover）→ --cc-fill
+     （原借 --vscode-toolbar-hoverBackground，角色不符） */
+  background: var(--cc-fill, var(--vscode-toolbar-hoverBackground));
+  border-radius: 8px;
+}
+
+.settings-modal-seg-item {
+  flex: 1;
+  padding: 7px 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  /* 字号 13 → 14 时若沿用 line-height: normal，段高会 32 → 34、整组 38 → 40
+     （normal 行盒随字号变大）。这里把行盒钉在 18px，段高与整组几何保持改前值，
+     即本轮只动字号不动几何。若后续按残留项「弹窗分段也对齐 32」收整组，
+     需同时改 padding（26 = 18 行盒 + 上下各 4px）。 */
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-modal-seg-item.is-active {
+  /* 与筛选分段同一对角色（--cc-bg-segment-active / --cc-text-segment-active）：
+     浅色白面 + 炭黑字 / 深色浅灰面 + 深字。弹窗本体的面是 --cc-bg-modal，未动。 */
+  color: var(--cc-text-segment-active, var(--vscode-button-foreground));
+  background: var(--cc-bg-segment-active, var(--vscode-button-background));
+  font-weight: 600;
+}
+
+.settings-modal-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* 弹窗行内的提交按钮（远程仓库档的「添加」）：0915 审计后修复，
+   设计师授权「添加按钮不要折行」+「按 B1 修」+「添加按钮圆角用 8」。
+   缺陷：内衬 4px 16px → 内容可用 24.4px，而「添加」14px/500 需 28px → 折 2 行，
+   两行行盒 36px 溢出 32px 按钮（scrollHeight 36 / clientHeight 32）；
+   三种输入长度 × 浅深两档全复现，且注入 13px 同样折行 → 历史缺陷。
+   根因：同级 .settings-text-input 的 width:100% 先占满 540px 行宽，本按钮
+   flex: 0 1 auto + white-space: normal + min-width: auto（中文 min-content = 1 字）
+   被压到 56.4px，小于固有宽 60px。B1 = 钉住固有宽，让输入框让出 3.6px；
+   行总宽 540 与两档行高均不变。圆角按本条指示由 6px 收到按钮口径 8px。 */
+.settings-modal-row .settings-save-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: var(--cc-radius-md, 8px);
+}
+
+/* 「选择文件夹」（添加插件市场弹窗 · 本地路径档）：设计师 0915 评论「加号图标 +
+   字号 14px + 居中 + 虚线描边 + 高度 32px，和表单保持一致」。
+   基准 .settings-row-btn = 12px/28px/实线；本档抬到表单档：
+   32px 高 = 同档 .settings-text-input 的 min-height（因此「本地路径」与
+   「远程仓库」两档的行高一致）、14px = 表单说明档字号、图标与文字间距 4px
+   沿用市场来源入口。圆角仍取按钮口径 8px（评论未点名圆角，未动）。 */
+.settings-modal-block-btn {
+  flex: 1;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  border-style: dashed;
+  font-size: 14px;
+}
+
+.settings-modal-note {
+  margin: 10px 0 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 「管理插件市场」弹窗的市场列表（spec ecosystem/plugin 场景 16/17）：每行 =
+   市场名 + 操作；官方市场行只标「官方」（内置市场不可移除）、自定义市场行
+   给「移除」。行高与列表档一致（40px），文案档沿用插件行的 14px。
+   市场多时本块自身纵向滚动（`is-manage` 下 `overflow` 由 hidden 放开）：
+   `flex: 1 1 auto` + `min-height: 0` 让它吃掉弹窗剩余高度而不是把弹窗撑高，
+   圆角与边框在滚动时仍收住行（列表盒内滚动，不裁剪到圆角外）。 */
+.settings-market-manage-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--cc-settings-border-light);
+  border-radius: 8px;
+}
+
+.settings-modal.is-manage .settings-market-manage-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-market-manage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--cc-settings-border-light);
+}
+
+.settings-market-manage-row:last-child {
+  border-bottom: none;
+}
+
+.settings-market-manage-name {
+  color: var(--vscode-foreground);
+  font-size: 14px;
+}
+
+.settings-market-manage-note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.settings-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* 单选指示移到文本左侧（设计师 0915 评论「radio 应该在左侧」，点名
+   `button.settings-scope-option.is-selected`）：
+   改前 = 列式（`flex-direction: column`）+ 标题行 `.settings-scope-option-head`
+   `justify-content: space-between` 把单选圆推到行的**右端**（实测距选项左缘 505px、
+   距右缘 17px）；改后 = 行式（圆在左 + 文本块在右），标题与描述同处右侧文本列，
+   文字左缘 17px → 47px（= 内衬 16 + 边框 1 + 圆 18 + 间距 12）。
+   选项自身盒高不变（78px：标题行 22 + 列间距 6 + 描述 22 + 上下内衬 28），
+   故选项组总高、弹窗盒高均不变。 */
+.settings-scope-option {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  color: var(--vscode-foreground);
+  text-align: left;
+  /* 0915-T-01：静态选项面 = resting 填充（原借 toolbar-hoverBackground）；
+     0915-D-01：10px → 8px（回到 4/6/8/12/999 刻度）。
+     ⚠️ 这里是 **插件端档**（VS Code / JetBrains）的取值；桌面端 1009 评论的选项状态重排
+     （未选中去填充面 + 1px 描边、hover 描边加深一档、禁用 not-allowed）写在
+     `host-desktop.css` 的「1009 评论：作用域弹窗选项状态重排」一节，只走
+     `[data-host="desktop"]`（她 2026-10-10 裁定「收窄到只桌面端」）。 */
+  background: var(--cc-fill, var(--vscode-toolbar-hoverBackground));
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settings-scope-option:hover {
+  border-color: var(--cc-settings-border);
+}
+
+.settings-scope-option.is-selected {
+  /* 持久选中面 = --cc-fill-pressed（浅色桥接后与深色同族；描边走 --cc-border-focus） */
+  background: var(--vscode-list-activeSelectionBackground);
+  border-color: var(--vscode-focusBorder);
+}
+
+/* 右侧文本列（标题 + 描述）：内距 6px 沿用原选项列的 gap，
+   `min-width: 0` 使长描述在窄容器里正常换行而不是撑破选项盒。 */
+.settings-scope-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.settings-scope-option-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-scope-option-title em {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* 0915-F-04：深色选中面 #393E41 上，descriptionForeground(#A0A5A8) 只有 4.35:1；
+   选中态内的次级文字改用 --cc-text-regular（浅 #565A60 / 深 #C4C7C9，均 ≥5.6:1）。
+   未选中态维持原描述色。 */
+.settings-scope-option.is-selected .settings-scope-option-title em,
+.settings-scope-option.is-selected .settings-scope-option-desc {
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+}
+
+/* 锚点工程（spec 场景 12/13）：**一行**「工程名（工程根目录）」——只写「项目配置」
+   「本地仓库」用户无法确认是哪个仓库，所以工程名为主、根目录为辅，重名时靠路径区分
+   （名字加粗先被读到，路径只在重名时用于确认，故与名字同一行、不另起一行）；锚点为
+   空时这里换成「需先选择项目目录」的原因说明，与 project / local 两档的置灰配套。 */
+.settings-scope-option-project {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.settings-scope-option-project-name {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+
+.settings-scope-option-project-path {
+  /* 路径只作辅助：允许在任意字符处折行，不让长工程路径撑破选项盒 */
+  word-break: break-all;
+}
+
+/* 同 0915-F-04：选中面上 descriptionForeground 对比不足，次级文字换 --cc-text-regular */
+.settings-scope-option.is-selected .settings-scope-option-project,
+.settings-scope-option.is-selected .settings-scope-option-project-name {
+  color: var(--cc-text-regular, var(--vscode-descriptionForeground));
+}
+
+/* 锚点为空：project / local 两档置灰不可选（spec 场景 12），连悬浮高亮一起停掉，
+   不留「看起来还能点」的观感。⚠️ 同上：桌面端的禁用档（去灰底 + 常显描边 +
+   `cursor: not-allowed`）在 `host-desktop.css` 的同一节，base 保持插件端原样。 */
+.settings-scope-option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.settings-scope-option:disabled:hover {
+  border-color: transparent;
+}
+
+/* 单选指示（原型 .scope-radio：外圈 + 选中实心点）
+   `margin-top: 1px` = 与右侧标题**首行**行盒垂直居中对齐（标题 14px 且
+   `line-height: normal` → 行盒实测 20px；圆含 1.5px 边框实测 18px；
+   (20 − 18) / 2 = 1）。改前圆与标题同心（标题行即首行），改后标题与描述并列成
+   文本块，故改为对齐首行——描述增多时圆不下沉。 */
+.settings-scope-radio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid var(--cc-settings-border);
+  border-radius: 50%;
+}
+
+.settings-scope-radio::after {
+  width: 8px;
+  height: 8px;
+  background: var(--vscode-focusBorder);
+  border-radius: 50%;
+  content: "";
+  opacity: 0;
+}
+
+.settings-scope-option.is-selected .settings-scope-radio {
+  border-color: var(--vscode-focusBorder);
+}
+
+.settings-scope-option.is-selected .settings-scope-radio::after {
+  opacity: 1;
+}
+
+/* 设计师 0921 评论（点 `button.settings-scope-option.is-selected`「用户（user）
+   作为你的用户配置，所有项目可用」）：「这里面标题是14px，下面的描述都应该是12px，
+   标题后面（内容）也是12px」—— 标题 14/600 与标题后的 `（user）` 12/500 保持原值
+   （实测本来就是 12px），**描述**从正文档 14/22 收到辅助档 12/20（本文件其余次级
+   文案同档，如 `.settings-scope-option-project` 12px）。 */
+.settings-scope-option-desc {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.settings-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* 弹窗底部按钮组（作用域弹窗：卸载 / 取消 / 保存·安装）：设计师 0915 评论
+   「弹窗中的按钮层级应该保持一致，卸载按钮放在最左边，按钮圆角统一 8px，字号 14px」。
+   改前三种口径混在一行：卸载/取消 = `.settings-row-btn`（列表行档 12px / 28px / r8），
+   保存 = `.settings-save-btn`（控件档 14px / 32px / **r6**）→ 同一行三种盒高与两种圆角。
+   本档把三者收到同一条控件基线：高 32px（= `references/vue-element-plus.md:55`
+   设置页控件 32px，与同弹窗「选择文件夹」32px、「添加」32px 一致）、字号 14px
+   （= `theme/element-plus.css:50` 控件基线 `--el-font-size-base`）、圆角 8px
+   （= `tokens/tokens.css` `--cc-radius-md`；与上一轮「添加按钮圆角用 8」同口径，
+   使弹窗内四个按钮圆角一致）。层级只靠填充区分：卸载 = 危险描边（最左）、
+   取消 = 次要描边、保存 = 主色实心（最右）——与 Element Plus 按钮层级的写法一致。
+   内衬同取 0 16px（与主按钮一致），使 2 字标签的三个按钮盒宽相同（60×32），
+   层级差异仅体现在底色/描边上。作用域仅 `.settings-modal-actions` 内。 */
+.settings-modal-actions .settings-row-btn {
+  height: 32px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: var(--cc-radius-md, 8px);
+}
+
+/* 「卸载」钉在最左（评论「卸载按钮放在最左边」）：`margin-right: auto` 把它推到
+   按钮组左缘，与上方作用域选项卡的左缘对齐；其余按钮仍靠右。
+   未安装档（无卸载、只有取消+保存）保持原右对齐，不受影响。 */
+.settings-modal-actions .settings-row-btn-danger {
+  margin-right: auto;
+}
+
+.settings-modal-actions .settings-save-btn {
+  border-radius: var(--cc-radius-md, 8px);
+}

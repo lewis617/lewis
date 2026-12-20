@@ -1,0 +1,126 @@
+/* 指令弹窗 */
+.slash-commands-popup {
+  background-color: var(--vscode-menu-background);
+  border: 1px solid var(--vscode-widget-border);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+  min-width: 300px;
+  max-width: 400px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 0;
+  transform: translateY(-100%);
+  margin-top: -8px;
+}
+
+.slash-commands-empty {
+  padding: 12px;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.slash-group {
+  padding: 8px;
+}
+
+.slash-group-title {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vscode-descriptionForeground);
+}
+
+.slash-commands-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.slash-command-item {
+  padding: 3px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.slash-command-item:hover {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.slash-command-item.selected {
+  background-color: var(--vscode-list-activeSelectionBackground);
+}
+
+.slash-command-item.selected .slash-command-name {
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.slash-command-item.selected .slash-command-description {
+  color: var(--vscode-list-activeSelectionForeground);
+  opacity: 0.85;
+}
+
+/* 选项内容行（Tooltip 的触发盒）：一行 `/名字` + 来源标签，整行等高。
+   `.tooltip-container` 默认 `inline-flex`（给图标按钮那种「一行一个触发」定的），
+   shrink-to-fit 会让 hover 区只有文字宽 —— 改块级撑满选项内容宽。 */
+.tooltip-container.slash-command-row-wrap {
+  display: block;
+}
+
+.slash-command-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* 行盒保底 16px：不同宿主字体行高下，标签（10px 字 + 上下 1px 内边距）垂直居中后
+     不与行上下边缘相切 */
+  min-height: 16px;
+}
+
+.slash-command-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vscode-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 技能来源标签（内置/用户/项目/插件）：随当前文字色取同色系低对比底，
+   深浅主题与选中态下均自适应（color-mix 需 Chromium 111+） */
+.slash-command-tag {
+  flex: none;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: currentColor;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  white-space: nowrap;
+}
+
+.slash-command-description {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+/* 选项内的描述：**只在没有悬停能力的设备**（手机远控页 `hover: none`）才显示 ——
+   那里气泡那条路走不通（`:hover` 只是 tap 的副产物，见 Tooltip 的 `canHover`）。
+   有鼠标/触控板时描述改由右侧气泡给出（悬停或键盘选中，见 SlashCommandsPopup.tsx
+   的 CommandRow），选项恒为一行。
+   这一条替换掉了原来的「描述最多两行」：两行 clamp 只压住了**单条**描述的溢出，选项
+   高度仍在 40.6（一行描述）↔ ~60（两行描述）之间摆动，等于没限住。 */
+@media (hover: hover) {
+  .slash-command-item .slash-command-description {
+    display: none;
+  }
+}

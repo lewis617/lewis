@@ -1,0 +1,205 @@
+/* WorkflowRunProgress —— 一份进度块，三处渲染：后台任务面板的 workflow 详情、
+   `/workflows` 对话框的详情、插件端旧任务弹窗（BackgroundTaskManager）。
+
+   2026-11-11 走查（评论点后台任务面板那个 workflow 详情：「这里也检查并修复」）。
+   改前整块是内联 style，颜色写死成 VS Code **暗色**调色板：标签 #569cd6、
+   段落标题 #4ec9b0、错误 #f48771、规模提醒 #d18616。压在浅色面上依次是
+   2.95 / 2.04 / 2.46 / 3.12 —— 四个都过不了 AA 4.5。
+   字号也整块锁在 12px 且没有行高（继承面板的 22），Logs 的日志块同样 12px。
+
+   ★ 本文件的**基档（不带宿主前缀的那一半）逐值照抄旧内联值**，不是随手写的
+   默认值：`/workflows` 对话框和插件端旧弹窗复用同一个组件，本轮只被点名了
+   后台任务面板，所以桌面端面板以外的观感必须零变化。
+   新口径全部收在 `[data-host="desktop"] .background-tasks-pane` 下。 */
+
+.workflow-run-row {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.workflow-run-label {
+  color: #569cd6;
+}
+
+.workflow-run-script {
+  font-family: var(--vscode-editor-font-family, monospace);
+  word-break: break-all;
+}
+
+.workflow-run-section {
+  margin-top: 12px;
+}
+
+.workflow-run-section-title {
+  font-size: 12px;
+  color: #4ec9b0;
+  margin-bottom: 4px;
+}
+
+.workflow-run-oversized {
+  color: var(--vscode-editorWarning-foreground, #d18616);
+}
+
+.workflow-run-error {
+  color: #f48771;
+  word-break: break-all;
+}
+
+.workflow-run-failure {
+  color: #f48771;
+  margin-left: 8px;
+  margin-bottom: 2px;
+  word-break: break-all;
+}
+
+.workflow-run-phase {
+  margin-left: 8px;
+  margin-bottom: 2px;
+}
+
+.workflow-run-phase-title {
+  color: #569cd6;
+}
+
+.workflow-run-logs {
+  background: var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.15));
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+/* ---- agent 列表与 agent 卡片（spec「查看单个 agent 的执行详情」）----
+   行是一个按钮：点它切到该 agent 的卡片，所以外观按行做、但保留键盘可达性。 */
+.workflow-agent-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-left: 8px;
+  margin-bottom: 2px;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.workflow-agent-row:hover {
+  background: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.workflow-agent-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, #007acc);
+}
+
+.workflow-agent-index {
+  color: #569cd6;
+}
+
+.workflow-agent-meta {
+  color: var(--vscode-descriptionForeground);
+}
+
+.workflow-agent-card-title {
+  font-size: 12px;
+  color: #4ec9b0;
+  margin-bottom: 4px;
+}
+
+.workflow-agent-empty {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  margin-left: 8px;
+}
+
+.workflow-agent-back {
+  margin-top: 12px;
+  background: none;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+/* ---- 桌面 · 后台任务面板：接 token ----
+   角色口径同 BackgroundTasksPane.css：行 = 辅助 12/20；Logs = 代码 13/20
+   （`--vscode-editor-font-size` 跟宿主编辑器字号，`--cc-font-size-*` 没有 13 这档）；
+   段落标题跟面板既有的 `.background-task-block-title` 同档（12/20/600 + 描述灰）。 */
+[data-host="desktop"] .background-tasks-pane .workflow-run-row {
+  font-size: var(--cc-font-size-sm, 12px);
+  line-height: var(--cc-line-height-sm, 20px);
+}
+
+/* 字段名用站内强调蓝（浅 5.61 / 深 7.6，两档都过 AA），替换 VS Code 暗色板的
+   #569cd6（浅色面上只有 2.95）。 */
+[data-host="desktop"] .background-tasks-pane .workflow-run-label,
+[data-host="desktop"] .background-tasks-pane .workflow-run-phase-title {
+  color: var(--cc-text-link, #2f5edb);
+}
+
+[data-host="desktop"] .background-tasks-pane .workflow-run-section-title {
+  font-size: var(--cc-font-size-sm, 12px);
+  font-weight: var(--cc-font-weight-semibold, 600);
+  line-height: var(--cc-line-height-sm, 20px);
+  color: var(--vscode-descriptionForeground);
+}
+
+/* 错误 / 失败项 → 语义层 `--cc-state-failed`，与列表状态点、错误输出块同源
+   （浅 #D92D20 4.83 / 深 #F19B95 8.75）。 */
+[data-host="desktop"] .background-tasks-pane .workflow-run-error,
+[data-host="desktop"] .background-tasks-pane .workflow-run-failure {
+  color: var(--cc-state-failed, #d92d20);
+}
+
+/* 规模提醒那一行是**字面信息**（128 agents / 1.4M tokens），按
+   desktop-theme-bridge.md「信号色不自动等于可读文字色：字面信息用既有
+   primary/regular，状态语义交给带标签的图标」——文字回描述灰（6.29 / 7.49），
+   橙色只留在 ⚠ 这个图形上（3.12 ≥ 非文本 3:1）。同 0915-F-03 版本胶囊的旧账。 */
+[data-host="desktop"] .background-tasks-pane .workflow-run-oversized {
+  color: var(--vscode-descriptionForeground);
+}
+
+[data-host="desktop"]
+  .background-tasks-pane
+  .workflow-run-oversized
+  span[role="img"] {
+  color: var(--vscode-editorWarning-foreground, #d18616);
+}
+
+/* 日志块对齐同面板的 `.background-task-output`：代码 13/20、圆角 6（原 4）。
+   1126 第二轮（她点 `div.background-task-detail`「这边带背景处的圆角也按规范来」，
+   随后回「一起补齐」）：comment 原本只写着「对齐 output」，那只对了一半 —— 桌面端
+   同面板的 `.background-task-command` / `.background-task-output` 早就收口成
+   「1px 描边 + `--cc-bg-code` 底 + r12 + 内衬 12」，本块三样都没跟上。四维一次对齐：
+     · 圆角    6 → 12（`--cc-radius-lg`，「带 1px 描边 + 有底色内容块」这一族的档位）
+     · 描边    裸 → 1px `--vscode-textBlockQuote-border`（与兄弟块同一条变量；浅色
+               解析为 `--cc-border` #DCDFE6，深色 `rgba(255,255,255,.12)`）
+     · 内衬    8 → 12（r12 配内衬 8 会让首行字贴住弧线；对话流 `.markdown-content pre`
+               也是 r12 + 内衬 12）
+     · 底色    直引 `--vscode-textCodeBlock-background` → 先取 `--cc-bg-code`（值等价，
+               桥接 host-desktop.css:113/:256 就是这么映的；显式绑 token 免得后人以为
+               本块另有一套底）
+   只落桌面端：base（IDE 与远控宿主）沿用旧密度档。盒高 3 行日志 76 → 86
+   （内衬 +8、描边 +2），命令块见 BackgroundTasksPane.css 同段注释。 */
+[data-host="desktop"] .background-tasks-pane .workflow-run-logs {
+  box-sizing: border-box;
+  border: 1px solid var(--vscode-textBlockQuote-border, rgba(128, 128, 128, 0.2));
+  border-radius: var(--cc-radius-lg, 12px);
+  padding: 12px;
+  background: var(
+    --cc-bg-code,
+    var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.15))
+  );
+  font-size: var(--vscode-editor-font-size, 13px);
+  line-height: var(--cc-line-height-sm, 20px);
+}

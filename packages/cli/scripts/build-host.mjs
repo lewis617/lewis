@@ -1,5 +1,6 @@
 // Bundle the narrow host entry (`@lewis617/lewis/host`) into a single ESM
-// file that desktop / external host processes import directly.
+// file that desktop / external host processes import directly, plus the
+// browser-safe constants-only entry selected by the `browser` export condition.
 //
 // The host entry must never pull in the CLI app graph (Ink, React, highlight.js,
 // agent runtime, ...): it is imported by a long-lived host process that cannot
@@ -13,20 +14,30 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outfile = path.join(root, "dist", "host", "index.mjs");
+const hostOutfile = path.join(root, "dist", "host", "index.mjs");
+const browserOutfile = path.join(root, "dist", "host", "browser.mjs");
 
 const start = Date.now();
 await build({
   entryPoints: [path.join(root, "src", "host", "index.ts")],
-  outfile,
+  outfile: hostOutfile,
   bundle: true,
   format: "esm",
   platform: "node",
   target: "node22",
   logLevel: "warning",
 });
+await build({
+  entryPoints: [path.join(root, "src", "host", "browser.ts")],
+  outfile: browserOutfile,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2020",
+  logLevel: "warning",
+});
 
-const size = fs.statSync(outfile).size;
+const sizeOf = (file) => (fs.statSync(file).size / 1024).toFixed(1);
 console.log(
-  `bundled host in ${Date.now() - start} ms -> ${path.relative(root, outfile)} (${(size / 1024).toFixed(1)} KB)`,
+  `bundled host in ${Date.now() - start} ms -> ${path.relative(root, hostOutfile)} (${sizeOf(hostOutfile)} KB), ${path.relative(root, browserOutfile)} (${sizeOf(browserOutfile)} KB)`,
 );

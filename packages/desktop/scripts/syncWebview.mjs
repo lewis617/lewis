@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * syncWebview — materialize the desktop webview shell.
+ * Sync the shared webview bundle (packages/webview/dist) into
+ * packages/desktop/webview and generate the index.html the BrowserWindow
+ * loads. CSS is inlined (style-src allows 'unsafe-inline'); the JS bundle is
+ * referenced as a file so script-src can stay 'self'.
  *
- * S1 only ports and trims the Electron main process. The real webview UI is
- * scheduled for S2, so this script writes a minimal CSP-locked placeholder
- * page at packages/desktop/webview/index.html. It intentionally does not read
- * from any other workspace package, so the desktop package compiles and runs
- * standalone.
+ * Both VS Code theme variable sets (theme-base-dark/light) are inlined with
+ * `:root[data-theme="dark|light"]` selectors so the renderer can switch themes
+ * by toggling the `data-theme` attribute on <html>. chat.css follows the
+ * variable sets so `var(--vscode-*)` resolves against the active theme.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,18 +16,94 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.resolve(__dirname, "..");
+const webviewDist = path.resolve(desktopRoot, "../webview/dist");
+const themeDir = path.resolve(desktopRoot, "../webview/theme");
 const outDir = path.join(desktopRoot, "webview");
 
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
-  "style-src 'unsafe-inline'",
-  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self' data:",
+  "connect-src 'none'",
 ].join("; ");
 
+const REQUIRED_DIST_FILES = [
+  "chat.js",
+  "chat.css",
+  "terminal.js",
+  "terminal.css",
+  "editor.js",
+];
+const REQUIRED_THEME_FILES = [
+  "theme-base-dark.css",
+  "theme-base-light.css",
+];
+
+const missing = [];
+for (const file of REQUIRED_DIST_FILES) {
+  if (!fs.existsSync(path.join(webviewDist, file))) {
+    missing.push(path.join(webviewDist, file));
+  }
+}
+for (const file of REQUIRED_THEME_FILES) {
+  if (!fs.existsSync(path.join(themeDir, file))) {
+    missing.push(path.join(themeDir, file));
+  }
+}
+if (missing.length > 0) {
+  console.error("[syncWebview] Missing required webview files:");
+  for (const file of missing) {
+    console.error(`  - ${file}`);
+  }
+  console.error(
+    "[syncWebview] Run `pnpm --filter @lewis617/lewis-webview compile` first.",
+  );
+  process.exit(1);
+}
+
+// Recreate the output directory so stale files from older shells (for example
+// the retired S1 boot script) are dropped before the real bundle is copied.
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
+fs.copyFileSync(
+  path.join(webviewDist, "chat.js"),
+  path.join(outDir, "chat.js"),
+);
+// Desktop-only terminal chunk — lazy-injected by TerminalPane via a same-origin
+// <script> tag (CSP script-src 'self' allows it); its CSS is inlined up front.
+fs.copyFileSync(
+  path.join(webviewDist, "terminal.js"),
+  path.join(outDir, "terminal.js"),
+);
+// Desktop-only code editor chunk — lazy-injected by the file panel's edit mode
+// the same way (same-origin <script>).
+fs.copyFileSync(
+  path.join(webviewDist, "editor.js"),
+  path.join(outDir, "editor.js"),
+);
+
+// Rewrite each theme-base `:root { ... }` block to only apply when <html>
+// carries the matching `data-theme` attribute, so both sets can coexist in one
+// <style>.
+const rewriteThemeBase = (css, theme) =>
+  css.replace(/:root\s*\{/g, `:root[data-theme="${theme}"] {`);
+
+const chatCss = fs.readFileSync(path.join(webviewDist, "chat.css"), "utf-8");
+const terminalCss = fs.readFileSync(
+  path.join(webviewDist, "terminal.css"),
+  "utf-8",
+);
+const darkThemeCss = rewriteThemeBase(
+  fs.readFileSync(path.join(themeDir, "theme-base-dark.css"), "utf-8"),
+  "dark",
+);
+const lightThemeCss = rewriteThemeBase(
+  fs.readFileSync(path.join(themeDir, "theme-base-light.css"), "utf-8"),
+  "light",
+);
 const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark" data-host="desktop">
 <head>
@@ -34,38 +112,31 @@ const html = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lewis</title>
   <style>
-    :root { color-scheme: dark; }
-    html, body { height: 100%; margin: 0; }
-    body {
-      display: grid;
-      place-items: center;
-      background: #1e1e1e;
-      color: #e6e6e6;
-      font: 14px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    main { max-width: 420px; padding: 24px; text-align: center; }
-    h1 { margin: 0 0 8px; font-size: 20px; }
-    p { margin: 0; color: #a8a8a8; }
+${darkThemeCss}
+${lightThemeCss}
+${chatCss}
+${terminalCss}
   </style>
 </head>
 <body>
-  <main>
-    <h1>Lewis</h1>
-    <p>桌面界面尚未安装（S1 仅包含主进程）。</p>
-  </main>
-  <script src="./placeholder.js"></script>
+  <div id="root"></div>
+  <script src="./chat.js"></script>
 </body>
 </html>
 `;
-
-const script = `(() => {
-  // Minimal S1 boot handshake: tell the main process the shell is ready so
-  // DesktopHost can open the shared lewis daemon connection. The S2 webview
-  // replaces this placeholder with the real UI.
-  window.acquireVsCodeApi?.().postMessage({ command: "webviewReady" });
-})();
-`;
-
 fs.writeFileSync(path.join(outDir, "index.html"), html, "utf-8");
-fs.writeFileSync(path.join(outDir, "placeholder.js"), script, "utf-8");
-console.log("[syncWebview] wrote placeholder to", outDir);
+
+const formatSize = (bytes) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+    : `${(bytes / 1024).toFixed(1)} KB`;
+
+const summary = fs
+  .readdirSync(outDir)
+  .sort()
+  .map((name) => {
+    const size = fs.statSync(path.join(outDir, name)).size;
+    return `${name} (${formatSize(size)})`;
+  });
+console.log(`[syncWebview] webview synced to ${outDir}`);
+console.log(`[syncWebview] ${summary.join(", ")}`);

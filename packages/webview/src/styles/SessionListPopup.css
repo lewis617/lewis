@@ -1,0 +1,186 @@
+.session-list-popup {
+  position: absolute;
+  top: 40px;
+  right: 12px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  box-sizing: border-box;
+  background-color: var(--vscode-menu-background);
+  border: 1px solid var(--vscode-widget-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+}
+
+/* Desktop `/resume` variant: a centered dialog rather than a dropdown, because
+   the desktop chat header has no session buttons to anchor to. The pane renders
+   it at its own root, so it stays usable in split view. */
+.session-list-popup--modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  z-index: 2000;
+  width: 520px;
+  max-width: calc(100vw - 64px);
+  max-height: 70vh;
+  padding: 12px;
+  background-color: var(--vscode-panel-background, #131415);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.session-list-popup--modal .session-list-results {
+  max-height: 48vh;
+}
+
+.session-list-popup-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1999;
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.session-list-search {
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  font-size: 12px;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-widget-border);
+  border-radius: 4px;
+  outline: none;
+}
+
+.session-list-search:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+.session-list-label {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  padding: 0 4px;
+}
+
+.session-list-results {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.session-list-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-list-item {
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-list-item:hover,
+.session-list-item--selected {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.session-list-item--current {
+  background-color: var(--vscode-list-activeSelectionBackground);
+}
+
+/* 标题行：标题占满、状态标记（远控页专用）贴右端。标记只在那条有话说时才渲染
+   （见 SessionList.sessionStatusMarker），所以其余宿主这里只有标题一个孩子。 */
+.session-list-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.session-list-item-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vscode-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 「待确认 / 运行中」标记槽：16px 图标（琥珀点 8px 居 16 盒内 / loading 环 16）。
+   深色下 loading 环换对比色，与桌面侧栏同一条规则（DesktopApp.css
+   html[data-theme="dark"] .desktop-session-status-slot）。 */
+.session-list-item-status {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+html[data-theme="dark"] .session-list-item-status {
+  --loading-ring-track: rgba(255, 255, 255, 0.16);
+  --loading-ring-head: #d4d7de;
+}
+
+.session-list-highlight {
+  color: var(--vscode-textLink-foreground);
+  font-weight: 500;
+}
+
+/* 目录缺失（desktop `/resume`）：红点 + 「目录不存在」。与上面那个状态槽是两件事
+   —— 状态槽是远控页的「待确认 / 运行中」，这里说的是会话的目录在磁盘上没了。 */
+.session-list-item-folder-missing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--cc-color-danger, var(--vscode-errorForeground, #dc2626));
+}
+
+.session-list-item-folder-missing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.session-list-item-time {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Project path under the label (desktop `/resume`: the list spans projects).
+   Truncated at the tail; the full path is on the title attribute. */
+.session-list-item-project {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-list-loading,
+.session-list-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}

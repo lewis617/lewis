@@ -143,13 +143,51 @@ describe("Lewis desktop branding and packaging guard", () => {
     });
   });
 
-  it("webview is an S1 placeholder, with no upstream packages/webview dependency", () => {
-    expect(fs.existsSync(path.resolve(workspaceRoot, "packages", "webview"))).toBe(
-      false,
-    );
+  it("syncWebview copies the sibling webview bundle and generates the Lewis host page", () => {
+    expect(
+      fs.existsSync(path.resolve(workspaceRoot, "packages", "webview", "package.json")),
+    ).toBe(true);
     const sync = readFile("scripts/syncWebview.mjs");
-    expect(sync).toContain("桌面界面尚未安装");
-    expect(sync).not.toMatch(/\.\.\/webview/);
+    // Resolves packages/webview as a sibling of packages/desktop.
+    expect(sync).toContain("../webview/dist");
+    expect(sync).toContain("../webview/theme");
+    for (const file of [
+      "chat.js",
+      "chat.css",
+      "terminal.js",
+      "terminal.css",
+      "editor.js",
+      "theme-base-dark.css",
+      "theme-base-light.css",
+    ]) {
+      expect(sync).toContain(file);
+    }
+    expect(sync).toContain("pnpm --filter @lewis617/lewis-webview compile");
+    // No S1 placeholder shell is generated anymore.
+    expect(sync).not.toContain("桌面界面尚未安装");
+    expect(sync).not.toMatch(/placeholder\.js/i);
+    // Lewis host page shell with both theme variable sets inlined.
+    expect(sync).toContain("<title>Lewis</title>");
+    expect(sync).toContain(
+      'lang="zh-CN" data-theme="dark" data-host="desktop"',
+    );
+    expect(sync).toContain('<div id="root"></div>');
+    expect(sync).toContain('<script src="./chat.js"></script>');
+    expect(sync).toContain(':root[data-theme="${theme}"] {');
+    // CSP keeps the renderer local-only: no network, inline theme CSS allowed.
+    for (const directive of [
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https:",
+      "font-src 'self' data:",
+      "connect-src 'none'",
+    ]) {
+      expect(sync).toContain(directive);
+    }
+    expect(sync).not.toMatch(/CodeWave|CodeChat/i);
+    // Generated webview output stays ignored by git.
+    expect(readFile(".gitignore")).toMatch(/^webview\/$/m);
   });
 
   it("app, tray, scheme, config and log paths are Lewis-branded", () => {

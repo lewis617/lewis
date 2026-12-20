@@ -15,6 +15,27 @@
 export const MCP_OAUTH_AUTH_REQUIRED_TEXT =
   "需要授权：打开授权页面完成登录后会自动连接";
 
+/** The same state, third person, for a status badge or a one-line row. */
+export const MCP_OAUTH_AUTH_REQUIRED_BADGE_TEXT = "待授权";
+
+/**
+ * The sentence that frames 「重新授权」/「清除授权」 on a server row.
+ */
+export const MCP_OAUTH_ACTIONS_SCOPE_TEXT =
+  "「重新授权」与「清除授权」只对用 OAuth 登录过的服务器有效。";
+
+/** Confirm-before-opening an authorization page on a hostname we have not seen. */
+export function mcpOAuthOpenDomainConfirm(
+  hostname: string,
+  serverName: string,
+): string {
+  return `打开 ${hostname} 完成 ${serverName} 的授权？`;
+}
+
+/** Why the confirm exists: the authorization URL comes from the server's own config. */
+export const MCP_OAUTH_OPEN_DOMAIN_DETAIL_TEXT =
+  "授权页面会把登录凭据交给这个域。只有在你信任该服务器时继续。";
+
 
 /** The login attempt ended badly (rejected, unexchangeable, timed out). */
 export const MCP_OAUTH_AUTH_FAILED_TEXT = "授权失败";

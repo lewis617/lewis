@@ -181,6 +181,7 @@ describe("desktop protocol surface", () => {
     expect(keys.sort()).toEqual([".", "./host", "./package.json"]);
     expect(exportsField["./host"]).toEqual({
       types: "./dist/types/host/index.d.ts",
+      browser: "./dist/host/browser.mjs",
       import: "./dist/host/index.mjs",
       default: "./dist/host/index.mjs",
     });

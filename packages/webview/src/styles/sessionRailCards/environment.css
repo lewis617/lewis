@@ -1,0 +1,102 @@
+/* 对话信息栏「环境」卡。行本身复用 SessionRailCard.css 的 .session-rail-row 系列
+   （主文案省略、次要信息 12px），这里只补这一卡独有的两样：行首类型图标、文件夹行
+   那截父路径灰字。
+
+   行首图标照 Claude Code 桌面端的 Session info 卡：每行一颗、恒定、不随状态变。
+   尺寸取 16px（CC 那张卡的行图标就是 size 16），比卡内的按钮档 14px 大一号 ——
+   14px 下这三颗 1.4 描边的矢量比旁边 13px 的文字还小一圈，读起来像「缺了一角」。
+   行盒 20px 装得下 16px，行高不变。墨色取次要信息那一路 —— 图标回答「这一行是
+   什么」，不该比值更抢眼。
+
+   行内没有按钮：文件夹行原来那颗「复制路径」2026-12-13 下线（CC 那张卡的行是
+   干净的，完整路径悬停看 title 就够），此前的「+」更早在 2026-12-11 随附加目录
+   一起下线。 */
+
+/* 行首那颗类型图标（主机 / 文件夹 / 分支）。宽度固定一列 ⇒ 各行值的左缘齐平
+   （图标本身 16 宽、描边粗细不一，靠这一列归一）。 */
+.session-rail-env-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--vscode-descriptionForeground, #999);
+}
+
+/* 五颗图标都是 16 网格的矢量（ContextLocalIcon / ContextDirectoryIcon /
+   GitBranchIcon 等），这里按 16px 原尺寸落地（1× 下等于原尺寸，retina 由 CSS 缩放）；
+   display:block 去掉行内 svg 的基线间隙。 */
+.session-rail-env-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+/* 值那一格：目录名 + 父路径两段，**吃满一行的剩余宽度**（1 1 auto）。
+   按真实宽度决定省多少，而不是按字符数猜：280 宽里右边还空着一大截就已经出现
+   「…」是错的（2026-12-13 用户指出）。间距 2px，父路径自己带前导「· 」。 */
+.session-rail-row-primary.session-rail-env-row-value {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 目录名：**不参与收缩**（0 0 auto）——它是这一行的主信息，父路径再长也不许
+   抢它的位置。极端情况下目录名自己就能占满整行，那时靠外层 value 的 overflow
+   裁掉，父路径缩到 0（它是补充信息）。 */
+.session-rail-env-row-text {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 父路径那截灰字（`~/dev` 这种）。它是补充信息：目录名不缩，行里剩下的宽度
+   全归它，不够就省它自己。
+
+   内部再拆两段，才拿得到「中间省略」：CSS 的 text-overflow 只会切尾部，而这里
+   恰恰要保住尾部（最后一级说明「挂在哪儿」）。于是前缀吃满剩余宽度、真放不下
+   才被打省略号，最后一级死活不缩 —— 省多少由**真实宽度**决定，不写死字符数。
+   前面那个「·」在前缀盒里，一起被省略，不会剩一个孤零零的点挂在行中。 */
+.session-rail-env-parent {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--vscode-descriptionForeground, #999);
+  white-space: nowrap;
+}
+
+.session-rail-env-parent-lead {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 最后一级 + 它的分隔符：不参与收缩，永远完整。 */
+.session-rail-env-parent-tail {
+  flex: 0 0 auto;
+}
+
+/* 分支行尾那枚 `Worktree` 标注：**不参与收缩**，覆写 `.session-rail-row-secondary`
+   的 `flex: 0 3 auto`。
+
+   通用次要信息（计数、耗时、区分用的目录）随时可变，空间不够时先省它是对的；这
+   枚标注只有「Worktree」八个字，截成 `Worktr…` 剩下的信息量等于零。两者一起
+   放不下时该让位的是分支名那格：它挂着完整分支名的 `title`，而且本来就已经做过
+   中间省略，再被 CSS 从尾部截掉几个字符仍能悬停核全名 —— 标注截断却是纯损失。
+
+   实测 280 列（行内可用 255px）：26 字符的分支名 161px + 标注 48px + 图标与两个
+   6px 间距 28px = 237.6px，只剩 17px 余量；列里一出现垂直滚动条（Linux / Windows
+   的经典滚动条占 15–17px）就两个一起出省略号，屏幕上同时读成
+   `worktree-weak...ver-mead…` 与 `Worktr…`。 */
+.session-rail-row-secondary.session-rail-env-worktree-badge {
+  flex: 0 0 auto;
+  max-width: none;
+}
