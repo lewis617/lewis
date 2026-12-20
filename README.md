@@ -11,6 +11,9 @@ Wave Agent project.
 - `packages/feishu` — private `@lewis617/feishu-bridge` workspace package
   (Feishu bridge for lewis daemon sessions); not published to npm. See
   [packages/feishu/README.md](./packages/feishu/README.md).
+- `packages/desktop` — private `@lewis617/lewis-desktop` Electron desktop
+  shell (S1: main process + local lewis daemon transport; webview UI lands in
+  S2). See [packages/desktop/README.md](./packages/desktop/README.md).
 
 ## Quick start (from source)
 

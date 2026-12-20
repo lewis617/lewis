@@ -16,3 +16,39 @@ export * from "../core/utils/execFileHidden.js";
 export * from "../core/utils/messageWindow.js";
 export * from "../stdio/protocol.js";
 export * from "./client/daemonClient.js";
+
+// 宿主协议用到的纯类型。全部是 `export type`：编译后从宿主 JS bundle
+// 中完全擦除，不会把 core 运行时（builtin / UI / agent runtime）带进来。
+export type {
+  Message,
+  NoticeLevel,
+  NoticeScope,
+  UserImage,
+  Task,
+  BackgroundTaskSummary,
+  SerializableWorkflowRun,
+  QueuedMessage,
+  McpServerStatus,
+  McpServerConfig,
+  PermissionMode,
+  PermissionDecision,
+  ToolPermissionContext,
+  SessionMetadata,
+  Scope,
+  UserPreferenceSettings,
+  UserPreferenceSettingsView,
+  UserPreferenceKey,
+  UserPreferenceSource,
+  ViewMode,
+  PluginReloadResult,
+  ConfiguredModel,
+  BtwHistoryTurn,
+  BtwAskOptions,
+  SlashCommandInfo,
+  SubagentConfiguration,
+  SkillMetadata,
+  ContextBreakdown,
+  ToolBlockUpdateCallbackParams,
+} from "../core/types/index.js";
+export type { HostSurface } from "../stdio/hostSlashCommands.js";
+export type { SessionUsage } from "../core/agent.js";

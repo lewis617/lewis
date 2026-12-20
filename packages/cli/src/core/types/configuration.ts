@@ -137,7 +137,7 @@ export interface LewisConfiguration {
   model?: string;
   /**
    * Model used for lightweight tasks (subagent summaries, WebFetch content
-   * processing, inline completion). Takes precedence over the
+   * processing). Takes precedence over the
    * `LEWIS_FAST_MODEL` env variable, like `model` does over `LEWIS_MODEL`.
    */
   fastModel?: string;

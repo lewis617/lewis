@@ -2,7 +2,10 @@ packages:
   - packages/*
 
 allowBuilds:
+  electron: true
+  electron-winstaller: false
   esbuild: true
+  node-pty: true
   protobufjs: true
 minimumReleaseAgeExclude:
   - wave-search-tools-darwin-arm64@0.3.0

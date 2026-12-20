@@ -148,7 +148,6 @@ describe("desktop protocol surface", () => {
       "CONTEXT_WINDOW_ENV_KEY",
       "DISABLE_AUTO_MEMORY_ENV_KEY",
       "AUTO_MEMORY_FREQUENCY_ENV_KEY",
-      "COMPLETION_MODEL_ENV_KEY",
     ]) {
       expect(exported).not.toContain(removed);
     }

@@ -28,9 +28,6 @@ export const CONTEXT_WINDOW_ENV_KEY = "LEWIS_CONTEXT_WINDOW";
 export const DISABLE_AUTO_MEMORY_ENV_KEY = "LEWIS_DISABLE_AUTO_MEMORY";
 export const AUTO_MEMORY_FREQUENCY_ENV_KEY = "LEWIS_AUTO_MEMORY_FREQUENCY";
 
-/** 补全模型的 env 键（保留给编辑器插件配置；S0 不提供补全 RPC）。 */
-export const COMPLETION_MODEL_ENV_KEY = "LEWIS_COMPLETION_MODEL";
-
 export type { UserPreferenceKey, UserPreferenceSource };
 
 /** 生效偏好 + 每个键的来源。 */

@@ -475,6 +475,11 @@ export class LewisDaemonClient {
         ? ["ignore", "ignore", "ignore"]
         : ["ignore", logFd, logFd];
     try {
+      // When the host runs inside Electron (desktop main process),
+      // process.execPath is the Electron binary: ELECTRON_RUN_AS_NODE makes it
+      // behave as the bundled Node runtime so a plain script (lewis.js) runs.
+      const baseEnv = this.options.env ?? process.env;
+      const env = { ...baseEnv, ELECTRON_RUN_AS_NODE: "1" };
       const child = spawnHidden(
         process.execPath,
         [lewisBin, "--daemon", this.socketPath],
@@ -482,7 +487,7 @@ export class LewisDaemonClient {
           detached: true,
           stdio,
           windowsHide: true,
-          env: this.options.env ?? process.env,
+          env,
         },
       );
       child.unref();

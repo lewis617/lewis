@@ -1,0 +1,105 @@
+{
+  "name": "@lewis617/lewis-desktop",
+  "productName": "Lewis",
+  "private": true,
+  "description": "Lewis code desktop app (Electron)",
+  "version": "1.7.7",
+  "type": "module",
+  "main": "./dist/main/index.cjs",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm run compile",
+    "compile": "pnpm run sync:webview && tsup",
+    "sync:webview": "node scripts/syncWebview.mjs",
+    "prerun": "node scripts/prerun.mjs",
+    "run": "pnpm run compile && node scripts/dev.mjs",
+    "dist": "pnpm run compile && electron-builder",
+    "clean": "node -e \"import('fs').then(fs => ['dist', 'release', 'webview'].forEach(d => {try{fs.rmSync(d, {recursive:true, force:true})}catch(e){}}))\"",
+    "type-check": "tsrs --noEmit && tsrs -p tests --noEmit",
+    "test": "vitest run",
+    "smoke:crash": "electron --no-sandbox scripts/crashSmoke.cjs",
+    "smoke:crash:headless": "xvfb-run -a electron --no-sandbox scripts/crashSmoke.cjs",
+    "lint": "oxlint --type-aware --threads 1",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@lewis617/lewis": "workspace:*",
+    "@types/node": "^22.0.0",
+    "electron": "^43.2.0",
+    "electron-builder": "^26.15.3",
+    "jsdom": "^29.1.1",
+    "oxlint": "^1.94.0",
+    "rimraf": "^6.1.2",
+    "tsrs": "7.1.0-rc.1",
+    "tsup": "^8.5.1",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "js-yaml": "^5.2.3",
+    "node-pty": "^1.2.0-beta.14",
+    "tar": "^7.5.22"
+  },
+  "build": {
+    "appId": "com.lewis.desktop",
+    "productName": "Lewis",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "webview/**",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/node-pty/build/**",
+      "**/node_modules/node-pty/prebuilds/**"
+    ],
+    "afterPack": "scripts/afterPack.js",
+    "protocols": [
+      {
+        "name": "Lewis",
+        "schemes": [
+          "lewis"
+        ],
+        "role": "Editor"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "icon": "assets/icon.png",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "scripts/installer.nsh"
+    }
+  }
+}
