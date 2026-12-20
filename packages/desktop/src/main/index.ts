@@ -390,7 +390,7 @@ function createWindow(): void {
     minHeight: 480,
     title: "Lewis",
     backgroundColor: "#1e1e1e",
-    // macOS: hide the system title bar (VS Code/Slack style) — content fills
+    // macOS: hide the system title bar — content fills
     // the window and the native traffic lights float over the webview's top
     // left. The webview reserves a 44px sidebar drag row / collapsed-header
     // gutter under those lights (spec「macOS 隐藏标题栏」). Windows/Linux keep

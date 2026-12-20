@@ -23,8 +23,7 @@ import { useHostMessage } from "../utils/useHostMessage";
  *
  * Provider 挂在 DesktopApp（窗口根），root/pane 任何 ChatApp 实例及其子树
  * （DesktopShell/DesktopSidebar/ChatHeader）都从 Context 同源读取，不再存在
- * 两条渲染路径、两份副本。插件端不渲染 Provider → 读默认值
- * （false），不影响其现有行为。
+ * 两条渲染路径、两份副本。
  */
 export interface DesktopChromeValue {
   /** 侧边栏整条收起（true）= 对话占满全宽，最左顶栏显示展开按钮。 */
@@ -149,6 +148,6 @@ export const DesktopChromeProvider: React.FC<{
   );
 };
 
-/** 读取窗口级 chrome 状态（无 Provider 的 IDE/测试场景回退默认 false）。 */
+/** 读取窗口级 chrome 状态（无 Provider 的测试场景回退默认 false）。 */
 export const useDesktopChrome = (): DesktopChromeValue =>
   useContext(DesktopChromeContext);

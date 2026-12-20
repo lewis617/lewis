@@ -95,9 +95,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-modal="true"
         aria-label={title}
       >
-        {/* 桌面端按 skill「compact confirmation dialog」变体省略前置警示三角
-            （common-components.md:77「Omit the leading warning triangle」）；
-            插件端保持原样。 */}
+        {/* 按 skill「compact confirmation dialog」变体省略前置警示三角
+            （common-components.md:77「Omit the leading warning triangle」）。 */}
         {isDesktopHost() && (
           <button
             type="button"

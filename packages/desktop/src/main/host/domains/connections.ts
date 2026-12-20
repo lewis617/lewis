@@ -142,7 +142,7 @@ export class ConnectionsDomain {
   }
 
 /**
-   * Surface an event as a non-modal in-app toast (VS Code-style, bottom-right).
+   * Surface an event as a non-modal in-app toast (bottom-right).
    * Window-global: the webview shows it on the root instance only, so it never
    * becomes a chat message and never flips the pane out of the new-session
    * picker state.
@@ -379,7 +379,7 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    * 访问本地会话时 `ensureClient()` 会重新 spawn，不另造重启循环 —— 以及告诉用户
    * 发生了什么。stderr 尾巴只进日志：它可能很长（而且常常是 CLI 自己的堆栈），
    * toast 只留退出摘要。文案里不提「重启编辑器 / 重装 CLI」：本地进程由这个宿主
-   * 自己重启，那两句话只在没有自动重启机制的 IDE 宿主里才对。
+   * 自己重启，不需要用户手动操作。
    */
   onLocalClientClosed(this: DesktopHost, reason: string): void {
     if (this.disposed) return;
@@ -950,10 +950,9 @@ async processDeepLink(this: DesktopHost, rawUrl: string): Promise<void> {
   }
 
 /**
-   * Ask for the *parent* directory — VS Code's Git: Clone works the same way —
-   * and derive the destination from the repository name, so a link can never
-   * name an absolute path. An existing destination is never overwritten; the
-   * picker simply reopens.
+   * Ask for the *parent* directory and derive the destination from the
+   * repository name, so a link can never name an absolute path. An existing
+   * destination is never overwritten; the picker simply reopens.
    */
   async pickCloneTarget(this: DesktopHost, repo: string): Promise<string | undefined> {
     const win = this.mainWindow;

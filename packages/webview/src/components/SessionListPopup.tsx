@@ -12,17 +12,16 @@ interface SessionListPopupProps {
   onSessionSelect: (sessionId: string) => void;
   onClose: () => void;
   loading: boolean;
-  /** "dropdown" = anchored under the chat header (plugin hosts, triggered by the
-   *  「历史对话」 button). "modal" = centered dialog with a scrim (desktop
-   *  `/resume`, which has no header session buttons). Both share the search
-   *  box, keyboard handling and list rendering below. */
+  /** "modal" = centered dialog with a scrim (desktop `/resume`). "dropdown" =
+   *  anchored under the chat header, triggered by the 「历史对话」 button. Both
+   *  share the search box, keyboard handling and list rendering below. */
   variant?: "dropdown" | "modal";
   /** Show each session's project path — the modal list spans every project on
    *  the host, so the path is what tells two same-titled sessions apart. */
   showProject?: boolean;
   /** Dialog label for the modal variant. */
   title?: string;
-  /** 「待确认 / 运行中」标记（远控 Web 页专用，见 ChatHeaderProps）。 */
+  /** 「待确认 / 运行中」标记（见 ChatHeaderProps）。 */
   sessionStatus?: SessionListStatus;
 }
 

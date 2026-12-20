@@ -65,7 +65,7 @@ const STATUS_LABEL: Record<BackgroundTaskSummary["status"], string> = {
  * 语义照 CC 桌面端的 `dX(row)` 三档映射（`local_bash`→`CommandLine`、其余 task→
  * `AgentsSimple`、loop→`Clock`），但 CC 那套是它自己的图标集，字形抄不过来 ——
  * 我方落到本仓已装的 `@vscode/codicons`（`packages/webview/src/index.tsx` 引了
- * `codicon.css`，634 个字形），插件端与面板工具条用的是同一套。
+ * `codicon.css`，634 个字形），与面板工具条用的是同一套。
  *
  * 三档挑的是 14px 下还认得出的字形：`terminal`（方框里 `>_`）、`robot`（机器人
  * 头）、`type-hierarchy-sub`（三人形节点树）。没用 `codicon-agent` —— 它是左右

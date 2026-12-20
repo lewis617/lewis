@@ -39,7 +39,7 @@ body {
    Pill thumb inside a wide transparent track, per the prototype's scrollbar
    spec: 16px track, 8px visual pill (4px transparent borders + padding-box
    clip), track always invisible. The three interaction shades map onto the
-   VS Code scrollbarSlider tokens (default / hover / active) instead of the
+   `--vscode-scrollbarSlider-*` tokens (default / hover / active) instead of the
    prototype's fixed-opacity grays, so the theme owns the colors. */
 
 ::-webkit-scrollbar-thumb:hover {

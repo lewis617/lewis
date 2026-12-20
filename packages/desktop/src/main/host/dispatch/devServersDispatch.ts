@@ -14,7 +14,7 @@ export class DevserversDispatchDomain {
     switch (msg.command as string) {
 
       // -- dev servers (spec desktop/desktop-dev-servers.md) -------------
-      // 全部 `desktop*` 前缀：契约审计判为桌面专属，插件端两套 switch 不必登记。
+      // 全部 `desktop*` 前缀：契约审计判为桌面专属。
       // webview 每次带上自己的**会话工作根**（不是会随 `cd` 漂的 workdir），宿主
       // 只做归一 + 转发，不维护 pane→目录的反查表。
       case "desktopDevServersSync": {

@@ -1778,8 +1778,8 @@ i.codicon.desktop-workdir-menu-remove-icon {
   );
 }
 
-/* VS Code-style translucent overlay over the half of a single-row layout
-   where a drop would split it into two rows. */
+/* Translucent overlay over the half of a single-row layout where a drop
+   would split it into two rows. */
 .desktop-pane-dropzone {
   position: absolute;
   left: 0;

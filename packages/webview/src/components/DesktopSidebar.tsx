@@ -52,8 +52,8 @@ export const WORKTREE_CHANGES_TIMEOUT_MS = 8000;
 
 /** 侧栏会话行状态图标（Figma 13561:39969 icon 集 + 13656:5470 会话行规格）。
  *  状态从标题左侧移到行右端 24 槽：运行中=转圈 loading 环、已完成未读=绿点、
- *  等待确认=琥珀点；hover 时整槽被「⋯」更多按钮覆盖。状态点与远控页会话列表
- *  共用 HeaderIcons.StatusDotIcon（green #16A34A = 已完成未读，打开后消失；
+ *  等待确认=琥珀点；hover 时整槽被「⋯」更多按钮覆盖。状态点用
+ *  HeaderIcons.StatusDotIcon（green #16A34A = 已完成未读，打开后消失；
  *  amber #E6A23C = 等待确认）。 */
 
 /** 运行中转圈 loading 环（13576:40802）：共享组件见 HeaderIcons.LoadingRingIcon，
@@ -560,8 +560,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     // 状态点优先级：等待确认(琥珀点) > 运行中(loading 环) > 有后台任务在跑(蓝点)
     // > 已完成未读(绿点)，Figma 13656:5470 会话行规格（行右端 24px 槽）。
     // 前三者说的是「这条会话此刻是什么状态」，**对每条会话都渲染**，含当前激活
-    // 对话与正显示在其它 pane 的会话（2026-12-16 拍板，与远控页统一到同一口径；
-    // 此前「运行中」是唯一例外）。绿点是唯一带未读语义的标记：仍旧只给后台会话，
+    // 对话与正显示在其它 pane 的会话（2026-12-16 拍板；此前「运行中」是唯一
+    // 例外）。绿点是唯一带未读语义的标记：仍旧只给后台会话，
     // 会话被打开/聚焦即视为已读——「已完成打开后绿点消失」说的是它。
     const status = waiting
       ? "waiting"
@@ -674,7 +674,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             ) : status === "running" ? (
               <LoadingRingIcon />
             ) : status === "background" ? (
-              // 蓝点与远控页会话列表同一个颜色与说法（HeaderIcons.StatusDotIcon）。
+              // 蓝点用同一个颜色与说法（HeaderIcons.StatusDotIcon）。
               <StatusDotIcon color="#409EFF" label="有后台任务在跑" />
             ) : (
               <StatusDotIcon color="#16A34A" label="有新完成" />

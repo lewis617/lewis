@@ -33,7 +33,7 @@ interface BtwPanelProps {
  * 两步都在 DOMPurify **之后**做：净化只管模型输出的原始标签，注入的包装层不过
  * 白名单，也就不用为 `class` / `tabindex` 放宽 ALLOWED_ATTR。
  * `tabindex` 只在桌面端注入 —— 与 Message.tsx renderer.code 同一理由：焦点环样式
- * 由桌面主题提供，非桌面环境加了只会多出看不见的 Tab 停靠点。
+ * 由桌面主题提供，否则加了只会多出看不见的 Tab 停靠点。
  */
 const decorateMarkdown = (html: string): string => {
   const tabindex = isDesktopHost() ? ' tabindex="0"' : "";

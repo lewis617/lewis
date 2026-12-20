@@ -1,9 +1,8 @@
 /**
- * Shared state machine behind both surfaces that show background tasks: the
- * centered dialog (VS Code / JetBrains / remote web — hosts without a right
- * panel) and the desktop right-panel tab (spec
- * `desktop/desktop-right-panel.md`「后台任务面板」). Both need the same
- * selection / output-polling / stop semantics, so they must not drift:
+ * Shared state machine behind the desktop background-task surface: the
+ * right-panel tab (spec `desktop/desktop-right-panel.md`「后台任务面板」).
+ * Selection / output-polling / stop semantics all live here, so they must not
+ * drift:
  *
  * - output is fetched once per (taskId, status) — the host always answers with
  *   an output object, so keying the refetch on `output === null` would leave a

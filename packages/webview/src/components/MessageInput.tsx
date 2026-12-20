@@ -76,7 +76,6 @@ interface MessageInputPropsWithCompress extends MessageInputProps {
    *
    * 桌面端由调用方**恒传 false**（对齐 CC 桌面端：它的环本来就不带数字；判据只看
    * 宿主，不看 rail 在不在屏 —— 按后者判过一版，rail 出现/收起时数字会消失/回来）。
-   * 插件端没有 rail，环是那一屏上唯一的读数，照旧写。
    */
   showContextUsagePercent?: boolean;
   /** 点用量环 → 打开 `/context` 浮层（spec commands/context-command.md 场景 1）。 */
@@ -357,10 +356,8 @@ export const MessageInput = forwardRef<
   // state 只用来决定要不要给图标档挂气泡。量宽在 rAF 里做、同一帧读+写，
   // 浏览器不会把中间的「文字档」画出来。
   //
-  // 桌面端、插件端（VS Code / JetBrains）共用同一套判据、同一套收法：桌面端的
-  // 「预览全屏」浮卡只有 420px、插件端的侧边栏默认 350–400px，一行放不下两个文字档。
-  // 图标档的**尺寸**按宿主密度分档（桌面 32×32 / 插件 22×22），
-  // 见 ModelPicker.css 与 MessageInput.css。
+  // 桌面端这一套判据、一套收法：桌面端的「预览全屏」浮卡只有 420px，一行放不下
+  // 两个文字档。图标档的**尺寸**为桌面 32×32，见 ModelPicker.css 与 MessageInput.css。
   const buttonsRowRef = useRef<HTMLDivElement>(null);
   const [compactRow, setCompactRow] = useState(false);
   useEffect(() => {
@@ -443,12 +440,9 @@ export const MessageInput = forwardRef<
   const permPickerRef = useRef<PermissionModePickerHandle>(null);
 
   // Open the permission-mode dropdown. Shared by the in-DOM Cmd/Ctrl+Shift+M
-  // handler (VS Code / desktop when the key reaches the DOM) and the
-  // JetBrains bridge, which forwards the key after swallowing the plugin host's
-  // "Move Caret to Matching Brace" action (same pattern as history-search,
-  // issue #1429). Focus moves to the currently selected option so Enter/Space
-  // confirm and Escape closes without routing focus back through the
-  // textarea first.
+  // handler and `triggerShortcut`. Focus moves to the currently selected option
+  // so Enter/Space confirm and Escape closes without routing focus back through
+  // the textarea first.
   const openPermissionModeMenu = useCallback(() => {
     permPickerRef.current?.openMenu();
   }, []);
@@ -1777,7 +1771,7 @@ export const MessageInput = forwardRef<
 
   /**
    * 向宿主取 IDE 上下文内容（@终端 / @问题）。一次性查询：requestId 原样带回，
-   * 不匹配的回复即弃；超时按「不可用」返回，消息照常发出——读不到插件端 不该让
+   * 不匹配的回复即弃；超时按「不可用」返回，消息照常发出——读不到宿主响应不该让
    * 用户点发送后卡住（spec 边界情况「读数据有延迟」）。
    */
   const requestIdeContextContent = useCallback(
@@ -1882,9 +1876,9 @@ export const MessageInput = forwardRef<
     draftScopeKey,
   ]);
 
-  // Open the history-search popup. Shared by the in-DOM Ctrl/Cmd+R handler and the
-  // JetBrains bridge (which forwards the key after swallowing the IDE action — see
-  // issue #1429). Kept as a plain function so the host can invoke it without a KeyEvent.
+  // Open the history-search popup. Shared by the in-DOM Ctrl/Cmd+R handler and
+  // `triggerShortcut`. Kept as a plain function so the host can invoke it without
+  // a KeyEvent.
   const openHistorySearch = useCallback(() => {
     setHistoryPopupPosition(calculateDropdownPosition());
     setIsHistorySearchVisible(true);
@@ -1915,9 +1909,8 @@ export const MessageInput = forwardRef<
     (event: KeyboardEvent<HTMLDivElement>) => {
       // Handle Cmd/Ctrl+Shift+M to open the permission mode menu (aligned
       // with Claude Code Desktop). preventDefault+stopPropagation also keeps
-      // the chord away from host defaults that share it: VS Code's "Focus
-      // Problems" and JetBrains' "Move Caret to Matching Brace". Matched on
-      // `code` because Shift uppercases `key`.
+      // the chord away from host defaults that share it. Matched on `code`
+      // because Shift uppercases `key`.
       if (
         event.code === "KeyM" &&
         (event.metaKey || event.ctrlKey) &&
@@ -2323,8 +2316,8 @@ export const MessageInput = forwardRef<
       }
 
       if (rejectedMessages.size > 0) {
-        // Reuses the existing host-side error channel (VS Code/JetBrains
-        // notification, desktop system message) — no new UI surface.
+        // Reuses the existing host-side error channel (desktop system
+        // message) — no new UI surface.
         vscode.postMessage({
           command: "showError",
           message: `已跳过无效图片：${[...rejectedMessages].join("；")}`,
@@ -2562,10 +2555,10 @@ export const MessageInput = forwardRef<
             {/* Left side - Permission Mode Select (custom dropdown, expands upward) */}
             <div className="button-spacer" />
 
-            {/* Context-usage indicator. Hidden on the welcome composer in
-                  either flavor: desktop signals that via workdirSelector being
-                  present, plugin hosts via ChatApp withholding showContextUsage
-                  when no visible messages yet (spec 场景 3).
+            {/* Context-usage indicator. Hidden on the welcome composer:
+                  ChatApp withholds showContextUsage when there are no visible
+                  messages yet, and desktop also signals that via workdirSelector
+                  being present (spec 场景 3).
 
                   No usage to show ⇒ render nothing at all (no ring, no number,
                   no placeholder in the toolbar): 0% is meaningless to display

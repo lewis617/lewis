@@ -13,8 +13,8 @@ export interface ModelPickerProps {
   disabled?: boolean;
   /**
    * 底栏空间不足时的「图标档」（1023 评论：参考 codex，模型与权限都只显示图标）。
-   * 只由 MessageInput 的底栏量宽决定；为真时按钮收成一颗大脑图标（桌面端 32×32、
-   * 插件端 22×22，与各自底栏的图标按钮同档），模型名与下拉箭头都藏起来，
+   * 只由 MessageInput 的底栏量宽决定；为真时按钮收成一颗大脑图标（桌面端 32×32，
+   * 与底栏的图标按钮同档），模型名与下拉箭头都藏起来，
    * 点击行为不变（仍向上展开同一个列表）。
    */
   compact?: boolean;
@@ -34,8 +34,8 @@ const CheckIcon: React.FC = () => (
  * 支持视觉的模型带「视觉」标识。
  *
  * 键盘模型与权限模式下拉共用 `useRovingMenu`（↑↓ 移动、Enter 选中、Esc 归位到
- * 触发按钮、Tab 直接离开）；原生 `<select>` 在 JCEF 里会被视口底部裁掉，所以
- * 三端统一用这个自定义下拉。
+ * 触发按钮、Tab 直接离开）；这里统一用这个自定义下拉，不依赖原生 `<select>`
+ * 的弹出层。
  */
 export const ModelPicker: React.FC<ModelPickerProps> = ({
   models,
@@ -90,8 +90,8 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
       }}
     >
       {/* 图标档的大脑图标：文字档下 display:none（不占位），
-          由底栏的 `.is-compact` 切换显示（见 ModelPicker.css：桌面端 32×32、
-          插件端 22×22，与本宿主底栏的图标按钮同档）。 */}
+          由底栏的 `.is-compact` 切换显示（见 ModelPicker.css：桌面端 32×32，
+          与底栏的图标按钮同档）。 */}
       <ModelBrainIcon className="model-picker-icon" />
       <span className="model-picker-name" title={label}>
         {label}

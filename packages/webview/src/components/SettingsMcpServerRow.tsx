@@ -199,7 +199,7 @@ export const SettingsMcpServerRow: React.FC<SettingsMcpServerRowProps> = ({
    *
    * `kind` 是这次打开的**意图**：桌面端据此判断要不要先经 SSH 把回调端口转发到
    * 本机再打开（远端会话的 loopback 够不到，见 spec ecosystem/mcp.md 场景 37）。
-   * 插件端忽略这个字段，行为不变。`serverName` 只用于转发失败时把话说回这一行。
+   * `serverName` 只用于转发失败时把话说回这一行。
    */
   const openAuthorizationUrl = useCallback(
     (url: string) => {

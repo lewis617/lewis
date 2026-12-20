@@ -1,10 +1,9 @@
 /**
  * Loader for the desktop-only `editor.js` chunk (CodeMirror). Same shape as the
  * terminal chunk's loader: a same-origin <script> tag, a single in-flight
- * promise, and a cached global. Desktop only — the chunk is filtered out of the
- * plugin hosts' webview directory, so `window.LewisEditor` never appears there;
- * the plugin hosts get no file pane at all (only the desktop host sends
- * `fileView`), which is why the read-only viewer may live in this chunk too.
+ * promise, and a cached global. Desktop only — only the desktop host sends
+ * `fileView` and renders the file pane, which is why the read-only viewer may
+ * live in this chunk too.
  */
 
 export interface CodeEditorHandle {

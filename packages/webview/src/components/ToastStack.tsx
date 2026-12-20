@@ -48,8 +48,8 @@ const AUTO_DISMISS_MS = 8000;
  * One toast row. `position` selects the visual family (from the toast's explicit
  * `position` field, never inferred from the presence of an action):
  * - `"top"` — 应用级全局提示：桌面端顶部居中形态，语义图标 + 可选中性 / 彩色底；
- * - `"bottomRight"` — 后台会话确认提示：VS Code 风格右下角通知（保持改动前
- *   形态），仅 loading 时出 spinner、不渲染语义图标。
+ * - `"bottomRight"` — 后台会话确认提示：右下角通知（保持改动前形态），仅
+ *   loading 时出 spinner、不渲染语义图标。
  */
 const Toast: React.FC<{
   toast: UpdateToast;

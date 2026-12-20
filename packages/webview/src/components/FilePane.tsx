@@ -299,7 +299,7 @@ export interface FilePaneProps {
   onTreeWidthChange?: (width: number) => void;
 
   // ---- 面板内编辑（spec desktop-file-panel.md「文件面板内编辑与保存」）--------
-  // 全部由桌面端 ChatApp 接线；缺省即面板只读（插件端根本没有这个面板）。
+  // 全部由桌面端 ChatApp 接线；缺省即面板只读。
   /** 进入编辑态：宿主在 `fileView.editable` 里说这个文件可以改。 */
   onStartEdit?: () => void;
   /** 起草稿；编辑器是受控之外的（CodeMirror 自己持有文本），这里只镜像到宿主态。 */
@@ -363,8 +363,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   const codeViewRef = useRef<ReadOnlyCodeViewRef>(null);
 
   // 预热桌面端编辑器 chunk：只读正文和编辑态共用它，先拉一次，第一次打开文件
-  // 就不用先看到「正在加载…」。插件端没有这个 chunk（构建时被过滤），也就没有
-  // 文件面板，所以只在桌面宿主预热。
+  // 就不用先看到「正在加载…」。所以只在桌面宿主预热。
   useEffect(() => {
     if (!isDesktopHost()) return;
     void loadEditorLib().catch(() => {});
@@ -568,8 +567,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     [onTreeVisibleChange, onTreeWidthChange, treeOnRight],
   );
 
-  // 树收起后那条恢复带：VS Code 档在面板左缘（往右拖），桌面端树在右侧，
-  // 带子落在面板右缘（往左拖）。
+  // 树收起后那条恢复带：桌面端树在右侧，带子落在面板右缘（往左拖）。
   const handleTreeEdgeResizeStart = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       event.preventDefault();
@@ -1603,7 +1601,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                 {/* 空态：一个文件都没打开（场景 14 /「文件面板的引导空态」）。
                     只剩一句引导（评论 1030：原来那行「打开的文件会显示在这里」与它
                     重复，设计师要求拿掉）；这句按树显隐 × 有没有对话文件改口，
-                    `data-testid` 留在引导句上供断言定位。本组件两个宿主共用。 */}
+                    `data-testid` 留在引导句上供断言定位。 */}
                 <PanelKindIcon
                   kind="file"
                   size={24}

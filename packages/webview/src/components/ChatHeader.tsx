@@ -43,8 +43,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
   // The header button owns this state for its own toggling, but `/resume`
   // (intercepted in ChatApp) opens the very same popup — one list, one scope,
-  // no second implementation to drift (spec session-management.md「插件端聊
-  // 天头部」场景 8/10).
+  // no second implementation to drift (spec session-management.md 场景 8/10).
   const sessionListVisible = showSessionList || sessionListOpen;
   const closeSessionList = () => {
     setShowSessionList(false);
@@ -53,7 +52,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
   const title = getSessionTitle(currentSession, messages);
 
-  // 就地编辑会话标题（spec session-management.md「会话重命名入口：CLI 与插件端」场景 8/9/10）：点击标题即变成输入框，不弹模态、不改变面板布局、不清空
+  // 就地编辑会话标题（spec session-management.md 场景 8/9/10）：点击标题即变成输入框，不弹模态、不改变面板布局、不清空
   // 对话；Enter/blur 保存、Esc 回滚、trim 后为空则什么都不做。
   const [draft, setDraft] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | undefined>(undefined);
@@ -179,7 +178,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </div>
       )}
       <div className="header-buttons">
-        {/* 新建对话：插件端一对齐全出；桌面端仍由 DesktopSidebar 拥有，不在此渲染。 */}
+        {/* 新建对话：桌面端由 DesktopSidebar 拥有，不在此渲染。 */}
         {!hideSessionButtons && (
           <Tooltip text="新建对话" position="bottom">
             <button
@@ -193,7 +192,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             </button>
           </Tooltip>
         )}
-        {/* 历史对话：仅插件端。 */}
+        {/* 历史对话：桌面端由 DesktopSidebar 拥有，不在此渲染。 */}
         {!hideSessionButtons && (
           <Tooltip text="历史对话" position="bottom">
             <button

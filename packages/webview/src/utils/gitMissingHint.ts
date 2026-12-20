@@ -10,9 +10,8 @@
  * 指认（同 `utils/` 里其它「webview 自己重写一份」的先例）。
  *
  * 平台由**宿主**给（`GitBranchesResult.platform`，即真正跑 git 那个进程的
- * `process.platform`），不靠自己嗅探：桌面 pane 可能连的是 SSH / WSL 主机，
- * VS Code / JetBrains 也可能是 remote 工作区 —— 那时 git 在另一台机器上，装法
- * 得按它的系统说。只有老宿主没带这个字段时才退回嗅探本机。
+ * `process.platform`），不靠自己嗅探：桌面 pane 可能连的是 SSH / WSL 主机 ——
+ * 那时 git 在另一台机器上，装法得按它的系统说。宿主没带这个字段时才退回嗅探本机。
  */
 export function gitMissingHint(platform?: string): string {
   const why = "需要先安装 git 才能选分支或创建 worktree。";

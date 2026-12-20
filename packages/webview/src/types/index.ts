@@ -117,7 +117,7 @@ export interface FileItem {
   name: string;
   /** File extension (without dot) - empty string for directories */
   extension: string;
-  /** VS Code file icon class name */
+  /** File icon class name */
   icon: string;
   /** Flag to distinguish files vs directories */
   isDirectory: boolean;
@@ -157,10 +157,10 @@ export interface FileSuggestionState {
   isLoading: boolean;
 }
 
-// VS Code API type
+// Webview bridge API type
 
 /**
- * Interface for the VS Code webview API
+ * Interface for the host-injected webview bridge API
  */
 export interface VsCodeApi {
   postMessage: (msg: unknown) => void;
@@ -185,10 +185,10 @@ declare global {
   }
 }
 
-// VS Code webview message types
+// Webview message types
 
 /**
- * Base interface for messages sent between webview and extension
+ * Base interface for messages sent between webview and host
  */
 export interface WebviewMessage {
   /** Command identifier */
@@ -263,7 +263,7 @@ export interface ChatAppProps {
   /**
    * Desktop split-view: the paneId this instance renders. When set, the message
    * listener filters host pushes by paneId and outgoing commands carry it back.
-   * Undefined for the plugin hosts and for a single-pane desktop layout.
+   * Undefined for a single-pane desktop layout.
    */
   paneId?: string;
   /**
@@ -635,7 +635,7 @@ export type ToastKind = "success" | "info" | "error";
  *  - `"top"`（缺省）：应用级全局提示 → 桌面端顶部居中 toast 条（锚定内容列、
  *    语义图标、落下动效）；
  *  - `"bottomRight"`：后台会话确认提示（「会话「…」需要确认」，带「查看」按钮）→
- *    **保持改动前的右下角 VS Code 风格通知形态，不并入顶部新形态**。 */
+ *    **保持改动前的右下角通知形态，不并入顶部新形态**。 */
 export type ToastPosition = "top" | "bottomRight";
 
 /** A non-modal in-app toast (desktop host only). position "top"（缺省）渲染为顶部
@@ -952,7 +952,7 @@ export interface FileSuggestionDropdownProps {
   disableClickOutside?: boolean;
 }
 
-/** Desktop conversation-level side panels. VSCE/JetBrains hosts never render these. */
+/** Desktop conversation-level side panels. */
 export type DesktopPanelKind =
   | "preview"
   | "diff"
@@ -1110,8 +1110,7 @@ export interface ChatHeaderProps {
   hideSessionButtons?: boolean;
   // Desktop host: the more button + menu live in DesktopSidebar instead.
   hideMoreButton?: boolean;
-  /** Open the history popup without the header button — `/resume` routes
-   *  through the same list in the same scope (plugin hosts). */
+  /** Open the history popup without the header button (caller-driven open state). */
   sessionListOpen?: boolean;
   onSessionListClose?: () => void;
   // Desktop host: conversation-level panel expand/collapse control.
@@ -1136,9 +1135,9 @@ export interface ChatHeaderProps {
   /** Extra actions at the right edge of the button row (desktop pane close). */
   headerActions?: React.ReactNode;
   /**
-   * Rename the current session in place (spec session-management.md「会话重命名入
-   * 口：CLI 与插件端」场景 7/8): 点击头部标题即就地编辑，Enter/blur 保存，
-   * Esc 回滚。三端共用头部，因此三端一起获得该入口。缺省时不提供就地编辑。
+   * Rename the current session in place (spec session-management.md 场景 7/8):
+   * 点击头部标题即就地编辑，Enter/blur 保存，Esc 回滚。缺省时不提供就地编辑
+   * （桌面端改名入口在侧边栏会话行菜单）。
    */
   onRenameSession?: RenameSessionHandler;
 }

@@ -109,7 +109,7 @@
 
   /* 0915-T-01：浅色补齐与深色档同族的三条中性角色桥接（desktop
      references/desktop-theme-bridge.md「Mapping by meaning」）——
-     此前浅色沿用编辑器原值（黑 alpha / VS Code 蓝），深色已桥接，
+     此前浅色沿用默认主题原值（半透明黑 / 蓝色），深色已桥接，
      同一组件在两模式取到不同值族。语义依次为：
      普通行 hover / 中性持久选中 / 键盘与控制焦点。 */
   --vscode-list-hoverBackground: var(--cc-fill-hover);
@@ -933,7 +933,7 @@
 }
 
 /* hover：desktop --cc-fill-hover #eef0f3（浅色）；深色用中性 8% 白
-   （替换 VS Code list-hoverBackground 的蓝灰调）。
+   （替换 list-hoverBackground 的蓝灰调）。
 
    1126 评论（点 `.desktop-session-tree`）：「浅色模式下的 hover 和选中色，在灰色背景
    上的时候太浅了，看看怎么优化」。侧栏底是 `--cc-bg-navigation` #F7F8FB，而 fill 这
@@ -957,7 +957,7 @@
    #E0E3E8，与上面 hover 拉开一档。⚠️ 这是偏离 Figma 帧值的**有意识改动**（她的评论
    优先于帧），帧若再出版本需重新核。深色中性 12% 白、未动。
    --visible（同一会话在非聚焦 pane 的弱化态）：同族中性灰，比选中更浅 ——
-   替换 VS Code 蓝灰 inactiveSelectionBackground（light #E4E6F1 / dark #37373d），
+   替换蓝灰 inactiveSelectionBackground（light #E4E6F1 / dark #37373d），
    浅色随 hover 一起提到 #E7E9ED，保持「visible 比 current 浅一档」的关系不变。 */
 :root[data-theme="light"] .desktop-session-item--current {
   background: var(--cc-fill-nav-selected, #e0e3e8);
@@ -1762,7 +1762,7 @@
 
 /* ═══ 第二十六轮：消息内链接统一（颜色 + hover 下划线）═══
    颜色：浅色 #2F5EDB（Figma --cc-text-link，write-tool-path/bash 已对齐、
-   markdown 链接原为 VS Code 蓝 #0069cc）；深色 #4daafc（theme-base-dark
+   markdown 链接原为蓝色 #0069cc）；深色 #4daafc（theme-base-dark
    链接 token，write-tool-path 原 #9A9EA5 普通灰改链接蓝）。
    下划线：常态无（write-tool-path base 常驻 dotted 已移除），hover 出现
    underline（统一 text-decoration 机制，markdown 原 border-bottom 机制移除）。 */
@@ -2097,7 +2097,7 @@
 
 /* ═══ 文件面板：目录树 / 面板内文件标签 / 查找条（spec desktop-file-panel.md
    「文件面板工作区目录树」「文件面板已打开文件的标签」「文件面板内查找与跳行」）═══
-   base（FilePane.css）是 VS Code 形制；桌面端按面板自己的语言对齐：选中/hover 用
+   base（FilePane.css）是通用文件树形制；桌面端按面板自己的语言对齐：选中/hover 用
    `--cc-fill` 系面而不是蓝色高亮块，圆角 6px，行高 24px（树）与 26px（标签），
    输入框沿用「字段行」形制（无内描边、焦点色落自身边框）。 */
 :root .file-pane-layout {
@@ -3698,7 +3698,7 @@
 }
 
 /* 交互底/文字对齐 desktop settings.css（--cc-text-primary #1F2329 选中文字）；
-   base 用 vscode token（hover 半透明黑、选中 VS Code 蓝）在桌面端违和。
+   base 用 `--vscode-*` token（hover 半透明黑、选中蓝）在桌面端违和。
    1126 评论（点 `nav.settings-navigation`「这里」+ `button.settings-back`「返回」）：
    「带背景色的 hover 统一」—— 设置左栏在导航面（--cc-bg-navigation #F7F8FB）上，
    原 hover #EEF0F3 对底 ΔE76 只有 2.9、几乎看不出，提到 --cc-fill-pressed #E7E9ED
@@ -4528,7 +4528,7 @@
    **两栈分流（2026-09-10 拍板）**：ToastStack 按宿主声明的 `position` 渲染两个
    栈——本段覆盖 `.toast-stack--top`（应用级全局提示，顶部居中新形态）；
    后台会话确认 toast 走 `.toast-stack--bottomRight`。该栈原先**完全落回 base
-   ToastStack.css 的右下角 VS Code 通知形态**，2026-10-15 她看过两栈同屏 mock 后
+   ToastStack.css 的右下角通知形态**，2026-10-15 她看过两栈同屏 mock 后
    裁定「样式需要保持一致」⇒ 皮肤（底/描边/圆角/内衬/字号/行高/阴影/动作按钮/
    关闭钮）已向本段看齐，见下方「1015 追加」段；位置与动效仍分家。
    语义色**只有设置页结果型提示**标注：success → --cc-color-success(+soft)、
@@ -4850,7 +4850,7 @@
 
    ② hover 底：`.header-button:hover`（ChatHeader.css:78）与 `.desktop-pane-close:hover`
    （DesktopApp.css:1436）取的都是 `--vscode-toolbar-hoverBackground`
-   （VS Code 工具栏 token：浅 rgba(0,0,0,.12)、深 rgba(90,93,94,.31)），
+   （工具栏 token：浅 rgba(0,0,0,.12)、深 rgba(90,93,94,.31)），
    不是桌面 fill 角色；刷新按钮（`.preview-pane-button:hover` @1697-1710）用
    浅 #EEF0F3（--cc-fill-hover）/ 深 8% 白。此处按刷新按钮逐值对齐，
    浅色档改成绑定 `--cc-fill-hover`。
@@ -4863,7 +4863,7 @@
    浅 #EEF0F3 / 深 8% 白 —— `.desktop-sidebar-new-chat`（764/767）、
    `.desktop-session-group-header`（700/704）、`旧账户卡控件`（801/804）、
    `.desktop-session-more-btn`（1671/1674）、`.header-button`（见 ②），
-   **只剩 `.desktop-sidebar-more-btn:hover`（DesktopApp.css:146）还是 VS Code 工具栏
+   **只剩 `.desktop-sidebar-more-btn:hover`（DesktopApp.css:146）还是工具栏
    token**（实测浅 rgba(0,0,0,.12) / 深 rgba(90,93,94,.31)）→ 确实漏改，本处补齐。
    `:not(.is-active)` 保留「活动」选中态的品牌红底（#FFEBE8 / 深色 18% 品牌红，
    DesktopApp.css:153/160）。 */

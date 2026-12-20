@@ -305,7 +305,7 @@ export interface FocusFoldEndRowProps {
  * 展开的卡末尾那一行「收起」。
  *
  * 长卡展开后卡内片段能铺好几屏，卡头早被滚出视口；没有这一行就只能滚回顶部
- * 再点一次。参考实现 Claude Code VS Code 扩展 2.1.333 的 focus-fold-end-row
+ * 再点一次。参考实现 Claude Code 2.1.333 的 focus-fold-end-row
  * 同款：与卡头是同一套皮肤与折叠图标（hover 只降透明度、没有按钮底板），只有
  * 箭头朝上、文案换成「收起」，读屏读「收起 <卡头文案>」。
  *

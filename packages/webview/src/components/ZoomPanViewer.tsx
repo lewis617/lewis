@@ -22,8 +22,8 @@ const SCALE_STEP = 0.1;
  * 「重置」按钮与底部提示天然一致，用户不必学两遍。
  *
  * 样式在 `styles/ZoomPanViewer.css`：`.fullscreen-*` 那些类名是从
- * `MermaidRenderer.css` 原样搬过来的，别改名（桌面端与远控页各有一处按类名定
- * 字号/字重的覆写）。
+ * `MermaidRenderer.css` 原样搬过来的，别改名（桌面端有按类名定字号/字重的
+ * 覆写）。
  */
 export const ZoomPanViewer: React.FC<ZoomPanViewerProps> = ({
   isOpen,

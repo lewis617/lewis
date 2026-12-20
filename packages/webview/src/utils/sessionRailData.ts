@@ -134,7 +134,7 @@ export function connectorStatus(
  * - 切回一条取过的会话：直接读快照，不等一次往返；
  * - 分屏两个 pane：两条会话各占一格，互相写不到对方那份。
  *
- * 宿主没带 `sessionId`（插件端的老形态 / 远控页）时一律丢弃 —— 那批宿主也没有这
+ * 宿主没带 `sessionId` 时一律丢弃 —— 那种数据也没有这
  * 根列，收了只会让「这条数据属于谁」重新变成猜。
  */
 export function useSessionRailConnectors(

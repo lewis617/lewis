@@ -63,7 +63,7 @@ export type ThemeSource = "system" | "light" | "dark";
  * 通知等级缺省：三类都是「弹窗提醒」（spec desktop-notifications.md 故事 3
  * 场景 1「开箱即生效，无需任何配置」）。类型钉全三档 —— 少写一类是编译错误。
  * 等级与提示音是**桌面端本地偏好**：与主题同档落本存储，不进用户级
- * `settings.json`、不影响插件端与 CLI（场景 6）。
+ * `settings.json`、不影响 CLI（场景 6）。
  */
 export const DEFAULT_NOTIFICATION_LEVELS: Record<
   NotificationChannel,
@@ -293,8 +293,7 @@ export class ConfigStore {
 
   /**
    * Merge-update: fields explicitly present in `config` are written; absent
-   * (undefined) fields keep their stored value — same semantics as the VSCE
-   * ConfigurationService.updateConfiguration.
+   * (undefined) fields keep their stored value.
    */
   setConfiguration(config: DesktopConfigData): void {
     const merged: Record<string, unknown> = { ...this.data.configuration };

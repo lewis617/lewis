@@ -589,8 +589,8 @@ export const MessageList = forwardRef<
     flushRun(items.length - 1);
     // 带操作条的那一行：下内衬换成 AFTER_REPLY_ACTIONS_GAP（16）。
     // 既不整份给（29 + 28 = 57，按钮看不见时这一轮比邻轮松一大截），也不从留白里
-    // 扣它的 28（`29 - 28 = 1`，按钮底边紧贴下一条用户消息 —— 2026-12-09 远控页
-    // 真机反馈的那个 bug）。16 是「按钮底边到下一条消息」的呼吸，这一轮总高
+    // 扣它的 28（`29 - 28 = 1`，按钮底边紧贴下一条用户消息 —— 2026-12-09 真机
+    // 反馈的那个 bug）。16 是「按钮底边到下一条消息」的呼吸，这一轮总高
     // 28 + 16 = 44；不带操作条的行（流式中的 live 轮、以工具块收尾的轮）仍是 29。
     items.forEach((item, i) => {
       if (item.kind !== "message") return;
@@ -691,7 +691,7 @@ export const MessageList = forwardRef<
    *
    * 收起行随卡内内容一起消失：被点的那颗按钮下一帧就不在了，焦点会掉到 body，
    * 键盘用户下一次 Tab 得从整页开头重新数。所以收起后按卡 key 找回同一张卡的
-   * 卡头（参考实现 Claude Code VS Code 扩展 2.1.333 同款）。
+   * 卡头（参考实现 Claude Code 2.1.333 同款）。
    *
    * 等两帧再找：收起会改变行数，虚拟列表下一帧才重排；卡头若已被滚出窗口、
    * 不在 DOM 里就找不到 —— 那种情况下视口里本来也没有它可聚焦，跳过即可。
@@ -1750,7 +1750,7 @@ export const MessageList = forwardRef<
         data-testid="messages-container"
         // 聚焦视图下折叠卡以外的助手行不画时间线节点（点只属于卡内那些真实
         // 活动）。把它做成容器上的一个状态位，而不是让 CSS 用 `:has(.focus-fold)`
-        // 去猜 —— 插件端 JCEF 的 Chromium 版本不保证支持 `:has()`。
+        // 去猜（也不依赖 webview 内核对 `:has()` 的支持）。
         data-focus-view={focusView ? "true" : undefined}
         // 程序性焦点目标（关闭查找条后把焦点还给正文）：-1 不进入 Tab 序列，
         // 只是让 `focus()` 有落点。
@@ -1970,14 +1970,13 @@ export const MessageList = forwardRef<
                 onClick={jumpToBottom}
               >
                 {/* 桌面端用与 composer 发送箭头同几何的下箭头（设计师 2026-11-10：
-                「图标的大小粗细可以参考」`i.codicon.ai-send-icon`）；插件端保留原
-                codicon 字形，与本轮其它改动一样不动宿主端。
+                「图标的大小粗细可以参考」`i.codicon.ai-send-icon`）。
 
                 流式中（`data-streaming="true"`）额外挂一层三点：这一轮还在输出，
                 按钮只是「等它说完」的指示；鼠标悬停（或键盘聚焦）才切回下箭头，
                 把「点了会回到最新」这个动作露出来（设计师 2026-11-10：「箭头显示
                 为三个点的 loading 动效，鼠标 hover 上去变成箭头」）。三点只在这个
-                桌面分支里渲染，插件端仍是上面那颗 codicon，DOM 与样式都不受影响。 */}
+                桌面分支里渲染。 */}
                 {isDesktopHost() ? (
                   <>
                     <span className="jump-to-bottom-dots" aria-hidden="true">

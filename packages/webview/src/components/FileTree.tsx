@@ -326,8 +326,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
             `div.desktop-sidebar-search-field` 这里」（该 class 已随侧栏搜索框删除，
             形制以本类为准）⇒ 桌面端包一层：放大镜 + 有内容时的清空键。**放大镜随后被她拿掉**（「放大镜
             可以拿掉」）—— 这个框本来就是给目录树就地筛选的，位置已经说明它是筛选框，
-            不占一颗图标；清空键保留。参照物只存在于桌面端，故结构也只在桌面端渲染，
-            插件端与远控维持原来的单颗 input（与设置页插件市场搜索框同一处理）。 */}
+            不占一颗图标；清空键保留。参照物只存在于桌面端，故结构也只在桌面端渲染。 */}
         {isDesktopHost() ? (
           <div className="file-tree-filter-field">
             {filterInput}
@@ -436,8 +435,8 @@ export const FileTree: React.FC<FileTreeProps> = ({
                   onFocus={() => setFocusedPath(row.path)}
                 >
                   {row.type === "dir" ? (
-                    // 桌面端用 codicon chevron（ChevronIcon）；插件端保留原来的「▸」
-                    // 文字三角，样式见 FilePane.css 的 .file-tree-caret。
+                    // 目录展开箭头：桌面端用 codicon chevron（ChevronIcon），样式
+                    // 见 FilePane.css 的 .file-tree-caret。
                     isDesktopHost() ? (
                       <ChevronIcon
                         expanded={row.expanded}
@@ -456,7 +455,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
                   )}
                   {/* 文件夹 / 文件图标：桌面端目录 = FolderIcon（codicon folder），
                       文件 = 按文件类型解析的 FileTypeIcon（spec「文件行按类型显示图标」；
-                      数据来自 @pierre/trees 的图标集）；插件端保留 codicon。 */}
+                      数据来自 @pierre/trees 的图标集）。 */}
                   {isDesktopHost() ? (
                     row.type === "dir" ? (
                       <FolderIcon

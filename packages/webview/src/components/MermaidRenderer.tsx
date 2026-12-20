@@ -98,7 +98,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const renderTimeoutRef = useRef<NodeJS.Timeout>();
   const cleanedContent = useRef<string>("");
   const lastRenderedContent = useRef<string>(""); // Track what was last rendered
-  // Bumped when the host theme flips (VS Code body class, desktop/JB <html data-theme>),
+  // Bumped when the host theme flips (body class, <html data-theme>),
   // so the diagram re-renders with matching mermaid colors.
   const [themeVersion, setThemeVersion] = useState(0);
 
@@ -265,12 +265,11 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   // 给 `innerHTML` 赋字符串按 HTML 规范只会解析、不会抛。
 
   const renderPreviewTab = () => {
-    // 全屏那颗图标按钮：桌面端提示交给自绘气泡，`title` 只留给插件端宿主
-    // （原生标题在桌面端 webview 里看不到，留着还会和我们那颗双弹）。
-    // 图标同理按宿主二选一：桌面端**直接用右侧面板 tab 条那颗「全屏」的同一个
-    // 矢量**（`MaximizeIcon`，设计师 1110 第 16 轮：「这个全屏按钮，用[面板那颗]
-    // 保持一致」——两张图/双键同屏时字形必须一样，不再自绘四角括号）；插件端仍是
-    // `codicon-screen-full` 字体字形。
+    // 全屏那颗图标按钮：提示交给自绘气泡（原生标题在桌面端 webview 里看不到，
+    // 留着还会和我们那颗双弹）。
+    // 图标**直接用右侧面板 tab 条那颗「全屏」的同一个矢量**（`MaximizeIcon`，
+    // 设计师 1110 第 16 轮：「这个全屏按钮，用[面板那颗]保持一致」——两张图/双键
+    // 同屏时字形必须一样，不再自绘四角括号）。
     const fullscreenButton = (
       <button
         ref={fullscreenBtnRef}

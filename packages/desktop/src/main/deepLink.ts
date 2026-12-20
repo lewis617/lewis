@@ -183,8 +183,8 @@ export function isValidRef(ref: string): boolean {
 
 /**
  * Directory name to clone into: the last path segment of the repository, minus
- * a `.git` suffix. The user picks the *parent* directory (VS Code's Git: Clone
- * behaves the same), so the link can never name an absolute destination.
+ * a `.git` suffix. The user picks the *parent* directory, so the link can
+ * never name an absolute destination.
  */
 export function repoDirectoryName(repo: string): string {
   const withoutTrailingSlash = repo.replace(/\/+$/, "");

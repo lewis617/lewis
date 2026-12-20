@@ -14,8 +14,7 @@ export interface PlanPaneProps {
  * Desktop plan panel (spec: 计划内容在编辑器区域预览): shows the ExitPlanMode
  * plan full text next to the conversation. The host's showConfirmation carries
  * the plan markdown; the pane opens automatically on ExitPlanMode and keeps the
- * plan after approval/rejection until the user closes it (like the VSCE
- * claudePlanPreview panel and the JB editor column).
+ * plan after approval/rejection until the user closes it.
  */
 export const PlanPane: React.FC<PlanPaneProps> = ({ content, width }) => (
   <PaneShell

@@ -246,8 +246,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
         fit.fit();
         if (visibleRef.current) {
           createPtyRef.current();
-          // 首次打开走这条路径（chunk 异步加载完成后才建终端）——聚焦，
-          // 对齐 VS Code 打开终端面板的行为。
+          // 首次打开走这条路径（chunk 异步加载完成后才建终端）——聚焦终端。
           term.focus();
         }
       })
@@ -283,7 +282,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       killPty();
       if (visible) createPty();
     } else if (becameVisible) {
-      // 用户主动打开终端面板（勾选/快捷键）——聚焦终端，对齐 VS Code 行为。
+      // 用户主动打开终端面板（勾选/快捷键）——聚焦终端。
       if (!liveRef.current) createPty();
       termRef.current?.focus();
     }

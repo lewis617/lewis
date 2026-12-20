@@ -13,13 +13,13 @@ import { isDesktopHost } from "../utils/platform";
  *
  * 口径与 `<Tooltip>` 一致，好让两套入口长出来的是同一颗气泡：
  * - 皮肤直接复用 `.tooltip-box.tooltip-bottom`，不另写一份颜色/内衬/圆角；
- * - 间距跟宿主档走（桌面 4px / 插件端 8px），视口四边留 4px 防裁；
- * - 只认 `[data-tip]` 这个属性——调用方**桌面端**把它写进生成的 HTML，插件端
- *   仍写原生 `title`（原生提示在桌面端的 webview 里看不到，设计师 1029 评论：
- *   「我这还是看不到，换成桌面端自绘的 Tooltip」，同 `CodeCommentEntry` 的判据）。
+ * - 间距桌面 4px，视口四边留 4px 防裁；
+ * - 只认 `[data-tip]` 这个属性——调用方把它写进生成的 HTML（原生 `title` 提示在
+ *   桌面端的 webview 里看不到，设计师 1029 评论：「我这还是看不到，换成桌面端
+ *   自绘的 Tooltip」，同 `CodeCommentEntry` 的判据）。
  *
  * 挂在 `document` 上而不是某个容器上：一个页面只有一份，不用给每个正文容器再传
- * ref；`[data-tip]` 只由桌面端生成，插件端这个组件整个不渲染。
+ * ref；`[data-tip]` 由调用方生成。
  */
 export const DelegatedTooltip: React.FC = () => {
   const [tip, setTip] = useState<{

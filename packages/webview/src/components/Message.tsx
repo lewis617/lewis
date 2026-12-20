@@ -585,8 +585,8 @@ export const CODE_COPY_FEEDBACK_MS = 1500;
  * 消息代码块的复制按钮」场景 4-6）。
  *
  * 这块 DOM 是净化后的 HTML 字符串、不是 React 树，所以反馈直接改 DOM：
- * 在 `codicon-copy` / `codicon-check` 之间换；可访问名与悬停提示（桌面端
- * `data-tip`、插件端 `title`）换成「已复制」，1.5s 后自己回来。块被虚拟列表
+ * 在 `codicon-copy` / `codicon-check` 之间换；可访问名与悬停提示（`data-tip`）
+ * 换成「已复制」，1.5s 后自己回来。块被虚拟列表
  * 卸载后不再回写（`isConnected` 兜底）。
  *
  * 复制的是 `pre` 的 textContent，去掉末尾那一个换行——围栏末尾的换行不属于
@@ -605,8 +605,8 @@ async function copyCodeBlockText(button: Element): Promise<void> {
     button.classList.toggle("is-copied", copied);
     const label = copied ? "已复制" : "复制代码";
     button.setAttribute("aria-label", label);
-    // 提示文案跟着反馈一起换：桌面端走 `data-tip`（自绘气泡），插件端仍是原生
-    // `title`。只写当前宿主那一条，另一条留着就会变成第二层提示。
+    // 提示文案跟着反馈一起换：桌面端走 `data-tip`（自绘气泡）。只写当前宿主那一条，
+    // 另一条留着就会变成第二层提示。
     if (isDesktopHost()) {
       button.setAttribute("data-tip", label);
     } else {
@@ -632,13 +632,12 @@ export const createMessageMarkdownRenderer = (
   // 表格包一层滚动容器（specs 走查 F-06 / message-rendering-system.md「表格展示
   // 与滚动」）：宽表需在自身区域内横向滚动，而不是被对话列 .messages-column 的
   // overflow-x:clip 静默裁切。包装 div 本身无内联样式：横向滚动写在共用层
-  // （Message.css 的 .md-table-scroll，桌面端与插件端共用），
-  // 间距等观感仍由宿主样式控制，故插件端结构变化但外观不变。
+  // （Message.css 的 .md-table-scroll），间距等观感仍由宿主样式控制。
   // marked 9 的 renderer.table 签名是 (headerHtml, bodyHtml)，默认实现不使用
   // this，转调默认实现可保证 thead/tbody/对齐渲染逐字节一致。
   // tabindex（V-01 验收 4 / WCAG 2.1.1）：横向滚动是宽表的兜底路径，键盘用户
   // 需能聚焦该区域后用方向键滚看被裁掉的列；与 F-10 给 code pre 的处理同源。
-  // 仅桌面端注入（见下方 renderer.code 的说明：插件端没有对应焦点环样式）。
+  // 仅桌面端注入（焦点环样式见下方 renderer.code 的说明）。
   // 默认渲染结果再过一遍列级对齐（见 applyTableColumnAlign）。
   // 空表头（见 isEmptyTableHeader）：整段 thead 丢掉，表格直接从第一行数据开始，
   // 不再渲染那条空底色带。**顺序要求**：先 applyTableColumnAlign 再删 thead ——
@@ -733,9 +732,8 @@ export const createMessageMarkdownRenderer = (
     // 外层 div 是定位用的：按钮绝对定位在它右上角，不随 pre 的横向滚动移动。
     // 悬停提示（设计师 1109 评论：「图标的操作hover上去都应该有个提示」）：这块
     // DOM 挂不上 React，统一气泡走 `<DelegatedTooltip>`（见该文件），这里只写
-    // `data-tip` 给它认。插件端的原生宿主本来就有原生 title 提示 —— 桌面端 webview
-    // 里那层系统提示看不到（1029 同一条判据，见 CodeCommentEntry），所以两个宿主
-    // 各写各的属性，互不影响。
+    // `data-tip` 给它认。桌面端 webview 里那层系统提示看不到（1029 同一条判据，
+    // 见 CodeCommentEntry），所以桌面端写 `data-tip`。
     const copyButton = code.trim()
       ? `<button class="md-code-copy" type="button" ${
           isDesktopHost() ? 'data-tip="复制代码"' : 'title="复制代码"'
@@ -765,9 +763,9 @@ export const createMessageMarkdownRenderer = (
     linkifyFilePathText(decodeHtmlEntities(text), pathLinkMode);
   // markdown 图片语法（spec ui/markdown-images.md）：只有页面自己取得到的地址
   // （`data:` / `blob:` / `http(s):`）继续走 marked 默认实现产出 `<img>`；其余
-  // 一律是本地路径，页面加载不了——桌面端页面是 `file://…/webview/`、插件端是
-  // `vscode-webview://`，两种 origin 都不可能解析出会话工作目录里的文件，
-  // DOMPurify 还会把 `file:` 与盘符写法的 src 整条剥掉。原样塞进
+  // 一律是本地路径，页面加载不了——桌面端页面是 `file://…/webview/`，
+  // 解析不出会话工作目录里的文件，DOMPurify 还会把 `file:` 与盘符写法的 src
+  // 整条剥掉。原样塞进
   // `<img src>` 的结局就是「破图标 + alt 文本」：图看不到，文件在哪也不知道。
   // 因此降级成**路径链接**（与其它路径通道同一个元素，点击路由完全复用，
   // 相对路径由 handleContentClick 按 workdir 拼绝对），alt 落到 `title`。
@@ -1093,10 +1091,10 @@ export const Message: React.FC<MessageProps> = React.memo(
     } = props;
 
     // Desktop routes file opens to its file panel (the host resolves the path,
-    // pushing content back); plugin hosts keep the plain openFile RPC. The message
-    // chain reaches here via onOpenFile so the outbound message carries the
-    // originating paneId (postToHost in ChatApp) — a direct vscode.postMessage
-    // from a split-view pane would broadcast without it and misroute.
+    // pushing content back). The message chain reaches here via onOpenFile so the
+    // outbound message carries the originating paneId (postToHost in ChatApp) — a
+    // direct vscode.postMessage from a split-view pane would broadcast without it
+    // and misroute.
     const openFile = (path: string, startLine?: number, endLine?: number) => {
       // Chips and tool headers carry the path as the host wrote it: a picked
       // file becomes [@file:<relativePath>] (specs/ui/file-selector.md 场景 6),
@@ -1119,7 +1117,7 @@ export const Message: React.FC<MessageProps> = React.memo(
     };
 
     // 全屏只读弹层（一次只显示一个，与图片预览同语义）：用户消息里 @终端 /
-    // @问题 标签的全文（内容来自消息正文本身，不重新读插件端）。
+    // @问题 标签的全文（内容来自消息正文本身，不重新向宿主读取）。
     const [idePreview, setIdePreview] = useState<{
       title: string;
       content: string;
@@ -1192,12 +1190,10 @@ export const Message: React.FC<MessageProps> = React.memo(
      *
      * - `data:` / `blob:` / `http(s):` → 就地弹层，不打扰宿主。webview 粘贴图就是
      *   这一类：字节留在消息块里（`imageUrls`），CLI 只是另把同一份字节落盘、把路径
-     *   记在 `imagePaths` 里喂模型，所以桌面端 / 插件端 表现一致；
+     *   记在 `imagePaths` 里喂模型，所以桌面端表现一致；
      * - 值本身是路径（前台 CLI 粘贴、以及改造前写下的老消息）→ 交给宿主打开：桌面端
      *   走文件面板（宿主按该 pane 所在主机读，SSH 会话经 ssh 读回，
-     *   `desktop-file-panel.md` 场景 15 要求面板内联显示图片）；插件端走
-     *   `previewImage`（VS Code 打开内置图片预览、JetBrains 用内置图片编辑器打开
-     *   ——随 IDE 捆绑的 Images 插件）。
+     *   `desktop-file-panel.md` 场景 15 要求面板内联显示图片）。
      *
      * 用户用 `@` 选进输入框的图片**不在这里**：那是普通文件引用，与其它文件一样
      * 不可点击（spec ui/file-selector.md 场景 1/6），根本没有 onClick。
@@ -1223,8 +1219,8 @@ export const Message: React.FC<MessageProps> = React.memo(
      * 交付路径（`SendUserFile` 结果）的点击分流，三档都与消息正文里的同名路径同源
      * （spec core/send-user-file-tool.md「用户故事：点击…」）：
      *
-     * - 文本：`openFile`（桌面端文件面板 / 插件端 `openFile` RPC）；
-     * - 图片：桌面端走面板内联图，插件端走 `previewImage`；
+     * - 文本：`openFile`（桌面端文件面板）；
+     * - 图片：桌面端走面板内联图；
      * - 其余：只有「文件就在这台机器上」时交给系统默认程序 —— `onOpenFileExternal`
      *   由 ChatApp 按 host 类型下发（本机 / WSL 才有）；SSH 会话的文件在另一台
      *   机器上，两种情况都不给入口，免得点了落进空处；
@@ -1239,8 +1235,6 @@ export const Message: React.FC<MessageProps> = React.memo(
         }
         // 桌面端 SSH 会话：系统 opener 打开的是本机路径，那上面没有这个文件。
         if (isDesktopHost()) return undefined;
-        // 插件端：openFile 的降级链（showTextDocument → vscode.open）本来就叫
-        // VS Code 自己决定怎么开，远端扩展宿主同样成立。
         return () => openFile(file.path);
       }
       if (file.kind === "image" && !isDesktopHost()) {
@@ -1273,11 +1267,10 @@ export const Message: React.FC<MessageProps> = React.memo(
     };
 
     // Link routing is a desktop-host feature: localhost links open in
-    // the preview pane, everything else goes to the system browser. plugin hosts
-    // keep their native link handling, so bail BEFORE any preventDefault.
-    // File-path links (specs/ui/file-path-links.md) are routed on ALL hosts:
-    // desktop opens the file panel (via onOpenFile), plugin hosts open the file
-    // natively via the openFile RPC — same channel as Read/Write tool headers.
+    // the preview pane, everything else goes to the system browser. The host
+    // check bails BEFORE any preventDefault so other clicks keep native handling.
+    // File-path links (specs/ui/file-path-links.md) are routed earlier: desktop
+    // opens the file panel (via onOpenFile) — same channel as Read/Write tool headers.
     const handleContentClick = (e: React.MouseEvent) => {
       const target = e.target as Element | null;
       // 代码块右上角的复制按钮（spec ui/message-rendering-system.md「助手消息
@@ -1409,7 +1402,7 @@ export const Message: React.FC<MessageProps> = React.memo(
               {/* 输出中的裸 http(s) URL 与文件路径链接化（见
                   specs/ui/markdown-links.md 与 specs/ui/file-path-links.md），
                   点击路由复用 handleContentClick：desktop 上 localhost → 预览
-                  面板、其余 → 系统浏览器；插件端保持原生链接处理；路径走 openFile。 */}
+                  面板、其余 → 系统浏览器；路径走 openFile。 */}
               {/* tabIndex（F-10 / WCAG 2.1.1）：max-height 120 + overflow-y:auto
                   是可滚动区域，键盘用户需能聚焦后用方向键翻看完整输出。
                   仅桌面端注入——焦点环样式见 host-desktop.css。 */}
@@ -2210,9 +2203,7 @@ export const Message: React.FC<MessageProps> = React.memo(
               </div>
             );
           }
-          // R1-F2 (2026-10-27): D-04's split is approved for the plugin host
-          // only. Desktop keeps its pre-R1 single <pre>; plugin hosts split
-          // into explain/stack parts.
+          // R1-F2 (2026-10-27): Desktop keeps its pre-R1 single <pre>.
           if (isDesktopHost()) {
             return (
               <div key={index} className="message-content error">

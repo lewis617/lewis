@@ -28,7 +28,7 @@ interface PickerPalette {
   inputForeground?: string;
   /* ── 评论卡片的表单规范那一组（1029 评论「根据表单规范优化这个弹窗」）──
      host（`PreviewPane.readPalette()`）取样后随 activate 一起发过来；缺省时
-     下面的 CSS 各自有回退，插件端 / 旧宿主不发这些键也能照常工作。 */
+     下面的 CSS 各自有回退，不发这些键也能照常工作。 */
   cardBg?: string;
   cardBorder?: string;
   cardShadow?: string;
@@ -324,7 +324,7 @@ function showCard(el: Element): void {
        占位符 opacity 1）、操作行（tag 12/20 说明文字 + 「添加」紧凑主按钮 28 高 /
        14px-500 / r8 / 0·12 内衬）。改前是 r6 + 内衬 6 的一只「盒子套盒子」，按钮在
        字段盒里、11px 蓝字细边，禁用靠整颗 opacity .4。
-       palette 里任何一个键缺省时走下面的回退值（插件端 / 旧宿主）。 */
+       palette 里任何一个键缺省时走下面的回退值。 */
     .card {
       display: flex; flex-direction: column; gap: 8px;
       background: ${palette.cardBg ?? palette.background ?? "#1e1e1e"};

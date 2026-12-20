@@ -92,7 +92,7 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
 
   // 目录名 / 父路径被省略时补自绘气泡（设计师 2026-11-18 第三轮：菜单定宽 260 后
   // 「把省略没有气泡提示的问题都补上」）。两行各自量：名称与父路径的省略互不相关，
-  // 任一行被省略就给整条路径出气泡。只在桌面端挂，插件端仍走原生 title。
+  // 任一行被省略就给整条路径出气泡。只在桌面端挂。
   const desktopHost = isDesktopHost();
   const { register: registerTruncation, truncated } = useTruncation(
     menuOpen && desktopHost,
@@ -197,7 +197,7 @@ export const DesktopWorkdirSelector: React.FC<DesktopWorkdirSelectorProps> = ({
             <div className="desktop-workdir-menu-label">最近打开</div>
           )}
           {recents.map((dir, i) => {
-            // VS Code-style two-line entry: basename on top, parent path
+            // Two-line entry: basename on top, parent path
             // below in de-emphasized text (keeps long paths readable and
             // disambiguates same-named folders).
             const { name: base, parent } = splitWorkdir(dir);

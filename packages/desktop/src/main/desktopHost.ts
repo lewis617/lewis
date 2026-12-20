@@ -142,8 +142,7 @@ readonly onPowerSourceChange = () => {
    * and plugin applies destroy + recreate every live session on the CLI, and
    * the bridge removes a session while it is being recreated — an overlapping
    * run on the same session would hit "Session not found" and leave the entry
-   * permanently missing (the same race the VSCE host guards in
-   * updateAllSessionsConfig). Chaining makes recreates strictly serial.
+   * permanently missing. Chaining makes recreates strictly serial.
    */
   configRecreateTail: Promise<unknown> = Promise.resolve();
 
@@ -376,7 +375,7 @@ restoreToken = 0;
    */
   paneStages = new Map<string, string>();
 
-// independently (same cadence as vsce ChatSession).
+  // Per-pane streaming throttle state, created lazily (see throttleFor).
   paneThrottles = new Map<string, PaneThrottle>();
 
 /**

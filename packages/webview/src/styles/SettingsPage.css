@@ -1565,7 +1565,7 @@
   line-height: 1;
 }
 
-/* 「可更新」徽标（spec 场景 10）：橙底 + 配对前景。用 VS Code 自带配对的
+/* 「可更新」徽标（spec 场景 10）：橙底 + 配对前景。用主题 token 自带配对的
    --vscode-activityWarningBadge-*（浅色 #f2c94c/#202020、深色 #b27c00/#ffffff），
    不自己拼「橙底白字」——浅色下白字落在亮橙上不足 4.5:1。 */
 .settings-plugin-update-badge {

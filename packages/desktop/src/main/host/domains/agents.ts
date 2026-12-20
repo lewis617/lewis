@@ -141,8 +141,7 @@ export class AgentsDomain {
         // `updateNoticeBlock` carries the level and the text only; the renderer
         // places the block (APPEND_NOTICE_BLOCK: onto the last message if it is
         // an assistant one, otherwise a new assistant message below the latest
-        // user message). Same rule this host used to apply to its own copy,
-        // and the rule VS Code / JetBrains have always relied on.
+        // user message). Same rule this host used to apply to its own copy.
         const paneId = paneIdOf();
         if (paneId)
           this.postMessage({

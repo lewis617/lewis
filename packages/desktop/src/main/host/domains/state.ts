@@ -249,7 +249,7 @@ throttleFor(this: DesktopHost, paneId: string): PaneThrottle {
    * 设置页「桌面端设置」「系统通知」分组（webview setNotificationSettings，spec
    * desktop-notifications.md 故事 3）：三类各一档等级 + 提示音。两项都是**桌面端
    * 本地偏好** —— 与主题 / 「接收 Beta 版更新」同档，落 lewis-desktop.json，不进
-   * 用户级 `settings.json`、不影响插件端与 CLI（场景 6）。
+   * 用户级 `settings.json`、不影响 CLI（场景 6）。
    *
    * 两项都是可选的部分更新，坏值**忽略整项**、不回退成默认值（设置页不会发出
    * 它们；发了也不能把用户已有的选择抹掉）。持久化后广播**全量** —— 初值推送

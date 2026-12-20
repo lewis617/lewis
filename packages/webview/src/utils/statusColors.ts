@@ -7,7 +7,7 @@ import type { ToolBlock } from "../types";
  *
  * 值走语义 token：桌面端由 host-desktop.css 的 --cc-state-* 提供浅/深两档
  * （权威 = desktop theme/desktop-colors.css :78-83 / :173-178），切主题自动换档；
- * 插件端不定义这些 token → 回落 fallback 的现值 hex，观感零回归。
+ * 读不到这些 token 时回落 fallback 的现值 hex。
  */
 export const TOOL_STATUS_COLORS = {
   /** 参数/内容流式传输中 */

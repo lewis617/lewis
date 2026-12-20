@@ -215,7 +215,7 @@ export function offsetForAnchor(
  * `:2910`）。上翻取回一页正是这个形状 —— 上面插进一页、视口下面一行都没动，只有
  * 视口顶那一行换了身份（聚焦视图的折叠卡 key 取这一轮的用户消息，而这一页正好把
  * 它带回来）。没有这条退路时会一路掉到「按末尾重钉」，读者被从顶部甩到底部（真机
- * 实测远控页 `scrollTop` 0 → 1157 即末尾，2026-11-27）。
+ * 实测 `scrollTop` 0 → 1157 即末尾，2026-11-27）。
  */
 export function compensationFor(
   previous: RowMetrics,

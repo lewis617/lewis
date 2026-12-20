@@ -45,8 +45,7 @@ import { Tooltip } from "./Tooltip";
 import "../styles/ConfigurationDialog.css";
 import "../styles/SettingsPage.css";
 
-/** The desktop host keeps its existing codicon; the plugin host uses the same
- * CloseIcon as the pane / toast / confirmation close controls. */
+/** Desktop keeps its existing codicon close icon. */
 const SettingsModalCloseIcon: React.FC = () =>
   isDesktopHost() ? (
     <i className="codicon codicon-close" aria-hidden="true" />
@@ -487,8 +486,7 @@ const SettingsPluginView: React.FC<SettingsPluginViewProps> = ({ vscode }) => {
   });
 
   /**
-   * 搜索框本体：桌面端被外面那层字段盒（放大镜 + 清空键）包住，插件端单独使用。
-   * 抽成一个元素是为了两处 DOM 完全一致 —— 只有外层结构随宿主变。
+   * 搜索框本体：被外面那层字段盒（放大镜 + 清空键）包住。
    */
   const pluginSearchInput = (
     <input
@@ -807,7 +805,7 @@ const SettingsPluginView: React.FC<SettingsPluginViewProps> = ({ vscode }) => {
                 侧栏搜索框删除，形制以本类为准）再包一层：左侧放大镜（同一颗 `SearchIcon`）
                 + 有内容时的清空键，
                 盒高 / 圆角 / 描边 / 底色 / hover 与聚焦全部走同一套 `--cc-field-*`。
-                参照物只存在于桌面端，故结构也只在桌面端渲染；插件端维持原来的单颗 input。 */}
+                这套结构只在桌面端渲染。 */}
             {isDesktopHost() ? (
               <div className="settings-plugin-search-field">
                 <span

@@ -18,8 +18,8 @@ export interface SessionListProps {
    *  spans projects (desktop `/resume`), so two same-titled sessions from
    *  different directories are distinguishable. */
   showProject?: boolean;
-  /** 「待确认 / 运行中」标记（远控 Web 页专用，见 ChatHeaderProps）。其余宿主不传，
-   *  标记槽整体不渲染，行与从前一模一样。 */
+  /** 「待确认 / 运行中」标记（见 ChatHeaderProps）。不传时标记槽整体不渲染，
+   *  行与从前一模一样。 */
   sessionStatus?: SessionListStatus;
 }
 
@@ -84,7 +84,7 @@ const highlightMatch = (text: string, query: string): React.ReactNode => {
 };
 
 /**
- * Session list body shared by SessionListPopup (VS Code header popup).
+ * Session list body shared by SessionListPopup.
  * Rendering only — search/filter state is owned by the parent.
  */
 export const SessionList: React.FC<SessionListProps> = ({
@@ -161,7 +161,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                 {/* 目录缺失（spec desktop/desktop-sessions.md「会话目录缺失后的恢复
                     （换文件夹继续）」场景 1）：桌面端宿主的探测结果，行上给一条
                     独立的红点 + 文案。**不并进** `.session-list-item-status`：那个
-                    槽是远控页「待确认 / 运行中」用的，两种标记的来源与含义都不同，
+                    槽是「待确认 / 运行中」用的，两种标记的来源与含义都不同，
                     这里也不受 `sessionStatus` 传不传影响。行照旧可点。 */}
                 {session.folderMissing === true && (
                   <div

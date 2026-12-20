@@ -2,8 +2,8 @@
  * BackgroundTasksPane - desktop right-panel view of the session's background
  * tasks (spec `desktop/desktop-right-panel.md`「后台任务面板」).
  *
- * Same data and semantics as the `BackgroundTaskManager` dialog that the
- * panel-less hosts keep using (both run on `useBackgroundTaskDetail`): the
+ * Same data and semantics as the `BackgroundTaskManager` dialog (both run on
+ * `useBackgroundTaskDetail`): the
  * list groups tasks by type (Bash / 子 Agent / 工作流, running first inside a
  * group), a task opens a detail view with its command, status, log tail and —
  * for a workflow — its structured progress.
@@ -69,7 +69,7 @@ export interface BackgroundTasksPaneProps {
    全站工具块/任务列表/思考块同源，桌面端由 host-desktop.css 给浅/深两档，切主题自动
    换档）。
    改前三档是坏的：`--cc-status-running` / `--cc-status-danger` 这两个 token **全仓库
-   从没定义过**（只剩 fallback 生效）⇒ 运行中是 VS Code 图表的青绿 #4EC9B0、失败是粉红
+   从没定义过**（只剩 fallback 生效）⇒ 运行中是青绿 #4EC9B0、失败是粉红
    #F48771，与产品语义色不是一家；而 completed / killed 干脆返回 undefined，让点和文案
    各自回落（浅色实测点继承正文近黑 #202020、文案走描述灰 #606060 —— 点和字不同色）。
    现在四档一一对应：running 蓝 / completed 绿 / failed 红 / killed 灰，四个状态都
@@ -129,7 +129,7 @@ export const BackgroundTasksPane: React.FC<BackgroundTasksPaneProps> = ({
 
   const runningTasks = tasks.filter((t) => t.status === "running");
   // 列表按任务类型分组（Bash / 子 Agent / 工作流），组内运行中在前 —— 分组维度
-  // 与插件端对话框、CLI 弹层是同一套口径，见 `utils/groupBackgroundTasks.ts`。
+  // 与 CLI 弹层是同一套口径，见 `utils/groupBackgroundTasks.ts`。
   const groups = useMemo(() => groupBackgroundTasks(tasks), [tasks]);
 
   const outputHtml = useMemo(

@@ -13,7 +13,7 @@ interface WriteToolPreviewProps {
   vscode: { postMessage: (message: unknown) => void };
   workdir?: string;
   /** Host-routed open (desktop opens its file panel via ChatApp.handleOpenFile);
-   *  falls back to the plain openFile RPC when absent (plugin hosts). */
+   *  falls back to the plain openFile RPC when absent. */
   onOpenFile?: (path: string) => void;
 }
 
@@ -57,11 +57,10 @@ export const WriteToolPreview: React.FC<WriteToolPreviewProps> = ({
   // 之前一个提示都没有，只有 `aria-label`）。桌面端用自绘 `Tooltip`：锚点用
   // `anchorRef` 直接指按钮本身，包裹层靠 CSS `display: contents` 不生成盒子
   // ——按钮是 `position: absolute`（Message.css `.write-preview-open`），包裹层
-  // 一旦有盒子就成了它的包含块，按钮会跑到盒子内衬里。插件端保持原样（不包裹、
-  // 不加 title，零改动）。
+  // 一旦有盒子就成了它的包含块，按钮会跑到盒子内衬里。
   // 图标（设计师 2026-11-10 评论：「图标的粗细要保持一致」）——桌面端换成与复制
   // 图标同一档 1.4 描边的箭头（`OpenPreviewArrowIcon`），外框仍是 16×16、墨迹尺寸
-  // 与改前那颗实心箭头一致，只把「粗细」拉齐；插件端保留原实心字形零改动。
+  // 与改前那颗实心箭头一致，只把「粗细」拉齐。
   const openButton = (
     <button
       ref={openBtnRef}

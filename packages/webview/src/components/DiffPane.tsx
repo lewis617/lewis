@@ -36,8 +36,7 @@ export type WorkspaceFileStatus =
 
 // Contract shapes mirror the CLI's diff service
 // (`packages/code/src/utils/workspaceDiff.ts`), which answers the desktop's
-// `getWorkspaceDiff` RPC on whichever host owns the repository. The webview is
-// shared by four hosts, so it cannot import that module — keep the two
+// `getWorkspaceDiff` RPC. The webview cannot import that module — keep the two
 // definitions in sync when the payload changes.
 export interface WorkspaceDiffFile {
   path: string;
@@ -144,12 +143,12 @@ export interface DiffPaneProps {
   selection: DiffSelection;
   onSelectionChange: (selection: DiffSelection) => void;
   /**
-   * 打开某个改动文件的全文（桌面端 → 文件面板的一级 tab；插件端 → 宿主编辑器）。
+   * 打开某个改动文件的全文（桌面端 → 文件面板的一级 tab）。
    * 收到的是**已经按仓库 toplevel 解成绝对路径**的地址：diff 里的 `files[].path`
    * 是仓库相对，而收方默认按会话 cwd 解析，那个 cwd 会被 bash `cd` 挪走、也可能
    * 本身就是仓库子目录（`.lewis/rules/workdir.md` 里「会动的那个」）。
-   * 省略时不渲染文件头上那颗入口：没有文件面板/编辑器可跳的宿主不该有一扇点了
-   * 没反应的门（spec「从差异面板打开文件」场景 1）。
+   * 省略时不渲染文件头上那颗入口：没有文件面板可跳时不该有一扇点了没反应的门
+   * （spec「从差异面板打开文件」场景 1）。
    */
   onOpenFile?: (path: string) => void;
 }
@@ -638,7 +637,7 @@ export const DiffPane: React.FC<DiffPaneProps> = ({
               （选中变蓝），也放在右侧」⇒ 三颗控制件收进一个群组，桌面端靠
               `margin-left: auto` 贴到工具条右缘（与文件面板同一位置感）；树开关
               补 `active` 类，复用 `.preview-pane-button.active` 的品牌蓝选中态。
-              结构对两个宿主通用 —— 群组内的间距仍是工具条那 8px，插件端布局不变。
+              群组内的间距仍是工具条那 8px。
               1029 评论（第十批）：「统一并排」这个 `div.diff-view-switch`
               「放隐藏图标的左侧」⇒ 视图开关排在树开关之前（连同 DOM 顺序一起挪，
               视觉顺序与读屏 / Tab 顺序保持一致）。 */}
@@ -677,8 +676,8 @@ export const DiffPane: React.FC<DiffPaneProps> = ({
                 onClick={() => onTreeVisibleChange(!treeVisible)}
               >
                 {/* 1029 评论（第九批）「换成和文件面板一样的，仅桌面端」⇒ 桌面端
-                    用文件面板同一颗 codicon（显示 / 隐藏文件树），插件端保留
-                    原 codicon。与 FilePane.tsx 的树开关同一处分叉口径。 */}
+                    用文件面板同一颗 codicon（显示 / 隐藏文件树），与 FilePane.tsx
+                    的树开关同一口径。 */}
                 {isDesktopHost() ? (
                   <TreeToggleIcon className="preview-pane-icon" />
                 ) : (

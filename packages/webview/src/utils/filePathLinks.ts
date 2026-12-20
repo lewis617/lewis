@@ -20,14 +20,13 @@ import { normalizeFilePath } from "./messageUtils";
 /**
  * 四条路径通道各自的开关档位。
  *
- * - `"all"`：本机宿主（CLI / 桌面端 / 插件端）——路径都能交给宿主打开。
- * - `"images"`：只把**图片**路径变成可点入口。远控页用这一档：页面上没有
- *   编辑器，文本路径无处可去；但图片可以就地显示（宿主按需取图并压到单帧
- *   预算内，见 spec `remote/remote-web.md`「点消息里的图片路径看原图」）。
+ * - `"all"`：路径都能交给宿主打开。
+ * - `"images"`：只把**图片**路径变成可点入口：文本路径无处可去时用这一档；
+ *   图片可以就地显示（宿主按需取图并压到单帧预算内）。
  * - `"off"`：全部退化为纯文本。
  *
- * 它替掉的是原来那个 boolean：boolean 表达不了「只开图片这一半」，而把远控页
- * 直接翻成 `true` 会把文本路径一起放开，撞上场景 23 的禁令。
+ * 它替掉的是原来那个 boolean：boolean 表达不了「只开图片这一半」——直接写成
+ * `true` 会把文本路径一起放开。
  */
 export type FilePathLinkMode = "off" | "images" | "all";
 
@@ -217,9 +216,8 @@ export const MARKDOWN_IMAGE_LINK_CLASS = "md-image-link";
  * markdown 图片语法里的 src 是不是**页面自己取得到**的地址
  * （spec ui/markdown-images.md）：只有 `data:` / `blob:` / `http(s):` 三种。
  * 其余（相对路径、盘符、POSIX 绝对、`file:`）都是本地文件——页面的 origin 不是
- * 会话工作目录（桌面端页面自己是 `file://…/webview/`、插件端是
- * `vscode-webview://`、远控页是站点根），塞进 `<img src>` 的结局必然是一个破
- * 图标，桌面 CSP 还只放行 `self data: https:`。
+ * 会话工作目录（桌面端页面自己是 `file://…/webview/`），塞进 `<img src>` 的
+ * 结局必然是一个破图标，桌面 CSP 还只放行 `self data: https:`。
  */
 export const isPageLoadableImageSrc = (src: string): boolean =>
   /^(?:data|blob|https?):/i.test(src);

@@ -23,7 +23,7 @@ interface TooltipProps {
     | "bottom-right"
     | "top-left"
     | "top-right";
-  /** 不传则按宿主取默认值：桌面端 4px、IDE 8px（见组件内 `gap` 注释）。 */
+  /** 不传则按宿主取默认值（桌面端 4px，见组件内 `gap` 注释）。 */
   offset?: number;
   disabled?: boolean;
   className?: string;
@@ -111,9 +111,9 @@ export const Tooltip: React.FC<TooltipProps> = ({
   forceVisible = false,
 }) => {
   // 气泡↔触发的间距：桌面端按 skill 的下拉契约收成 4px（design-system.md:142
-  // 「poppers carry no arrow、trigger-to-panel gap 4px」，桌面档角标已在
-  // host-desktop.css 里去掉）；插件端档保留 base 的 8px（角标还在，逐值不变）。
-  // 显式传 offset 的调用方仍以后者为准。
+  // 「poppers carry no arrow、trigger-to-panel gap 4px」，角标已在
+  // host-desktop.css 里去掉）；未命中桌面口径时回落 base 的 8px。显式传 offset
+  // 的调用方以传入值为准。
   const gap = offset ?? (isDesktopHost() ? 4 : 8);
   const [isVisible, setIsVisible] = useState(false);
   const [tooltipStyle, setTooltipStyle] = useState<React.CSSProperties>({});
@@ -121,7 +121,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const containerRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  // 没有真实悬停能力的设备（触控为主，`hover: none` —— 手机上的远控页、平板）不显示
+  // 没有真实悬停能力的设备（触控为主，`hover: none` —— 平板等）不显示
   // tooltip：那里的 `:hover` 只是 tap 的副产物，气泡被点出来之后不会自己走，会一直压在
   // 内容上（消息操作按钮那颗尤其明显，见 spec multi-agent/task-background-execution.md
   // 场景 6）。口径与 React Aria 一致（「tooltips are not shown on touchscreen

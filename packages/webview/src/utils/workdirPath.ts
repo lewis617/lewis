@@ -4,8 +4,7 @@
  * 分隔符必须**两种都认**：会话目录保留机器自己的拼写（Windows 上是系统原生
  * `C:\Users\…`，见 DesktopSidebar 的 `dirName`），而 worktree 会话的目录来自
  * `git worktree list`（正斜杠）。只按 `/` 切时反斜杠那条整条成为一个片段，
- * 目录名位置会把完整路径漏出来——这是桌面端修过一次、远控页新建对话弹窗又
- * 各写一遍的老坑，因此两边共用这一个函数。
+ * 目录名位置会把完整路径漏出来——这是以前踩过的老坑，因此统一用这一个函数。
  */
 export function splitWorkdir(dir: string): { name: string; parent: string } {
   const trimmed = dir.replace(/[\\/]+$/, "");

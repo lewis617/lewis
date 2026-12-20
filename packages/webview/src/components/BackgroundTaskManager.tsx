@@ -1,8 +1,7 @@
 /**
  * BackgroundTaskManager - background task management dialog
  *
- * Opened via the /tasks slash command on the hosts without a right-hand panel
- * (VS Code / JetBrains / remote web). Lists background tasks
+ * Opened via the /tasks slash command. Lists background tasks
  * (shell/subagent/workflow) with status, and lets the user view
  * output and stop running tasks. The desktop app shows the same data in a
  * right-panel tab instead (see BackgroundTasksPane); both surfaces share

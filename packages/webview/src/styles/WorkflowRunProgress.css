@@ -126,7 +126,7 @@
   line-height: var(--cc-line-height-sm, 20px);
 }
 
-/* 字段名用站内强调蓝（浅 5.61 / 深 7.6，两档都过 AA），替换 VS Code 暗色板的
+/* 字段名用站内强调蓝（浅 5.61 / 深 7.6，两档都过 AA），替换原暗色板的
    #569cd6（浅色面上只有 2.95）。 */
 :root .background-tasks-pane .workflow-run-label,
 :root .background-tasks-pane .workflow-run-phase-title {

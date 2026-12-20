@@ -23,7 +23,7 @@ import {
  * 只剩一个消费者 —— 选中之后发什么命令由调用方在 `onChange` 里决定（底栏发的是
  * `setPermissionMode`）。
  *
- * 自绘下拉而不用原生 `<select>`：原生弹层默认向下展开，在 JCEF 的 webview 底边会被裁，
+ * 自绘下拉而不用原生 `<select>`：原生弹层默认向下展开，在窗口底边会被裁，
  * 而这里要用 CSS 让它在按钮上方展开（`.permission-mode-menu` 的 `bottom: 100%`）。
  */
 export const PERMISSION_MODES: { value: PermissionMode; label: string }[] = [

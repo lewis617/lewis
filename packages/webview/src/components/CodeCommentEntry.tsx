@@ -36,7 +36,6 @@ export const CodeCommentEntry: React.FC<CodeCommentEntryProps> = ({
   // 100ms）。锚点用 `anchorRef` 指向按钮本身：Tooltip 默认拿包裹层当锚点，而这个
   // 按钮是 `position: absolute` + 行内 `left/top`，包裹层必须 `display: contents`
   // （见 LineCommentBox.css），没有自己的盒子可量。
-  // 插件端不动：仍是原生 `title`，也不加这层包裹。
   const chipRef = useRef<HTMLButtonElement>(null);
   const desktop = isDesktopHost();
 

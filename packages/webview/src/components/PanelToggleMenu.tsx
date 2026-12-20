@@ -38,7 +38,7 @@ export const PANEL_ITEMS: Array<{
   shortcut?: string;
 }> = [
   { kind: "preview", label: "预览", shortcut: isMac ? "⇧⌘P" : "Ctrl+Shift+P" },
-  // 计划面板无快捷键：ExitPlanMode 时自动打开（对齐 VSCE claudePlanPreview）。
+  // 计划面板无快捷键：ExitPlanMode 时自动打开。
   { kind: "plan", label: "计划" },
   { kind: "diff", label: "差异", shortcut: isMac ? "⇧⌘D" : "Ctrl+Shift+D" },
   { kind: "terminal", label: "终端", shortcut: isMac ? "⌃`" : "Ctrl+`" },

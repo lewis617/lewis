@@ -1,12 +1,12 @@
 /**
  * WorkflowRunProgress - the progress block for one workflow run.
  *
- * Rendered wherever a run is inspected: the background-task surface (the
- * desktop right panel's tab, the plugin host's dialog) when the selected task is
- * a workflow, and the agent drill-down inside it. `/workflows` is an alias for
- * that same surface (2026-11-18: the standalone workflow dialog is gone). A
- * workflow background task's id IS its runId, so the run comes straight out of
- * chat state and one component keeps every host from drifting apart — a workflow
+ * Rendered wherever a run is inspected: the desktop background-task surface
+ * (the right panel's tab) when the selected task is a workflow, and the agent
+ * drill-down inside it. `/workflows` is an alias for that same surface
+ * (2026-11-18: the standalone workflow dialog is gone). A workflow background
+ * task's id IS its runId, so the run comes straight out of chat state and a
+ * single component keeps every entry point from drifting apart — a workflow
  * task that renders "no output" next to a live progress panel reads as stuck
  * (spec `multi-agent/workflow`「在后台任务面板里看到工作流进度」场景 1).
  */
@@ -223,7 +223,7 @@ const WorkflowRunProgress: React.FC<{
   }
 
   // 2026-11-11 走查（评论点后台任务面板的 workflow 详情）：「这里也检查并修复」。
-  // 原来这一整块是内联 style、颜色写死成 VS Code **暗色**调色板（标签 #569cd6 /
+  // 原来这一整块是内联 style、颜色写死成一套**暗色**调色板（标签 #569cd6 /
   // 段落标题 #4ec9b0 / 错误 #f48771），放到浅色面上分别只有 2.95 / 2.04 / 2.46，
   // 三个都过不了 AA 4.5。改成类名后样式集中在 styles/WorkflowRunProgress.css：
   // 基档逐值保留旧内联值；桌面端后台任务面板内的覆写才换 token

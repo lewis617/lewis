@@ -1,11 +1,10 @@
 /**
  * Login-shell environment probing — the one-time "what does the user's shell
- * export?" step every host (desktop main process, VS Code extension host,
- * JetBrains plugin) performs at startup.
+ * export?" step the desktop main process performs at startup.
  *
- * Why it exists: GUI-launched hosts inherit a bare environment (Finder/Dock,
- * the extension host). PATH misses nvm/Homebrew, and every non-PATH export in
- * the user's shell config (API keys, corporate proxy, self-signed CA hints,
+ * Why it exists: a GUI-launched app inherits a bare environment (Finder/Dock).
+ * PATH misses nvm/Homebrew, and every non-PATH export in the user's shell
+ * config (API keys, corporate proxy, self-signed CA hints,
  * `SSH_AUTH_SOCK`) is gone — MCP servers cannot find `npx`, `git push` cannot
  * reach the agent, proxies and custom CAs are ignored.
  *
@@ -65,7 +64,7 @@ export type LoginShellEnvOptions = {
  * Variables a host is willing to take from the login shell. Everything else in
  * the user's profile is dropped on purpose: dumping the whole environment into
  * the host process would let `NODE_OPTIONS`, `LD_PRELOAD`, `DYLD_*`, `GIT_*`
- * change the behaviour of Electron / the extension host itself.
+ * change the behaviour of Electron itself.
  */
 export const LOGIN_SHELL_ENV_KEYS: readonly string[] = [
   "PATH",
@@ -95,11 +94,10 @@ export const LOGIN_SHELL_ENV_KEYS: readonly string[] = [
 export const LOGIN_SHELL_ENV_PREFIXES: readonly string[] = ["LC_", "XDG_"];
 
 /**
- * Probe budget, shared by all three hosts (the JetBrains plugin hard-codes the
- * same numbers — keep them in step): one attempt gets 4s, and the worst case
- * (2 attempts + backoff) is ~8.4s, which is also how long the first CLI spawn
- * may wait. Any tighter and a slow profile (nvm on a cold network mount) gets
- * cut off; any looser and a hung profile delays the first session noticeably.
+ * Probe budget: one attempt gets 4s, and the worst case (2 attempts + backoff)
+ * is ~8.4s, which is also how long the first CLI spawn may wait. Any tighter
+ * and a slow profile (nvm on a cold network mount) gets cut off; any looser
+ * and a hung profile delays the first session noticeably.
  */
 const DEFAULT_TIMEOUT_MS = 4000;
 const DEFAULT_PRIME_ATTEMPTS = 2;

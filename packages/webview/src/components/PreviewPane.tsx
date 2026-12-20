@@ -134,8 +134,8 @@ const readPalette = (): Record<string, string> => {
   return {
     accent: readRootCssVar("--vscode-button-background", "#0e639c"),
     accentForeground: readRootCssVar("--vscode-button-foreground", "#ffffff"),
-    // 元素高亮框用链接蓝：桌面 host 取 --cc-text-link（Figma cc 蓝
-    // #2f5edb/#4daafc），插件端回退 --vscode-textLink-foreground。
+    // 元素高亮框用链接蓝：取 --cc-text-link（Figma cc 蓝 #2f5edb/#4daafc），
+    // 缺失时回退 --vscode-textLink-foreground。
     // 桌面主按钮已被中性化成炭黑，若沿用 accent（button-background）
     // 选取框会变黑（评论跟进：不用 vscode focusBorder 色、与 link 一致）。
     accentOutline:
@@ -153,7 +153,7 @@ const readPalette = (): Record<string, string> => {
     inputForeground: readRootCssVar("--vscode-input-foreground", "#cccccc"),
     // ── 表单规范那一组（1029 评论「根据表单规范优化这个弹窗」）─────────────
     // 卡片 = 浮层面，字段与按钮各走 skill 的 `--cc-field-*` / 主按钮档；
-    // 插件端没有 `--cc-*` 时回落到宿主注入的 `--vscode-*`，行为与改动前一致。
+    // 没有 `--cc-*` 时回落到 `--vscode-*`，行为与改动前一致。
     cardBg:
       readRootCssVar("--cc-bg-overlay") ||
       readRootCssVar("--vscode-editorWidget-background", "#252526"),
@@ -1036,8 +1036,8 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             className="preview-tab-new-icon"
           />
           <span>在上方地址栏输入网址开始预览</span>
-          {/* 空页发现区（场景 19）：只有桌面端会把这块递进来；插件端/无服务
-              配置时保持原来那一行提示，一个像素都不变。 */}
+          {/* 空页发现区（场景 19）：桌面端会把这块递进来；无服务配置时保持
+              原来那一行提示。 */}
           {emptyContent}
         </div>
       )}

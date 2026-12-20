@@ -40,8 +40,7 @@ export function replyTextOf(message: Message): string | null {
 }
 
 /**
- * 操作条这一行占的高度：4 内衬 + 24 按钮（桌面端按钮 24×24；插件端 22，居中留
- * 2px、行高仍按这一档）。
+ * 操作条这一行占的高度：4 内衬 + 24 按钮（桌面端按钮 24×24）。
  *
  * 它是**流内**的一行（`.message-reply-actions`，见 Message.css），所以这 28px 是
  * 真的占在消息盒子里（与 CC 桌面端同款：`pt-[4px]` 的流内行 + 容器的 gap）。

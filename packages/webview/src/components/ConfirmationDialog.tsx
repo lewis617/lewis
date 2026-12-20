@@ -98,7 +98,7 @@ const questionHasPreview = (
  * （给末行留一格），最少 3 行。CSS 变量 `--preview-lines` 由它写入，CSS 再折算成
  * 高度（`行数 × 1.5em + 1.7em`）。取最大值而不是当前项的行数，是为了换选项时
  * 面板高度不变 —— 否则长 → 短预览一换，整张卡片会跟着突然变矮（spec
- * `ask-user-tool.md`「选项预览与备注」场景 2）。同一算法见 CC VS Code 的
+ * `ask-user-tool.md`「选项预览与备注」场景 2）。同一算法见 CC 的
  * `--preview-lines`（`index.js` 里 `Math.max(3, ...options.map(...))`）。
  */
 const previewPanelLines = (
@@ -175,10 +175,9 @@ const DesktopOptionIndicator: React.FC<{
 /**
  * Radio / Checkbox indicator that matches the Figma design (16×16).
  * - Radio unchecked: hollow ring; checked: accent ring + center dot.
- * - Checkbox (plugin hosts only): filled square + check mark; the 2026-09-22
- *   hollow variant stayed scoped to the desktop surface. Desktop now follows
- *   the 2026-10-23 contract above.
- * Colors use VS Code theme variables so it adapts to light/dark themes.
+ * - Checkbox: filled square + check mark (2026-10-23 contract above; it
+ *   supersedes the 2026-09-22 hollow variant).
+ * Colors come from the theme variables so it adapts to light/dark themes.
  */
 const OptionIndicator: React.FC<{ multiSelect: boolean; checked: boolean }> = ({
   multiSelect,
@@ -1418,8 +1417,7 @@ const ConfirmationDialogImpl: React.FC<ConfirmationDialogProps> = ({
         )}
 
         {/* 头部右上角这颗关闭是所有确认卡的否决入口（用户 2026-12-09：形态统一，
-            不再分「提问卡有叉、审批卡有操作条拒绝按钮」）。远控页 spec 场景 27
-            就是按这枚图标量手指热区的。 */}
+            不再分「提问卡有叉、审批卡有操作条拒绝按钮」）。 */}
         <div className="confirmation-header-actions">
           <button
             type="button"
@@ -1429,9 +1427,8 @@ const ConfirmationDialogImpl: React.FC<ConfirmationDialogProps> = ({
             aria-label="关闭"
             title="关闭"
           >
-            {/* 桌面端与 pane 头部关闭同一官方矢量（用户 0916：「toast 关闭 /
-              确认弹层关闭应该是和 pane 头部关闭用同一个图标」）；插件端
-              保持原 CloseIcon 不变 */}
+            {/* 与 pane 头部关闭同一官方矢量（用户 0916：「toast 关闭 /
+              确认弹层关闭应该是和 pane 头部关闭用同一个图标」） */}
             {isDesktopHost() ? (
               <ConversationCloseIcon className="confirmation-close-btn-icon" />
             ) : (

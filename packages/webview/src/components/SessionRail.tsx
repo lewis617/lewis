@@ -47,7 +47,7 @@ export type SessionRailPlacement = "beside-panel" | "alone" | "none";
 
 /**
  * 这一列此刻能拿到多少行宽（已经扣掉面板）：面板按用户拖出的宽度占位，列在剩下的
- * 宽度里再要自己的位置。行宽还没量到（首帧 / 非桌面端实例）时返回 `null`。
+ * 宽度里再要自己的位置。行宽还没量到（首帧）时返回 `null`。
  */
 function sessionRailRoom(options: {
   rowWidth: number | null;
@@ -156,7 +156,7 @@ type SessionRailCardActions = Pick<
 /**
  * 聊天区右侧的常驻信息列（spec desktop-session-rail.md）。
  *
- * 只在桌面端渲染：插件端与远控页的布局分支里根本没有这一列。列本身不滚动整页
+ * 只在桌面端渲染。列本身不滚动整页
  * ——高度撑满行高，内容超长时只有 body 自己滚。
  *
  * 列自己的开/关**不在这里**：入口是对话顶栏那颗 ⓘ toggle（spec 故事 3）。列里

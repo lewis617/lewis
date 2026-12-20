@@ -386,8 +386,7 @@ function applyBtwReply(
 /**
  * Hostname spellings that name the same service through a port forward:
  * the forward always targets `localhost:<port>`, so every loopback and
- * all-interfaces spelling refers to the same endpoint (aligned with VS Code's
- * LOCALHOST_ADDRESSES / ALL_INTERFACES_ADDRESSES). Both bracketed and bare
+ * all-interfaces spelling refers to the same endpoint. Both bracketed and bare
  * IPv6 forms are covered — URL.hostname serializes the former, terminal/Markdown
  * links may carry the latter.
  */
@@ -517,7 +516,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
 }) => {
   const [state, dispatch] = useReducer(chatReducer, initialState);
   const [queueEditWarning, setQueueEditWarning] = useState<string | null>(null);
-  // In-app toasts (VS Code-style, bottom-right). Desktop host only: pushed via
+  // In-app toasts (bottom-right). Desktop host only: pushed via
   // `showToast` (update announcements), acknowledged via `toastAction`.
   const [toasts, setToasts] = useState<UpdateToast[]>([]);
 
@@ -640,10 +639,9 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     () => configuredModels.map((m) => m.name),
     [configuredModels],
   );
-  // /resume picker. plugin hosts reuse the header popup and its list
-  // (state.sessions); the desktop opens a centered modal fed by the host's
-  // on-disk session scan of the current conversation's host, which is what
-  // makes CLI-created sessions reachable (they are not in the desktop index).
+  // /resume picker. The desktop opens a centered modal fed by the host's
+  // on-disk session scan of the current conversation's host, which is what makes
+  // CLI-created sessions reachable (they are not in the desktop index).
   const [resumePickerOpen, setResumePickerOpen] = useState(false);
   const [resumeSessions, setResumeSessions] = useState<SessionMetadata[]>([]);
   const [resumeLoading, setResumeLoading] = useState(false);
@@ -767,7 +765,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 会话目录缺失（spec desktop/desktop-sessions.md「会话目录缺失后的恢复（换文件夹
   // 继续）」场景 1/2）：宿主探测到这条会话的目录已不存在，会话本身仍可进入（读历史），
   // 但输入框位置要换成恢复提示——先把「用什么目录继续」解决掉。字段只有桌面端下发，
-  // 插件端恒为 undefined，这里不按端分叉，判据就是字段本身。
+  // 判据就是字段本身。
   const sessionFolderMissing =
     isDesktop && state.currentSession?.folderMissing === true;
   // 恢复提示与确认卡都占 composer 那个槽位，同时出会互相顶掉：有待确认的卡片时
@@ -777,8 +775,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 本对话读过/写过的文件，从消息流派生——宿主没有「本对话涉及的文件」这条数据，
   // 派生也就顺带让它对远程会话与所有宿主都成立。消费方三处：rail 的产出卡（用它
   // 出文件行）、文件面板空态的引导文案（只用一个布尔：对话里有没有可点的路径）、
-  // 以及「这一列有没有东西」的判据。插件端没有文件面板，跳过这道全景扫描（与
-  // fileAutoRefresh 那道 effect 同一个开销量级）。
+  // 以及「这一列有没有东西」的判据。文件面板只在桌面端存在，因此全景扫描只在
+  // 桌面端跑（与 fileAutoRefresh 那道 effect 同一个开销量级）。
   const conversationFiles = useMemo(
     () =>
       isDesktop
@@ -896,11 +894,10 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // desktopThemeSource 驱动（启动时 host 会随其它窗口级状态推一次）。曾经的
   // setInitialState.theme 副本已删除——那是 pane 作用域消息，而渲染设置页的是
   // root 实例（分屏 rows 可见时不消费带 paneId 的消息），重启后选中项因此回落。
-  // VSCE/JetBrains 无此偏好，恒为默认 "system" 且不渲染主题行。
   const [themeSource, setThemeSource] = useState<ThemeSource>("system");
   // 桌面端系统通知设置（host 为真源，spec desktop-notifications.md 故事 3）：同上，
   // 只由窗口级广播 desktopNotificationSettings 驱动。初值 undefined = 尚未收到
-  // host 推送 / 插件端——设置页据此不渲染「系统通知」分组（场景 7）；收到后是
+  // host 推送——设置页据此不渲染「系统通知」分组（场景 7）；收到后是
   // 三类等级的全量快照，用户改动先乐观合并、再由 host 回广播对齐。
   const [notificationLevels, setNotificationLevels] = useState<
     NotificationLevels | undefined
@@ -909,12 +906,12 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     NotificationSound | undefined
   >(undefined);
   // 「通知时提醒我」（故事 3 场景 6）：关着就不闪任务栏 / 弹 Dock。与上面两个
-  // 同来同去 —— 初值 undefined 表示还没收到 host 快照（插件端永远收不到）。
+  // 同来同去 —— 初值 undefined 表示还没收到 host 快照。
   const [notificationDrawAttention, setNotificationDrawAttention] = useState<
     boolean | undefined
   >(undefined);
   // 桌面端保活三开关（host 为真源，spec desktop-keep-awake.md）：与主题 / 通知
-  // 设置同一条窗口级广播；null = 尚未收到 host 推送 / 插件端——设置页据此不渲染
+  // 设置同一条窗口级广播；null = 尚未收到 host 推送——设置页据此不渲染
   // 这三行（边界「设置落点是桌面端本地偏好」）。
   const [keepAwakeSettings, setKeepAwakeSettings] =
     useState<DesktopKeepAwakeSettings | null>(null);
@@ -1071,7 +1068,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 就在工作树里（会话目录 == 工作根），主仓只有这一条能认出来（spec 场景 39）。
   // 开发服务器挂在**会话工作根**上（spec 场景 13、28）：worktree 会话就是工作树目录，
   // 与文件面板/差异面板同一个根（`workspaceRootForPane`），不是会随 `cd` 漂的那个。
-  // 插件端（含远端页）根本没有这张卡，这里给 undefined 让所有下游直接短路。
+  // 这张卡只在桌面端存在，这里给 undefined 让所有下游直接短路。
   const devServerWorkdir = isDesktop ? workspaceRootForPane : undefined;
   // 过滤结果要**稳定**：它会进三个 hook 的依赖（发现闸、待开预览、下拉的选择
   // 规则），每次渲染都新建数组会让那几处依赖恒变。
@@ -1151,8 +1148,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 冻结」）：一段侧聊属于**发起它的那个对话**，切走只是隐去、切回来原样恢复
   //（含还在跑的那条），所以状态存在会话快照里，本地只留一份镜像。关闭即丢弃整段
   //（面板从这个快照里移除）。归属键与面板组同源：桌面 pane 用
-  // groupKey（绑定会话的 id，未绑定时 `new:<paneId>`）；插件端没有 pane，
-  // 用 currentSession.id。`btwStateKey` = 本地镜像当前反映的那个键，它比 btwKey
+  // groupKey（绑定会话的 id，未绑定时 `new:<paneId>`），缺省时回落到
+  // currentSession.id。`btwStateKey` = 本地镜像当前反映的那个键，它比 btwKey
   // 晚一个提交——这正是下面回写 effect 里 `btwStateKey !== btwKeyRef.current`
   // 那道守卫要识别的那一个提交。
   const btwKey = groupKey ?? state.currentSession?.id;
@@ -1448,7 +1445,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   }, []);
   /**
    * 面板有效宽度 = `clamp(记忆宽度, PANEL_MIN_WIDTH, 行宽 − CHAT_MAIN_MIN_WIDTH)`
-   * （spec desktop-right-panel.md 场景 4）。行宽还没量到（首帧 / 非桌面端）时退回
+   * （spec desktop-right-panel.md 场景 4）。行宽还没量到（首帧）时退回
    * 记忆宽度。三个宽度出口 —— 槽位 inline `width`、面板 body 的 `common.width`、
    * 活动 preview guest 的 `width` —— 必须同源：否则被裁切时 guest 仍按记忆宽度
    * 排版，页面内容与可见区域错位。
@@ -1542,7 +1539,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     sessionRailFits &&
     chatRowWidth !== null;
   // 连接器卡的归属键（spec desktop/desktop-session-rail.md 场景 27–29）：与上下文
-  // 卡同源 —— pane 绑定的会话 id，插件端回落到 reducer 里的当前会话。这份
+  // 卡同源 —— pane 绑定的会话 id，缺省回落到 reducer 里的当前会话。这份
   // 列表是会话维度的（项目级 MCP 按会话起点目录解析），不是主机维度的。
   const railSessionId = boundSessionId ?? state.currentSession?.id;
   const sessionRailConnectors = useSessionRailConnectors(
@@ -1555,9 +1552,9 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 与连接器 RPC 的产物。
   const sessionRailHasContent =
     sessionRailLocalContent || sessionRailConnectors.length > 0;
-  // 这一列只长在桌面端的布局里（插件端没有这条列），所以 `isDesktop` 是
-  // 这条闸的一部分：几何判据在插件端的实例上也可能算出「放得下」，而那里根本没有
-  // 列 —— 少了这一段，插件端实例会为一条根本不存在的列去取数。
+  // 这一列只长在桌面端的布局里，所以 `isDesktop` 是这条闸的一部分：几何判据在
+  // 缺少这一列的实例上也可能算出「放得下」，而那里根本没有列 —— 少了这一段，
+  // 会为一条根本不存在的列去取数。
   const showSessionRail =
     isDesktop &&
     !previewFullscreen &&
@@ -1796,7 +1793,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // /btw 面板随会话换：换到别的会话就换成它自己那份（没有就是 null —— 面板从不
   // 串对话），换回来则恢复离开时的样子，加载中的那份照样接着跑（spec 场景 14）。
   // 与上面的面板组同一套编排：本实例在会话切换时不重挂载（桌面 pane 按 paneId
-  // 挂载、插件端连 id 都不变），只有 effect 能换掉本地镜像。
+  // 挂载），只有 effect 能换掉本地镜像。
   useEffect(() => {
     if (btwKey === btwKeyRef.current) return;
     btwKeyRef.current = btwKey;
@@ -1931,7 +1928,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     // 没有换会话（或者根本不是 pane 实例）：plan 落在屏幕上这一组上。
     setPlanContent(replayPlan);
     if (!groupKey) {
-      // 插件端没有面板组、也没有 swap effect 会播种 tabs：committed 列表就是
+      // 没有面板组、也没有 swap effect 会播种 tabs：committed 列表就是
       // 当前这一份，缺 plan 标签就走带守卫的打开路径。
       if (!tabsRef.current.some((t) => t.kind === "plan")) {
         ensureTabRef.current("plan");
@@ -1976,7 +1973,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     setWorktreeBranch(gitBranches?.current ?? "");
   }
 
-  // Handle messages from VS Code extension. The listener is registered once
+  // Handle messages from the desktop host. The listener is registered once
   // via useHostMessage (stable listener, latest handler per render); every
   // mutable capture below is a ref or a stable setState, so per-render
   // recreation is behavior-identical to the previous once-registered closure.
@@ -2776,7 +2773,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         //
         const title = typeof message.title === "string" ? message.title : "";
         if (request.announce && message.ok === true && title) {
-          // 入口按端说：桌面端是侧边栏的对话列表，插件端是顶栏那颗「历史对话」。
+          // 入口：桌面端是侧边栏的对话列表。
           pushToast(
             isDesktop
               ? `已复制为「${title}」，源对话还在对话列表里，随时可以切回去。`
@@ -2854,9 +2851,9 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         break;
       case "updateSessions": {
         dispatch({ type: "SET_SESSIONS", payload: message.sessions });
-        // /btw 面板按会话存在快照里（场景 14），所以非桌面端也要有失效收口：
-        // 桌面端由 DesktopApp 在会话树更新时统一 prune，插件端没有那一层，
-        // 就在这里把已删除会话的那份扔掉——否则内存里会堆着再也回不去的答案。
+        // /btw 面板按会话存在快照里（场景 14），需要失效收口：桌面端由 DesktopApp
+        // 在会话树更新时统一 prune，这里作为兜底把已删除会话的那份扔掉——否则内存
+        // 里会堆着再也回不去的答案。
         if (!isDesktop) {
           const sessions = Array.isArray(message.sessions)
             ? message.sessions
@@ -2889,9 +2886,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       case "showConfirmation":
         if (!forThisPane(message)) break;
         // Plan panel (desktop): the ExitPlanMode plan full text lives in the
-        // plan pane, not the (compact) confirmation dialog — mirror the VSCE
-        // claudePlanPreview panel and the JB editor column. The dialog gets
-        // the plan stripped so it stays small.
+        // plan pane, not the (compact) confirmation dialog. The dialog gets the
+        // plan stripped so it stays small.
         const planStrippedToPanel =
           message.toolName === EXIT_PLAN_MODE_TOOL_NAME;
         if (planStrippedToPanel) {
@@ -3060,9 +3056,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
             isRestoring: message.isRestoring,
             sessions: message.sessions,
             currentSession: message.session,
-            // 仅插件端随快照带全局配置；desktop 改走窗口级
-            // configurationResponse（渲染设置页的 root 实例不消费带 paneId
-            // 的快照）。窗口级数据（主题/通知设置）一律不进快照。
+            // 配置走窗口级 configurationResponse，不消费带 paneId 的快照；
+            // 窗口级数据（主题/通知设置）一律不进快照。
             configurationData: message.configurationData,
             // 计划正文已由上面的 staging 路由进 plan 面板，落进 reducer 的这份
             // 确认请求要剔掉它 —— 与 showConfirmation 同口径。
@@ -3078,11 +3073,11 @@ export const ChatApp: React.FC<ChatAppProps> = ({
             attachedImages: message.attachedImages,
             queuedMessages: message.queuedMessages,
             workdir: message.workdir,
-            // Hosts (VSCE messageHandler / Desktop desktopHost) include the
-            // running background tasks + workflow runs in the snapshot so a
-            // webview re-init / pane switch does not wipe them. Without this
-            // the reducer falls back to [] and /tasks shows "暂无后台任务"
-            // until the next incremental updateBackgroundTasks (e.g. stop).
+            // The desktop host includes the running background tasks + workflow
+            // runs in the snapshot so a webview re-init / pane switch does not
+            // wipe them. Without this the reducer falls back to [] and /tasks
+            // shows "暂无后台任务" until the next incremental
+            // updateBackgroundTasks (e.g. stop).
             backgroundTasks: message.backgroundTasks,
             workflowRuns: message.workflowRuns,
           },
@@ -3231,9 +3226,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         break;
       case "triggerShortcut":
         if (!forThisPane(message)) break;
-        // Forwarded IDE keymap shortcut (JetBrains): the component-scoped AnAction
-        // intercepts the IDE action and forwards the intended operation here, since
-        // registerCustomShortcutSet consumes the AWT event before CEF can see it.
+        // Forwarded shortcut from the host: invoke the message input's matching action.
         if (
           messageInputRef.current &&
           typeof messageInputRef.current.triggerShortcut === "function"
@@ -3423,7 +3416,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
 
   // Desktop multi-pane (FR-032): session-scoped commands carry this pane's id
   // so the host routes them to the agent bound to this pane. Untagged when
-  // paneId is undefined (plugin hosts) — those backends ignore the field.
+  // paneId is undefined (e.g. root-level instances).
   const postToHost = useCallback(
     (message: Record<string, unknown>) => {
       const pid = paneIdRef.current;
@@ -3434,7 +3427,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     [vscode],
   );
 
-  // 头部标题就地编辑（spec session-management.md「会话重命名入口：CLI 与插件端」场景 8/9）：乐观更新走 reducer（sessions 列表 + currentSession 一起
+  // 头部标题就地编辑（spec session-management.md 场景 8/9）：乐观更新走 reducer（sessions 列表 + currentSession 一起
   // 改，头部立即变），失败时 useSessionRename 回滚，头部就地给出可见提示。
   const applyRenamedTitle = useCallback((sessionId: string, title: string) => {
     dispatch({ type: "RENAME_SESSION", payload: { sessionId, title } });
@@ -3968,8 +3961,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       }
       if (trimmedText === "/plugin") {
         // 桌面端在设置页里不再有「插件市场」入口（spec ecosystem/plugin.md 场景 3、
-        // A-016），视图只由侧边栏整页承载，故 /plugin 也落到整页；插件端没有
-        // 侧边栏整页，仍唤起设置页并选中「插件市场」选项卡（对齐 /mcp、/skills）。
+        // A-016），视图只由侧边栏整页承载，故 /plugin 也落到整页。
         if (isDesktop) {
           if (paneId !== undefined && onOpenPluginMarketFromPane) {
             // pane 实例只渲染自己的会话区，整页在 root 的 DesktopShell 上
@@ -4008,8 +4000,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       }
       // `/tasks` 与 `/workflows`：桌面端后台任务是右侧面板的一个 tab（spec
       // desktop/desktop-right-panel.md「后台任务面板」），复用面板的单实例 /
-      // 空间守卫 / 逐会话记忆，不再弹居中对话框盖住会话。插件端没有面板机制，
-      // 保持对话框。
+      // 空间守卫 / 逐会话记忆，不再弹居中对话框盖住会话。
       if (trimmedText === "/tasks") {
         openTasksSurfaceRef.current();
         return;
@@ -4024,14 +4015,14 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       }
       // `/diff` 只列给桌面端（见 `hostSlashCommands.ts`）：差异面板就是右侧面板
       // 的一个 tab（spec desktop/desktop-diff-panel.md），复用它的单实例 / 空间
-      // 守卫 / 逐会话记忆。插件端没有面板机制，手打不拦 —— 按普通消息处理。
+      // 守卫 / 逐会话记忆。
       if (isDesktop && trimmedText === "/diff") {
         tryOpenPanelRef.current("diff");
         return;
       }
       // `/export` 只列给桌面端（见 `hostSlashCommands.ts`）：导出的是 `tar.gz`
       // 归档，需要主进程的原生「保存」对话框和 `shell.showItemInFolder`
-      // （spec commands/export-command.md「桌面端」）。插件端手打不拦。
+      // （spec commands/export-command.md「桌面端」）。
       //
       // 页面这边不发任何状态：读转录、渲染、打包、提示全在主进程，回包走
       // `showToast`（窗口级，不需要 pane 归属）。
@@ -4099,9 +4090,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       }
       if (trimmedText === "/resume") {
         // Desktop: scan the current conversation's host's disk (all projects),
-        // so sessions this app never created are reachable. plugin hosts: reopen
-        // the header popup over the already-loaded list — same scope as the
-        // 「历史对话」 button, which the plugin cannot widen (no workspace switch).
+        // so sessions this app never created are reachable.
         if (isDesktop) {
           const requestId = String(Date.now());
           resumeRequestIdRef.current = requestId;
@@ -4290,7 +4279,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   }, []);
 
   // 「打开后台任务面并定位到这个任务」的一次性请求：桌面端挂在 tab 上
-  // （`PanelTab.tasksFocus`），这里给没有面板机制的插件端用。
+  // （`PanelTab.tasksFocus`），对话框路径也用同一份状态。
   // 消费即清，关掉对话框也清——下次打开该是列表态。
   const [tasksDialogFocus, setTasksDialogFocus] =
     useState<BackgroundTasksFocus | null>(null);
@@ -4442,9 +4431,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   }, []);
 
   /**
-   * `/resume` picker selection. plugin hosts go through handleSessionSelect so the
-   * restore path and its streaming/background-task guard are exactly the ones
-   * the 「历史对话」 list uses. Desktop picks arrive from the disk scan, which
+   * `/resume` picker selection. Desktop picks arrive from the disk scan, which
    * carries the session's own workdir — the host switches the pane to that
    * session (spawning/activating it) after verifying the directory exists.
    */
@@ -4926,9 +4913,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     );
   }, []);
 
-  // 后台任务面只有一个承载：桌面端是右侧面板的 tab，插件端是对话框
-  // （插件端没有面板机制）。带 id 打开时直接进那个任务的详情——对话里
-  // 已后台化的工具行、Workflow 工具行都从这里进来（spec
+  // 后台任务面只有一个承载：桌面端是右侧面板的 tab。带 id 打开时直接进那个
+  // 任务的详情——对话里已后台化的工具行、Workflow 工具行都从这里进来（spec
   // multi-agent/task-background-execution.md「从工具行进入后台任务详情」）。
   const openTasksSurface = useCallback(
     (taskId?: string) => {
@@ -5173,8 +5159,6 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // loading stub; the host reads the file and replies
   // with desktopFileContent to fill it in. The host is captured per-pane so a
   // split-view sibling's click never resolves against this pane's host.
-  // plugin hosts (VSCE/JetBrains) keep the plain openFile RPC that opens the file
-  // in the IDE — only the desktop host intercepts the click for the panel.
   // Desktop .html/.htm paths are previewed instead (desktop-preview.md「本地
   // HTML 文件预览」): the host re-hosts the file on a loopback server and the
   // reply fills a preview tab; errors fall back to the file panel below.
@@ -5619,8 +5603,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
 
   // Desktop only: clicking a localhost link opens a NEW preview tab ("新链接新
   // tab") instead of navigating the existing one — several addresses can be
-  // previewed side by side. Message.tsx gates on lewisHostType, so this never
-  // fires in plugin hosts.
+  // previewed side by side. Message.tsx gates on lewisHostType.
   const handleOpenPreview = useCallback(
     (url: string) => {
       addTab({ kind: "preview", previewUrl: url });
@@ -5629,8 +5612,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   );
 
   // ---- 开发服务器：命令出口与动作（spec desktop/desktop-dev-servers.md）--------
-  // 命令统一 `desktop*` 前缀 ⇒ 契约审计判为桌面专属，插件端两套 switch 不需要登记
-  // （那两端也拿不到这张卡，结构上不存在）。
+  // 命令统一 `desktop*` 前缀 ⇒ 契约审计判为桌面专属。
   // 载荷整条传入（而不是「命令名 + 额外字段」两参）：命令字面量必须留在调用点，
   // 否则 `scripts/audit-webview-commands.mjs` 扫不到发送点，这七条全部被它判成
   // 宿主侧死注册（它只认 `command: "X"` 这个形状）。
@@ -6017,8 +5999,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
           selection={diffSelection}
           onSelectionChange={setDiffSelection}
           // 文件头上的「打开文件」：同一套打开链路（桌面端落到文件面板的一级
-          // tab，插件端落到宿主编辑器），spec desktop-diff-panel.md「从差异面板
-          // 打开文件」。
+          // tab），spec desktop-diff-panel.md「从差异面板打开文件」。
           onOpenFile={handleOpenFile}
           {...common}
         />
@@ -6059,9 +6040,9 @@ export const ChatApp: React.FC<ChatAppProps> = ({
       return <PlanPane content={planContent} {...common} />;
     }
     if (kind === "tasks") {
-      // 数据与插件端对话框完全同源（`backgroundTasksChange` 推送的同一份
-      // 列表），面板只换承载方式：列表 / 详情两态、运行中分组、停止与输出
-      // 轮询都在组件内部，关 tab 不影响任务本身。
+      // 数据与对话框完全同源（`backgroundTasksChange` 推送的同一份列表），
+      // 面板只换承载方式：列表 / 详情两态、运行中分组、停止与输出轮询都在
+      // 组件内部，关 tab 不影响任务本身。
       return (
         <BackgroundTasksPane
           tasks={state.backgroundTasks}
@@ -6496,8 +6477,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
                   contextUsage={contextUsage?.percent}
                   showContextUsage={hasVisibleMessages}
                   // 环上写不写百分比：桌面端**恒定不写**，环只画环 —— 数字在气泡、
-                  // rail 卡头与 /context 浮层里。插件端没有 rail，环是那一屏上唯一
-                  // 的读数，照旧写。
+                  // rail 卡头与 /context 浮层里。
                   showContextUsagePercent={!isDesktop}
                   onOpenContextPanel={toggleContextPanel}
                   contextPanelOpen={state.activeDialog === "context"}
@@ -6658,7 +6638,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
           command: "getAgentsContent",
           scope,
           // desktop host 按聚焦 pane 自行解析项目目录（见 desktopHost
-          // handleGetAgentsContent），此处 workdir 仅作插件端备用一致性字段——
+          // handleGetAgentsContent），此处 workdir 仅作备用一致性字段——
           // 用与归属守卫同一「当前项目」身份，避免往线上传 recents 头的旧路径。
           // 项目级与个人级都落在项目目录里，只有用户级不带 workdir。
           workdir: scope === "user" ? undefined : settingsWorkdir,
@@ -6762,8 +6742,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
           anchorRef={contextRingRef}
         />
       )}
-      {/* 后台任务：桌面端走右侧面板（上面的 renderPanelSlot），对话框只留给
-          没有面板机制的插件端（spec desktop-right-panel.md「后台任务面板」）。 */}
+      {/* 后台任务：桌面端走右侧面板（上面的 renderPanelSlot）；对话框路径
+          仅作兜底（spec desktop-right-panel.md「后台任务面板」）。 */}
       {state.activeDialog === "tasks" && !isDesktop && (
         <BackgroundTaskManager
           tasks={state.backgroundTasks}
@@ -7039,8 +7019,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         currentSession={state.currentSession}
         onSessionSelect={handleSessionSelect}
         sessionsLoading={state.sessionsLoading}
-        // `/resume` (plugin hosts) opens this very popup — one list, one scope, no
-        // second implementation to drift.
+        // Externally driven open state for the history popup (desktop `/resume`
+        // opens its own centered picker instead).
         sessionListOpen={!isDesktop && resumePickerOpen}
         onSessionListClose={handleResumeClose}
         onOpenSettings={handleOpenSettings}
@@ -7059,8 +7039,8 @@ export const ChatApp: React.FC<ChatAppProps> = ({
             : undefined
         }
         // 对话信息栏的开/关：紧跟面板那颗（右起第二颗），位置与屏幕上的顺序一致
-        // （面板在列左边）。只在桌面端 —— 插件端没有这一列；新对话页（还没有
-        // 可见消息）这颗也不挂（spec 场景 55）。
+        // （面板在列左边）。只在桌面端；新对话页（还没有可见消息）这颗也不挂
+        // （spec 场景 55）。
         railToggle={
           isDesktop && !showWelcome
             ? {
@@ -7083,12 +7063,11 @@ export const ChatApp: React.FC<ChatAppProps> = ({
             : undefined
         }
         headerActions={headerActions}
-        // 头部标题就地改名只给插件端（spec session-management.md「会话重命名
-        // 入口：CLI 与插件端」场景 8/9/10）。桌面端不传 —— 桌面端的改名入口是
-        // 侧边栏会话行菜单的「重命名」弹窗（spec session-management.md 平台边界、
-        // desktop-sessions.md「会话重命名」场景 1/2）。设计师 2026-10-30 预览评论：
-        // 「这里的重命名功能可以拿掉」。不传 ⇒ `canRename` 为假 ⇒ 标题退回纯展示
-        // （无 role/tabIndex/hover 高亮，也不再是 tab 停靠点），标题文字不变。
+        // 桌面端的改名入口是侧边栏会话行菜单的「重命名」弹窗（spec
+        // session-management.md 平台边界、desktop-sessions.md「会话重命名」场景
+        // 1/2），头部不传就地改名 —— 设计师 2026-10-30 预览评论：「这里的重命名
+        // 功能可以拿掉」。不传 ⇒ `canRename` 为假 ⇒ 标题退回纯展示（无
+        // role/tabIndex/hover 高亮，也不再是 tab 停靠点），标题文字不变。
         onRenameSession={isDesktop ? undefined : renameSessionFromHeader}
       />
       {isDesktop ? (
@@ -7246,14 +7225,13 @@ export const ChatApp: React.FC<ChatAppProps> = ({
           {showSessionRail && <SessionRail>{sessionRailChildren}</SessionRail>}
         </div>
       ) : (
-        // plugin hosts: the chat body always renders inside two flex wrappers.
-        // Outside the welcome page they are plain flex-column pass-throughs
-        // (layout equivalent to the old flat fragment); on the welcome page the
-        // CSS switches them to group-centering (brand + input card together,
-        // same as the desktop welcome scene). The wrappers are always present
-        // so entering/leaving the welcome page never unmounts the input card
-        // (e.g. the abort button must survive clearing the chat while
-        // streaming).
+        // The chat body always renders inside two flex wrappers. Outside the
+        // welcome page they are plain flex-column pass-throughs (layout equivalent
+        // to the old flat fragment); on the welcome page the CSS switches them to
+        // group-centering (brand + input card together, same as the desktop
+        // welcome scene). The wrappers are always present so entering/leaving the
+        // welcome page never unmounts the input card (e.g. the abort button must
+        // survive clearing the chat while streaming).
         <div className="ide-chat-wrap">
           <div className="ide-chat-main">{chatBodyContent}</div>
         </div>

@@ -1,5 +1,5 @@
 /**
- * 远控页按需取图（spec `remote/remote-web.md`「点消息里的图片路径看原图」）。
+ * 按需取图（spec `remote/remote-web.md`「点消息里的图片路径看原图」）。
  *
  * 通道底座（请求-响应、按 `requestId` 对号、超时收场）在 `previewRequest.ts`，
  * 这里只定义取图那条的命令名与回包翻译。为什么是模块级的一张表而不是组件内

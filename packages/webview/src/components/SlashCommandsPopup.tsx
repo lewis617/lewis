@@ -80,7 +80,7 @@ export const orderSlashCommands = (commands: SlashCommand[]): SlashCommand[] =>
  * 描述改由两颗入口给出，信息不丢：
  * 1. 悬停 / **键盘选中**时右侧气泡（`Tooltip` + `forceVisible`）—— 焦点在输入框、
  *    指针不动，所以选中项必须受控显示，不能只靠 `mouseenter`；
- * 2. 无悬停能力的设备（手机远控页，`hover: none`）气泡那条路走不通，描述就在选项
+ * 2. 无悬停能力的设备（`hover: none`）气泡那条路走不通，描述就在选项
  *    内折行显示（CSS 媒体查询控制，组件不做宿主判断）。
  *
  * 无障碍：气泡的 `aria-describedby` 由 Tooltip 挂在触发元素上，读屏能拿到描述。

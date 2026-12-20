@@ -7,10 +7,9 @@
  * ui/focus-view.md 场景 1 —— 所以那颗键由 `configurationData` 承载，本模块不再
  * 有它的读写。
  *
- * **入口在设置页，不在聊天界面**（2026-11-27 用户拍板）：设置页与聊天视图可能
- * 是两块不同的渲染面 —— 插件端是同一个 webview 内的页面切换，桌面端设置是独立
- * 窗口 —— 所以写完要能通知到已挂载的那个视图：同页面靠 listeners，跨窗口靠
- * storage 事件。
+ * **入口在设置页，不在聊天界面**（2026-11-27 用户拍板）：桌面端设置是独立窗口，
+ * 与聊天视图不在同一块渲染面上 —— 所以写完要能通知到已挂载的那个视图：
+ * 同页面靠 listeners，跨窗口靠 storage 事件。
  */
 
 interface BooleanPreference {
@@ -99,7 +98,7 @@ const worktreePreference = createBooleanPreference(WORKTREE_KEY, false);
  * `persisted.` 键里记，与仓库无关、不按项目分）。见 spec
  * desktop/desktop-sessions.md 场景 11–14。
  *
- * 与前两颗不同的一点：这颗的入口就在聊天界面（新会话页 / 远控新建对话弹窗），
+ * 与前两颗不同的一点：这颗的入口就在聊天界面（新会话页），
  * 所以 `subscribe` 暂时没人用 —— 我们**不**按跨分屏实时翻转别的 pane 正在编辑
  * 的草稿，只保证下一次新建对话（或重新挂载）时读到最新值。
  *

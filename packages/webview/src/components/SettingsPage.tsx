@@ -25,8 +25,7 @@
  *   设置页对应选项卡的既有语义）
  *
  * Layout/dimensions follow the designer's high-fidelity prototype mapped onto
- * lewis's native React + VS Code theme tokens; no Element Plus dependency is
- * used.
+ * lewis's native React + theme tokens; no Element Plus dependency is used.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -71,21 +70,20 @@ export interface SettingsPageProps {
    *  （通常是单键）——未改动的键、仍处于「未设置」态的键都不出现，宿主与 CLI RPC
    *  把「省略键」当作「不改该键」（spec 边界说明「省略键 = 不改该键」）。 */
   onSave?: (data: ConfigurationData) => void;
-  /** 主题偏好（仅桌面端传入；未传入 = 插件端，不渲染「桌面端设置」区块与
-   *  主题行）。选择即时生效（onThemeChange 触发 host setThemeSource），
-   *  不依赖保存按钮。 */
+  /** 主题偏好（桌面端传入；未传入时不渲染「桌面端设置」区块与主题行）。
+   *  选择即时生效（onThemeChange 触发 host setThemeSource），不依赖保存按钮。 */
   themeSource?: ThemeSource;
   /** 用户选择新主题偏好（"system" | "light" | "dark"），host 持久化并应用。 */
   onThemeChange?: (source: ThemeSource) => void;
-  /** 桌面端保活三开关（仅桌面端传入；未传入 = 插件端，不渲染这三行）。值是
+  /** 桌面端保活三开关（未传入时不渲染这三行）。值是
    *  host `desktopKeepAwakeSettings` 广播的全量快照 + 本实例的乐观改动；
    *  初值 null = 尚未收到快照，此时不渲染（spec desktop-keep-awake.md）。
    *  总开关关着时两个细化项置灰（取值仍可见），改一下即生效、无保存按钮。 */
   keepAwakeSettings?: DesktopKeepAwakeSettings | null;
   /** 用户改某一个保活开关，载荷只带**本次改动的键**（host 侧合并）。 */
   onKeepAwakeChange?: (patch: Partial<DesktopKeepAwakeSettings>) => void;
-  /** 系统通知三类的等级（仅桌面端传入；未传入 = 插件端或尚未收到 host 推送，
-   *  不渲染「桌面端设置」区块的「系统通知」分组，spec desktop-notifications.md
+  /** 系统通知三类的等级（桌面端传入；未传入 = 尚未收到 host 推送，不渲染「桌面端
+   *  设置」区块的「系统通知」分组，spec desktop-notifications.md
    *  故事 3 场景 9）。值是 host `desktopNotificationSettings` 广播的全量快照 +
    *  本实例的乐观改动；选择即时生效（onNotificationLevelsChange 触发 host
    *  setNotificationSettings），不依赖保存按钮。 */
@@ -150,9 +148,8 @@ export interface SettingsPageProps {
    *  新项目重读。不传 = 宿主没有这两档缓存（或不会切项目），本组件仍会清掉自己
    *  的草稿。
    *
-   *  为什么必须由宿主清缓存：插件端设置页是**常驻**的编辑器区 tab，每次
-   *  `openSettings` 宿主都重推一份新的 `workdir`（VS Code `chatProvider.openSettings`
-   *  → `settingsState`），而缓存内容本身不会跟着变——不清就等于把 A 项目的正文停在
+   *  为什么必须由宿主清缓存：切项目 / 切会话时 `workdir` 会换（宿主重推
+   *  `settingsState`），而缓存内容本身不会跟着变——不清就等于把 A 项目的正文停在
    *  编辑器里，用户点一次保存就把 B 项目的 `AGENTS.md` 覆盖成 A 的内容。 */
   onResetProjectAgentsContent?: () => void;
   /** 初始选中的导航项（/agents → subagents、/skills → skills 斜杠命令唤起时由外层传入） */
@@ -240,7 +237,7 @@ export interface AgentsConflict {
 }
 
 /**
- * 用户偏好「未设置」态的表达（spec agent-config「插件端配置入口」场景 7–8）：
+ * 用户偏好「未设置」态的表达（spec agent-config 场景 7–8）：
  *
  * settings.json 里没有某个键时，控件显示**系统默认**而不是假装一个真实值——
  * 语言下拉用一个显式项（下拉没有 placeholder 语义）、两个数字输入留空 + 灰字
@@ -370,10 +367,9 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** 当前宿主能看到的导航分组。桌面端把「插件市场」整项摘掉——它已有独立的整页视图
+/** 当前可见的导航分组。桌面端把「插件市场」整项摘掉——它已有独立的整页视图
  *  （侧边栏「新对话」下方的入口，spec ecosystem/plugin.md 场景 1），设置页不再重复
- *  一个入口；插件端（VS Code / JetBrains）没有侧边栏整页，设置页这项是它们唯一的
- *  入口，必须保留。 */
+ *  一个入口。 */
 const navGroupsForCurrentHost = (): NavGroup[] =>
   NAV_GROUPS.map((group) => ({
     ...group,
@@ -421,15 +417,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
 }) => {
   const [activeNav, setActiveNav] = useState<NavKey>(initialNav ?? "global");
 
-  // macOS 全屏状态（仅 desktop 宿主有 Provider 供值；插件端无 Provider 读默认
+  // macOS 全屏状态（desktop 宿主有 Provider 供值，无 Provider 时读默认
   // false）——设置页占满整个 view 时由自身窗口行承接红绿灯让位，系统全屏
   // （红绿灯隐藏）时让位行收起。
   const { fullScreen } = useDesktopChrome();
 
-  // 插件端标签页场景：设置页常驻挂载，/agents、/skills 再次唤起时 host 通过
-  // settingsState 下发新的 nav，此处同步选中项（desktop 每次打开会重挂载，
-  // 初始值已覆盖，本同步为幂等）。同步在 render 期做：不留「先画上一个 tab、
-  // 下一帧才切过去」的中间帧。
+  // /agents、/skills 再次唤起时 host 通过 settingsState 下发新的 nav，此处同步
+  // 选中项（每次打开重挂载时初始值已覆盖，本同步为幂等）。同步在 render 期做：
+  // 不留「先画上一个 tab、下一帧才切过去」的中间帧。
   const [syncedNav, setSyncedNav] = useState(initialNav);
   if (initialNav !== syncedNav) {
     setSyncedNav(initialNav);
@@ -718,11 +713,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   }, [agentsConflict]);
 
   // 项目换了（`workdir` 变化）⇒ 手上这两档草稿属于上一个项目，必须当场作废。
-  // 插件端设置页常驻、`workdir` 每次打开都可能换（VS Code / JetBrains 的
-  // `settingsState`）；桌面端切项目/会话也会换。不清就把 A 项目的正文停在编辑器里，
-  // 用户点保存即落到 B 项目（spec memory-management 场景 6「项目级与个人级必须按
-  // 新项目重新读取」）。**用户级不重置**：`~/.lewis/AGENTS.md` 与项目无关，同一场景
-  // 明确「用户级不重读」。
+  // 桌面端切项目 / 会话时 `workdir` 会换（`settingsState` 重推）。不清就把 A 项目的
+  // 正文停在编辑器里，用户点保存即落到 B 项目（spec memory-management 场景 6「项目级
+  // 与个人级必须按新项目重新读取」）。**用户级不重置**：`~/.lewis/AGENTS.md` 与项目
+  // 无关，同一场景明确「用户级不重读」。
   //
   // 顺序有意放在下面的加载 effect 之前：本次提交先清草稿 + 请宿主把缓存置回 null
   // （父组件随即重渲染、prop 变 null），下一轮的加载 effect 才算「尚未加载」并按
@@ -944,8 +938,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
               drag），背景与导航同色一体无条带；「返回」按钮位于窗口行下方单独一行
               （不与红绿灯同排，左缘与导航项对齐）。进入系统全屏（红绿灯隐藏）时
               让位行整行收起（高度归零、内容上移贴顶），退出全屏恢复。仅
-              desktop+darwin 真机渲染（插件端 / Windows / Linux 无窗口 chrome，
-              不渲染窗口行，返回按钮保持左导航首行原布局）。 */}
+              desktop+darwin 真机渲染（Windows / Linux 无窗口 chrome，不渲染窗口行，
+              返回按钮保持左导航首行原布局）。 */}
           {isMacHiddenTitlebar() && (
             <div
               className={`settings-window-row${
@@ -1173,8 +1167,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                   按钮。2026-09-08 拍板从「基础设置」拆出。「系统通知」分组（spec
                   desktop-notifications.md 故事 3）同属此档：经
                   setNotificationSettings 持久化于同一 configStore，三类等级
-                  （回合完成只有两档）+ 提示音下拉 + 「通知时提醒我」开关；插件端
-                  收不到 desktopNotificationSettings 广播，不渲染。 */}
+                  （回合完成只有两档）+ 提示音下拉 + 「通知时提醒我」开关；未收到
+                  desktopNotificationSettings 广播时不渲染。 */}
               {(themeSource !== undefined ||
                 keepAwakeSettings !== undefined ||
                 notificationLevels !== undefined) && (

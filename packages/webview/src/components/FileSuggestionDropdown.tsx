@@ -9,7 +9,7 @@ import "../styles/FileSuggestionDropdown.css";
  * FileSuggestionDropdown - A dropdown component for file suggestions
  *
  * This component displays a list of file suggestions when the user types @ in the message input.
- * It supports keyboard navigation and file icons using VS Code's codicon font.
+ * It supports keyboard navigation and file icons using the codicon font.
  */
 export const FileSuggestionDropdown: React.FC<FileSuggestionDropdownProps> = ({
   suggestions,
@@ -141,7 +141,7 @@ export const FileSuggestionDropdown: React.FC<FileSuggestionDropdownProps> = ({
       {!isLoading && suggestions.length === 0 && filterText && (
         <div className="suggestion-item suggestion-empty">
           {/* 放大镜改用与面板工具条同款的 SearchIcon（0917 评论「文件建议空态
-              也一起换」）；插件端保持 codicon 字体图标，同一 surface 不混图标库 */}
+              也一起换」）。 */}
           {isDesktopHost() ? (
             <SearchIcon className="suggestion-icon" />
           ) : (

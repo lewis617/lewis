@@ -99,7 +99,7 @@ interface DesktopShellProps {
  * reorders within a row or moves across rows (`desktopMovePane`; the header is
  * only a drag source once a second pane exists), dragging a pane/session onto
  * the top or bottom edge band of a single-row layout splits
- * it into two rows (VS Code-style translucent drop zone), and dragging a
+ * it into two rows (translucent drop zone), and dragging a
  * separator resizes the adjacent pair (`desktopResizePanes`) or the two rows
  * (`desktopResizePaneRows`), with a live local preview. The webview never
  * applies the new order or sizes on its own — it waits for `desktopPanes`.
@@ -144,7 +144,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
     row: number;
     x: number;
   } | null>(null);
-  // VS Code-style translucent overlay while hovering an edge band (only in a
+  // Translucent overlay while hovering an edge band (only in a
   // single-row layout): drop splits the layout into two rows.
   const [dropZone, setDropZone] = useState<DropZone | null>(null);
   const [resizePreview, setResizePreview] = useState<{
