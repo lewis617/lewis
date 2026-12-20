@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_WORKDIR, loadConfig } from "../src/config.js";
 
 describe("loadConfig", () => {
-  it("defaults lewisBin to packages/lewis/bin/lewis.js and keeps the repo workdir", () => {
+  it("defaults lewisBin to packages/cli/bin/lewis.js and keeps the repo workdir", () => {
     const config = loadConfig({}, undefined);
 
     expect(config.lewisBin).toBe(
@@ -14,7 +14,7 @@ describe("loadConfig", () => {
         path.dirname(fileURLToPath(import.meta.url)),
         "..",
         "..",
-        "lewis",
+        "cli",
         "bin",
         "lewis.js",
       ),

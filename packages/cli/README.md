@@ -10,10 +10,10 @@ From the repository root:
 ```bash
 pnpm install
 pnpm build
-node packages/lewis/bin/lewis.js --help
+node packages/cli/bin/lewis.js --help
 ```
 
-Within `packages/lewis`, run `pnpm build` and then `node bin/lewis.js --help`.
+Within `packages/cli`, run `pnpm build` and then `node bin/lewis.js --help`.
 
 ## Configuration
 

@@ -18,9 +18,9 @@ export interface FeishuBridgeConfig {
 }
 
 function defaultLewisBin(): string {
-  // packages/feishu/src/config.ts -> packages/ -> packages/lewis/bin/lewis.js
+  // packages/feishu/src/config.ts -> packages/ -> packages/cli/bin/lewis.js
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "..", "lewis", "bin", "lewis.js");
+  return path.resolve(here, "..", "..", "cli", "bin", "lewis.js");
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {

@@ -1,7 +1,7 @@
 /**
  * Reusable line-delimited JSON-RPC client for the lewis daemon.
  *
- * S0 底座：desktop / 外部宿主可直接复用，不依赖 packages/lewis 的 CLI 主入口图。
+ * S0 底座：desktop / 外部宿主可直接复用，不依赖 packages/cli 的 CLI 主入口图。
  * 支持：
  *   - POSIX unix socket 与 Windows named pipe 地址推导（与 daemon 端共用一份规则）；
  *   - 按需自动拉起 `lewis --daemon <socket>`；
@@ -53,7 +53,7 @@ export type Unsubscribe = () => void;
 export interface DaemonClientOptions {
   /** Defaults to the platform-correct lewis daemon default socket. */
   socketPath?: string;
-  /** Path to `packages/lewis/bin/lewis.js`; required for auto-start. */
+  /** Path to `packages/cli/bin/lewis.js`; required for auto-start. */
   lewisBin?: string;
   /** Auto-start the daemon when no listener is reachable (default true). */
   autoStart?: boolean;

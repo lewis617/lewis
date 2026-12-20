@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build as esbuild } from "esbuild";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -10,6 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,16 +124,144 @@ describe("desktop protocol surface", () => {
     expect(hostSource).not.toContain('from "../index.js"');
     expect(hostSource).toContain('from "./client/daemonClient.js"');
 
+    expect(hostSource).not.toContain("../core/utils/userSettings.js");
+    expect(hostSource).toContain('from "../core/constants/index.js"');
+
     const exported = Object.keys(host);
     expect(exported).toContain("LewisDaemonClient");
-    expect(exported).toContain("readUserPreferenceSettings");
     expect(exported).toContain("isRequest");
     expect(exported).toContain("takeTailFromMemory");
-    expect(exported).toContain("contextLengthToContextWindow");
+    // Settings read/write lives behind daemon RPCs; the CLI's file-based
+    // userSettings helpers must not be part of the host surface (they pull the
+    // builtin content chain into the host bundle). Preference display labels
+    // were dropped as well — hosts show the raw keys on write failures.
+    for (const removed of [
+      "USER_PREFERENCE_LABELS",
+      "describeUserPreferencePatch",
+      "userSettingsFilePath",
+      "readUserPreferenceSettings",
+      "readUserPreferenceView",
+      "updateUserPreferenceSettings",
+      "readCliSettings",
+      "contextLengthToContextWindow",
+      "contextWindowToContextLength",
+      "CONTEXT_WINDOW_ENV_KEY",
+      "DISABLE_AUTO_MEMORY_ENV_KEY",
+      "AUTO_MEMORY_FREQUENCY_ENV_KEY",
+      "COMPLETION_MODEL_ENV_KEY",
+    ]) {
+      expect(exported).not.toContain(removed);
+    }
     for (const name of exported) {
       expect(name).not.toMatch(
         /^(Mod|mod(M|P|S|T|R)|CodeChat|Artifact|writeArtifact|remoteControl|getAuthStatus|getAccountInfo|login$|logout$|installGitCredential)/,
       );
+    }
+  });
+
+  it("publishes only the narrow ./host export and keeps the CLI entrypoints", () => {
+    const pkg = JSON.parse(readSource("package.json")) as {
+      name?: string;
+      main?: string;
+      bin?: Record<string, string>;
+      files?: string[];
+      exports?: Record<string, unknown>;
+      scripts?: Record<string, string>;
+      dependencies?: Record<string, string>;
+    };
+    expect(pkg.name).toBe("@lewis617/lewis");
+    expect(pkg.main).toBe("dist/bundle/lewis.mjs");
+    expect(pkg.bin?.lewis).toBe("bin/lewis.js");
+
+    const exportsField = pkg.exports ?? {};
+    const keys = Object.keys(exportsField);
+    for (const key of keys) {
+      expect(key).not.toContain("*");
+      expect(key.toLowerCase()).not.toContain("mod");
+    }
+    expect(keys.sort()).toEqual([".", "./host", "./package.json"]);
+    expect(exportsField["./host"]).toEqual({
+      types: "./dist/types/host/index.d.ts",
+      import: "./dist/host/index.mjs",
+      default: "./dist/host/index.mjs",
+    });
+    expect(exportsField["./package.json"]).toBe("./package.json");
+    expect(exportsField["."]).toBe("./dist/bundle/lewis.mjs");
+
+    // Every export target must be shipped: dist/ is in `files`.
+    expect(pkg.files).toEqual(expect.arrayContaining(["dist", "bin"]));
+    const targets: string[] = [];
+    const collect = (value: unknown) => {
+      if (typeof value === "string") targets.push(value);
+      else if (value && typeof value === "object") {
+        for (const nested of Object.values(value)) collect(nested);
+      }
+    };
+    collect(exportsField);
+    for (const target of targets) {
+      expect(
+        target === "./package.json" || target.startsWith("./dist/"),
+        target,
+      ).toBe(true);
+    }
+
+    // The build script must produce both the CLI bundle and the host bundle +
+    // declarations that the exports point at.
+    const buildScript = pkg.scripts?.build ?? "";
+    expect(buildScript).toContain("scripts/bundle.mjs");
+    expect(buildScript).toContain("scripts/build-host.mjs");
+    expect(buildScript).toContain("tsconfig.host.json");
+
+    // No workspace SDK package may creep in as a runtime dependency.
+    for (const dep of Object.keys(pkg.dependencies ?? {})) {
+      expect(dep.startsWith("@lewis617/"), dep).toBe(false);
+    }
+  });
+
+  it("keeps the ./host closure free of UI / Ink / React and third-party deps", async () => {
+    const result = await esbuild({
+      entryPoints: [path.join(PACKAGE_ROOT, "src/host/index.ts")],
+      bundle: true,
+      write: false,
+      metafile: true,
+      format: "esm",
+      platform: "node",
+      target: "node22",
+      logLevel: "silent",
+    });
+    const metafile = result.metafile;
+    if (!metafile) throw new Error("esbuild produced no metafile");
+    const relativeInputs = Object.keys(metafile.inputs).map((input) =>
+      path.relative(PACKAGE_ROOT, input).split(path.sep).join("/"),
+    );
+    for (const input of relativeInputs) {
+      expect(input.startsWith("node_modules/"), input).toBe(false);
+      expect(input.startsWith("src/components/"), input).toBe(false);
+    }
+    expect(relativeInputs).not.toContain("src/index.ts");
+    expect(relativeInputs).not.toContain("src/stdio/agentBridge.ts");
+    expect(relativeInputs).not.toContain("src/core/agent.ts");
+    for (const input of relativeInputs) {
+      expect(input.startsWith("src/core/builtin/"), input).toBe(false);
+    }
+    expect(relativeInputs).not.toContain("src/core/utils/configPaths.ts");
+    expect(relativeInputs).not.toContain("src/core/utils/builtinEmbed.ts");
+    expect(relativeInputs).not.toContain("src/core/utils/userSettings.ts");
+
+    const output = Object.values(metafile.outputs)[0];
+    // Without the builtin content chain the host bundle stays tens of KB; a
+    // regression that re-drags builtin skills pushes it past 250 KB.
+    expect(output.bytes).toBeLessThan(128 * 1024);
+    expect(output.imports.length).toBeGreaterThan(0);
+    const builtins = new Set(
+      builtinModules.map((name) => name.replace(/^node:/, "")),
+    );
+    for (const imported of output.imports) {
+      expect(imported.external, imported.path).toBe(true);
+      expect(
+        builtins.has(imported.path.replace(/^node:/, "")),
+        `unexpected host runtime import: ${imported.path}`,
+      ).toBe(true);
     }
   });
 

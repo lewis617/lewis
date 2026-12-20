@@ -1,6 +1,6 @@
 name: CI
 
-# PR gate for the repository. The CLI package lives in `packages/lewis`
+# PR gate for the repository. The CLI package lives in `packages/cli`
 # (`@lewis617/lewis`); `check` runs its test suite in two halves (vitest
 # `--shard`, one runner each) and `check-extras` runs the two static gates
 # (type-check, lint), which are platform-agnostic and need no shard.
@@ -100,8 +100,8 @@ jobs:
         if: steps.filter.outputs.code == 'true'
         run: pnpm install --frozen-lockfile
 
-      # The bundle is what ships in the npm tarball (`packages/lewis/bin/lewis.js`
-      # loads `packages/lewis/dist/bundle/lewis.mjs`), so a PR that type-checks
+      # The bundle is what ships in the npm tarball (`packages/cli/bin/lewis.js`
+      # loads `packages/cli/dist/bundle/lewis.mjs`), so a PR that type-checks
       # but cannot bundle is still broken. It takes well under a second.
       - name: Build
         if: steps.filter.outputs.code == 'true'

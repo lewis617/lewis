@@ -1,5 +1,5 @@
 {
-  "$schema": "./packages/lewis/node_modules/oxlint/configuration_schema.json",
+  "$schema": "./packages/cli/node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript"],
   "categories": {
     "correctness": "error"

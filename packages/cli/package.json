@@ -17,6 +17,15 @@
   "bin": {
     "lewis": "bin/lewis.js"
   },
+  "exports": {
+    ".": "./dist/bundle/lewis.mjs",
+    "./host": {
+      "types": "./dist/types/host/index.d.ts",
+      "import": "./dist/host/index.mjs",
+      "default": "./dist/host/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
     "bin",
@@ -26,7 +35,7 @@
   ],
   "scripts": {
     "lewis": "tsx --tsconfig tsconfig.json src/index.ts",
-    "build": "rimraf dist && node scripts/bundle.mjs",
+    "build": "rimraf dist && node scripts/bundle.mjs && node scripts/build-host.mjs && tsrs -p tsconfig.host.json",
     "type-check": "tsrs --noEmit",
     "test": "vitest run",
     "lint": "oxlint --type-aware --threads 1",

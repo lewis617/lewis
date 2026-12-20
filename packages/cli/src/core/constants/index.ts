@@ -16,7 +16,6 @@ export * from "./messages.js";
 export * from "./plugins.js";
 export * from "./subagents.js";
 export * from "./telemetry.js";
-export * from "./userPreferences.js";
 export * from "./toolLimits.js";
 export * from "./tools.js";
 export * from "./viewMode.js";

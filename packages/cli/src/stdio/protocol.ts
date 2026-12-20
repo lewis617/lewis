@@ -59,7 +59,7 @@ export type {
   RequestMethod,
   ServerNotificationMethod,
   StartupStage,
-} from "../core/index.js";
+} from "../core/types/stdioProtocol.js";
 
 // ── Helper: is this a request (has id)? ─────────────────────────
 
