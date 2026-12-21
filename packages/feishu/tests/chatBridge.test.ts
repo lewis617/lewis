@@ -1001,6 +1001,52 @@ describe("ChatBridge per-chat MCP servers", () => {
     });
   });
 
+  it("re-sends the restarted bridge's new MCP URL when restoring a live session", async () => {
+    const first = setup({
+      mcpServersForChat: (chatId) => ({
+        feishu: {
+          type: "http" as const,
+          url: `http://127.0.0.1:33095/mcp/${encodeURIComponent(chatId)}`,
+        },
+      }),
+    });
+    first.bridge.handleIncomingText("chat-1", "hello");
+    await vi.waitFor(() => expect(first.daemon.sends).toHaveLength(1));
+    expect(first.sessions.get("chat-1")?.sessionId).toBe("sess-1");
+    const firstInit = first.daemon.requests.find((r) => r.method === "initialize");
+    expect(firstInit?.params).toMatchObject({
+      mcpServers: { feishu: { url: "http://127.0.0.1:33095/mcp/chat-1" } },
+    });
+
+    // Bridge restart: new process, new ephemeral MCP port, same daemon (with
+    // the session still live in memory) and same sessions store.
+    const restarted = new ChatBridge({
+      daemon: first.daemon,
+      sessions: new SessionStore(first.sessionsPath),
+      send: async () => {},
+      workdir: "/tmp/work",
+      mcpServersForChat: (chatId) => ({
+        feishu: {
+          type: "http" as const,
+          url: `http://127.0.0.1:41891/mcp/${encodeURIComponent(chatId)}`,
+        },
+      }),
+    });
+    bridges.push(restarted);
+
+    restarted.handleIncomingText("chat-1", "again");
+    await vi.waitFor(() => expect(first.daemon.sends).toHaveLength(2));
+
+    const initRequests = first.daemon.requests.filter((r) => r.method === "initialize");
+    const reattach = initRequests.at(-1);
+    expect(reattach?.params).toMatchObject({
+      restoreSessionId: "sess-1",
+      mcpServers: { feishu: { url: "http://127.0.0.1:41891/mcp/chat-1" } },
+    });
+    // The same session id is used for the follow-up turn: no rebuild.
+    expect(first.daemon.sends.at(-1)?.sessionId).toBe("sess-1");
+  });
+
   it("binds each chat's initialize to its own MCP URL and omits mcpServers when unset", async () => {
     const { bridge, daemon } = setup({ mcpServersForChat });
 

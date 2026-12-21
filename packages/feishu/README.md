@@ -90,6 +90,7 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「lewis 超时（N 秒），已中断」 |
 | `LEWIS_FEISHU_CREDS` | `~/.lewis/feishu.json` | 凭据文件路径 |
 | `LEWIS_FEISHU_SESSIONS` | `~/.lewis/feishu-sessions.json` | 会话映射文件路径 |
+| `LEWIS_FEISHU_MCP_PORT` | `0` | `sendFile` 进程内 MCP 服务固定端口；`0` 表示每次启动随机选空闲端口，非 0 端口被占用时自动回退到 `0` 并打一行 warning |
 
 模型/网关凭据沿用 lewis CLI 自己的配置（例如 `LEWIS_API_KEY`（API key/网关 token）、
 `LEWIS_BASE_URL`、`LEWIS_MODEL`、`LEWIS_FAST_MODEL` 等，见 `packages/cli/README.md`），桥本身不读取
@@ -163,7 +164,9 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
     不会误报；探活定时器在回合结束、中断和桥 shutdown 时清理，不会残留；
   - 回合总时长硬上限仍可通过 `LEWIS_BRIDGE_TIMEOUT_MS` 显式开启（opt-in）。
 - **出站图片/文件（MCP 工具 `sendFile`）**：
-  - 桥启动时在 `127.0.0.1` 上选一个空闲端口起进程内 MCP HTTP 服务，启动日志会打印
+  - 桥启动时默认在 `127.0.0.1` 上选一个空闲端口起进程内 MCP HTTP 服务（可用
+    `LEWIS_FEISHU_MCP_PORT` 固定端口；端口被占用时回退到随机空闲端口并打一行 warning），
+    启动日志会打印
     `feishu sendFile MCP server listening http://127.0.0.1:<port>/mcp/<chatId>`。
     每个 chat 对应一个端点 `/mcp/<chatId>`，chat 上下文由 URL 绑定，模型不需要知道或猜
     chatId。
@@ -189,9 +192,10 @@ daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/
     `msg_type=image` + `content=JSON.stringify({ image_key })`，或 `msg_type=file` +
     `content=JSON.stringify({ file_key })`。
   - 已知限制：不做图片分辨率本地校验（GIF ≤ 2000x2000、其他 ≤ 12000x12000，超限由飞书
-    接口报错）；不做音频转码。端口每次启动随机分配，若复用同一个仍在运行的 daemon
-    里已存在的旧会话，旧会话保存的 MCP 地址可能指向上一次桥进程的端口；此时在飞书里
-    删除该 chat 的 session 映射重开会话（或重启 daemon）即可恢复 `sendFile`。
+    接口报错）；不做音频转码。端口默认每次启动随机分配；桥重启后恢复/重连仍在 daemon
+    内存里的常驻会话时，daemon 会按本次 `initialize` 下发的完整 `mcpServers` 声明对账并
+    把变化的 server 断开重连到新地址，无需重建会话。想进一步避免地址变化可设置
+    `LEWIS_FEISHU_MCP_PORT` 固定端口。
 - **禁用的工具**：桥在每次 `initialize` 都带上 `disallowedTools`（daemon 原样转给
   `Agent.create`，工具管理器建表时就把它剔除，模型看不到也调不到），与 popo-bridge 同一
   策略：`AskUserQuestion`（飞书没有选项对话框，问了没人能答，去掉后模型改用文本提问）、

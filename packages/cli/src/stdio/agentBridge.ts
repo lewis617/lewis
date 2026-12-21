@@ -895,6 +895,20 @@ export class AgentBridge {
     if (params.restoreSessionId) {
       const live = this.sessions.get(params.restoreSessionId);
       if (live) {
+        // A re-attach may carry a fresh set of host-provided MCP servers (the
+        // Feishu bridge restarts and binds its sendFile server to a new port).
+        // The live agent keeps its manager, so apply them in place: changed
+        // servers are re-dialed instead of silently keeping the stale address.
+        if (params.mcpServers) {
+          // The declaration is the complete desired state: replace, don't
+          // merge — a server the re-attaching host dropped must not survive
+          // in storedConfig (or in the live manager).
+          live.storedConfig = {
+            ...live.storedConfig,
+            mcpServers: params.mcpServers,
+          };
+          await live.agent.applyHostMcpServers(params.mcpServers);
+        }
         return this.initializeReply(
           live.agent,
           live.createdWorkdir,
