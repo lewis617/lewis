@@ -89,6 +89,20 @@ describe("loadConfig", () => {
     expect(loadConfig({}, undefined).workdir).not.toBe(process.cwd());
   });
 
+  it("defaults the sendFile MCP port to 0 and accepts explicit or invalid values via LEWIS_FEISHU_MCP_PORT", () => {
+    expect(loadConfig({}, undefined).mcpPort).toBe(0);
+    expect(loadConfig({ LEWIS_FEISHU_MCP_PORT: "0" }, undefined).mcpPort).toBe(0);
+    expect(
+      loadConfig({ LEWIS_FEISHU_MCP_PORT: "41891" }, undefined).mcpPort,
+    ).toBe(41891);
+    expect(
+      loadConfig({ LEWIS_FEISHU_MCP_PORT: "not-a-port" }, undefined).mcpPort,
+    ).toBe(0);
+    expect(
+      loadConfig({ LEWIS_FEISHU_MCP_PORT: "-7" }, undefined).mcpPort,
+    ).toBe(0);
+  });
+
   it("disables the per-turn wall-clock timeout by default and keeps it opt-in", () => {
     expect(loadConfig({}, undefined).turnTimeoutMs).toBe(0);
     expect(loadConfig({ LEWIS_BRIDGE_TIMEOUT_MS: "0" }, undefined).turnTimeoutMs).toBe(0);

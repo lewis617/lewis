@@ -27,6 +27,7 @@ import {
 import type {
   Message,
   Logger,
+  McpServerConfig,
   McpServerStatus,
   GatewayConfig,
   ModelConfig,
@@ -1704,6 +1705,21 @@ export class Agent {
    */
   public async reconnectMcpServer(serverName: string): Promise<boolean> {
     return (await this.mcpManager.reconnectServer(serverName)).ok;
+  }
+
+  /**
+   * Replace host-provided MCP server declarations on a live agent.
+   *
+   * A client re-attaching to a session that is already running in this process
+   * sends fresh `mcpServers` in `initialize`; the live agent keeps its manager,
+   * so the new declarations are applied in place: changed servers are torn
+   * down and re-dialed (in the background), unchanged ones keep their
+   * connection.
+   */
+  public async applyHostMcpServers(
+    servers: Record<string, McpServerConfig>,
+  ): Promise<void> {
+    await this.mcpManager.applyHostServers(servers);
   }
 
   /**

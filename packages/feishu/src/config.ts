@@ -24,6 +24,7 @@ export interface FeishuBridgeConfig {
   workdir: string;
   permissionMode: string;
   turnTimeoutMs: number;
+  mcpPort: number;
 }
 
 /**
@@ -82,5 +83,9 @@ export function loadConfig(
     // tasks are governed by daemon liveness checks instead. Set a non-zero
     // LEWIS_BRIDGE_TIMEOUT_MS to opt back into a per-turn timeout.
     turnTimeoutMs: positiveInt(env.LEWIS_BRIDGE_TIMEOUT_MS, 0),
+    // Optional fixed port for the in-process sendFile MCP server. Default 0
+    // keeps the historical behavior: pick a free ephemeral port on every
+    // start. A fixed port keeps the advertised URL stable across restarts.
+    mcpPort: positiveInt(env.LEWIS_FEISHU_MCP_PORT, 0),
   };
 }

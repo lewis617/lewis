@@ -81,6 +81,7 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
     customTitle: undefined as string | undefined,
     destroy: vi.fn().mockResolvedValue(undefined),
     restoreSession: vi.fn().mockResolvedValue(undefined),
+    applyHostMcpServers: vi.fn().mockResolvedValue(undefined),
     sendMessage: vi.fn().mockResolvedValue(undefined),
     abortMessage: vi.fn(),
     renameSession: vi.fn().mockResolvedValue(undefined),
@@ -202,6 +203,42 @@ test("initialize re-attaches a live session instead of creating a second agent",
   expect(again.sessionId).toBe("test-session-id");
   // The creation directory, not the caller's cwd.
   expect(again.sessionCwd).toBe("/test/workdir");
+});
+
+test("initialize re-attaching a live session applies the new mcpServers to it", async () => {
+  const { bridge } = createBridge();
+  const agent = createMockAgent();
+  vi.mocked(Agent.create).mockResolvedValue(agent);
+
+  await bridge.handleRequest("initialize", {
+    workdir: "/test/workdir",
+    mcpServers: {
+      feishu: { type: "http", url: "http://127.0.0.1:33095/mcp/chat-1" },
+      legacy: { type: "http", url: "http://127.0.0.1:1/mcp/legacy" },
+    },
+  });
+  const mcpServers = {
+    feishu: { type: "http", url: "http://127.0.0.1:41891/mcp/chat-1" },
+  };
+  await bridge.handleRequest("initialize", {
+    workdir: "/test/workdir",
+    restoreSessionId: "test-session-id",
+    mcpServers,
+  });
+
+  // Still the same live agent — no rebuild, so history and transcript survive.
+  expect(Agent.create).toHaveBeenCalledTimes(1);
+  expect(agent.applyHostMcpServers).toHaveBeenCalledWith(mcpServers);
+
+  // A later config change rebuilds from storedConfig and sees the complete new
+  // declaration: the dropped `legacy` server is gone instead of merged in.
+  await bridge.handleRequest(
+    "updateConfig",
+    { model: "gpt-5" },
+    "test-session-id",
+  );
+  expect(Agent.create).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(Agent.create).mock.calls[1][0].mcpServers).toEqual(mcpServers);
 });
 
 test("initialize from disk anchors on the transcript's recorded workdir", async () => {

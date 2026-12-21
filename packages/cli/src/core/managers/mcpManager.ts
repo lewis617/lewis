@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import { basename, join } from "path";
 import { homedir } from "os";
+import { isDeepStrictEqual } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
@@ -49,6 +50,22 @@ interface McpConnection {
   client: Client;
   transport: Transport;
   process: null; // StdioClientTransport manages process internally
+}
+
+/**
+ * Config shape used to decide whether a host-provided server declaration
+ * actually changed. Metadata (`scope`, plugin bookkeeping `pluginRoot`) is not
+ * part of the connection identity and must not trigger a reconnect on its own
+ * (same rule as Claude Code's `areMcpConfigsEqual` / `hashMcpConfig`).
+ * Compares raw declarations, never the env-resolved runtime copy.
+ */
+function comparableHostConfig(
+  config: McpServerConfig,
+): Record<string, unknown> {
+  const comparable: Record<string, unknown> = { ...config };
+  delete comparable.scope;
+  delete comparable.pluginRoot;
+  return comparable;
 }
 
 /**
@@ -1332,6 +1349,116 @@ export class McpManager {
   }
 
   /**
+   * Apply host-provided server configs (`options.mcpServers`) to a live manager.
+   *
+   * The declaration is the complete desired state (Claude Code's `--mcp-config`
+   * / SDK `reconcileMcpServers` semantics): a client re-attaching to a session
+   * that is already running in this process (e.g. the Feishu bridge restarted
+   * on a new port) sends the full host server map in `initialize`, and this
+   * reconciles the live manager against it.
+   *
+   * - Names present before and now with an equal declaration (see
+   *   `comparableHostConfig`) keep their live connection untouched.
+   * - Changed entries have the old connection torn down, are marked
+   *   `reconnecting`, and are re-dialed in the background (a turn waits for
+   *   them through `waitForTurnDials`; a failed dial lands as a visible
+   *   `error` status).
+   * - Names that disappeared from the declaration are disconnected, dropped
+   *   from `servers` / `config` / `this.mcpServers`, and any reconnect timer
+   *   for them is cancelled — an old transport closing later must not arm a
+   *   timer for a server that is no longer configured.
+   * - Brand-new names are registered and dialed.
+   */
+  async applyHostServers(
+    servers: Record<string, McpServerConfig>,
+  ): Promise<void> {
+    if (this.destroyed) return;
+    const previous = this.mcpServers ?? {};
+    const next = { ...servers };
+    const dials: ScheduledDial[] = [];
+    let mutated = false;
+
+    for (const name of Object.keys(previous)) {
+      if (Object.prototype.hasOwnProperty.call(next, name)) continue;
+      mutated = true;
+      this.cancelReconnect(name);
+      if (this.connections.has(name)) {
+        await this.disconnectServer(name);
+      }
+      // disconnectServer leaves the name in userDisconnected and its close can
+      // arm another timer on a late `onclose`; cancel again and drop all state
+      // so the removed server is gone for good.
+      this.cancelReconnect(name);
+      this.servers.delete(name);
+      if (this.config) delete this.config.mcpServers[name];
+      this.autoDialAttempted.delete(name);
+      this.userDisconnected.delete(name);
+    }
+
+    for (const [name, config] of Object.entries(next)) {
+      const existing = this.servers.get(name);
+      const previousHost = previous[name];
+      const changed =
+        !existing ||
+        !isDeepStrictEqual(
+          comparableHostConfig(existing.rawConfig ?? existing.config),
+          comparableHostConfig(config),
+        ) ||
+        !isDeepStrictEqual(
+          comparableHostConfig(previousHost ?? config),
+          comparableHostConfig(config),
+        );
+      if (!changed) continue;
+      mutated = true;
+
+      this.cancelReconnect(name);
+      if (existing && this.connections.has(name)) {
+        await this.disconnectServer(name);
+      }
+      // disconnectServer records the teardown as a user decision; this is a
+      // config refresh, so the redial below must not be blocked by it.
+      this.userDisconnected.delete(name);
+      this.autoDialAttempted.delete(name);
+
+      const rawConfig: McpServerConfig = { ...config };
+      const missing = new Set<string>();
+      const resolvedConfig = resolveMcpServerConfig(
+        rawConfig,
+        this.envSnapshot,
+        missing,
+      );
+      this.servers.set(name, {
+        name,
+        config: resolvedConfig,
+        rawConfig,
+        ...(missing.size > 0 ? { missingEnvVars: [...missing] } : {}),
+        originalUrl: rawConfig.url,
+        scope: existing?.scope,
+        // Old connection is gone: advertise the redial right away.
+        status: existing ? "reconnecting" : "disconnected",
+        disabled: rawConfig.disabled === true,
+      });
+      if (this.config) {
+        this.config.mcpServers[name] = resolvedConfig;
+      } else {
+        this.config = { mcpServers: { [name]: resolvedConfig } };
+      }
+      dials.push(this.scheduleDial(name, "lazy"));
+    }
+
+    this.mcpServers = next;
+    if (mutated) {
+      // Publish the reconciled state (reconnecting / removed) before the
+      // background dials start, so panels see the transition instead of
+      // jumping straight from the old snapshot to the eventual result.
+      this.callbacks.onMcpServersChange?.(this.getAllServers());
+    }
+    if (dials.length > 0) {
+      void this.runDialBatch(dials);
+    }
+  }
+
+  /**
    * Resolve `${VAR}` in one server config against the env snapshot as it
    * stands right now, and warn about variables that are still missing.
    *
@@ -1979,6 +2106,18 @@ export class McpManager {
       // cannot see a handshake in flight, so the ownership check has to happen
       // here — whatever this dial produced must be reaped immediately, or it
       // becomes a process tree nobody owns.
+      if (!this.servers.has(name)) {
+        // The declaration was removed while this dial was in flight.
+        this.connections.delete(name);
+        await this.closeConnection(name, {
+          client: connectedClient,
+          transport: connectedTransport,
+        }).catch(() => {
+          /* best-effort */
+        });
+        return { ok: false, kind: "abandoned" };
+      }
+
       if (this.destroyed) {
         logger?.debug(
           `MCP server ${name} connected after its owner was destroyed; closing it`,
@@ -2354,6 +2493,9 @@ export class McpManager {
    */
   private scheduleReconnect(name: string): void {
     if (this.destroyed) return;
+    // A removed server (host declaration dropped it) must not be kept alive by
+    // a late transport close arming a timer for a name nobody owns any more.
+    if (!this.servers.has(name)) return;
     if (this.disconnecting.has(name) || this.userDisconnected.has(name)) return;
     if (this.reconnectTimers.has(name)) return;
     const attempts = (this.reconnectAttempts.get(name) ?? 0) + 1;

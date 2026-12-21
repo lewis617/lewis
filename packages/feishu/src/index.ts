@@ -35,14 +35,26 @@ async function main(): Promise<void> {
   const sessions = new SessionStore(config.sessionsPath);
 
   let adapter: FeishuAdapter | undefined;
-  const mcpServer = new SendFileMcpServer({
-    sendFile: async (chatId, filePath) => {
-      if (!adapter) throw new Error("Feishu adapter is not ready");
-      await adapter.sendFile(chatId, filePath);
-    },
+  const sendFile = async (chatId: string, filePath: string): Promise<void> => {
+    if (!adapter) throw new Error("Feishu adapter is not ready");
+    await adapter.sendFile(chatId, filePath);
+  };
+  let mcpServer = new SendFileMcpServer({
+    sendFile,
     log,
+    port: config.mcpPort,
   });
-  await mcpServer.start();
+  try {
+    await mcpServer.start();
+  } catch (error) {
+    if (config.mcpPort === 0) throw error;
+    log(
+      `warning: feishu sendFile MCP server could not bind fixed port ${config.mcpPort}, falling back to an ephemeral port:`,
+      String(error),
+    );
+    mcpServer = new SendFileMcpServer({ sendFile, log, port: 0 });
+    await mcpServer.start();
+  }
 
   const bridge = new ChatBridge({
     daemon,
