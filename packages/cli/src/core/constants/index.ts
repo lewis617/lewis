@@ -13,6 +13,7 @@ export * from "./memory.js";
 export * from "./mcpAuth.js";
 export * from "./messageWindow.js";
 export * from "./messages.js";
+export * from "./notifChannel.js";
 export * from "./plugins.js";
 export * from "./subagents.js";
 export * from "./telemetry.js";

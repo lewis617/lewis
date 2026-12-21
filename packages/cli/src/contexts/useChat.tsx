@@ -51,6 +51,12 @@ import { displayUsageSummary } from "../utils/usageSummary.js";
 import { formatContextBreakdown } from "../utils/formatContextBreakdown.js";
 import { renderTranscriptPlainText } from "../utils/exportRenderer.js";
 import { setClipboardText } from "../utils/clipboard.js";
+import {
+  describeConfirmationRequest,
+  IDLE_TURN_COMPLETED_BODY,
+  IDLE_TURN_ERROR_BODY,
+  notifyTerminal,
+} from "../utils/terminalNotify.js";
 import { expandLongTextPlaceholders } from "../managers/inputHandlers.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -576,6 +582,10 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [prefersReducedMotion] = useState(
     () => readCliSettings().prefersReducedMotion === true,
   );
+  // 终端通知通道：与上面同一层，启动时读一次，没有会话级覆盖。
+  const [notifPreference] = useState(
+    () => readCliSettings().preferredNotifChannel,
+  );
   const isExpandedRef = useRef(isExpanded);
 
   const [isTaskListVisible, setIsTaskListVisible] = useState(true);
@@ -698,6 +708,17 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
   const permissionCounterRef = useRef(0);
 
+  // ── 终端通知的记账（都在回调里读写，不参与渲染）────────────────────
+  // 还排着 / 正显示的确认条数：>0 时「本轮结束」的通知让路（那条待确认自己
+  // 已经弹过通知了）；新入队时也只有 0→1 这一下才发，别连弹好几条。
+  const pendingConfirmationsRef = useRef(0);
+  // 上一刻的 loading：只认 true→false 这一个边沿，也就是「一轮结束」。
+  const loadingRef = useRef(false);
+  // 这一轮是用户打断的：打断既不弹「已完成」也不弹「出错」。
+  const abortedTurnRef = useRef(false);
+  // 这一轮以错误收尾（scope === "turn" 的 error）：结束时换出错文案。
+  const erroredTurnRef = useRef(false);
+
   // Remount state
   const [remountKey, setRemountKey] = useState(0);
 
@@ -764,9 +785,17 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       const requestId = `cli_perm_${++permissionCounterRef.current}`;
       return new Promise<PermissionDecision>((resolve, reject) => {
         const settle = (decision: PermissionDecision) => {
+          pendingConfirmationsRef.current = Math.max(
+            0,
+            pendingConfirmationsRef.current - 1,
+          );
           resolve(decision);
         };
         const cancel = () => {
+          pendingConfirmationsRef.current = Math.max(
+            0,
+            pendingConfirmationsRef.current - 1,
+          );
           reject();
         };
         const queueItem = {
@@ -783,11 +812,21 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           reject: cancel,
         };
 
+        // 第一条待确认才发系统通知（队列里已有待确认时不重复发）。
+        const outstanding = pendingConfirmationsRef.current;
+        pendingConfirmationsRef.current = outstanding + 1;
+        if (outstanding === 0) {
+          notifyTerminal(
+            describeConfirmationRequest(toolName, toolInput).body,
+            { preference: notifPreference },
+          );
+        }
+
         // 入队即推进：没有在显示的确认时这一条直接成为「屏幕上那一条」。
         dispatchConfirmation({ type: "enqueue", item: queueItem });
       });
     },
-    [],
+    [notifPreference],
   );
 
   // Initialize AI manager
@@ -853,7 +892,12 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           setMessages((prev) => applyToolBlockUpdate(prev, params));
         },
         onNoticeAdded: (notice) => {
-          const { level, content } = notice;
+          const { level, content, scope } = notice;
+          // 出错收尾的回合（scope 为 "turn" 的 error）：结束时的通知换文案。
+          // 用户中断不带 scope，所以不会被当成出错。
+          if (scope === "turn" && level === "error") {
+            erroredTurnRef.current = true;
+          }
           if (isExpandedRef.current) return;
           // One-shot structural update — applied directly (a failure must not
           // be delayed by the tool-running window; a hook's round line must
@@ -927,6 +971,25 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           setConfiguredModels(models.map((m) => m.name));
         },
         onLoadingChange: (loading) => {
+          const wasLoading = loadingRef.current;
+          loadingRef.current = loading;
+          if (loading) {
+            // 新一轮开始：把上一轮的记账清掉。
+            abortedTurnRef.current = false;
+            erroredTurnRef.current = false;
+          } else if (wasLoading) {
+            const aborted = abortedTurnRef.current;
+            const errored = erroredTurnRef.current;
+            abortedTurnRef.current = false;
+            erroredTurnRef.current = false;
+            // 用户打断不发；确认框还开着时让路（那条待确认自己弹过了）。
+            if (!aborted && pendingConfirmationsRef.current === 0) {
+              notifyTerminal(
+                errored ? IDLE_TURN_ERROR_BODY : IDLE_TURN_COMPLETED_BODY,
+                { preference: notifPreference },
+              );
+            }
+          }
           setIsLoading(loading);
         },
         onCommandRunningChange: (running) => {
@@ -1080,6 +1143,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       initialPermissionMode,
       mcpServers,
       refreshMessages,
+      notifPreference,
     ],
   );
 
@@ -1557,6 +1621,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
   // Unified interrupt method, interrupt both AI messages and command execution
   const abortMessage = useCallback(() => {
+    abortedTurnRef.current = true;
     agentRef.current?.abortMessage();
   }, []);
 
@@ -1740,6 +1805,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     if (currentConfirmation) {
       currentConfirmation.reject();
     }
+    abortedTurnRef.current = true;
     agentRef.current?.abortMessage();
     hideConfirmation();
   }, [currentConfirmation, hideConfirmation]);
