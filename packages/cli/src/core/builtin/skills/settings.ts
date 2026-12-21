@@ -442,6 +442,35 @@ When hooks are registered via a **plugin**, Lewis automatically:
 
 The shell also receives \`LEWIS_PLUGIN_ROOT\` as an env var, so \`$LEWIS_PLUGIN_ROOT\` works in the hook script itself. For \`WorktreeCreate\`, the script must print the created worktree's absolute path to stdout.
 
+## Zero-Code System Notifications
+
+\`Stop\` and \`PermissionRequest\` are enough for terminal notifications without touching any Lewis code. Write the escape sequence to the terminal device (\`/dev/tty\`), not to stdout: a hook's stdout is its JSON response / context channel, and a stray escape sequence there is just noise in the payload.
+
+\`\`\`json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "command": "printf '\\\\033]9;lewis: 本轮已完成\\\\007' > /dev/tty" }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "command": "printf '\\\\033]9;lewis: 需要你确认\\\\007' > /dev/tty" }
+        ]
+      }
+    ]
+  }
+}
+\`\`\`
+
+- \`\\\\033]9;…\\\\007\` is OSC 9 (iTerm2 / WezTerm). Konsole / gnome-terminal / Windows Terminal read OSC 777 instead: \`printf '\\\\033]777;notify;lewis;本轮已完成\\\\007' > /dev/tty\`. A bare \`printf '\\\\007' > /dev/tty\` (BEL) is the fallback every terminal knows.
+- \`/dev/tty\` only exists in an interactive terminal; under \`-p\` or \`--daemon\` the redirect fails quietly and never pollutes structured output.
+- The built-in \`preferredNotifChannel\` path already covers these three moments (turn end, confirmation, question); reach for hooks when you want different words, a different sound, or one channel per event.
+
 ## Best Practices
 
 - **Keep hooks fast**: Long-running hooks can slow down your workflow unless they are \`async\`.
@@ -1389,6 +1418,7 @@ For detailed guidance on creating plugins and marketplaces, see [PLUGINS.md](\${
 - \`leanPrompt\`: Send the condensed prompt set (default \`true\`). Text only — the tool set, parameter schemas and permission decisions are unchanged; set \`false\` to send the full prompt and full tool descriptions.
 - \`viewMode\`: Which shape the transcript opens in. \`"focus"\` keeps every assistant paragraph on screen and folds the process between them into one line each. Unset (the default) shows the full transcript, and any value other than \`"focus"\` — including the retired spellings \`"verbose"\` and \`"default"\` — reads as unset. This key is the \`persistent default only\` — \`/focus [on|off]\` switches the current session on top of it and writes nothing.
 - \`prefersReducedMotion\`: Set \`true\` to stop the CLI's status-row motion (default \`false\`). The \`✻\` keeps still instead of cycling through its frames, and the live activity line (\`● Bash\`) loses the highlight that sweeps across it — the mark instead blinks a solid \`●\` on a two-second cycle. It only affects the terminal. Same key name as Claude Code's setting.
+- \`preferredNotifChannel\`: Which escape sequence the CLI's built-in system notifications use (default \`auto\`). \`auto\` reads the terminal out of the environment — iTerm2 / WezTerm get OSC 9, Windows Terminal / Konsole / VTE get OSC 777, everything else a plain BEL; the explicit values are \`iterm2\`, \`iterm2_with_bell\` (OSC 9 then one bell), \`terminal_bell\` and \`notifications_disabled\`. Three moments notify: a turn ends, a confirmation is queued, and \`AskUserQuestion\` waits for an answer — a turn you interrupted (Ctrl+C) never notifies, and a turn that ended with an error gets its own message. Only the interactive TUI sends them: \`-p\` / \`--print\` and \`--daemon\` write nothing, and the key is read from the user layer (\`~/.lewis/settings.json\`) like \`prefersReducedMotion\`. Same key name and values as Claude Code's setting. For your own wording, a sound, or one channel per event, use the \`Stop\` / \`PermissionRequest\` hooks instead (see [HOOKS.md](\${LEWIS_SKILL_DIR}/HOOKS.md)).
 - \`cleanupPeriodDays\`: Retention in days for **both** session transcripts and stale temporary worktrees (default \`30\`; \`0\` disables cleanup). Read once per process at startup, so it is the one key here that live reload does not revisit. Auto-memory directories are never deleted, and if the settings file has validation errors while this key is set, cleanup is skipped entirely rather than guessed from a half-read config. On the worktree side only the throwaway ones lewis creates for a subagent's \`isolation: worktree\` are eligible (name prefix \`sa-\`, which user-chosen names may not use) — a worktree you asked for by name, or one with uncommitted/unpushed work, is never touched.
 - \`nonDeferrableBuiltins\`: Built-in tool names that must stay declared instead of being loaded on demand (the "do not defer" override).
 

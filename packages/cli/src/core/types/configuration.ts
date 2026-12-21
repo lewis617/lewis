@@ -97,6 +97,22 @@ export interface SandboxConfiguration {
 export type ViewMode = "focus" | "verbose";
 
 /**
+ * 终端系统通知的通道（settings.json 顶层 \`preferredNotifChannel\`）。
+ *
+ * 键名与五个取值都照 Claude Code 的同名设置，便于用户迁移、也少发明概念：
+ * \`auto\`（缺省）按环境认终端；\`iterm2\` 只写 OSC 9；\`iterm2_with_bell\` 是
+ * OSC 9 之后再响一次铃；\`terminal_bell\` 只响铃；\`notifications_disabled\` 什么
+ * 都不发。未设置或无法识别的值都按 \`auto\` 生效（判定的唯一入口是
+ * constants/notifChannel.ts 的 \`asPreferredNotifChannel\`）。
+ */
+export type PreferredNotifChannel =
+  | "auto"
+  | "iterm2"
+  | "iterm2_with_bell"
+  | "terminal_bell"
+  | "notifications_disabled";
+
+/**
  * Root configuration structure for all Lewis Agent settings including hooks and environment variables
  */
 export interface LewisConfiguration {
@@ -190,6 +206,14 @@ export interface LewisConfiguration {
    * utils/userSettings.ts and `isFocusViewMode` in constants/viewMode.ts).
    */
   viewMode?: ViewMode;
+  /**
+   * 终端系统通知的通道（CLI 的终端体验开关，命名照 Claude Code 的同名设置）。
+   * 缺省 \`auto\`：按环境认终端 —— iTerm2 / WezTerm 走 OSC 9，Windows Terminal /
+   * Konsole / VTE 走 OSC 777，其余回退 BEL。只在交互 TUI 生效（\`-p\` 与
+   * \`--daemon\` 一律不发），且只读用户级 \`~/.lewis/settings.json\`（与
+   * \`prefersReducedMotion\` 同一层，不吃项目级覆盖）。
+   */
+  preferredNotifChannel?: PreferredNotifChannel;
   /**
    * Retired spelling of `enableRepl`, still accepted in local settings files so
    * a settings file written before the rename keeps working.
@@ -333,6 +357,8 @@ export interface UserPreferenceSettings {
   viewMode?: ViewMode;
   /** 减少动效（settings.json 顶层 \`prefersReducedMotion\`）。 */
   prefersReducedMotion?: boolean;
+  /** 终端通知通道（settings.json 顶层 \`preferredNotifChannel\`）。 */
+  preferredNotifChannel?: PreferredNotifChannel;
 }
 
 /** 用户偏好键（设置页控件）。 */

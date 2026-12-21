@@ -38,6 +38,27 @@ const hostNotice = vi.hoisted(() => ({
 // 它（bug：复位挂在 `/resume` 上，`/clear` 就把开关带进了新会话）。
 const preferences = vi.hoisted(() => ({
   viewMode: undefined as "focus" | undefined,
+  preferredNotifChannel: undefined as
+    | "notifications_disabled"
+    | "iterm2"
+    | undefined,
+}));
+
+// 终端通知：真实现会往 stdout 写转义序列，这里只验「什么时候发了什么正文」。
+// 正文怎么拼、序列怎么写是 utils/terminalNotify 自己的单测。
+const mockNotifyTerminal = vi.hoisted(() => vi.fn());
+const mockDescribeConfirmationRequest = vi.hoisted(() =>
+  vi.fn((toolName: string) => ({
+    kind: "permission",
+    body: toolName + " 待确认",
+  })),
+);
+
+vi.mock("../../src/utils/terminalNotify.js", () => ({
+  notifyTerminal: mockNotifyTerminal,
+  describeConfirmationRequest: mockDescribeConfirmationRequest,
+  IDLE_TURN_COMPLETED_BODY: "本轮已完成",
+  IDLE_TURN_ERROR_BODY: "任务出错，需要你查看",
 }));
 
 // Mock @lewis617/lewis
@@ -48,7 +69,10 @@ vi.mock("@core/index.js", async () => {
     Agent: {
       create: vi.fn(),
     },
-    readCliSettings: vi.fn(() => ({ viewMode: preferences.viewMode })),
+    readCliSettings: vi.fn(() => ({
+      viewMode: preferences.viewMode,
+      preferredNotifChannel: preferences.preferredNotifChannel,
+    })),
     onHostNotice: vi.fn(
       (callback: (notice: { kind: string; message: string }) => void) => {
         hostNotice.subscribers.push(callback);
@@ -139,6 +163,7 @@ describe("ChatProvider", () => {
     vi.clearAllMocks();
     hostNotice.subscribers.length = 0;
     preferences.viewMode = undefined;
+    preferences.preferredNotifChannel = undefined;
     // 权限档位是会被改的状态：`setPermissionMode` 之后 `getPermissionMode` 就该
     // 读到新值（与真 agent 一致）。`clearAllMocks` 只清调用记录、不清实现，所以
     // 每个用例都换一对新 mock，别把上一轮的状态带进来。
@@ -3175,6 +3200,160 @@ describe("ChatProvider", () => {
       await vi.waitFor(() => {
         expect(ctx.get().hint).toBe("用法：/focus [on|off]");
         expect(ctx.get().focusView).toBe(false);
+      });
+    });
+  });
+
+  /**
+   * 终端系统通知的触发点：本轮结束、需要确认、提问。
+   *
+   * 这里只认「什么时候调、传什么正文」；正文怎么拼、序列怎么写归
+   * utils/terminalNotify 自己的单测。
+   */
+  describe("terminal notifications", () => {
+    const withProvider = async () => {
+      let lastValue: ChatContextType | undefined;
+      renderWithProvider((val) => {
+        lastValue = val;
+      });
+      await vi.waitFor(() => {
+        expect(Agent.create).toHaveBeenCalled();
+      });
+      return {
+        get: () => lastValue as ChatContextType,
+        callbacks: () => vi.mocked(Agent.create).mock.calls[0][0].callbacks!,
+      };
+    };
+
+    it("本轮结束发一条 idle 通知，只认 true→false 这一个边沿", async () => {
+      const ctx = await withProvider();
+
+      ctx.callbacks().onLoadingChange!(true);
+      expect(mockNotifyTerminal).not.toHaveBeenCalled();
+
+      ctx.callbacks().onLoadingChange!(false);
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+      expect(mockNotifyTerminal).toHaveBeenCalledWith("本轮已完成", {
+        preference: undefined,
+      });
+
+      // 不是边沿的 false 不再发。
+      ctx.callbacks().onLoadingChange!(false);
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+    });
+
+    it("出错收尾的回合换出错文案", async () => {
+      const ctx = await withProvider();
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.callbacks().onNoticeAdded!({
+        level: "error",
+        content: "boom",
+        scope: "turn",
+      });
+      ctx.callbacks().onLoadingChange!(false);
+
+      expect(mockNotifyTerminal).toHaveBeenCalledWith("任务出错，需要你查看", {
+        preference: undefined,
+      });
+    });
+
+    it("旁支错误（scope 为 event）不算回合出错", async () => {
+      const ctx = await withProvider();
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.callbacks().onNoticeAdded!({
+        level: "error",
+        content: "旁支失败",
+        scope: "event",
+      });
+      ctx.callbacks().onLoadingChange!(false);
+
+      expect(mockNotifyTerminal).toHaveBeenCalledWith("本轮已完成", {
+        preference: undefined,
+      });
+    });
+
+    it("用户打断的这一轮不发通知", async () => {
+      const ctx = await withProvider();
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.get().abortMessage();
+      ctx.callbacks().onLoadingChange!(false);
+
+      expect(mockNotifyTerminal).not.toHaveBeenCalled();
+    });
+
+    it("待确认入队时发一条，队列里已有待确认时不重复发", async () => {
+      const ctx = await withProvider();
+
+      void ctx.get().showConfirmation("Bash", { command: "ls" });
+      expect(mockDescribeConfirmationRequest).toHaveBeenCalledWith("Bash", {
+        command: "ls",
+      });
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+      expect(mockNotifyTerminal).toHaveBeenCalledWith("Bash 待确认", {
+        preference: undefined,
+      });
+
+      void ctx.get().showConfirmation("Edit", { file_path: "a.ts" });
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+    });
+
+    it("确认框还开着时，本轮结束的通知让路", async () => {
+      const ctx = await withProvider();
+
+      void ctx.get().showConfirmation("Bash", { command: "ls" });
+      await vi.waitFor(() => {
+        expect(ctx.get().isConfirmationVisible).toBe(true);
+      });
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.callbacks().onLoadingChange!(false);
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+
+      // 答完以后余额回零，下一轮结束照发。
+      ctx.get().handleConfirmationDecision({ behavior: "allow" });
+      await vi.waitFor(() => {
+        expect(ctx.get().isConfirmationVisible).toBe(false);
+      });
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.callbacks().onLoadingChange!(false);
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(2);
+      expect(mockNotifyTerminal).toHaveBeenLastCalledWith("本轮已完成", {
+        preference: undefined,
+      });
+    });
+
+    it("取消（Esc）算打断：待确认自己那条照发，回合结束那条不发", async () => {
+      const ctx = await withProvider();
+
+      const decision = ctx.get().showConfirmation("Bash", {
+        command: "rm -rf /tmp/x",
+      });
+      await vi.waitFor(() => {
+        expect(ctx.get().isConfirmationVisible).toBe(true);
+      });
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.get().handleConfirmationCancel();
+      await expect(decision).rejects.toBeUndefined();
+      ctx.callbacks().onLoadingChange!(false);
+
+      expect(mockNotifyTerminal).toHaveBeenCalledTimes(1);
+    });
+
+    it("preferredNotifChannel 从 settings 传下去", async () => {
+      preferences.preferredNotifChannel = "notifications_disabled";
+      const ctx = await withProvider();
+
+      ctx.callbacks().onLoadingChange!(true);
+      ctx.callbacks().onLoadingChange!(false);
+
+      expect(mockNotifyTerminal).toHaveBeenCalledWith("本轮已完成", {
+        preference: "notifications_disabled",
       });
     });
   });

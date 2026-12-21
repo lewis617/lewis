@@ -53,6 +53,17 @@ describe("readCliSettings", () => {
     );
     expect(readCliSettings(file)).toEqual({});
   });
+  it("读取 preferredNotifChannel，认不出的取值当作没设置", () => {
+    writeFileSync(
+      file,
+      JSON.stringify({ preferredNotifChannel: "iterm2_with_bell" }),
+    );
+    expect(readCliSettings(file)).toEqual({
+      preferredNotifChannel: "iterm2_with_bell",
+    });
+    writeFileSync(file, JSON.stringify({ preferredNotifChannel: "nope" }));
+    expect(readCliSettings(file)).toEqual({});
+  });
 });
 describe("user preference settings", () => {
   it("updates only preference keys and preserves unrelated settings", async () => {
@@ -69,6 +80,7 @@ describe("user preference settings", () => {
         enableReplCoreTools: true,
         viewMode: "focus",
         prefersReducedMotion: true,
+        preferredNotifChannel: "notifications_disabled",
       },
       file,
     );
@@ -80,16 +92,19 @@ describe("user preference settings", () => {
       enableReplCoreTools: true,
       viewMode: "focus",
       prefersReducedMotion: true,
+      preferredNotifChannel: "notifications_disabled",
     });
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
       model: string;
       env: Record<string, string>;
       viewMode: string;
+      preferredNotifChannel: string;
     };
     expect(raw.model).toBe("keep-me");
     expect(raw.env.OTHER).toBe("1");
     expect(raw.env.LEWIS_CONTEXT_WINDOW).toBe("200000");
     expect(raw.viewMode).toBe("focus");
+    expect(raw.preferredNotifChannel).toBe("notifications_disabled");
     expect(contextLengthToContextWindow(128)).toBe(128000);
     expect(contextWindowToContextLength("128000")).toBe(128);
   });
@@ -103,12 +118,14 @@ describe("user preference settings", () => {
         autoMemoryEnabled: true,
         autoMemoryFrequency: 7,
         viewMode: "focus",
+        preferredNotifChannel: "iterm2",
       }),
     );
     expect(readUserPreferenceSettings(file)).toMatchObject({
       language: "zh-CN",
       contextLength: 200,
       viewMode: "focus",
+      preferredNotifChannel: "iterm2",
     });
     const fromFile = readUserPreferenceView(null, file, {
       LEWIS_CONTEXT_WINDOW: "100000",
@@ -121,6 +138,7 @@ describe("user preference settings", () => {
       autoMemoryFrequency: 7,
       language: "zh-CN",
       viewMode: "focus",
+      preferredNotifChannel: "iterm2",
     });
     expect(fromFile.sources).toMatchObject({
       contextLength: "user",
@@ -128,6 +146,7 @@ describe("user preference settings", () => {
       autoMemoryFrequency: "user",
       language: "user",
       viewMode: "user",
+      preferredNotifChannel: "user",
     });
 
     const emptyFile = join(dir, "empty-settings.json");

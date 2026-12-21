@@ -9,9 +9,11 @@
  */
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname } from "path";
+import { asPreferredNotifChannel } from "../constants/notifChannel.js";
 import { atomicWriteFile } from "./atomicWrite.js";
 import { getUserConfigPaths } from "./configPaths.js";
 import type {
+  PreferredNotifChannel,
   UserPreferenceKey,
   UserPreferenceSettings,
   UserPreferenceSource,
@@ -40,6 +42,7 @@ export interface UserPreferenceView {
 export interface CliSettings {
   viewMode?: ViewMode;
   prefersReducedMotion?: boolean;
+  preferredNotifChannel?: PreferredNotifChannel;
 }
 
 function envContextLength(raw: unknown): number | undefined {
@@ -131,6 +134,12 @@ function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
   if (typeof data.prefersReducedMotion === "boolean") {
     settings.prefersReducedMotion = data.prefersReducedMotion;
   }
+  const preferredNotifChannel = asPreferredNotifChannel(
+    data.preferredNotifChannel,
+  );
+  if (preferredNotifChannel !== undefined) {
+    settings.preferredNotifChannel = preferredNotifChannel;
+  }
   return settings;
 }
 
@@ -174,6 +183,7 @@ export function readUserPreferenceView(
     enableReplCoreTools: "default",
     viewMode: "default",
     prefersReducedMotion: "default",
+    preferredNotifChannel: "default",
   };
 
   const language = selectPreference<string>([
@@ -248,6 +258,16 @@ export function readUserPreferenceView(
     sources.prefersReducedMotion = prefersReducedMotion.source;
   }
 
+  // 终端体验开关与 prefersReducedMotion 同一层：只有用户级文件，不吃远端与
+  // 环境变量。
+  const preferredNotifChannel = selectPreference<PreferredNotifChannel>([
+    ["user", asPreferredNotifChannel(user.preferredNotifChannel)],
+  ]);
+  if (preferredNotifChannel) {
+    values.preferredNotifChannel = preferredNotifChannel.value;
+    sources.preferredNotifChannel = preferredNotifChannel.source;
+  }
+
   return { values, sources };
 }
 
@@ -272,6 +292,8 @@ export async function updateUserPreferenceSettings(
   const hasReplCoreTools = patch.enableReplCoreTools !== undefined;
   const hasViewMode = asViewMode(patch.viewMode) !== undefined;
   const hasReducedMotion = typeof patch.prefersReducedMotion === "boolean";
+  const hasNotifChannel =
+    asPreferredNotifChannel(patch.preferredNotifChannel) !== undefined;
   if (
     !hasLanguage &&
     !hasContextLength &&
@@ -279,7 +301,8 @@ export async function updateUserPreferenceSettings(
     !hasFrequency &&
     !hasReplCoreTools &&
     !hasViewMode &&
-    !hasReducedMotion
+    !hasReducedMotion &&
+    !hasNotifChannel
   ) {
     return toSettings(data);
   }
@@ -309,13 +332,18 @@ export async function updateUserPreferenceSettings(
   if (hasReducedMotion) {
     data.prefersReducedMotion = patch.prefersReducedMotion;
   }
+  if (hasNotifChannel) {
+    data.preferredNotifChannel = asPreferredNotifChannel(
+      patch.preferredNotifChannel,
+    );
+  }
 
   mkdirSync(dirname(filePath), { recursive: true });
   await atomicWriteFile(filePath, `${JSON.stringify(data, null, 2)}\n`);
   return toSettings(data);
 }
 
-/** 只认 viewMode / prefersReducedMotion 的 CLI 启动期读取。 */
+/** 只认 viewMode / prefersReducedMotion / preferredNotifChannel 的 CLI 启动期读取。 */
 export function readCliSettings(
   filePath: string = getUserConfigPaths()[0],
 ): CliSettings {
@@ -324,6 +352,9 @@ export function readCliSettings(
   if (settings.viewMode !== undefined) result.viewMode = settings.viewMode;
   if (settings.prefersReducedMotion !== undefined) {
     result.prefersReducedMotion = settings.prefersReducedMotion;
+  }
+  if (settings.preferredNotifChannel !== undefined) {
+    result.preferredNotifChannel = settings.preferredNotifChannel;
   }
   return result;
 }
