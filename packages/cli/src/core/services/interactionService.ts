@@ -7,7 +7,7 @@ import type { ConfigurationService } from "./configurationService.js";
 import type { AIManager } from "../managers/aiManager.js";
 import type { SubagentManager } from "../managers/subagentManager.js";
 import type { TaskManager } from "./taskManager.js";
-import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
+import { buildSessionStartContextDraft } from "../utils/hookAdditionalContext.js";
 
 export interface InteractionContext {
   messageManager: MessageManager;
@@ -243,14 +243,17 @@ export class InteractionService {
           messageManager,
         );
         if (sessionStartResult.additionalContext) {
-          // `addMetaMessageIfAbsent`: the restored list already ends with the
-          // copy from the previous run, so re-adding it would cost the same
+          // addAttachmentMessageIfAbsent: the restored list already ends with
+          // the copy from the previous run, so re-adding it would cost the same
           // ~0.8k tokens on every resume (Claude Code dedupes at this layer
           // too, changelog 2.1.295).
-          messageManager.addMetaMessageIfAbsent(
-            wrapInSystemReminder(
-              `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-            ),
+          const draft = buildSessionStartContextDraft(
+            sessionStartResult.additionalContext,
+          );
+          messageManager.addAttachmentMessageIfAbsent(
+            draft.kind,
+            draft.payload,
+            draft.rendered,
           );
         }
 

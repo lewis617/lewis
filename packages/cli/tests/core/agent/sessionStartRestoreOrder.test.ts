@@ -4,6 +4,7 @@ import { Agent } from "@core/agent.js";
 import { HookManager } from "@core/managers/hookManager.js";
 import type { Message } from "@core/types/index.js";
 import type { SessionData } from "@core/services/session.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 
 vi.mock("fs/promises");
 
@@ -60,6 +61,14 @@ function wrapped(context: string): string {
   return `<system-reminder>\nSessionStart hook additional context: ${context}\n</system-reminder>`;
 }
 
+function startPayload(context: string) {
+  return {
+    hookName: "SessionStart",
+    hookEvent: "SessionStart",
+    content: context,
+  };
+}
+
 describe("SessionStart hooks with restore-at-create", () => {
   let activeAgent: Agent | undefined;
   let sessionStart: ReturnType<typeof vi.spyOn>;
@@ -113,8 +122,10 @@ describe("SessionStart hooks with restore-at-create", () => {
     const last = messages[messages.length - 1];
     expect(last.isMeta).toBe(true);
     expect(last.blocks[0]).toMatchObject({
-      type: "text",
-      content: wrapped("恢复时的项目上下文"),
+      type: "attachment",
+      kind: "hook_additional_context",
+      payload: startPayload("恢复时的项目上下文"),
+      rendered: wrapped("恢复时的项目上下文"),
     });
   });
 
@@ -167,8 +178,10 @@ describe("SessionStart hooks with restore-at-create", () => {
     expect(messages).toHaveLength(3);
     expect(messages[2].isMeta).toBe(true);
     expect(messages[2].blocks[0]).toMatchObject({
-      type: "text",
-      content: wrapped("续聊上下文"),
+      type: "attachment",
+      kind: "hook_additional_context",
+      payload: startPayload("续聊上下文"),
+      rendered: wrapped("续聊上下文"),
     });
 
     const [source, hookSessionId] = sessionStart.mock.calls[0];
@@ -187,7 +200,13 @@ describe("SessionStart hooks with restore-at-create", () => {
         {
           id: "previous-startup-context",
           role: "user",
-          blocks: [{ type: "text", content: previous }],
+          blocks: [
+            createAttachmentBlock(
+              "hook_additional_context",
+              startPayload("恢复时的项目上下文"),
+              previous,
+            ),
+          ],
           timestamp: new Date().toISOString(),
           isMeta: true,
         },
@@ -207,7 +226,7 @@ describe("SessionStart hooks with restore-at-create", () => {
 
     const matching = activeAgent.messages.filter((message) =>
       message.blocks.some(
-        (block) => block.type === "text" && block.content === previous,
+        (block) => block.type === "attachment" && block.rendered === previous,
       ),
     );
     expect(matching).toHaveLength(1);
@@ -257,8 +276,10 @@ describe("SessionStart hooks with restore-at-create", () => {
     expect(messages).toHaveLength(2);
     expect(messages[0]).toMatchObject({ role: "user", isMeta: true });
     expect(messages[0].blocks[0]).toMatchObject({
-      type: "text",
-      content: wrapped("启动上下文"),
+      type: "attachment",
+      kind: "hook_additional_context",
+      payload: startPayload("启动上下文"),
+      rendered: wrapped("启动上下文"),
     });
     expect(messages[1]).toMatchObject({ role: "user", isMeta: true });
     expect(messages[1].blocks[0]).toMatchObject({

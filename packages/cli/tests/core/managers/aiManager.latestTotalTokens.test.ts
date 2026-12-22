@@ -68,6 +68,8 @@ describe("AIManager - latestTotalTokens calculation", () => {
       // The subagent listing announcement is a meta user message and it always
       // has at least the built-in `fork` entry to announce.
       addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
       setlatestTotalTokens: vi.fn(),
       saveSession: vi.fn().mockResolvedValue(undefined),
       compactMessagesAndUpdateSession: vi.fn(),

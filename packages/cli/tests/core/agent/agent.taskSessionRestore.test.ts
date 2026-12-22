@@ -3,6 +3,7 @@ import { Agent } from "@core/agent.js";
 import { randomUUID } from "crypto";
 import type { HookManager } from "@core/managers/hookManager.js";
 import type { MessageManager } from "@core/managers/messageManager.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 
 // Mock dependencies to prevent real I/O operations
 vi.mock("@core/services/aiService", () => ({
@@ -242,9 +243,17 @@ describe("Agent - Task Session Restoration", () => {
     const injected = messages[messages.length - 1];
     expect(injected.role).toBe("user");
     expect(injected.isMeta).toBe(true);
-    expect(
-      (injected.blocks[0] as { type: "text"; content: string }).content,
-    ).toContain("Restored session context");
+    expect(injected.blocks[0]).toMatchObject({
+      type: "attachment",
+      kind: "hook_additional_context",
+      payload: {
+        hookName: "SessionStart",
+        hookEvent: "SessionStart",
+        content: "Restored session context",
+      },
+      rendered:
+        "<system-reminder>\nSessionStart hook additional context: Restored session context\n</system-reminder>",
+    });
 
     await agent.destroy();
   });
@@ -298,7 +307,11 @@ describe("Agent - Task Session Restoration", () => {
     const messages = messageManager.getMessages();
     const texts = messages.flatMap((message) =>
       message.blocks.flatMap((block) =>
-        block.type === "text" ? [block.content] : [],
+        block.type === "text"
+          ? [block.content]
+          : block.type === "attachment"
+            ? [block.rendered]
+            : [],
       ),
     );
     // The `-p` field must not become a turn of a resumed conversation…
@@ -388,7 +401,11 @@ describe("Agent - Task Session Restoration", () => {
         .filter((message) => message.isMeta)
         .flatMap((message) =>
           message.blocks.flatMap((block) =>
-            block.type === "text" ? [block.content] : [],
+            block.type === "text"
+              ? [block.content]
+              : block.type === "attachment"
+                ? [block.rendered]
+                : [],
           ),
         );
 
@@ -444,7 +461,17 @@ describe("Agent - Task Session Restoration", () => {
     const previousRunCopy = () => ({
       id: "msg-previous-run",
       role: "user" as const,
-      blocks: [{ type: "text" as const, content: startCopy("Cached context") }],
+      blocks: [
+        createAttachmentBlock(
+          "hook_additional_context",
+          {
+            hookName: "SessionStart",
+            hookEvent: "SessionStart",
+            content: "Cached context",
+          },
+          startCopy("Cached context"),
+        ),
+      ],
       timestamp: new Date().toISOString(),
       isMeta: true,
     });

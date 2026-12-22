@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { convertMessagesForAPI } from "@core/utils/convertMessagesForAPI.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 import { __resetImageRewriteCacheForTesting } from "@core/utils/imageRewrite.js";
 import { logger } from "@core/utils/globalLogger.js";
 import {
@@ -472,6 +473,74 @@ describe("convertMessagesForAPI", () => {
     expect(apiMessages[0].content).toEqual([
       { type: "text", text: "Hidden message" },
     ]);
+  });
+
+  it("replays a stored attachment's frozen rendered text instead of re-rendering its payload", async () => {
+    const snapshot = {
+      workingDirectory: "/new-place",
+      isGitRepo: true,
+      isWorktree: false,
+      additionalWorkingDirectories: [],
+      platform: "linux",
+      shell: "zsh",
+      osVersion: "Linux 6.8",
+    };
+    const messages: Message[] = [
+      {
+        id: generateMessageId(),
+        role: "user",
+        isMeta: true,
+        timestamp: new Date().toISOString(),
+        blocks: [
+          createAttachmentBlock(
+            "environment",
+            { snapshot },
+            "FROZEN ENVIRONMENT TEXT",
+          ),
+        ],
+      },
+    ];
+
+    const apiMessages = await convertMessagesForAPI(messages);
+
+    expect(apiMessages).toHaveLength(1);
+    expect(apiMessages[0].role).toBe("user");
+    expect(apiMessages[0].content).toEqual([
+      { type: "text", text: "FROZEN ENVIRONMENT TEXT" },
+    ]);
+    expect(JSON.stringify(apiMessages)).not.toContain("/new-place");
+  });
+
+  it("falls back to the kind renderer when an attachment has no rendered text", async () => {
+    const snapshot = {
+      workingDirectory: "/new-place",
+      isGitRepo: true,
+      isWorktree: false,
+      additionalWorkingDirectories: [],
+      platform: "linux",
+      shell: "zsh",
+      osVersion: "Linux 6.8",
+    };
+    const messages: Message[] = [
+      {
+        id: generateMessageId(),
+        role: "user",
+        isMeta: true,
+        timestamp: new Date().toISOString(),
+        blocks: [
+          createAttachmentBlock("environment", { snapshot }, ""),
+        ],
+      },
+    ];
+
+    const apiMessages = await convertMessagesForAPI(messages);
+
+    expect(apiMessages).toHaveLength(1);
+    const content = apiMessages[0].content as Array<{ type: string; text: string }>;
+    expect(content).toHaveLength(1);
+    expect(content[0].text).toContain("# Environment");
+    expect(content[0].text).toContain("Primary working directory: /new-place");
+    expect(content[0].text).toContain("Is a git repository: Yes");
   });
 
   it("should wrap task_notification blocks with completion context for the model", async () => {

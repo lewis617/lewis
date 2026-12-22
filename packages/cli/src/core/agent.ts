@@ -13,6 +13,7 @@ import { MessageQueue, type QueuedMessage } from "./managers/messageQueue.js";
 import { SlashCommandManager } from "./managers/slashCommandManager.js";
 import { PluginManager } from "./managers/pluginManager.js";
 import { wrapInSystemReminder } from "./prompts/planModeReminders.js";
+import { buildSessionStartContextDraft } from "./utils/hookAdditionalContext.js";
 import { HookManager } from "./managers/hookManager.js";
 import { ReversionManager } from "./managers/reversionManager.js";
 import { PermissionManager } from "./managers/permissionManager.js";
@@ -1268,12 +1269,15 @@ export class Agent {
           this.messageManager,
         );
 
-      // Inject additionalContext as a meta user message
+      // Inject additionalContext as a context attachment
       if (sessionStartResult.additionalContext) {
-        this.messageManager.addMetaMessageIfAbsent(
-          wrapInSystemReminder(
-            `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-          ),
+        const draft = buildSessionStartContextDraft(
+          sessionStartResult.additionalContext,
+        );
+        this.messageManager.addAttachmentMessageIfAbsent(
+          draft.kind,
+          draft.payload,
+          draft.rendered,
         );
       }
 
@@ -1517,6 +1521,7 @@ export class Agent {
     }
     // Cleanup subagent manager
     this.subagentManager.cleanup();
+    await this.subagentManager.destroy?.();
     // No drain of the auto-memory extraction fork here: destroy() is called by
     // hosts that keep running (interactive CLI, daemon) as
     // well as by ones about to exit, and a model request has no bound worth

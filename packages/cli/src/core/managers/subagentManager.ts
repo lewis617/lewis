@@ -34,6 +34,13 @@ import {
 
 import { Container } from "../utils/container.js";
 import { AsyncWorkRegistry } from "../utils/asyncWorkRegistry.js";
+import {
+  DEFAULT_IGNORED_MATCHERS,
+  FileWatcherService,
+  isDotEntry,
+  type FileWatcherConfig,
+  type FileWatchEvent,
+} from "../services/fileWatcher.js";
 import type { PermissionManager } from "./permissionManager.js";
 import type { PermissionMode } from "../types/permissions.js";
 import { ConfigurationService } from "../services/configurationService.js";
@@ -111,6 +118,28 @@ export interface SubagentManagerOptions {
   workdir: string;
   onUsageAdded?: (usage: Usage) => void;
   stream: boolean;
+  /** Whether to watch the agents directories for disk changes - defaults to false. */
+  watch?: boolean;
+  /**
+   * How often (ms) to probe agent roots that did not exist when watching
+   * started. Matches Claude Code's active-window poll interval (2s).
+   */
+  watchProbeIntervalMs?: number;
+}
+
+/**
+ * Watcher options for subagent hot reload.
+ *
+ * Depth 2 matches Claude Code's agent watcher (root -> one nested level ->
+ * file). The parser only reads direct children of an agents directory, but
+ * keeping chokidar shallow keeps the watch cheap and avoids walking the rest
+ * of the tree. Dot-prefixed scratch entries are ignored, like skills.
+ */
+export function subagentWatcherOptions(): Partial<FileWatcherConfig> {
+  return {
+    depth: 2,
+    ignored: [...DEFAULT_IGNORED_MATCHERS, isDotEntry],
+  };
 }
 
 /**
@@ -137,6 +166,28 @@ export class SubagentManager {
    */
   private worktreeStates = new Map<string, SubagentWorktreeState>();
   private cachedConfigurations: SubagentConfiguration[] | null = null;
+  /**
+   * Serializes every async cache mutation (disk scan / watcher refresh /
+   * deleteSubagent): overlapping scans over the shared cache must not
+   * interleave, or an older snapshot can win the race and undo a deletion.
+   */
+  private configWorkChain: Promise<void> = Promise.resolve();
+
+  private watchEnabled: boolean;
+  private watchProbeIntervalMs: number;
+  private fileWatcher: FileWatcherService | null = null;
+  /** Roots currently registered with FileWatcherService, keyed by rootKey. */
+  private watchedRoots = new Map<string, string>();
+  /** Roots that were missing at setup (or removed later), waiting for a probe. */
+  private pendingRoots = new Map<string, string>();
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  private rootProbeTimer: ReturnType<typeof setInterval> | null = null;
+  private probeInFlight = false;
+  private destroyed = false;
+  /** Coalesces a burst of watcher events into a single rescan (same window
+   *  SkillManager and Claude Code's skill change detector use). */
+  private static readonly RELOAD_DEBOUNCE_MS = 300;
+  private static readonly ROOT_PROBE_INTERVAL_MS = 2_000;
 
   private workdir: string;
   private onUsageAdded?: (usage: Usage) => void;
@@ -148,6 +199,9 @@ export class SubagentManager {
     this.workdir = options.workdir;
     this.onUsageAdded = options.onUsageAdded;
     this.stream = options.stream;
+    this.watchEnabled = options.watch ?? false;
+    this.watchProbeIntervalMs =
+      options.watchProbeIntervalMs ?? SubagentManager.ROOT_PROBE_INTERVAL_MS;
   }
 
   private get configurationService(): ConfigurationService {
@@ -163,6 +217,10 @@ export class SubagentManager {
    */
   async initialize(): Promise<void> {
     await this.loadConfigurations();
+
+    if (this.watchEnabled && !this.fileWatcher) {
+      await this.setupWatcher();
+    }
 
     // Hook into parent PermissionManager's update methods to propagate rules to subagents
     const parentPm = this.container.get<PermissionManager>("PermissionManager");
@@ -216,43 +274,71 @@ export class SubagentManager {
   }
 
   /**
+   * Run a cache mutation after every previously queued one has settled. The
+   * chain itself never rejects, so one failed scan cannot poison later ones;
+   * the caller still sees its own run's rejection.
+   */
+  private serializeConfigWork<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.configWorkChain.then(work);
+    this.configWorkChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async scanConfigurationsFromDisk(): Promise<SubagentConfiguration[]> {
+    const { loadSubagentConfigurations } = await import(
+      "../utils/subagentParser.js"
+    );
+    return loadSubagentConfigurations(this.workdir, this.getMergedEnv());
+  }
+
+  /**
    * Load all available subagent configurations and cache them
    */
   async loadConfigurations(): Promise<SubagentConfiguration[]> {
-    if (this.cachedConfigurations === null) {
-      const { loadSubagentConfigurations } = await import(
-        "../utils/subagentParser.js"
-      );
-      this.cachedConfigurations = await loadSubagentConfigurations(
-        this.workdir,
-        this.getMergedEnv(),
-      );
+    if (this.cachedConfigurations !== null) {
+      return this.cachedConfigurations;
     }
-    return this.cachedConfigurations;
+    return this.serializeConfigWork(async () => {
+      if (this.cachedConfigurations !== null) {
+        return this.cachedConfigurations;
+      }
+      this.cachedConfigurations = await this.scanConfigurationsFromDisk();
+      return this.cachedConfigurations;
+    });
   }
 
   /**
    * Rebuild the cached subagent configurations. Called after settings.json
    * env becomes available (post loadMergedConfiguration) so conditional
    * builtin subagents (e.g. `model: visionModel` requiring LEWIS_VISION_MODEL)
-   * register correctly. Plugin agents are preserved across the rebuild.
+   * register correctly, and from the agents-directory watcher while a session
+   * runs. Plugin agents are preserved across the rebuild.
    */
   async refreshConfigurations(): Promise<SubagentConfiguration[]> {
-    // Preserve plugin agents (namespaced `pluginName:agentName`) across the rebuild
+    return this.serializeConfigWork(() => this.performRefreshConfigurations());
+  }
+
+  private async performRefreshConfigurations(): Promise<
+    SubagentConfiguration[]
+  > {
+    const diskConfigurations = await this.scanConfigurationsFromDisk();
+    // Read the current cache *after* the scan resolves: a plugin agent
+    // registered while the disk scan was in flight must survive the rebuild.
     const pluginAgents = (this.cachedConfigurations ?? []).filter((config) =>
       config.name.includes(":"),
     );
-    this.cachedConfigurations = null;
-    await this.loadConfigurations();
-    for (const agent of pluginAgents) {
-      this.cachedConfigurations!.push(agent);
-    }
+    const next = [...diskConfigurations, ...pluginAgents];
     // Re-sort by priority then name (matches registerPluginAgents)
-    this.cachedConfigurations!.sort((a, b) => {
+    next.sort((a, b) => {
       if (a.priority !== b.priority) return a.priority - b.priority;
       return a.name.localeCompare(b.name);
     });
-    return this.cachedConfigurations!;
+    // Atomic swap: readers never observe the transient null between scans.
+    this.cachedConfigurations = next;
+    return next;
   }
 
   /**
@@ -267,33 +353,255 @@ export class SubagentManager {
   }
 
   /**
+   * Setup file watcher for the agents directories. Same pattern as
+   * SkillManager: one FileWatcherService over every source directory, .md
+   * create/change/delete debounced into one refreshConfigurations().
+   */
+  private async setupWatcher(): Promise<void> {
+    if (this.fileWatcher) {
+      await this.fileWatcher.cleanup();
+      this.fileWatcher = null;
+    }
+    this.watchedRoots.clear();
+    this.pendingRoots.clear();
+    this.stopRootProbe();
+
+    const watcher = new FileWatcherService(logger, subagentWatcherOptions());
+    this.fileWatcher = watcher;
+
+    const roots = await this.collectWatchRoots();
+    if (this.destroyed || this.fileWatcher !== watcher) {
+      await watcher.cleanup();
+      return;
+    }
+
+    for (const root of roots) {
+      const key = this.rootKey(root);
+      if (this.directoryExists(root)) {
+        await this.watchRoot(root);
+      } else {
+        // chokidar cannot see a missing path when its parent chain is missing
+        // too (e.g. a fresh project with no .lewis/ yet). Park it and let the
+        // probe below attach once the directory appears.
+        this.pendingRoots.set(key, root);
+      }
+    }
+
+    if (this.pendingRoots.size > 0) {
+      this.startRootProbe();
+    }
+  }
+
+  private async collectWatchRoots(): Promise<string[]> {
+    const { getSubagentDirectoryRoots } = await import(
+      "../utils/subagentParser.js"
+    );
+    const roots = getSubagentDirectoryRoots(this.workdir);
+    // Same source directories the parser scans; builtin/plugin agents are not
+    // session-owned disk directories and are not watched.
+    const candidates = [
+      roots.user.lewis,
+      roots.user.claude,
+      roots.project.lewis,
+      roots.project.claude,
+    ];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const root of candidates) {
+      const key = this.rootKey(root);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(root);
+    }
+    return result;
+  }
+
+  private rootKey(root: string): string {
+    const resolved = path.resolve(root);
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  }
+
+  private directoryExists(root: string): boolean {
+    try {
+      return fs.statSync(root).isDirectory();
+    } catch {
+      return false;
+    }
+  }
+
+  private async watchRoot(root: string): Promise<void> {
+    const key = this.rootKey(root);
+    if (this.watchedRoots.has(key)) return;
+    const watcher = this.fileWatcher;
+    if (!watcher || this.destroyed) return;
+
+    try {
+      await watcher.watchFile(root, (event) => {
+        this.handleWatchEvent(root, event);
+      });
+      if (this.destroyed || this.fileWatcher !== watcher) {
+        await watcher.unwatchFile(root).catch(() => undefined);
+        return;
+      }
+      this.watchedRoots.set(key, root);
+      this.pendingRoots.delete(key);
+    } catch (error) {
+      logger?.warn(
+        `Failed to watch subagent directory ${root}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      this.pendingRoots.set(key, root);
+      this.startRootProbe();
+    }
+  }
+
+  /**
+   * Watcher callback: only .md create/change/delete trigger a rescan. A burst
+   * (editor write + rename, branch switch touching several files) is coalesced
+   * into a single refresh by scheduleRefresh.
+   */
+  private handleWatchEvent(root: string, event: FileWatchEvent): void {
+    if (this.destroyed) return;
+
+    // A watched root itself disappeared: chokidar stops reporting a removed
+    // root (verified: recreating it produces no events), so park it for the
+    // probe instead of going permanently deaf to a recreated agents directory.
+    if (
+      event.type === "delete" &&
+      this.rootKey(event.path) === this.rootKey(root)
+    ) {
+      this.markRootMissing(root);
+      this.scheduleRefresh();
+      return;
+    }
+
+    if (
+      event.type !== "create" &&
+      event.type !== "change" &&
+      event.type !== "delete"
+    ) {
+      return;
+    }
+    if (path.extname(event.path) !== ".md") return;
+
+    logger?.debug(
+      `Subagent change detected (${event.type}): ${event.path}. Scheduling subagent refresh...`,
+    );
+    this.scheduleRefresh();
+  }
+
+  private markRootMissing(root: string): void {
+    const key = this.rootKey(root);
+    if (!this.watchedRoots.has(key)) return;
+    this.watchedRoots.delete(key);
+    this.pendingRoots.set(key, root);
+    const watcher = this.fileWatcher;
+    if (watcher) {
+      void watcher.unwatchFile(root).catch((error) => {
+        logger?.warn(
+          `Failed to unwatch removed subagent directory ${root}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    }
+    this.startRootProbe();
+  }
+
+  /**
+   * Debounce a watcher-driven rescan: each event pushes the window out, so a
+   * burst costs exactly one refreshConfigurations once it settles.
+   */
+  private scheduleRefresh(): void {
+    if (this.destroyed || !this.fileWatcher) return;
+    if (this.reloadTimer) {
+      clearTimeout(this.reloadTimer);
+    }
+    this.reloadTimer = setTimeout(() => {
+      this.reloadTimer = null;
+      if (this.destroyed) return;
+      this.refreshConfigurations().catch((error) => {
+        logger?.error("Failed to refresh subagents after change:", error);
+      });
+    }, SubagentManager.RELOAD_DEBOUNCE_MS);
+  }
+
+  /**
+   * Periodically probe roots that did not exist when the watcher started (or
+   * were removed later). chokidar only notices a missing path once its parent
+   * exists, so a fresh <workdir>/.lewis/agents needs this to be picked up
+   * without restarting the session. Unref'd so it never keeps the process
+   * alive by itself.
+   */
+  private startRootProbe(): void {
+    if (this.destroyed || this.rootProbeTimer || this.pendingRoots.size === 0) {
+      return;
+    }
+    this.rootProbeTimer = setInterval(() => {
+      void this.probePendingRoots();
+    }, this.watchProbeIntervalMs);
+    const timer = this.rootProbeTimer as unknown as { unref?: () => void };
+    timer.unref?.();
+  }
+
+  private stopRootProbe(): void {
+    if (this.rootProbeTimer) {
+      clearInterval(this.rootProbeTimer);
+      this.rootProbeTimer = null;
+    }
+  }
+
+  private async probePendingRoots(): Promise<void> {
+    if (this.destroyed || this.probeInFlight) return;
+    this.probeInFlight = true;
+    try {
+      for (const [key, root] of Array.from(this.pendingRoots.entries())) {
+        if (!this.directoryExists(root)) continue;
+        await this.watchRoot(root);
+        if (this.watchedRoots.has(key)) {
+          // Files may have landed between the directory appearing and the
+          // watcher attaching; rescan once so they are not missed.
+          this.scheduleRefresh();
+        }
+      }
+      if (this.pendingRoots.size === 0) {
+        this.stopRootProbe();
+      }
+    } finally {
+      this.probeInFlight = false;
+    }
+  }
+
+  /**
    * Delete a user-level or project-level subagent by removing its markdown
    * file. Builtin and plugin agents are read-only and cannot be deleted.
+   * Serialized with configuration refreshes so a watcher-triggered scan and a
+   * delete cannot overwrite each other's cache update.
    * @param name - The subagent name as shown in configurations
    * @returns true if the subagent was deleted
    */
   async deleteSubagent(name: string): Promise<boolean> {
-    const configs = this.cachedConfigurations ?? [];
-    const config = configs.find((c) => c.name === name);
-    if (!config) {
-      return false;
-    }
+    return this.serializeConfigWork(async () => {
+      const configs = this.cachedConfigurations ?? [];
+      const config = configs.find((c) => c.name === name);
+      if (!config) {
+        return false;
+      }
 
-    // Builtin and plugin agents are read-only
-    if (config.scope !== "user" && config.scope !== "project") {
-      return false;
-    }
+      // Builtin and plugin agents are read-only
+      if (config.scope !== "user" && config.scope !== "project") {
+        return false;
+      }
 
-    const { unlink } = await import("fs/promises");
-    await unlink(config.filePath);
+      const { unlink } = await import("fs/promises");
+      await unlink(config.filePath);
 
-    // Drop the deleted agent from the cached configurations immediately.
-    // A later refreshConfigurations() re-scans the filesystem and reflects
-    // the deletion persistently.
-    this.cachedConfigurations = configs.filter((c) => c.name !== name);
+      // Drop the deleted agent from the cached configurations immediately.
+      // A later refreshConfigurations() re-scans the filesystem and reflects
+      // the deletion persistently.
+      const current = this.cachedConfigurations ?? configs;
+      this.cachedConfigurations = current.filter((c) => c.name !== name);
 
-    logger?.debug(`Deleted subagent '${name}' at ${config.filePath}`);
-    return true;
+      logger?.debug(`Deleted subagent '${name}' at ${config.filePath}`);
+      return true;
+    });
   }
 
   /**
@@ -1533,6 +1841,27 @@ export class SubagentManager {
       instance.backgroundTaskManager.cleanup();
     }
     this.instances.clear();
+  }
+
+  /**
+   * Release watcher resources (session dispose). Mirrors SkillManager.destroy:
+   * clears the debounce/probe timers and closes the chokidar watcher so no
+   * persistent handle outlives the session.
+   */
+  async destroy(): Promise<void> {
+    this.destroyed = true;
+    if (this.reloadTimer) {
+      clearTimeout(this.reloadTimer);
+      this.reloadTimer = null;
+    }
+    this.stopRootProbe();
+    const watcher = this.fileWatcher;
+    this.fileWatcher = null;
+    this.watchedRoots.clear();
+    this.pendingRoots.clear();
+    if (watcher) {
+      await watcher.cleanup();
+    }
   }
 
   /**

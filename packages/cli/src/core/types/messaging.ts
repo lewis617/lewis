@@ -42,7 +42,55 @@ export type MessageBlock =
   | CompactBlock
   | ReasoningBlock
   | FileHistoryBlock
-  | TaskNotificationBlock;
+  | TaskNotificationBlock
+  | AttachmentBlock;
+
+/**
+ * A piece of model-visible context that is not user speech: environment facts,
+ * hook additional context, listings, reminders, injected rules and memory.
+ *
+ * The block keeps three things apart:
+ * - payload -- structured facts, read by producers/scanners to rebuild state
+ *   after compaction, resume or fork. Never sent to the model.
+ * - rendered -- the exact text that was sent to the model when the block was
+ *   produced. Frozen on purpose: replaying history must not re-render under a
+ *   newer formatter and silently rewrite a cached prefix.
+ * - kind / attachmentId / renderVersion -- identity and provenance.
+ *
+ * Stored as a user message with isMeta: true, so existing hide-from-UI and
+ * turn-boundary checks continue to see it as hidden injected context.
+ */
+export type AttachmentKind =
+  | "environment"
+  | "hook_additional_context"
+  | "edited_text_file"
+  | "mcp_instructions"
+  | "skill_listing"
+  | "agent_listing"
+  | "repl_catalog"
+  | "task_reminder"
+  | "rule"
+  | "nested_memory"
+  | (string & {});
+
+export interface AttachmentBlock {
+  type: "attachment";
+  attachmentId: string;
+  kind: AttachmentKind;
+  payload: unknown;
+  rendered: string;
+  renderVersion?: number;
+}
+
+/** Producer-side draft before an attachment id / message wrapper is assigned. */
+export interface AttachmentDraft<
+  K extends AttachmentKind = AttachmentKind,
+  P = unknown,
+> {
+  kind: K;
+  payload: P;
+  rendered: string;
+}
 
 /**
  * A line for the human reading the conversation, never sent to the model.

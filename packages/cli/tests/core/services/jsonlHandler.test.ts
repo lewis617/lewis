@@ -7,6 +7,7 @@ import type { Message } from "@core/types/messaging.js";
 import type { TextBlock } from "@core/types/messaging.js";
 import { generateMessageId } from "@core/utils/messageOperations.js";
 import { forEachLine } from "@core/utils/fileUtils.js";
+import { logger } from "@core/utils/globalLogger.js";
 
 // Mock fs/promises
 vi.mock("fs/promises", () => ({
@@ -322,6 +323,34 @@ describe("JsonlHandler.read()", () => {
       const result = await handler.read("/test/whitespace.jsonl");
 
       expect(result).toEqual([]);
+    });
+
+    it("drops a malformed attachment line without blocking the rest of the transcript", async () => {
+      const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      const valid = createSampleMessage(
+        "user",
+        "Still loadable",
+        "2024-01-01T00:00:00.000Z",
+      );
+      const badAttachment = {
+        id: "bad-attachment",
+        role: "user",
+        isMeta: true,
+        timestamp: "2024-01-01T00:01:00.000Z",
+        blocks: [{ type: "attachment", attachmentId: "att-bad", kind: "" }],
+      };
+      mockFileContent(
+        JSON.stringify(valid) + "\n" + JSON.stringify(badAttachment) + "\n",
+      );
+
+      const result = await handler.read("/test/file.jsonl");
+
+      expect(result).toHaveLength(1);
+      expect(result[0].id).toBe(valid.id);
+      expect(warn).toHaveBeenCalledWith(
+        "Dropping malformed attachment block from transcript",
+        expect.objectContaining({ messageId: "bad-attachment" }),
+      );
     });
   });
 

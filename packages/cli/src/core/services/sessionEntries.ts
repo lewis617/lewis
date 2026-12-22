@@ -17,6 +17,7 @@ import type { Message } from "../types/messaging.js";
 import type { Usage } from "../types/index.js";
 import { forEachLine } from "../utils/fileUtils.js";
 import { firstUserTextOf } from "../utils/messageOperations.js";
+import { sanitizeTranscriptMessage } from "../utils/attachmentBlocks.js";
 
 const RESERVED_ENTRY_TYPES = new Set(["metadata", "custom-title"]);
 
@@ -56,7 +57,9 @@ export function parseTranscriptLine(line: string): ParsedTranscriptLine {
   }
   if (isReservedEntry(parsed.type)) return { kind: "reserved" };
   if (!parsed.timestamp) return { kind: "reserved" };
-  return { kind: "message", message: parsed };
+  const message = sanitizeTranscriptMessage(parsed);
+  if (!message) return { kind: "reserved" };
+  return { kind: "message", message };
 }
 
 /**

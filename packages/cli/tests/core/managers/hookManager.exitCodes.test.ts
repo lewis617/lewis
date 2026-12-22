@@ -53,6 +53,8 @@ describe("HookManager exit-code semantics", () => {
   describe("processHookResults", () => {
     let mockMessageManager: {
       addUserMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessageIfAbsent: ReturnType<typeof vi.fn>;
       addNoticeBlock: ReturnType<typeof vi.fn>;
       removeLastUserMessage: ReturnType<typeof vi.fn>;
       updateToolBlock: ReturnType<typeof vi.fn>;
@@ -61,6 +63,8 @@ describe("HookManager exit-code semantics", () => {
     beforeEach(() => {
       mockMessageManager = {
         addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
         addNoticeBlock: vi.fn(),
         removeLastUserMessage: vi.fn(),
         updateToolBlock: vi.fn(),
@@ -268,11 +272,17 @@ describe("HookManager exit-code semantics", () => {
         mockMessageManager as unknown as MessageManager,
       );
 
-      expect(mockMessageManager.addUserMessage).toHaveBeenCalledTimes(1);
-      expect(mockMessageManager.addUserMessage).toHaveBeenCalledWith({
-        content: "<system-reminder>\nStructured context\n</system-reminder>",
-        isMeta: true,
-      });
+      expect(mockMessageManager.addUserMessage).not.toHaveBeenCalled();
+      expect(mockMessageManager.addAttachmentMessage).toHaveBeenCalledTimes(1);
+      expect(mockMessageManager.addAttachmentMessage).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "UserPromptSubmit",
+          hookEvent: "UserPromptSubmit",
+          content: "Structured context",
+        },
+        "<system-reminder>\nStructured context\n</system-reminder>",
+      );
     });
 
     it("ignores additionalContext on Stop, which the field does not support", () => {
@@ -382,6 +392,8 @@ describe("HookManager exit-code semantics", () => {
     it("should handle SessionStart blocking error (exit code 2)", () => {
       const mockMessageManager = {
         addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
         addNoticeBlock: vi.fn(),
         removeLastUserMessage: vi.fn(),
         updateToolBlock: vi.fn(),
@@ -412,6 +424,8 @@ describe("HookManager exit-code semantics", () => {
     it("should handle SessionEnd blocking error (exit code 2)", () => {
       const mockMessageManager = {
         addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
         addNoticeBlock: vi.fn(),
         removeLastUserMessage: vi.fn(),
         updateToolBlock: vi.fn(),
@@ -441,6 +455,8 @@ describe("HookManager exit-code semantics", () => {
   describe("tool-event executors", () => {
     let mockMessageManager: {
       addUserMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessageIfAbsent: ReturnType<typeof vi.fn>;
       addNoticeBlock: ReturnType<typeof vi.fn>;
       getSessionId: ReturnType<typeof vi.fn>;
       getTranscriptPath: ReturnType<typeof vi.fn>;
@@ -466,6 +482,8 @@ describe("HookManager exit-code semantics", () => {
     beforeEach(() => {
       mockMessageManager = {
         addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
         addNoticeBlock: vi.fn(),
         getSessionId: vi.fn().mockReturnValue("session-1"),
         getTranscriptPath: vi.fn().mockReturnValue("/tmp/transcript.jsonl"),
@@ -710,11 +728,16 @@ describe("HookManager exit-code semantics", () => {
         manager.executePreToolUseHooks("Write", {}, toolContext()),
       ).resolves.toBeNull();
 
-      expect(mockMessageManager.addUserMessage).toHaveBeenCalledWith({
-        content:
-          "<system-reminder>\ntouching auth, check callers\n</system-reminder>",
-        isMeta: true,
-      });
+      expect(mockMessageManager.addUserMessage).not.toHaveBeenCalled();
+      expect(mockMessageManager.addAttachmentMessage).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "check.sh",
+          hookEvent: "PreToolUse",
+          content: "touching auth, check callers",
+        },
+        "<system-reminder>\ntouching auth, check callers\n</system-reminder>",
+      );
       expect(mockMessageManager.addNoticeBlock).not.toHaveBeenCalled();
     });
 
@@ -736,11 +759,16 @@ describe("HookManager exit-code semantics", () => {
         toolContext(),
       );
 
-      expect(mockMessageManager.addUserMessage).toHaveBeenCalledWith({
-        content:
-          "<system-reminder>\nremember to update the tests\n</system-reminder>",
-        isMeta: true,
-      });
+      expect(mockMessageManager.addUserMessage).not.toHaveBeenCalled();
+      expect(mockMessageManager.addAttachmentMessage).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "check.sh",
+          hookEvent: "PostToolUse",
+          content: "remember to update the tests",
+        },
+        "<system-reminder>\nremember to update the tests\n</system-reminder>",
+      );
     });
 
     it("reads additionalContext even when the hook exits 2 — the channel is orthogonal to the exit code", async () => {
@@ -758,11 +786,16 @@ describe("HookManager exit-code semantics", () => {
         manager.executePreToolUseHooks("Write", {}, toolContext()),
       ).resolves.toBe("PreToolUse:Write hook error: Blocked by policy");
 
-      expect(mockMessageManager.addUserMessage).toHaveBeenCalledWith({
-        content:
-          "<system-reminder>\ncontext next to the block\n</system-reminder>",
-        isMeta: true,
-      });
+      expect(mockMessageManager.addUserMessage).not.toHaveBeenCalled();
+      expect(mockMessageManager.addAttachmentMessage).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "check.sh",
+          hookEvent: "PreToolUse",
+          content: "context next to the block",
+        },
+        "<system-reminder>\ncontext next to the block\n</system-reminder>",
+      );
     });
 
     it("reports an event-name mismatch instead of injecting the payload", async () => {

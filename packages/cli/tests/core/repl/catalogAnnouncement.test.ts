@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
-  REPL_CATALOG_MARKER_PREFIX,
-  REPL_CATALOG_MARKER_SUFFIX,
   buildReplCatalogAnnouncement,
   collectReplCatalogState,
   renderPoolNote,
+  renderReplCatalogPayload,
+  type ReplCatalogPayload,
 } from "@core/repl/catalogAnnouncement.js";
 import { renderToolSignature } from "@core/repl/catalog.js";
 import type { ReplPoolEntry } from "@core/repl/catalog.js";
 import type { Message } from "@core/types/messaging.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 
 /** A tier-1 entry: pooled, flagged core by the deferral judgment, with a schema. */
 function core(
@@ -30,32 +31,55 @@ const ALPHA: ReplPoolEntry[] = [
   named("mcp__alpha__tool1"),
 ];
 
-function meta(content: string, isMeta = true): Message {
+interface CatalogDraft {
+  kind: "repl_catalog";
+  payload: ReplCatalogPayload;
+  rendered: string;
+}
+
+function meta(draft: CatalogDraft, isMeta = true, id?: string): Message {
   return {
-    id: content.slice(0, 12),
+    id: id ?? draft.rendered.slice(0, 12),
     role: "user",
     timestamp: "2026-09-15T00:00:00.000Z",
     isMeta,
+    blocks: [
+      createAttachmentBlock(draft.kind, draft.payload, draft.rendered),
+    ],
+  };
+}
+
+function brokenMeta(payload: unknown, id = "broken"): Message {
+  return {
+    id,
+    role: "user",
+    timestamp: "2026-09-15T00:00:00.000Z",
+    isMeta: true,
+    blocks: [
+      createAttachmentBlock("repl_catalog", payload, "<system-reminder>\n</system-reminder>"),
+    ],
+  };
+}
+
+function plain(content: string, id = "plain"): Message {
+  return {
+    id,
+    role: "user",
+    timestamp: "2026-09-15T00:00:00.000Z",
     blocks: [{ type: "text", content }],
   };
 }
 
-/** The marker payload of an announcement, as it rides in the message. */
-function markerOf(text: string): Record<string, unknown> {
-  const line = text.split("\n")[0];
-  expect(line.startsWith(REPL_CATALOG_MARKER_PREFIX)).toBe(true);
-  expect(line.endsWith(REPL_CATALOG_MARKER_SUFFIX)).toBe(true);
-  return JSON.parse(
-    line.slice(
-      REPL_CATALOG_MARKER_PREFIX.length,
-      line.length - REPL_CATALOG_MARKER_SUFFIX.length,
-    ),
-  );
+/** The announcement a session with no history receives for this pool. */
+function announce(pool: readonly ReplPoolEntry[] | undefined): CatalogDraft | null {
+  return buildReplCatalogAnnouncement(null, pool);
 }
 
-/** The announcement a session with no history receives for this pool. */
-function announce(pool: readonly ReplPoolEntry[] | undefined): string | null {
-  return buildReplCatalogAnnouncement(null, pool);
+function bodyOf(rendered: string): string {
+  const lines = rendered.split("\n");
+  expect(lines[0]).toBe("<system-reminder>");
+  expect(lines[lines.length - 1]).toBe("</system-reminder>");
+  return lines.slice(1, -1).join("\n");
 }
 
 /** The three-tier body for one mixed pool, spelled out. */
@@ -212,61 +236,59 @@ describe("collectReplCatalogState", () => {
     expect(state?.body).toBe(renderPoolNote([named("mcp__beta__tool0")]));
   });
 
-  it("reads the body back through the wrapper the message actually carries", () => {
-    // The announcement rides in a `<system-reminder>`. If the wrapper leaked into
-    // the body, every turn would compare two different strings and re-announce.
-    const wrapped = `<system-reminder>\n${announce(ALPHA)!}\n</system-reminder>`;
-
-    const state = collectReplCatalogState([meta(wrapped)]);
+  it("reads the body straight from the payload, with no wrapper leaking into it", () => {
+    const draft = announce(ALPHA)!;
+    const state = collectReplCatalogState([meta(draft)]);
 
     expect(state?.body).toBe(renderPoolNote(ALPHA));
+    expect(draft.rendered).toContain("<system-reminder>");
+    expect(bodyOf(draft.rendered)).toBe(renderPoolNote(ALPHA));
+    expect(renderReplCatalogPayload(draft.payload)).toBe(draft.rendered);
   });
 
   it("reports no announcement for a history that has none", () => {
     expect(collectReplCatalogState([])).toBeNull();
-    expect(collectReplCatalogState([meta("hello")])).toBeNull();
+    expect(collectReplCatalogState([plain("hello")])).toBeNull();
   });
 
-  it("ignores a marker that is not in a meta message", () => {
-    // A reply explaining the mechanism quotes a marker verbatim. Reading it as state
+  it("ignores an attachment that is not in a meta message", () => {
+    // A reply explaining the mechanism quotes text verbatim. Reading it as state
     // would invent an announcement, and the invented state misleads every later turn.
     expect(collectReplCatalogState([meta(announce(ALPHA)!, false)])).toBeNull();
   });
 
-  it("skips a marker it cannot parse without losing the last good one", () => {
+  it("returns null when the newest attachment payload is unreadable", () => {
     const good = announce(ALPHA)!;
 
     const state = collectReplCatalogState([
       meta(good),
-      meta(
-        `${REPL_CATALOG_MARKER_PREFIX}{"k":"fu${REPL_CATALOG_MARKER_SUFFIX}`,
-      ),
-      meta(
-        `${REPL_CATALOG_MARKER_PREFIX}{"k":"sideways"}${REPL_CATALOG_MARKER_SUFFIX}`,
-      ),
+      brokenMeta({ kind: "sideways", body: "x" }),
+      brokenMeta({ kind: "full" }),
     ]);
 
-    expect(state?.kind).toBe("full");
-    expect(state?.body).toBe(renderPoolNote(ALPHA));
+    // The newest payload is unreadable: stopping there degrades to a full
+    // re-announcement instead of trusting an older snapshot.
+    expect(state).toBeNull();
   });
 
-  it("skips a marker from an older format, which is a full re-announcement once", () => {
-    // The delta kinds are gone; a history carrying one describes a pool this code
-    // cannot reconstruct, and the worst case is announcing the list again.
-    const legacy = `${REPL_CATALOG_MARKER_PREFIX}{"k":"delta","h":"abc","bh":"def"}${REPL_CATALOG_MARKER_SUFFIX}`;
-    expect(collectReplCatalogState([meta(legacy)])).toBeNull();
+  it("ignores an older-format marker in plain text", () => {
+    const legacy =
+      '<system-reminder>\n<!-- exec-catalog {"k":"delta"} -->\n</system-reminder>';
+    expect(collectReplCatalogState([plain(legacy)])).toBeNull();
   });
 });
 
 describe("buildReplCatalogAnnouncement", () => {
   it("announces the pool for a session that has announced nothing", () => {
-    const text = announce(ALPHA)!;
+    const draft = announce(ALPHA)!;
 
-    expect(markerOf(text)).toMatchObject({ k: "full" });
-    // Nothing but the kind rides in the marker: whatever it carried would be text
-    // the model reads on every turn.
-    expect(markerOf(text)).toEqual({ k: "full" });
-    expect(text).toContain("`alpha`");
+    expect(draft.kind).toBe("repl_catalog");
+    expect(draft.payload.kind).toBe("full");
+    // Nothing but the body rides in the payload: whatever else it carried would
+    // be text the model reads on every turn.
+    expect(draft.payload.body).toBe(renderPoolNote(ALPHA));
+    expect(draft.rendered).not.toContain("<!--");
+    expect(draft.rendered).toContain("`alpha`");
   });
 
   it("stays silent for a closed channel it has never announced", () => {
@@ -297,22 +319,22 @@ describe("buildReplCatalogAnnouncement", () => {
       ...MIXED,
       named("TaskCreate"),
     ])!;
-    expect(markerOf(added)).toMatchObject({ k: "full" });
-    expect(added).toContain("`TaskCreate`");
+    expect(added.payload.kind).toBe("full");
+    expect(added.rendered).toContain("`TaskCreate`");
 
     const gone = buildReplCatalogAnnouncement(state, [
       core("Read", "Read a file from disk."),
       ...ALPHA,
     ])!;
-    expect(gone).not.toContain("WebFetch");
+    expect(gone.rendered).not.toContain("WebFetch");
 
     // A tool leaving the core tier re-renders as a name, and the body moves.
     const demoted = buildReplCatalogAnnouncement(state, [
       named("Read", "Read a file from disk."),
       ...MIXED.slice(1),
     ])!;
-    expect(demoted).not.toContain("tools.Read(");
-    expect(demoted).toContain("`Read`");
+    expect(demoted.rendered).not.toContain("tools.Read(");
+    expect(demoted.rendered).toContain("`Read`");
   });
 
   it("says the list no longer applies when the channel closes, once", () => {
@@ -320,10 +342,11 @@ describe("buildReplCatalogAnnouncement", () => {
     const state = collectReplCatalogState([meta(first)]);
 
     const removed = buildReplCatalogAnnouncement(state, undefined)!;
-    expect(removed).toContain("no longer available");
-    // Only the kind: a closed channel has no list to compare, which is also why
-    // re-opening always re-announces in full.
-    expect(markerOf(removed)).toEqual({ k: "removed" });
+    expect(removed.rendered).toContain("no longer available");
+    // Only the kind and body: a closed channel has no list to compare, which is
+    // also why re-opening always re-announces in full.
+    expect(removed.payload.kind).toBe("removed");
+    expect(renderReplCatalogPayload(removed.payload)).toBe(removed.rendered);
 
     // The history's last word is already "there is no channel": saying it again every
     // turn would be noise.
@@ -342,8 +365,8 @@ describe("buildReplCatalogAnnouncement", () => {
     const state = collectReplCatalogState([meta(first)]);
 
     const removed = buildReplCatalogAnnouncement(state, [])!;
-    expect(removed).toContain("no longer available");
-    expect(markerOf(removed)).toEqual({ k: "removed" });
+    expect(removed.rendered).toContain("no longer available");
+    expect(removed.payload.kind).toBe("removed");
   });
 
   it("re-announces in full when the channel re-opens unchanged", () => {
@@ -355,13 +378,13 @@ describe("buildReplCatalogAnnouncement", () => {
       undefined,
     )!;
 
-    const text = buildReplCatalogAnnouncement(
+    const draft = buildReplCatalogAnnouncement(
       collectReplCatalogState([meta(first), meta(removed)]),
       ALPHA,
     )!;
 
-    expect(markerOf(text)).toMatchObject({ k: "full" });
-    expect(text).toContain("`alpha`");
+    expect(draft.payload.kind).toBe("full");
+    expect(draft.rendered).toContain("`alpha`");
   });
 
   it("re-announces the full list once the history it was compared against is gone", () => {
@@ -370,12 +393,26 @@ describe("buildReplCatalogAnnouncement", () => {
     // duplicate is better than a loss.
     const first = announce(ALPHA)!;
     expect(collectReplCatalogState([meta(first)])).not.toBeNull();
-    expect(collectReplCatalogState([meta("compacted away")])).toBeNull();
+    const compacted: Message = {
+      id: "compact",
+      role: "assistant",
+      timestamp: "2026-09-15T00:00:00.000Z",
+      blocks: [{ type: "compact", content: "compacted away" }],
+    };
+    expect(collectReplCatalogState([meta(first)])).not.toBeNull();
+    expect(collectReplCatalogState([compacted])).toBeNull();
 
-    expect(announce(ALPHA)).toContain("`alpha`");
+    expect(announce(ALPHA)!.rendered).toContain("`alpha`");
   });
 
   it("announces the same pool byte-for-byte, so a session can tell it did not move", () => {
-    expect(announce(MIXED)).toBe(announce(MIXED));
+    expect(announce(MIXED)!.rendered).toBe(announce(MIXED)!.rendered);
+    expect(announce(MIXED)!.payload).toEqual(announce(MIXED)!.payload);
+  });
+
+  it("renderer fallback returns null for malformed payloads", () => {
+    expect(renderReplCatalogPayload(null)).toBeNull();
+    expect(renderReplCatalogPayload({ kind: "full" })).toBeNull();
+    expect(renderReplCatalogPayload({ kind: "sideways", body: "x" })).toBeNull();
   });
 });

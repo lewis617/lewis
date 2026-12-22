@@ -39,6 +39,7 @@ import { logOTelEvent } from "../telemetry/events.js";
 import { entrypointOf } from "../telemetry/attributes.js";
 
 import { logger } from "../utils/globalLogger.js";
+import { buildHookAdditionalContextDraft } from "../utils/hookAdditionalContext.js";
 
 /** Debug-log shape for hook results, shared by the tool-event executors. */
 function summarizeHookResults(results: HookExecutionResult[]) {
@@ -1059,10 +1060,16 @@ export class HookManager {
       return;
     }
 
-    messageManager.addUserMessage({
-      content: `<system-reminder>\n${additionalContext.trim()}\n</system-reminder>`,
-      isMeta: true,
+    const draft = buildHookAdditionalContextDraft({
+      hookName: result.source ?? result.command ?? event,
+      hookEvent: event,
+      content: additionalContext.trim(),
     });
+    messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
   }
 
   /**

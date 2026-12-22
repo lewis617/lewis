@@ -1,10 +1,20 @@
 import type { Message } from "@core/types/index.js";
+import { isAttachmentBlock } from "@core/utils/attachmentBlocks.js";
+
+const HOST_ANNOUNCEMENT_KINDS = new Set([
+  "skill_listing",
+  "agent_listing",
+  "repl_catalog",
+  "mcp_instructions",
+  "environment",
+]);
 
 /**
  * Drop the host's own per-turn announcements from a message list.
  *
- * The skill list, the subagent list, the on-demand tool catalog and MCP usage notes are user-role
- * meta messages appended before a request, so a test pinning the *conversation*
+ * The skill list, the subagent list, the on-demand tool catalog, MCP usage notes
+ * and the environment snapshot are user-role meta attachment messages appended
+ * before a request, so a test pinning the *conversation*
  * contract ("which hook output ended up where") has to look past them —
  * otherwise every new announcement rewrites its counts and indexes. What the
  * model actually receives is asserted where that is the subject
@@ -17,10 +27,7 @@ export function withoutAnnouncements(messages: Message[]): Message[] {
         message.isMeta === true &&
         message.blocks.some(
           (block) =>
-            block.type === "text" &&
-            /<!-- (skill-listing|agent-listing|exec-catalog|mcp-instructions) /.test(
-              block.content,
-            ),
+            isAttachmentBlock(block) && HOST_ANNOUNCEMENT_KINDS.has(block.kind),
         )
       ),
   );

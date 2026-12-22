@@ -92,6 +92,8 @@ function createAIManager(modelConfig: ModelConfig) {
     getMessages: vi.fn().mockReturnValue([]),
     addAssistantMessage: vi.fn(),
     addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),

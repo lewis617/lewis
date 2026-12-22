@@ -114,6 +114,12 @@ export interface AgentOptions {
   /**Whether to watch for skill changes - defaults to true */
   watchSkills?: boolean;
   /**
+   * Whether to watch the subagent directories (`.lewis/agents`,
+   * `.claude/agents` at user and project level) for disk changes so edits
+   * show up in the next turn without restarting - defaults to true.
+   */
+  watchAgents?: boolean;
+  /**
    * Which skill sources this session loads: `user` (`~/.lewis/skills`,
    * `~/.claude/skills`, `~/.agents/skills`) and `project` (`<workdir>` plus
    * every `additionalDirectories` entry). Builtin skills always load and plugin

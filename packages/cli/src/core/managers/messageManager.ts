@@ -1,4 +1,9 @@
 import {
+  attachmentDedupeKey,
+  createAttachmentBlock,
+  isAttachmentBlock,
+} from "../utils/attachmentBlocks.js";
+import {
   addAssistantMessageToMessages,
   updateToolBlockInMessage,
   addNoticeBlockToMessage,
@@ -18,6 +23,7 @@ import {
   findFirstUserText,
 } from "../utils/messageOperations.js";
 import type {
+  AttachmentKind,
   Message,
   NoticeBlock,
   NoticeScope,
@@ -49,6 +55,7 @@ import {
   findNestedMemoryFiles,
   type NestedMemoryFile,
 } from "../utils/nestedMemory.js";
+import { normalizePathForComparison } from "../utils/worktreePaths.js";
 import { READ_TOOL_NAME } from "../constants/tools.js";
 import { MESSAGE_PAGE_SIZE } from "../constants/messageWindow.js";
 import { takeTailFromMemory } from "../utils/messageWindow.js";
@@ -771,8 +778,10 @@ export class MessageManager {
     // tail window.
     this.customTitle = sessionData.metadata.customTitle;
 
-    // Rebuild loadedRuleIds from persisted meta messages (session restore)
+    // Rebuild loadedRuleIds / loadedNestedMemoryPaths from persisted attachments
+    // (session restore)
     this.rebuildLoadedRuleIds();
+    this.rebuildLoadedNestedMemoryPaths();
 
     // Set saved message count to the number of loaded messages since they're already saved
     // This must be done after setSessionId which resets it to 0
@@ -819,6 +828,59 @@ export class MessageManager {
     );
     if (alreadyPresent) return false;
     this.addUserMessage({ content, isMeta: true });
+    return true;
+  }
+
+  /**
+   * Append a model-visible context line as a structured attachment block.
+   * Hidden from the UI (isMeta) exactly like the old meta text messages.
+   */
+  public addAttachmentMessage(
+    kind: AttachmentKind,
+    payload: unknown,
+    rendered: string,
+  ): string {
+    const id = generateMessageId();
+    const message: Message = {
+      id,
+      role: "user",
+      blocks: [createAttachmentBlock(kind, payload, rendered)],
+      timestamp: new Date().toISOString(),
+      isMeta: true,
+    };
+    this.setMessages([...this.messages, message]);
+    this.callbacks.onUserMessageAdded?.({ content: rendered, isMeta: true });
+    return id;
+  }
+
+  /**
+   * Append an attachment unless an equivalent one (same kind and structurally
+   * equal payload) is already in the conversation.
+   *
+   * SessionStart additionalContext uses this: resume re-runs the hook against
+   * a conversation that already holds the previous injection, while compact
+   * drops it and the next inject lands again. Changed payload = new context.
+   *
+   * @returns whether a message was actually appended.
+   */
+  public addAttachmentMessageIfAbsent(
+    kind: AttachmentKind,
+    payload: unknown,
+    rendered: string,
+  ): boolean {
+    const key = attachmentDedupeKey(kind, payload);
+    const alreadyPresent = this.messages.some(
+      (message) =>
+        message.role === "user" &&
+        message.isMeta === true &&
+        message.blocks.some(
+          (block) =>
+            isAttachmentBlock(block, kind) &&
+            attachmentDedupeKey(block.kind, block.payload) === key,
+        ),
+    );
+    if (alreadyPresent) return false;
+    this.addAttachmentMessage(kind, payload, rendered);
     return true;
   }
 
@@ -1107,15 +1169,13 @@ export class MessageManager {
     // Trim recent file read cache so contents compacted away are released
     this.trimRecentFileReads();
 
-    // Clear and rebuild loaded rule IDs from remaining meta messages
+    // Clear and rebuild loaded rule IDs / nested memory paths from the
+    // attachments that survived compaction. Anything folded away into the
+    // summary can be injected again on the next trigger.
     this.clearLoadedRuleIds();
     this.rebuildLoadedRuleIds();
-
-    // Nested memory has no marker to rebuild from, so the dedup set is dropped
-    // outright: compaction may have summarized the injected text away, and
-    // re-injecting it on the next read of that subtree beats never showing it
-    // again in this session.
     this.loadedNestedMemoryPaths.clear();
+    this.rebuildLoadedNestedMemoryPaths();
 
     // Trigger compaction callback. The compact message rides along so hosts
     // can append it incrementally (the display stream only gained one message
@@ -2038,19 +2098,38 @@ export class MessageManager {
   }
 
   /**
-   * Rebuild loadedRuleIds from persisted messages (session restore / post-compaction).
-   * Scans for <!-- rule: {ruleId} --> markers in user meta message content.
+   * Rebuild loadedRuleIds from persisted attachments (session restore /
+   * post-compaction). Rule ids live in the payload, never in the model text.
    */
   public rebuildLoadedRuleIds(): void {
     for (const message of this.messages) {
       if (message.role !== "user" || !message.isMeta) continue;
       for (const block of message.blocks) {
-        if (block.type === "text") {
-          const content = (block as { content: string }).content;
-          const match = content.match(/<!-- rule: (.+?) -->/);
-          if (match) {
-            this.loadedRuleIds.add(match[1]);
-          }
+        if (!isAttachmentBlock(block, "rule")) continue;
+        const payload = block.payload as { ruleId?: unknown } | null;
+        if (payload && typeof payload.ruleId === "string" && payload.ruleId) {
+          this.loadedRuleIds.add(payload.ruleId);
+        }
+      }
+    }
+  }
+
+  /**
+   * Rebuild loadedNestedMemoryPaths from persisted nested_memory attachments
+   * (session restore / post-compaction). The set is keyed by
+   * normalizePathForComparison (see findNestedMemoryFiles), so restored paths
+   * must use the same normalized key or Windows would re-inject the file.
+   */
+  public rebuildLoadedNestedMemoryPaths(): void {
+    for (const message of this.messages) {
+      if (message.role !== "user" || !message.isMeta) continue;
+      for (const block of message.blocks) {
+        if (!isAttachmentBlock(block, "nested_memory")) continue;
+        const payload = block.payload as { path?: unknown } | null;
+        if (payload && typeof payload.path === "string" && payload.path) {
+          this.loadedNestedMemoryPaths.add(
+            normalizePathForComparison(payload.path),
+          );
         }
       }
     }

@@ -3,8 +3,10 @@ import {
   getTaskReminderTurnCounts,
   buildTaskReminderText,
   maybeInjectTaskReminder,
+  renderTaskReminderPayload,
   TASK_REMINDER_CONFIG,
 } from "@core/utils/taskReminder.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 import type {
   Message,
   MessageBlock,
@@ -25,12 +27,16 @@ function makeAssistantMessage(
   };
 }
 
-function makeUserMessage(content: string): Message {
+function makeReminderMessage(tasks: Array<{ id: string; status: string; subject: string }> = []): Message {
+  const payload = { tasks };
   return {
-    id: `msg-${Math.random().toString(36).slice(2)}`,
+    id: "reminder",
     role: "user",
-    blocks: [{ type: "text", content }],
     timestamp: new Date().toISOString(),
+    isMeta: true,
+    blocks: [
+      createAttachmentBlock("task_reminder", payload, "reminder body"),
+    ],
   };
 }
 
@@ -132,7 +138,7 @@ describe("getTaskReminderTurnCounts", () => {
         // After 10th assistant msg (index 9), before 11th
         // From the end: assistant turns at indices 14,13,12,11,10 = 5 turns
         // then we hit this user message with the marker
-        messages.push(makeUserMessage("<!-- task-reminder -->\nReminder text"));
+        messages.push(makeReminderMessage());
       }
     }
 
@@ -212,7 +218,7 @@ describe("buildTaskReminderText", () => {
     ];
 
     const text = buildTaskReminderText(tasks);
-    expect(text).toContain("<!-- task-reminder -->");
+    expect(text).not.toContain("<!--");
     expect(text).toContain("task tools haven't been used recently");
     expect(text).toContain("never mention this reminder to the user");
     expect(text).toContain("Here are the existing tasks:");
@@ -224,7 +230,7 @@ describe("buildTaskReminderText", () => {
 
   it("handles empty task list", () => {
     const text = buildTaskReminderText([]);
-    expect(text).toContain("<!-- task-reminder -->");
+    expect(text).not.toContain("<!--");
     expect(text).toContain("task tools haven't been used recently");
     expect(text).not.toContain("Here are the existing tasks:");
     expect(text).not.toContain("currently empty");
@@ -234,8 +240,41 @@ describe("buildTaskReminderText", () => {
     const text = buildTaskReminderText([]);
     expect(text).not.toContain("Here are the existing tasks");
     expect(text).not.toContain("currently empty");
-    expect(text).toContain("<!-- task-reminder -->");
+    expect(text).not.toContain("<!--");
     expect(text).toContain("task tools haven't been used recently");
+  });
+});
+
+describe("task reminder attachments", () => {
+  it("counts from an attachment and resets once compaction drops it", () => {
+    const messages: Message[] = Array.from({ length: 10 }, () =>
+      makeAssistantMessage(),
+    );
+    messages.push(makeReminderMessage());
+    Array.from({ length: 4 }, () => messages.push(makeAssistantMessage()));
+
+    expect(getTaskReminderTurnCounts(messages).turnsSinceLastReminder).toBe(4);
+
+    const compacted: Message[] = [
+      {
+        id: "compact",
+        role: "assistant",
+        timestamp: new Date().toISOString(),
+        blocks: [{ type: "compact", content: "Summary" }],
+      },
+      ...Array.from({ length: 4 }, () => makeAssistantMessage()),
+    ];
+    // With the reminder attachment gone after compaction, the counter falls back
+    // to all qualifying assistant turns rather than staying pinned.
+    expect(
+      getTaskReminderTurnCounts(compacted).turnsSinceLastReminder,
+    ).toBe(5);
+  });
+
+  it("renderer fallback rejects malformed payloads", () => {
+    expect(renderTaskReminderPayload(null)).toBeNull();
+    expect(renderTaskReminderPayload({ tasks: [{ id: "1" }] })).toBeNull();
+    expect(renderTaskReminderPayload({ tasks: "bad" })).toBeNull();
   });
 });
 
@@ -252,8 +291,15 @@ describe("maybeInjectTaskReminder", () => {
     const result = maybeInjectTaskReminder(turnCounts, tasks);
 
     expect(result).not.toBeNull();
-    expect(result!).toContain("#1 [pending] Do something");
-    expect(result!).toContain("<!-- task-reminder -->");
+    expect(result!.rendered).toContain("#1 [pending] Do something");
+    expect(result!.rendered).not.toContain("<!--");
+    expect(result!.kind).toBe("task_reminder");
+    expect(result!.payload).toEqual({
+      tasks: [{ id: "1", status: "pending", subject: "Do something" }],
+    });
+    // Task reminders are not wrapped in a system-reminder.
+    expect(result!.rendered).not.toContain("<system-reminder>");
+    expect(renderTaskReminderPayload(result!.payload)).toBe(result!.rendered);
   });
 
   it("returns null when turnsSinceLastTaskManagement is below threshold", () => {

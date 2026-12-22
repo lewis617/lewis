@@ -110,6 +110,8 @@ describe("AIManager - compactConversation", () => {
       compactMessagesAndUpdateSession: vi.fn(),
       addNoticeBlock: vi.fn(),
       addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
       addMetaMessageIfAbsent: vi.fn(),
       getRecentFileReads: vi.fn().mockReturnValue([]),
       getInvokedSkills: vi.fn().mockReturnValue([]),
@@ -570,8 +572,16 @@ describe("AIManager - compactConversation", () => {
 
       await aiManager.compactConversation();
 
-      expect(mockMessageManager.addMetaMessageIfAbsent).toHaveBeenCalledWith(
-        `<system-reminder>\nSessionStart hook additional context: Project context\n</system-reminder>`,
+      expect(
+        mockMessageManager.addAttachmentMessageIfAbsent,
+      ).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "SessionStart",
+          hookEvent: "SessionStart",
+          content: "Project context",
+        },
+        "<system-reminder>\nSessionStart hook additional context: Project context\n</system-reminder>",
       );
     });
 
@@ -590,8 +600,16 @@ describe("AIManager - compactConversation", () => {
         expect.objectContaining({ content: "Start with a plan" }),
       );
       // `additionalContext` 照旧（压缩后重注是它的正经用途）。
-      expect(mockMessageManager.addMetaMessageIfAbsent).toHaveBeenCalledWith(
-        `<system-reminder>\nSessionStart hook additional context: Project context\n</system-reminder>`,
+      expect(
+        mockMessageManager.addAttachmentMessageIfAbsent,
+      ).toHaveBeenCalledWith(
+        "hook_additional_context",
+        {
+          hookName: "SessionStart",
+          hookEvent: "SessionStart",
+          content: "Project context",
+        },
+        "<system-reminder>\nSessionStart hook additional context: Project context\n</system-reminder>",
       );
     });
 
