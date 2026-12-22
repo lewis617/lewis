@@ -10,51 +10,77 @@
  * appended at the tail, where an addition invalidates nothing that already went
  * out.
  *
- * State lives in the history, not in the process: each announcement carries a
- * structured payload with the hash of the body it introduces. That makes
- * "has the model read this exact list, and is it still current" answerable
- * without remembering anything between turns, so compaction / rewind / process
- * restart all degrade to "nothing announced yet => announce the full list". A
- * duplicate is better than a loss.
+ * Announcements are incremental, the way Claude Code's skill_listing is. The
+ * payload carries structured fields — `names` / `digests` for the entries it
+ * introduces, `removedNames` for the ones it retires — and the state is rebuilt
+ * by folding every skill_listing attachment in history (see
+ * `collectSkillListingState`), not held in process memory. A turn therefore
+ * announces only what the history does not already hold: new skills, skills
+ * whose rendered line changed, and names that went away; nothing moved means
+ * silence. With no attachment in history (first turn, compaction, rewind,
+ * process restart) the whole list is announced instead: a duplicate is better
+ * than a loss.
+ *
+ * The digest is taken over the item's untruncated canonical line, never over
+ * the budget-compressed rendering. A budget cut that changes how an unchanged
+ * skill is displayed must not read as a content change and re-announce it every
+ * turn; conversely a real description/tool change still moves the digest.
  */
 import { createHash } from "node:crypto";
 import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
 import type { AttachmentDraft, Message } from "../types/messaging.js";
 import type { SkillMetadata } from "../types/skills.js";
 import { isAttachmentBlock } from "./attachmentBlocks.js";
+import {
+  MAX_LISTING_DESC_CHARS,
+  formatListingWithinBudget,
+  sortByName,
+  type ListingFormatSpec,
+} from "./listingFormatter.js";
 
-/** Structured payload of a skills listing attachment. */
+export { MAX_LISTING_DESC_CHARS };
+
+/** Structured payload of one skills listing attachment (full or delta). */
 export interface SkillListingPayload {
-  /** Hash of the listing body as of this announcement. */
-  hash: string;
-  /** The listing body, kept so the fallback renderer can rebuild the text. */
+  /** Names introduced by this announcement: new skills and re-described ones. */
+  names: string[];
+  /** Digest of each introduced skill's canonical line, parallel to names. */
+  digests: string[];
+  /** Names retired by this announcement (empty-list notice retires them all). */
+  removedNames: string[];
+  /** True when this announcement is the whole list, not a delta. */
+  isInitial: boolean;
+  /**
+   * True when the list is empty and this notice invalidates the earlier one.
+   * Kept explicit so the history fold does not have to infer it from body text.
+   */
+  listEmpty: boolean;
+  /** The rendered body, frozen at creation for the fallback renderer. */
   body: string;
 }
 
-/** What a later turn needs to compare against. */
-export interface SkillListingMarker {
-  /** Hash of the listing body as of this announcement. */
-  hash: string;
+/** Everything the history has already announced, folded in message order. */
+export interface SkillListingState {
+  /** name -> digest of the canonical line last announced for that skill. */
+  announced: Map<string, string>;
+  /** Whether the newest announcement stated that the list is empty. */
+  isEmpty: boolean;
 }
 
 /** Opens the list; one skill per line follows. */
 const LISTING_HEADER =
   "Skills available for use with the Skill tool (name: when to use it):";
 
+/** Opens a delta listing: only entries that changed follow. */
+const LISTING_DELTA_HEADER =
+  "Skills added or updated (this adds to the skill list earlier in the conversation; it is not the full list):";
+
+/** Opens the removed-entry section of a delta listing. */
+const LISTING_REMOVED_HEADER = "Skills no longer available:";
+
 /** Shown when the list is empty but an earlier one had been announced. */
 const EMPTY_NOTE =
   "No skills are currently available. The skill list an earlier message showed is no longer current.";
-
-/**
- * Hard cap on one entry's description, in every tier and for every source --
- * builtin included. The listing is for discovery only: the Skill tool loads
- * the full body on invoke, so a verbose description buys nothing at selection
- * time and is re-billed on every cache_creation.
- */
-export const MAX_LISTING_DESC_CHARS = 250;
-
-/** Below this per-entry allowance the compact tier stops trying. */
-const MIN_DESCRIPTION_CHARS = 20;
 
 export const DEFAULT_SKILL_LISTING_CHAR_BUDGET = 8_000;
 
@@ -65,8 +91,12 @@ export function resolveSkillListingCharBudget(contextWindow: number): number {
   );
 }
 
+function squashDescription(description: string): string {
+  return description.replace(/\s+/g, " ").trim();
+}
+
 function formatDescription(description: string, maxChars: number): string {
-  const oneLine = description.replace(/\s+/g, " ").trim();
+  const oneLine = squashDescription(description);
   if (oneLine.length <= maxChars) return oneLine;
   return oneLine.slice(0, Math.max(0, maxChars - 1)).trimEnd() + "…";
 }
@@ -87,142 +117,278 @@ function prefixLength(skill: SkillMetadata): number {
   return ("- " + skill.name + ": ").length;
 }
 
+const SKILL_FORMAT: ListingFormatSpec<SkillMetadata> = {
+  name: (skill) => skill.name,
+  renderLine,
+  prefixLength,
+  isBuiltin: (skill) => skill.type === "builtin",
+  omittedNoun: "skills",
+};
+
 export function formatSkillsWithinBudget(
   skills: readonly SkillMetadata[],
   budgetChars: number = DEFAULT_SKILL_LISTING_CHAR_BUDGET,
 ): { body: string; omitted: number } {
-  const sorted = [...skills].sort((a, b) => a.name.localeCompare(b.name));
-  const assemble = (lines: string[], omitted = 0): string => {
-    const tail = omitted > 0 ? ["- (" + omitted + " more skills not listed)"] : [];
-    return [LISTING_HEADER, ...lines, ...tail].join("\n");
-  };
-
-  const full = sorted.map((skill) => renderLine(skill, MAX_LISTING_DESC_CHARS));
-  const fullBody = assemble(full);
-  if (fullBody.length <= budgetChars) return { body: fullBody, omitted: 0 };
-
-  const isBuiltin = (skill: SkillMetadata) => skill.type === "builtin";
-  const builtins = sorted.filter(isBuiltin);
-  const rest = sorted.filter((skill) => !isBuiltin(skill));
-
-  let reserved = LISTING_HEADER.length;
-  for (const skill of builtins) {
-    reserved += 1 + renderLine(skill, MAX_LISTING_DESC_CHARS).length;
-  }
-  const restOverhead = rest.reduce(
-    (sum, skill) => sum + 1 + prefixLength(skill),
-    0,
+  return formatListingWithinBudget(
+    skills,
+    budgetChars,
+    SKILL_FORMAT,
+    LISTING_HEADER,
   );
-  const maxDescChars =
-    rest.length === 0
-      ? 0
-      : Math.floor((budgetChars - reserved - restOverhead) / rest.length);
-
-  if (maxDescChars >= MIN_DESCRIPTION_CHARS) {
-    const shared = sorted.map((skill) =>
-      renderLine(
-        skill,
-        isBuiltin(skill) ? MAX_LISTING_DESC_CHARS : maxDescChars,
-      ),
-    );
-    const sharedBody = assemble(shared);
-    if (sharedBody.length <= budgetChars)
-      return { body: sharedBody, omitted: 0 };
-  }
-
-  const names = sorted.map((skill) => renderLine(skill, null));
-  const nameBody = assemble(names);
-  if (nameBody.length <= budgetChars) return { body: nameBody, omitted: 0 };
-
-  const kept: string[] = [];
-  let used = LISTING_HEADER.length + 1;
-  for (const line of names) {
-    if (used + line.length + 1 > budgetChars) break;
-    kept.push(line);
-    used += line.length + 1;
-  }
-  const omitted = names.length - kept.length;
-  return { body: assemble(kept, omitted), omitted };
 }
 
-function hashBody(body: string): string {
-  return createHash("sha256").update(body).digest("hex").slice(0, 12);
+/**
+ * The skill's canonical full line — name plus the whole one-line description,
+ * with no character cap and no budget compression. This is what the digest
+ * covers, so how the budget happens to truncate a rendering never enters the
+ * "has this skill changed" answer.
+ */
+function canonicalSkillLine(skill: SkillMetadata): string {
+  const description = squashDescription(skill.description);
+  return description
+    ? "- " + skill.name + ": " + description
+    : "- " + skill.name;
+}
+
+function hashText(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 12);
+}
+
+function skillDigest(skill: SkillMetadata): string {
+  return hashText(canonicalSkillLine(skill));
 }
 
 function parsePayload(value: unknown): SkillListingPayload | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return null;
   }
-  const candidate = value as { hash?: unknown; body?: unknown };
-  if (typeof candidate.hash !== "string") return null;
+  const candidate = value as Record<string, unknown>;
+  if (!Array.isArray(candidate.names) || !Array.isArray(candidate.digests)) {
+    return null;
+  }
+  if (!candidate.names.every((name): name is string => typeof name === "string")) {
+    return null;
+  }
+  if (
+    !candidate.digests.every((digest): digest is string => typeof digest === "string")
+  ) {
+    return null;
+  }
+  if (candidate.names.length !== candidate.digests.length) return null;
+  if (
+    !Array.isArray(candidate.removedNames) ||
+    !candidate.removedNames.every(
+      (name): name is string => typeof name === "string",
+    )
+  ) {
+    return null;
+  }
+  if (
+    typeof candidate.isInitial !== "boolean" ||
+    typeof candidate.listEmpty !== "boolean"
+  ) {
+    return null;
+  }
   return {
-    hash: candidate.hash,
+    names: [...candidate.names],
+    digests: [...candidate.digests],
+    removedNames: [...candidate.removedNames],
+    isInitial: candidate.isInitial,
+    listEmpty: candidate.listEmpty,
     body: typeof candidate.body === "string" ? candidate.body : "",
   };
 }
 
+/**
+ * Payloads written before this listing became incremental (`{ hash, body }`).
+ * They still state "a full list was announced, membership unknown", so folding
+ * one leaves the history with no announced names and the next turn re-announces
+ * the full list rather than trusting nothing.
+ */
+function parseLegacyPayload(value: unknown): { body: string } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const candidate = value as { hash?: unknown; body?: unknown };
+  if (typeof candidate.hash !== "string" && typeof candidate.body !== "string") {
+    return null;
+  }
+  return { body: typeof candidate.body === "string" ? candidate.body : "" };
+}
+
 /** Renderer fallback for a stored skill_listing attachment. */
 export function renderSkillListingPayload(payload: unknown): string | null {
-  const parsed = parsePayload(payload);
-  if (!parsed || parsed.body.length === 0) return null;
-  return wrapInSystemReminder(parsed.body);
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return null;
+  }
+  const { body } = payload as { body?: unknown };
+  if (typeof body !== "string" || body.length === 0) return null;
+  return wrapInSystemReminder(body);
 }
 
 /**
- * Read the last skills listing out of the history, or null when there is none
- * (or its payload is unreadable). Scanned from the tail and stopped at the
- * first matching attachment; only meta messages count.
+ * Fold every skill_listing attachment in the history into the announced set, or
+ * null when there is none (or none readable).
+ *
+ * Attachments are folded in message order: an initial listing resets the set,
+ * each delta applies its names/digests and removals, and an empty-list notice
+ * clears it. Only meta messages count — prose that resembles an announcement (a
+ * reply explaining the mechanism, a hook echoing one) is not a statement about
+ * the skill set.
  */
 export function collectSkillListingState(
   messages: Message[],
-): SkillListingMarker | null {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
+): SkillListingState | null {
+  const announced = new Map<string, string>();
+  let isEmpty = false;
+  let sawListing = false;
+
+  for (const message of messages) {
     if (message.isMeta !== true) continue;
-    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex--) {
-      const block = message.blocks[blockIndex];
+    for (const block of message.blocks) {
       if (!isAttachmentBlock(block, "skill_listing")) continue;
-      const parsed = parsePayload(block.payload);
-      return parsed ? { hash: parsed.hash } : null;
+
+      const payload = parsePayload(block.payload);
+      if (payload) {
+        sawListing = true;
+        if (payload.isInitial) announced.clear();
+        payload.names.forEach((name, index) => {
+          announced.set(name, payload.digests[index]);
+        });
+        for (const name of payload.removedNames) announced.delete(name);
+        if (payload.listEmpty) {
+          announced.clear();
+          isEmpty = true;
+        } else {
+          isEmpty = false;
+        }
+        continue;
+      }
+
+      const legacy = parseLegacyPayload(block.payload);
+      if (!legacy) continue;
+      sawListing = true;
+      announced.clear();
+      isEmpty = legacy.body === EMPTY_NOTE;
     }
   }
 
-  return null;
+  return sawListing ? { announced, isEmpty } : null;
+}
+
+/** Render the added/changed block and the removed block of a delta body. */
+function renderDeltaBody(
+  added: readonly SkillMetadata[],
+  removedNames: readonly string[],
+  budgetChars: number,
+): string {
+  const sections: string[] = [];
+  const removedSection =
+    removedNames.length > 0
+      ? [
+          LISTING_REMOVED_HEADER,
+          ...removedNames.map((name) => "- " + name),
+        ].join("\n")
+      : "";
+
+  if (added.length > 0) {
+    // The removed block is part of the same message, so it comes out of the
+    // budget before the added lines are compressed.
+    const reserve = removedSection ? removedSection.length + 2 : 0;
+    const { body } = formatListingWithinBudget(
+      added,
+      Math.max(0, budgetChars - reserve),
+      SKILL_FORMAT,
+      LISTING_DELTA_HEADER,
+    );
+    sections.push(body);
+  }
+
+  if (removedSection) sections.push(removedSection);
+  return sections.join("\n\n");
 }
 
 /**
  * The next listing draft for this turn, or null when there is nothing to say.
  *
  * Decision table:
- *  - no skills and nothing ever announced -> silence;
- *  - no skills but a list is on record -> say so once;
- *  - nothing announced yet -> the full list;
- *  - the same hash -> silence;
- *  - anything else -> the full list.
+ *  - no skills, nothing ever announced -> silence;
+ *  - no skills, history says the list is already empty -> silence;
+ *  - no skills, history still holds entries -> the empty-list notice;
+ *  - nothing announced yet (or only an empty list) -> the full list;
+ *  - entries added, re-described or removed -> a delta with only those;
+ *  - nothing moved -> silence.
  */
 export function buildSkillListingAnnouncement(
-  last: SkillListingMarker | null,
+  state: SkillListingState | null,
   skills: readonly SkillMetadata[],
   budgetChars: number = DEFAULT_SKILL_LISTING_CHAR_BUDGET,
 ): AttachmentDraft<"skill_listing", SkillListingPayload> | null {
   if (skills.length === 0) {
-    if (last === null) return null;
-    const hash = hashBody(EMPTY_NOTE);
-    if (last.hash === hash) return null;
+    if (state === null || state.isEmpty) return null;
+    const removedNames = [...state.announced.keys()].sort();
     return {
       kind: "skill_listing",
-      payload: { hash, body: EMPTY_NOTE },
+      payload: {
+        names: [],
+        digests: [],
+        removedNames,
+        isInitial: false,
+        listEmpty: true,
+        body: EMPTY_NOTE,
+      },
       rendered: wrapInSystemReminder(EMPTY_NOTE),
     };
   }
 
-  const { body } = formatSkillsWithinBudget(skills, budgetChars);
-  const hash = hashBody(body);
-  if (last !== null && last.hash === hash) return null;
+  const sorted = sortByName(skills, (skill) => skill.name);
+  const current = new Map(
+    sorted.map((skill) => [skill.name, skillDigest(skill)] as const),
+  );
+  const previous = state?.announced ?? new Map<string, string>();
 
+  const added = sorted.filter(
+    (skill) => previous.get(skill.name) !== current.get(skill.name),
+  );
+  const removedNames = [...previous.keys()]
+    .filter((name) => !current.has(name))
+    .sort();
+
+  if (added.length === 0 && removedNames.length === 0) return null;
+
+  // No announced names on record means the model is not holding a list: either
+  // this is the first announcement, or history ends in an empty-list notice.
+  const isInitial = previous.size === 0;
+
+  if (isInitial) {
+    const { body } = formatSkillsWithinBudget(sorted, budgetChars);
+    const payload: SkillListingPayload = {
+      names: sorted.map((skill) => skill.name),
+      digests: sorted.map((skill) => current.get(skill.name)!),
+      removedNames: [],
+      isInitial: true,
+      listEmpty: false,
+      body,
+    };
+    return {
+      kind: "skill_listing",
+      payload,
+      rendered: wrapInSystemReminder(body),
+    };
+  }
+
+  const body = renderDeltaBody(added, removedNames, budgetChars);
+  const payload: SkillListingPayload = {
+    names: added.map((skill) => skill.name),
+    digests: added.map((skill) => current.get(skill.name)!),
+    removedNames,
+    isInitial: false,
+    listEmpty: false,
+    body,
+  };
   return {
     kind: "skill_listing",
-    payload: { hash, body },
+    payload,
     rendered: wrapInSystemReminder(body),
   };
 }
