@@ -317,6 +317,39 @@ function scanSubagentDirectory(
 }
 
 /**
+ * Directory roots subagents are discovered from, grouped by source.
+ *
+ * Shared by the filesystem scan below and the hot-reload watcher so both look
+ * at exactly the same set of directories: a directory the scan reads is one the
+ * watcher must watch, and neither can drift when a directory is added/renamed.
+ */
+export interface SubagentDirectoryRoots {
+  project: { lewis: string; claude: string };
+  user: { lewis: string; claude: string };
+}
+
+export function getSubagentDirectoryRoots(
+  workdir: string,
+): SubagentDirectoryRoots {
+  return {
+    project: {
+      lewis: join(workdir, ".lewis", "agents"),
+      claude: join(workdir, ".claude", "agents"),
+    },
+    // Resolve user-level dirs via os.homedir() (NOT process.env.HOME): every
+    // other user-path resolver in the SDK (settings, skills, MCP, rules, ~/
+    // expansion in the Write tool) uses os.homedir(), which on Windows falls
+    // back to USERPROFILE. Windows GUI-launched processes (Electron apps)
+    // typically have no HOME set, so process.env.HOME made user-level subagents
+    // silently invisible there (`~/.lewis/agents` resolved as a relative path).
+    user: {
+      lewis: join(homedir(), ".lewis", "agents"),
+      claude: join(homedir(), ".claude", "agents"),
+    },
+  };
+}
+
+/**
  * Load all subagent configurations from project and user directories, plus built-in subagents
  * @param workdir - Working directory to scan for project-level subagents
  * @param env - Merged environment (settings.json env over OS env). Defaults to process.env.
@@ -326,16 +359,11 @@ export async function loadSubagentConfigurations(
   workdir: string,
   env: Record<string, string> = process.env as Record<string, string>,
 ): Promise<SubagentConfiguration[]> {
-  const projectLewisDir = join(workdir, ".lewis", "agents");
-  const projectClaudeDir = join(workdir, ".claude", "agents");
-  // Resolve user-level dirs via os.homedir() (NOT process.env.HOME): every
-  // other user-path resolver in the SDK (settings, skills, MCP, rules, ~/
-  // expansion in the Write tool) uses os.homedir(), which on Windows falls
-  // back to USERPROFILE. Windows GUI-launched processes (Electron apps)
-  // typically have no HOME set, so process.env.HOME made user-level subagents
-  // silently invisible there (`~/.lewis/agents` resolved as a relative path).
-  const userLewisDir = join(homedir(), ".lewis", "agents");
-  const userClaudeDir = join(homedir(), ".claude", "agents");
+  const roots = getSubagentDirectoryRoots(workdir);
+  const projectLewisDir = roots.project.lewis;
+  const projectClaudeDir = roots.project.claude;
+  const userLewisDir = roots.user.lewis;
+  const userClaudeDir = roots.user.claude;
   const builtinDir = getBuiltinSubagentsDir();
 
   // One shell decision for every file this session parses: the builtin prompts

@@ -22,7 +22,7 @@ import type { MemoryRuleManager } from "../managers/MemoryRuleManager.js";
 import type { LiveConfigManager } from "../managers/liveConfigManager.js";
 import type { TaskManager } from "./taskManager.js";
 import type { PermissionManager } from "../managers/permissionManager.js";
-import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
+import { buildSessionStartContextDraft } from "../utils/hookAdditionalContext.js";
 
 export interface InitializationContext {
   skillManager: SkillManager;
@@ -332,17 +332,19 @@ export class InitializationService {
         messageManager,
       );
 
-      // Inject additionalContext as a meta user message (matches Claude Code).
-      // `wrapInSystemReminder` rather than a literal: the four injection
-      // sources must write byte-identical text, or the dedupe in
-      // `addMetaMessageIfAbsent` stops matching across them. No per-source
-      // branch: on resume the restored list already ends with the copy from
-      // the previous run and this dedupe skips it.
+      // Inject additionalContext as a context attachment (matches Claude Code).
+      // The four injection sources build the same payload, so the structured
+      // dedupe in addAttachmentMessageIfAbsent matches across them. No
+      // per-source branch: on resume the restored list already ends with the
+      // copy from the previous run and this dedupe skips it.
       if (sessionStartResult.additionalContext) {
-        messageManager.addMetaMessageIfAbsent(
-          wrapInSystemReminder(
-            `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-          ),
+        const draft = buildSessionStartContextDraft(
+          sessionStartResult.additionalContext,
+        );
+        messageManager.addAttachmentMessageIfAbsent(
+          draft.kind,
+          draft.payload,
+          draft.rendered,
         );
       }
 

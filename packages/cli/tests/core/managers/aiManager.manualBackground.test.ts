@@ -140,6 +140,8 @@ describe("AIManager 手动转后台后是否继续本轮", () => {
       getMessages: vi.fn().mockReturnValue([]),
       addAssistantMessage: vi.fn(),
       addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
       appendCurrentMessageContent: vi.fn(),
       updateToolBlock: vi.fn(),
       mergeAssistantAdditionalFields: vi.fn(),

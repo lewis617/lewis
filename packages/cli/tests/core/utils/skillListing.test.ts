@@ -3,11 +3,13 @@ import type { Message } from "@core/types/messaging.js";
 import type { SkillMetadata } from "@core/types/skills.js";
 import {
   DEFAULT_SKILL_LISTING_CHAR_BUDGET,
-  SKILL_LISTING_MARKER_PREFIX,
   buildSkillListingAnnouncement,
   collectSkillListingState,
   formatSkillsWithinBudget,
+  renderSkillListingPayload,
+  type SkillListingPayload,
 } from "@core/utils/skillListing.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 
 function skill(
   name: string,
@@ -22,14 +24,38 @@ function skill(
   };
 }
 
-/** A meta message carrying `content`, i.e. what the announcement writes. */
-function metaMessage(content: string, id = "m"): Message {
+interface ListingDraft {
+  kind: "skill_listing";
+  payload: SkillListingPayload;
+  rendered: string;
+}
+
+/** A meta message carrying the attachment draft, i.e. what the announcement writes. */
+function metaMessage(
+  draft: ListingDraft | null,
+  id = "m",
+): Message {
+  const value = draft!;
   return {
     id,
     role: "user",
     timestamp: "2026-10-01T00:00:00.000Z",
     isMeta: true,
-    blocks: [{ type: "text", content }],
+    blocks: [
+      createAttachmentBlock(value.kind, value.payload, value.rendered),
+    ],
+  };
+}
+
+function brokenMetaMessage(payload: unknown, id = "m"): Message {
+  return {
+    id,
+    role: "user",
+    timestamp: "2026-10-01T00:00:00.000Z",
+    isMeta: true,
+    blocks: [
+      createAttachmentBlock("skill_listing", payload, "<system-reminder>\n</system-reminder>"),
+    ],
   };
 }
 
@@ -40,6 +66,13 @@ function plainMessage(content: string, id = "m"): Message {
     timestamp: "2026-10-01T00:00:00.000Z",
     blocks: [{ type: "text", content }],
   };
+}
+
+function bodyOf(rendered: string): string {
+  const lines = rendered.split("\n");
+  expect(lines[0]).toBe("<system-reminder>");
+  expect(lines[lines.length - 1]).toBe("</system-reminder>");
+  return lines.slice(1, -1).join("\n");
 }
 
 describe("formatSkillsWithinBudget", () => {
@@ -210,48 +243,68 @@ describe("collectSkillListingState", () => {
     ).toBeNull();
   });
 
-  it("reads the marker the announcement wrote", () => {
-    const text = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
+  it("reads the payload the announcement wrote", () => {
+    const draft = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
 
-    const state = collectSkillListingState([metaMessage(text as string)]);
+    const state = collectSkillListingState([metaMessage(draft)]);
 
     expect(state?.hash).toMatch(/^[0-9a-f]{12}$/);
+    expect(state?.hash).toBe(draft!.payload.hash);
   });
 
-  it("takes the newest marker, scanning from the tail", () => {
+  it("takes the newest attachment, scanning from the tail", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
     const second = buildSkillListingAnnouncement(null, [skill("beta", "b")]);
 
     const state = collectSkillListingState([
-      metaMessage(first as string, "m1"),
-      metaMessage(second as string, "m2"),
+      metaMessage(first, "m1"),
+      metaMessage(second, "m2"),
     ]);
 
-    const newest = collectSkillListingState([metaMessage(second as string)]);
+    const newest = collectSkillListingState([metaMessage(second)]);
     expect(state?.hash).toBe(newest?.hash);
   });
 
-  it("ignores a marker quoted in ordinary conversation", () => {
+  it("ignores rendered prose quoted in ordinary conversation", () => {
     const quoted = plainMessage(
-      `A listing starts with ${SKILL_LISTING_MARKER_PREFIX}{"h":"deadbeefcafe"} -->`,
+      'A listing starts with a system-reminder like <system-reminder>\n{"h":"deadbeefcafe"}\n</system-reminder>',
     );
 
-    // Prose *about* a marker is not a statement about the skill set; counting it
-    // would suppress the real listing.
+    // Prose *about* an announcement is not a statement about the skill set;
+    // counting it would suppress the real listing.
     expect(collectSkillListingState([quoted])).toBeNull();
   });
 
-  it("skips a marker that cannot be parsed", () => {
+  it("ignores an attachment whose payload cannot be parsed", () => {
     expect(
-      collectSkillListingState([
-        metaMessage(`${SKILL_LISTING_MARKER_PREFIX}not json -->\n- alpha: a`),
-      ]),
+      collectSkillListingState([brokenMetaMessage({ h: "deadbeefcafe" })]),
     ).toBeNull();
     expect(
-      collectSkillListingState([
-        metaMessage(`${SKILL_LISTING_MARKER_PREFIX}{"h":42} -->\n- alpha: a`),
-      ]),
+      collectSkillListingState([brokenMetaMessage({ hash: 42 })]),
     ).toBeNull();
+  });
+
+  it("ignores attachments in non-meta messages", () => {
+    const draft = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
+    const nonMeta: Message = {
+      ...metaMessage(draft),
+      isMeta: false,
+      role: "assistant",
+    };
+    expect(collectSkillListingState([nonMeta])).toBeNull();
+  });
+
+  it("returns null after compaction removes the attachment history", () => {
+    const draft = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
+    const compacted: Message = {
+      id: "compact",
+      role: "assistant",
+      timestamp: "2026-10-01T00:00:00.000Z",
+      blocks: [{ type: "compact", content: "Summary" }],
+    };
+
+    expect(collectSkillListingState([metaMessage(draft)])).not.toBeNull();
+    expect(collectSkillListingState([compacted])).toBeNull();
   });
 });
 
@@ -262,62 +315,67 @@ describe("buildSkillListingAnnouncement", () => {
   });
 
   it("announces the full list when nothing was announced yet", () => {
-    const text = buildSkillListingAnnouncement(null, [
+    const draft = buildSkillListingAnnouncement(null, [
       skill("alpha", "does letters"),
-    ]);
+    ])!;
 
-    expect(text).toContain(SKILL_LISTING_MARKER_PREFIX);
-    expect(text).toContain("- alpha: does letters");
+    expect(draft.kind).toBe("skill_listing");
+    expect(draft.rendered).not.toContain("<!--");
+    expect(bodyOf(draft.rendered)).toContain("- alpha: does letters");
+    expect(draft.payload.body).toContain("- alpha: does letters");
+    expect(renderSkillListingPayload(draft.payload)).toBe(draft.rendered);
   });
 
   it("goes quiet once the same set is on record", () => {
     const skills = [skill("alpha", "a"), skill("beta", "b")];
     const first = buildSkillListingAnnouncement(null, skills);
-    const state = collectSkillListingState([metaMessage(first as string)]);
+    const state = collectSkillListingState([metaMessage(first)]);
 
     expect(buildSkillListingAnnouncement(state, skills)).toBeNull();
   });
 
   it("re-announces when the set changes", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const state = collectSkillListingState([metaMessage(first as string)]);
+    const state = collectSkillListingState([metaMessage(first)]);
 
     const next = buildSkillListingAnnouncement(state, [
       skill("alpha", "a"),
       skill("beta", "b"),
-    ]);
+    ])!;
 
-    expect(next).toContain("- beta: b");
+    expect(next.rendered).toContain("- beta: b");
+    expect(next.payload.body).toContain("- beta: b");
   });
 
   it("re-announces when a description changes, not only the names", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "old")]);
-    const state = collectSkillListingState([metaMessage(first as string)]);
+    const state = collectSkillListingState([metaMessage(first)]);
 
     // The listing is what the model selects from, so a reworded "when to use it"
     // is a change it needs to see.
     expect(
-      buildSkillListingAnnouncement(state, [skill("alpha", "new")]),
+      buildSkillListingAnnouncement(state, [skill("alpha", "new")])!.rendered,
     ).toContain("- alpha: new");
   });
 
   it("corrects an earlier list once it becomes empty", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const state = collectSkillListingState([metaMessage(first as string)]);
+    const state = collectSkillListingState([metaMessage(first)]);
 
-    const correction = buildSkillListingAnnouncement(state, []);
+    const correction = buildSkillListingAnnouncement(state, [])!;
 
-    expect(correction).toContain("No skills are currently available");
-    expect(correction).toContain("no longer current");
+    expect(correction.rendered).toContain("No skills are currently available");
+    expect(correction.rendered).toContain("no longer current");
+    expect(correction.payload.body).toContain("No skills are currently available");
   });
 
   it("says the list is empty only once", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const afterFirst = collectSkillListingState([metaMessage(first as string)]);
+    const afterFirst = collectSkillListingState([metaMessage(first)]);
     const correction = buildSkillListingAnnouncement(afterFirst, []);
     const afterCorrection = collectSkillListingState([
-      metaMessage(first as string, "m1"),
-      metaMessage(correction as string, "m2"),
+      metaMessage(first, "m1"),
+      metaMessage(correction, "m2"),
     ]);
 
     expect(buildSkillListingAnnouncement(afterCorrection, [])).toBeNull();
@@ -326,42 +384,49 @@ describe("buildSkillListingAnnouncement", () => {
   it("re-announces the full list after the correction", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
     const correction = buildSkillListingAnnouncement(
-      collectSkillListingState([metaMessage(first as string)]),
+      collectSkillListingState([metaMessage(first)]),
       [],
     );
-    const state = collectSkillListingState([metaMessage(correction as string)]);
+    const state = collectSkillListingState([metaMessage(correction)]);
 
     // Not compared by content: the empty note is not a list, so there is nothing
     // to hash against and comparing would leave the session mute for good.
     expect(
-      buildSkillListingAnnouncement(state, [skill("alpha", "a")]),
+      buildSkillListingAnnouncement(state, [skill("alpha", "a")])!.rendered,
     ).toContain("- alpha: a");
   });
 
-  it("announces the full list again when the history lost the marker", () => {
+  it("announces the full list again when the history lost the attachment", () => {
     const skills = [skill("alpha", "a")];
     const first = buildSkillListingAnnouncement(null, skills);
     expect(
       buildSkillListingAnnouncement(
-        collectSkillListingState([metaMessage(first as string)]),
+        collectSkillListingState([metaMessage(first)]),
         skills,
       ),
     ).toBeNull();
 
     // Compaction or a rewind: nothing left to compare against. A duplicate beats
     // a loss — the model would otherwise act on a list that no longer exists.
-    expect(buildSkillListingAnnouncement(null, skills)).toContain("- alpha: a");
+    expect(buildSkillListingAnnouncement(null, skills)!.rendered).toContain(
+      "- alpha: a",
+    );
   });
 
   it("honours the budget it is given", () => {
     const long = "y".repeat(500);
-    const text = buildSkillListingAnnouncement(
+    const draft = buildSkillListingAnnouncement(
       null,
       [skill("alpha", long), skill("bravo", long), skill("zulu", long)],
       80,
-    );
+    )!;
 
-    expect(text).toContain("skills not listed");
-    expect(text?.length).toBeLessThan(400);
+    expect(draft.rendered).toContain("skills not listed");
+    expect(draft.payload.body.length).toBeLessThan(400);
+  });
+
+  it("renderer fallback returns null for an empty body", () => {
+    expect(renderSkillListingPayload({ hash: "abc", body: "" })).toBeNull();
+    expect(renderSkillListingPayload(null)).toBeNull();
   });
 });

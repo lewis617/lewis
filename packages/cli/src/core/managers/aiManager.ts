@@ -22,6 +22,11 @@ import {
 } from "../utils/taskReminder.js";
 import { getChangedFilesReminder } from "../utils/fileChangeReminder.js";
 import {
+  buildNestedMemoryAttachmentDraft,
+  buildRuleAttachmentDraft,
+} from "../utils/attachmentPayloads.js";
+import { buildSessionStartContextDraft } from "../utils/hookAdditionalContext.js";
+import {
   buildSkillListingAnnouncement,
   collectSkillListingState,
   formatSkillsWithinBudget,
@@ -33,6 +38,10 @@ import {
   formatAgentsWithinBudget,
   resolveAgentListingCharBudget,
 } from "../utils/agentListing.js";
+import {
+  buildEnvironmentContextAnnouncement,
+  collectEnvironmentContextState,
+} from "../utils/environmentContext.js";
 import { createForkSubagentConfiguration } from "../builtin/forkSubagent.js";
 import { FORK_SUBAGENT_TYPE } from "../constants/subagents.js";
 import {
@@ -68,6 +77,7 @@ import {
   WRITE_TOOL_NAME,
 } from "../constants/tools.js";
 import type {
+  AttachmentDraft,
   GatewayConfig,
   ModelConfig,
   Usage,
@@ -959,7 +969,7 @@ export class AIManager {
 
   private async maybeGetTaskReminderText(
     declaredToolNames: Set<string>,
-  ): Promise<string | null> {
+  ): Promise<AttachmentDraft | null> {
     // Guard: no task tools available. Reachability, not declaration — a deferred
     // tool is absent from `tools[]` yet callable from the sandbox, so reading the
     // declarations alone would silence the reminder for every pooled tool (see
@@ -1331,10 +1341,13 @@ export class AIManager {
             // The head copy was folded into the summary, so the list no longer
             // holds it and this injection lands again (Claude Code behaves the
             // same after auto-compaction).
-            this.messageManager.addMetaMessageIfAbsent(
-              wrapInSystemReminder(
-                `SessionStart hook additional context: ${sessionStartResult.additionalContext}`,
-              ),
+            const draft = buildSessionStartContextDraft(
+              sessionStartResult.additionalContext,
+            );
+            this.messageManager.addAttachmentMessageIfAbsent(
+              draft.kind,
+              draft.payload,
+              draft.rendered,
             );
           }
           // `initialUserMessage` 不注入：压缩不是会话起点（对话早有第一轮），
@@ -1463,18 +1476,19 @@ export class AIManager {
     );
     const availableNames = new Set(available.map((server) => server.name));
 
-    const text = buildMcpInstructionsAnnouncement({
+    const draft = buildMcpInstructionsAnnouncement({
       added: available.filter((server) => !announced.has(server.name)),
       removed: Array.from(announced).filter(
         (name) => !availableNames.has(name) && !pending.has(name),
       ),
     });
-    if (!text) return;
+    if (!draft) return;
 
-    this.messageManager.addUserMessage({
-      content: wrapInSystemReminder(text),
-      isMeta: true,
-    });
+    this.messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
   }
 
   /**
@@ -1496,16 +1510,17 @@ export class AIManager {
     if (!toolManager || typeof toolManager.getOnDemandPool !== "function")
       return;
 
-    const text = buildReplCatalogAnnouncement(
+    const draft = buildReplCatalogAnnouncement(
       collectReplCatalogState(this.messageManager.getMessages()),
       toolManager.getOnDemandPool(),
     );
-    if (!text) return;
+    if (!draft) return;
 
-    this.messageManager.addUserMessage({
-      content: wrapInSystemReminder(text),
-      isMeta: true,
-    });
+    this.messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
   }
 
   /**
@@ -1596,17 +1611,18 @@ export class AIManager {
 
     const charBudget = resolveSkillListingCharBudget(this.getContextWindow());
 
-    const text = buildSkillListingAnnouncement(
+    const draft = buildSkillListingAnnouncement(
       collectSkillListingState(this.messageManager.getMessages()),
       eligible,
       charBudget,
     );
-    if (!text) return;
+    if (!draft) return;
 
-    this.messageManager.addUserMessage({
-      content: wrapInSystemReminder(text),
-      isMeta: true,
-    });
+    this.messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
   }
 
   /**
@@ -1638,17 +1654,54 @@ export class AIManager {
 
     const charBudget = resolveAgentListingCharBudget(this.getContextWindow());
 
-    const text = buildAgentListingAnnouncement(
+    const draft = buildAgentListingAnnouncement(
       collectAgentListingState(this.messageManager.getMessages()),
       configs,
       charBudget,
     );
-    if (!text) return;
+    if (!draft) return;
 
-    this.messageManager.addUserMessage({
-      content: wrapInSystemReminder(text),
-      isMeta: true,
-    });
+    this.messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
+  }
+
+  /**
+   * Announce the session's environment facts (working directory, git, worktree,
+   * extra directories, platform, shell, OS) as a persisted meta message.
+   *
+   * They used to sit in the system prompt's `session` block, where a `cd`
+   * across a repo boundary, an Enter/ExitWorktree or a shell switch rewrote the
+   * prompt — and the cached prefix covers that block once the second cache
+   * breakpoint sits on a message. Reading them fresh every turn and announcing
+   * only when the snapshot moves keeps the prefix intact and still corrects the
+   * model after a change — as a delta against the snapshot the history holds,
+   * or the full block when there is none (see `utils/environmentContext.ts`).
+   *
+   * Runs for subagents too: no system prompt carries environment facts any
+   * more, so their loop announces its own snapshot (their own workdir) exactly
+   * like the main one.
+   */
+  private maybeAnnounceEnvironmentContext(): void {
+    const draft = buildEnvironmentContextAnnouncement(
+      collectEnvironmentContextState(this.messageManager.getMessages()),
+      {
+        workdir: this.getCurrentWorkdir(),
+        originalWorkdir: this.getOriginalWorkdir(),
+        worktreeSession: this.getWorktreeSession(),
+        additionalWorkingDirectories:
+          this.permissionManager?.getEffectiveAdditionalDirectories?.() ?? [],
+      },
+    );
+    if (!draft) return;
+
+    this.messageManager.addAttachmentMessage(
+      draft.kind,
+      draft.payload,
+      draft.rendered,
+    );
   }
 
   /**
@@ -2749,10 +2802,12 @@ ${question}`;
           // Process conditional rules triggered by file reads (persist as meta messages)
           const triggeredRules = this.messageManager.processTriggeredRules();
           for (const rule of triggeredRules) {
-            this.messageManager.addUserMessage({
-              content: `<!-- rule: ${rule.id} -->\n<system-reminder>\nThe following rules from .lewis/rules apply to your work. Be sure to adhere to these instructions.\n\n${rule.content}\n</system-reminder>`,
-              isMeta: true,
-            });
+            const draft = buildRuleAttachmentDraft(rule);
+            this.messageManager.addAttachmentMessage(
+              draft.kind,
+              draft.payload,
+              draft.rendered,
+            );
           }
 
           // Nested memory: a read inside a subtree pulls in that subtree's
@@ -2764,12 +2819,12 @@ ${question}`;
           const nestedMemories =
             (await this.messageManager.collectNestedMemoryFiles?.()) ?? [];
           for (const memory of nestedMemories) {
-            this.messageManager.addUserMessage({
-              content: wrapInSystemReminder(
-                `Contents of ${memory.path}:\n\n${memory.content}`,
-              ),
-              isMeta: true,
-            });
+            const draft = buildNestedMemoryAttachmentDraft(memory);
+            this.messageManager.addAttachmentMessage(
+              draft.kind,
+              draft.payload,
+              draft.rendered,
+            );
           }
 
           // Subtree skills reached by this turn's file operations, then the
@@ -2839,6 +2894,12 @@ ${question}`;
           // memory, so they must not be added again (see
           // estimateContextTokens).
           await this.maybeAutoCompactBeforeRequest(abortController);
+
+          // Announce the environment facts (persisted meta message) after
+          // compaction and before the snapshot below: on a turn's first request
+          // the model must already see them, and a compaction that folded the
+          // previous snapshot away must not leave this request without one.
+          this.maybeAnnounceEnvironmentContext();
 
           // Background-task notifications are drained at the request boundary:
           // a task that finished while this turn's tools were running lands in
@@ -2911,14 +2972,15 @@ ${question}`;
             });
           }
 
-          // Task reminder: persist as meta message (conditional rules already persisted above)
-          const taskReminderText =
+          // Task reminder: persist as meta attachment (conditional rules already persisted above)
+          const taskReminderDraft =
             await this.maybeGetTaskReminderText(toolNames);
-          if (taskReminderText) {
-            this.messageManager.addUserMessage({
-              content: taskReminderText,
-              isMeta: true,
-            });
+          if (taskReminderDraft) {
+            this.messageManager.addAttachmentMessage(
+              taskReminderDraft.kind,
+              taskReminderDraft.payload,
+              taskReminderDraft.rendered,
+            );
           }
 
           // External file-change reminder (aligned with Claude Code's
@@ -2931,10 +2993,11 @@ ${question}`;
             this.readFileState,
           );
           if (changedFilesReminder) {
-            this.messageManager.addUserMessage({
-              content: wrapInSystemReminder(changedFilesReminder),
-              isMeta: true,
-            });
+            this.messageManager.addAttachmentMessage(
+              changedFilesReminder.kind,
+              changedFilesReminder.payload,
+              changedFilesReminder.rendered,
+            );
           }
 
           // Add streaming callbacks only if streaming is enabled

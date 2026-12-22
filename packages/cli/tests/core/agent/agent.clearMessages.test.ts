@@ -218,7 +218,11 @@ describe("Agent - clear/compact ignored while running", () => {
         .filter((message) => message.isMeta)
         .flatMap((message) =>
           message.blocks.flatMap((block) =>
-            block.type === "text" ? [block.content] : [],
+            block.type === "text"
+              ? [block.content]
+              : block.type === "attachment"
+                ? [block.rendered]
+                : [],
           ),
         );
 

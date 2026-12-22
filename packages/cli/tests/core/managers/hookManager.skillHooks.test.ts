@@ -674,6 +674,8 @@ describe("HookManager hook source label", () => {
     const messageManager = {
       addNoticeBlock: vi.fn(),
       addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
       getSessionId: () => "s1",
       getTranscriptPath: () => undefined,
     };

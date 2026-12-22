@@ -175,7 +175,8 @@ const isRenderedInFullView = (block: MessageBlock): boolean => {
       return true;
     case "file_history":
     case "task_notification":
-      // Neither has a terminal representation: host bookkeeping, not a row.
+    case "attachment":
+      // None has a terminal representation: host bookkeeping, not a row.
       return false;
   }
 };
@@ -256,6 +257,7 @@ const classifyBlock = (message: Message, block: MessageBlock): BlockRole => {
       return "process";
     case "file_history":
     case "task_notification":
+    case "attachment":
       return "invisible";
   }
 };

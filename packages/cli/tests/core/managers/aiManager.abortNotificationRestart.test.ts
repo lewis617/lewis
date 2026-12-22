@@ -64,6 +64,8 @@ function buildMockMessageManager(): MessageManager {
     getMessages: vi.fn().mockReturnValue([]),
     addAssistantMessage: vi.fn(),
     addUserMessage: vi.fn().mockReturnValue("msg-id"),
+    addAttachmentMessage: vi.fn().mockReturnValue("msg-id"),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     addNotificationMessage: vi.fn(),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),

@@ -131,6 +131,8 @@ describe("AIManager", () => {
       addAssistantMessage: vi.fn(),
       discardAssistantMessage: vi.fn(),
       addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
       appendCurrentMessageContent: vi.fn(),
       appendCurrentMessageReasoning: vi.fn(),
       updateToolBlock: vi.fn(),
@@ -224,11 +226,18 @@ describe("AIManager", () => {
       stream: false,
     });
 
-    // Mock addUserMessage to save session (simulating real behavior)
+    // Mock addUserMessage/addAttachmentMessage to save session (simulating real behavior)
     vi.mocked(mockMessageManager.addUserMessage).mockImplementation(() => {
       mockMessageManager.saveSession();
       return "msg-id";
     });
+    vi.mocked(mockMessageManager.addAttachmentMessage).mockImplementation(() => {
+      mockMessageManager.saveSession();
+      return "msg-id";
+    });
+    vi.mocked(mockMessageManager.addAttachmentMessageIfAbsent).mockReturnValue(
+      false,
+    );
 
     // Reset mocks
     vi.mocked(aiService.callAgent).mockClear();
@@ -582,10 +591,11 @@ describe("AIManager", () => {
       // - Once for user
       // - Once for the initial call (recursionDepth = 0)
       // - Once for the recursive call (recursionDepth = 1)
-      // - Once per turn for the subagent listing announcement, which this
-      //   fixture's `addUserMessage` saves like any other message (the marker
-      //   never lands in the static `getMessages` result, so it re-announces)
-      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(5);
+      // - Once per turn for the subagent listing and environment snapshot
+      //   announcements, which this fixture's `addUserMessage` saves like any
+      //   other message (the markers never land in the static `getMessages`
+      //   result, so they re-announce)
+      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(7);
     });
 
     it("should save session even when AI call fails during recursion", async () => {
@@ -627,9 +637,9 @@ describe("AIManager", () => {
       await aiManager.sendAIMessage({ recursionDepth: 0 });
 
       // Verify that saveSession was called for user and both initial and
-      // recursive calls, plus the per-turn subagent listing announcement that
-      // this fixture's `addUserMessage` saves.
-      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(5);
+      // recursive calls, plus the per-turn subagent listing and environment
+      // snapshot announcements that this fixture's `addUserMessage` saves.
+      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(7);
 
       // Verify that error was handled in the recursive call — and that it is
       // scoped to the turn (it is what ended the turn).
@@ -843,9 +853,10 @@ describe("AIManager", () => {
       // Call sendAIMessage with recursion depth > 0
       await aiManager.sendAIMessage({ recursionDepth: 1 });
 
-      // Verify that saveSession was still called despite tool failure (twice:
-      // the turn's own save plus the listing announcement's meta message).
-      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(2);
+      // Verify that saveSession was still called despite tool failure (three
+      // times: the turn's own save plus the listing and environment snapshot
+      // meta messages).
+      expect(mockMessageManager.saveSession).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -1160,24 +1171,40 @@ describe("AIManager", () => {
   });
 
   describe("isGitRepository", () => {
-    it("should include 'Is a git repository: Yes' in system prompt if .git exists", async () => {
+    it("should announce 'Is a git repository: Yes' as a meta message if .git exists", async () => {
       const { isGitRepository } = await import("@core/utils/gitUtils.js");
       vi.mocked(isGitRepository).mockReturnValue("Yes");
       await aiManager.sendAIMessage();
 
       const gitYesCallArgs = vi.mocked(aiService.callAgent).mock.calls[0][0];
       const gitYesSpText = flattenSystemPrompt(gitYesCallArgs.systemPrompt);
-      expect(gitYesSpText).toContain("Is a git repository: Yes");
+      expect(gitYesSpText).not.toContain("Is a git repository");
+      const envCalls = vi
+        .mocked(mockMessageManager.addAttachmentMessage)
+        .mock.calls.filter(([kind]) => kind === "environment");
+      expect(envCalls).toHaveLength(1);
+      expect(envCalls[0]?.[1]).toMatchObject({
+        snapshot: { isGitRepo: true },
+      });
+      expect(envCalls[0]?.[2]).toContain("Is a git repository: Yes");
     });
 
-    it("should include 'Is a git repository: No' in system prompt if .git does not exist", async () => {
+    it("should announce 'Is a git repository: No' as a meta message if .git does not exist", async () => {
       const { isGitRepository } = await import("@core/utils/gitUtils.js");
       vi.mocked(isGitRepository).mockReturnValue("No");
       await aiManager.sendAIMessage();
 
       const gitNoCallArgs = vi.mocked(aiService.callAgent).mock.calls[0][0];
       const gitNoSpText = flattenSystemPrompt(gitNoCallArgs.systemPrompt);
-      expect(gitNoSpText).toContain("Is a git repository: No");
+      expect(gitNoSpText).not.toContain("Is a git repository");
+      const envCalls = vi
+        .mocked(mockMessageManager.addAttachmentMessage)
+        .mock.calls.filter(([kind]) => kind === "environment");
+      expect(envCalls).toHaveLength(1);
+      expect(envCalls[0]?.[1]).toMatchObject({
+        snapshot: { isGitRepo: false },
+      });
+      expect(envCalls[0]?.[2]).toContain("Is a git repository: No");
     });
   });
 
@@ -2175,10 +2202,16 @@ describe("AIManager", () => {
     }
 
     function reminderTexts(): string[] {
-      return vi
+      const userTexts = vi
         .mocked(mockMessageManager.addUserMessage)
-        .mock.calls.map((call) => call[0]?.content ?? "")
-        .filter((content) => content.includes("haven't been used recently"));
+        .mock.calls.map((call) => call[0]?.content ?? "");
+      const attachmentTexts = vi
+        .mocked(mockMessageManager.addAttachmentMessage)
+        .mock.calls.filter(([kind]) => kind === "task_reminder")
+        .map(([, , rendered]) => rendered);
+      return [...userTexts, ...attachmentTexts].filter((content) =>
+        content.includes("haven't been used recently"),
+      );
     }
 
     it("fires when TaskUpdate is reachable only from the sandbox", async () => {

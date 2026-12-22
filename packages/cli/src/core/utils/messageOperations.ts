@@ -548,6 +548,10 @@ export function cloneMessage(message: Message): Message {
         }
       } else if (clonedBlock.type === "file_history" && clonedBlock.snapshots) {
         clonedBlock.snapshots = clonedBlock.snapshots.map((s) => ({ ...s }));
+      } else if (clonedBlock.type === "attachment") {
+        // Payload is structured state (snapshots, file lists, rule ids) shared
+        // with scanners. A fork must own an independent copy of it.
+        clonedBlock.payload = structuredClone(clonedBlock.payload);
       }
       return clonedBlock;
     }) as Message["blocks"],

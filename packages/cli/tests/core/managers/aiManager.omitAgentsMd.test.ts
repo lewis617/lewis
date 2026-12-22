@@ -79,6 +79,8 @@ function createHarness({ omitAgentsMd }: { omitAgentsMd?: boolean }) {
       });
       return `m${messages.length}`;
     }),
+    addAttachmentMessage: vi.fn(),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),

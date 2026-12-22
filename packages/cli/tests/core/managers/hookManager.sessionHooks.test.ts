@@ -512,6 +512,8 @@ describe("HookManager session hooks", () => {
   describe("SessionStart failure visibility", () => {
     let mockMessageManager: {
       addUserMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessage: ReturnType<typeof vi.fn>;
+      addAttachmentMessageIfAbsent: ReturnType<typeof vi.fn>;
       addNoticeBlock: ReturnType<typeof vi.fn>;
       removeLastUserMessage: ReturnType<typeof vi.fn>;
       updateToolBlock: ReturnType<typeof vi.fn>;
@@ -520,6 +522,8 @@ describe("HookManager session hooks", () => {
     beforeEach(() => {
       mockMessageManager = {
         addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
         addNoticeBlock: vi.fn(),
         removeLastUserMessage: vi.fn(),
         updateToolBlock: vi.fn(),

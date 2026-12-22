@@ -486,6 +486,7 @@ export function setupAgentContainer(
     workdir,
     onUsageAdded: (usage: Usage) => addUsage(usage),
     stream,
+    watch: options.watchAgents ?? true,
   });
   container.register("SubagentManager", subagentManager);
 

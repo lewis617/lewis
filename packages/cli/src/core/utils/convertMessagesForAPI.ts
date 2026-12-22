@@ -11,6 +11,7 @@ import {
   ChatCompletionMessageParam,
 } from "openai/resources.js";
 import { logger } from "./globalLogger.js";
+import { renderAttachment } from "./attachmentRenderers.js";
 
 /** What an image becomes when a request sends no image bytes at all. */
 const STRIPPED_IMAGE_NOTE = "[image]";
@@ -523,6 +524,20 @@ export async function convertMessagesForAPI(
             type: "text",
             text: `<local-command-stdout>\n${stripAnsiColors(userToolText)}\n</local-command-stdout>`,
           });
+        }
+
+        // A structured context attachment replays the text frozen when it was
+        // produced. Never re-render history when rendered text is present;
+        // fall back only for a block that somehow lost it.
+        if (block.type === "attachment") {
+          if (block.rendered && block.rendered.trim().length > 0) {
+            contentParts.push({ type: "text", text: block.rendered });
+          } else if (block.payload !== undefined) {
+            const rendered = renderAttachment(block.kind, block.payload);
+            if (rendered && rendered.trim().length > 0) {
+              contentParts.push({ type: "text", text: rendered });
+            }
+          }
         }
 
         // If there is a task notification block, convert it back to XML

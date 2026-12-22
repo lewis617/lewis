@@ -7,6 +7,7 @@ import {
   CHANGED_FILES_MAX_FILES,
   CHANGED_FILES_SNIPPET_MAX_BYTES,
   CHANGED_FILES_TOTAL_MAX_BYTES,
+  renderEditedTextFilePayload,
 } from "@core/utils/fileChangeReminder.js";
 import type { ReadFileState } from "@core/tools/types.js";
 
@@ -94,10 +95,17 @@ describe("getChangedFilesReminder", () => {
     const reminder = await getChangedFilesReminder(state);
 
     expect(reminder).not.toBeNull();
-    expect(reminder).toContain(filePath);
-    expect(reminder).toContain("CHANGED");
+    expect(reminder!.rendered).toContain(filePath);
+    expect(reminder!.payload.files).toEqual([
+      expect.objectContaining({ path: filePath, status: "modified" }),
+    ]);
+    expect(reminder!.rendered).toContain("<system-reminder>");
+    expect(renderEditedTextFilePayload(reminder!.payload)).toBe(
+      reminder!.rendered,
+    );
+    expect(reminder!.rendered).toContain("CHANGED");
     // Only the changed region, not the unchanged lines.
-    expect(reminder).not.toContain("line2");
+    expect(reminder!.rendered).not.toContain("line2");
   });
 
   it("does not notify when the on-disk mtime is not newer than the recorded read", async () => {
@@ -146,7 +154,7 @@ describe("getChangedFilesReminder", () => {
     const state = recordEntry(filePath, "a\n", T0);
     externallyModify(filePath, "b\n");
 
-    expect(await getChangedFilesReminder(state)).toContain(filePath);
+    expect((await getChangedFilesReminder(state))!.rendered).toContain(filePath);
     // Second pass over the refreshed state reports nothing new — the same
     // change is never re-notified on later turns.
     expect(await getChangedFilesReminder(state)).toBeNull();
@@ -173,13 +181,13 @@ describe("getChangedFilesReminder", () => {
 
     const first = await getChangedFilesReminder(state);
     expect(first).not.toBeNull();
-    const reportedFirst = [...state.keys()].filter((p) => first!.includes(p));
+    const reportedFirst = first!.payload.files.map((file) => file.path);
     expect(reportedFirst).toHaveLength(CHANGED_FILES_MAX_FILES);
 
     // The overflow is deferred, not dropped: a second pass reports it.
     const second = await getChangedFilesReminder(state);
     expect(second).not.toBeNull();
-    const reportedSecond = [...state.keys()].filter((p) => second!.includes(p));
+    const reportedSecond = second!.payload.files.map((file) => file.path);
     expect(reportedSecond).toHaveLength(total - CHANGED_FILES_MAX_FILES);
   });
 
@@ -202,29 +210,28 @@ describe("getChangedFilesReminder", () => {
 
     const first = await getChangedFilesReminder(state);
     expect(first).not.toBeNull();
-    const reported = [...state.keys()].filter((p) => first!.includes(p));
+    const reported = first!.payload.files.map((file) => file.path);
     expect(reported.length).toBeGreaterThan(0);
     expect(reported.length).toBeLessThan(fileCount);
 
     // The whole reminder can never blow up the context: the changed blocks are
     // bounded by the total budget, and the fixed header sentence is far smaller
     // than one per-file snippet budget.
-    expect(Buffer.byteLength(first!, "utf-8")).toBeLessThan(
+    expect(Buffer.byteLength(first!.rendered, "utf-8")).toBeLessThan(
       CHANGED_FILES_TOTAL_MAX_BYTES + CHANGED_FILES_SNIPPET_MAX_BYTES,
     );
 
     // Deferred files keep their original baseline, so nothing is silently
     // dropped — they are reported on a later turn.
-    const deferred = [...state.keys()].filter((p) => !first!.includes(p));
+    const reportedSet = new Set(reported);
+    const deferred = [...state.keys()].filter((p) => !reportedSet.has(p));
     for (const p of deferred) {
       expect(state.get(p)?.content).toBe("old\n");
     }
 
     const second = await getChangedFilesReminder(state);
     expect(second).not.toBeNull();
-    expect([...state.keys()].filter((p) => second!.includes(p))).toEqual(
-      deferred,
-    );
+    expect(second!.payload.files.map((file) => file.path)).toEqual(deferred);
   });
 
   it("bounds a multi-file reminder with many simultaneous changes", async () => {
@@ -243,9 +250,9 @@ describe("getChangedFilesReminder", () => {
     const reminder = await getChangedFilesReminder(state);
     expect(reminder).not.toBeNull();
 
-    const reported = [...state.keys()].filter((p) => reminder!.includes(p));
+    const reported = reminder!.payload.files.map((file) => file.path);
     expect(reported.length).toBeLessThanOrEqual(CHANGED_FILES_MAX_FILES);
-    expect(Buffer.byteLength(reminder!, "utf-8")).toBeLessThan(
+    expect(Buffer.byteLength(reminder!.rendered, "utf-8")).toBeLessThan(
       CHANGED_FILES_TOTAL_MAX_BYTES + CHANGED_FILES_SNIPPET_MAX_BYTES,
     );
 
@@ -255,7 +262,7 @@ describe("getChangedFilesReminder", () => {
     for (let round = 0; round < fileCount; round++) {
       const next = await getChangedFilesReminder(state);
       if (!next) break;
-      for (const p of [...state.keys()].filter((x) => next.includes(x))) {
+      for (const p of next.payload.files.map((file) => file.path)) {
         expect(notified.has(p)).toBe(false);
         notified.add(p);
       }
@@ -275,8 +282,8 @@ describe("getChangedFilesReminder", () => {
     const reminder = await getChangedFilesReminder(state);
 
     expect(reminder).not.toBeNull();
-    expect(reminder).toContain("lines truncated");
-    expect(Buffer.byteLength(reminder!, "utf-8")).toBeLessThan(
+    expect(reminder!.rendered).toContain("lines truncated");
+    expect(Buffer.byteLength(reminder!.rendered, "utf-8")).toBeLessThan(
       CHANGED_FILES_TOTAL_MAX_BYTES + CHANGED_FILES_SNIPPET_MAX_BYTES,
     );
   });

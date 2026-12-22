@@ -114,10 +114,11 @@ describe("Agent Tool Recursion Tests", () => {
     // Verify first AI call parameters (should contain user message and newly added assistant message)
     const firstCall = mockCallAgent.mock.calls[0][0];
     // 1 prepend memory message + 1 user message + 1 skill-list announcement
-    // + 1 subagent-list announcement. Both lists are meta messages now
-    // (`utils/skillListing.ts` / `utils/agentListing.ts`), not part of the
-    // Skill / Agent tool descriptions, so they ride along in the request itself.
-    expect(firstCall.messages).toHaveLength(4);
+    // + 1 subagent-list announcement + 1 environment snapshot. They are meta
+    // messages now (`utils/skillListing.ts` / `utils/agentListing.ts` /
+    // `utils/environmentContext.ts`), not part of the tool descriptions or the
+    // system prompt, so they ride along in the request itself.
+    expect(firstCall.messages).toHaveLength(5);
     expect(firstCall.messages[0].role).toBe("user"); // prepend memory
     expect(firstCall.messages[1].role).toBe("user"); // actual user message
 

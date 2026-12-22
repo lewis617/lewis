@@ -49,37 +49,26 @@
  *    bytes the model read".
  */
 
-import type { Message } from "../types/messaging.js";
+import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
+import type { AttachmentDraft, Message } from "../types/messaging.js";
+import { isAttachmentBlock } from "../utils/attachmentBlocks.js";
 import { renderSearchCallForm, renderToolSignature } from "./catalog.js";
 import type { ReplPoolEntry } from "./catalog.js";
 
-/** Marks an announcement so the history scan can find it. */
-export const REPL_CATALOG_MARKER_PREFIX = "<!-- exec-catalog ";
-export const REPL_CATALOG_MARKER_SUFFIX = " -->";
+/** Which body an attachment carries. */
+export type ReplCatalogAnnouncementKind = "full" | "removed";
 
-/** Which body a marker leads. */
-type ReplCatalogAnnouncementKind = "full" | "removed";
-
-/**
- * A marker as the history carries it: which body it led, and that body.
- *
- * The body is not stored *in* the marker — it is the message the marker leads, and
- * `collectReplCatalogState` reads it back from there. Nothing is summarised,
- * because nothing summary-shaped can be compared for equality and no digest needs
- * to be shown to the model.
- */
-export interface ReplCatalogMarker {
+/** Structured payload of a repl_catalog attachment. */
+export interface ReplCatalogPayload {
   kind: ReplCatalogAnnouncementKind;
-  /** The body this announcement carried, read back out of the history. */
-  body?: string;
+  /** The body this announcement carried (also used by the fallback renderer). */
+  body: string;
 }
 
-/**
- * The wire shape. The marker rides in every announcement, so it carries the kind
- * and nothing else — `h` is what an older build wrote there and is ignored.
- */
-interface MarkerPayload {
-  k?: unknown;
+/** State scanned back out of history. */
+export interface ReplCatalogMarker {
+  kind: ReplCatalogAnnouncementKind;
+  body?: string;
 }
 
 /**
@@ -305,45 +294,27 @@ export function renderPoolNote(pool: readonly ReplCatalogPoolMember[]): string {
   return lines.join("\n");
 }
 
-/** `{ k }` — the marker, as one line. */
-function renderMarker(marker: ReplCatalogMarker): string {
-  const payload: MarkerPayload = { k: marker.kind };
-  return `${REPL_CATALOG_MARKER_PREFIX}${JSON.stringify(payload)}${REPL_CATALOG_MARKER_SUFFIX}`;
-}
-
-/** The tag an announcement is wrapped in before it reaches the history. */
-const SYSTEM_REMINDER_CLOSE = "</system-reminder>";
-
-/**
- * The body under a marker line: everything after it, minus the wrapper that
- * carried the whole message.
- *
- * The wrapper is dropped here rather than stored separately because the marker
- * line has to stay the *first* line of what the model reads, and because the only
- * thing being compared is the body the renderer produced.
- */
-function bodyUnderMarker(lines: string[], markerIndex: number): string {
-  const body = lines.slice(markerIndex + 1);
-  while (body.length > 0) {
-    const last = body[body.length - 1].trim();
-    if (last !== "" && last !== SYSTEM_REMINDER_CLOSE) break;
-    body.pop();
+function parsePayload(value: unknown): ReplCatalogPayload | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
   }
-  return body.join("\n");
+  const candidate = value as { kind?: unknown; body?: unknown };
+  if (candidate.kind !== "full" && candidate.kind !== "removed") return null;
+  if (typeof candidate.body !== "string") return null;
+  return { kind: candidate.kind, body: candidate.body };
+}
+
+/** Renderer fallback for a stored repl_catalog attachment. */
+export function renderReplCatalogPayload(payload: unknown): string | null {
+  const parsed = parsePayload(payload);
+  if (!parsed) return null;
+  return wrapInSystemReminder(parsed.body);
 }
 
 /**
- * Read the last announcement out of the history, or null when there is none.
- *
- * Scanned from the tail and stopped at the first hit: the answer is the newest
- * marker, and this runs on every turn against a history that only grows.
- *
- * Only this module's own messages are read: a marker quoted anywhere else — a
- * reply explaining the mechanism, a hook echoing one — is prose *about* a marker,
- * not a statement about the pool. Counting it would invent an announcement, and
- * the invented state then misleads every later turn. A marker that cannot be
- * parsed is skipped for the same reason (worst case: one duplicate
- * announcement).
+ * Read the last announcement out of the history, or null when there is none
+ * (or its payload is unreadable). Scanned from the tail and stopped at the
+ * first matching attachment; only meta messages count.
  */
 export function collectReplCatalogState(
   messages: Message[],
@@ -351,42 +322,15 @@ export function collectReplCatalogState(
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.isMeta !== true) continue;
-    for (const block of message.blocks) {
-      if (block.type !== "text") continue;
-      if (!block.content.includes(REPL_CATALOG_MARKER_PREFIX)) continue;
-      const lines = block.content.split("\n");
-      for (let line = 0; line < lines.length; line++) {
-        const marker = parseMarkerLine(lines[line]);
-        if (marker) return { ...marker, body: bodyUnderMarker(lines, line) };
-      }
+    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex--) {
+      const block = message.blocks[blockIndex];
+      if (!isAttachmentBlock(block, "repl_catalog")) continue;
+      const parsed = parsePayload(block.payload);
+      return parsed ? { kind: parsed.kind, body: parsed.body } : null;
     }
   }
 
   return null;
-}
-
-function parseMarkerLine(line: string): ReplCatalogMarker | null {
-  const trimmed = line.trim();
-  if (
-    !trimmed.startsWith(REPL_CATALOG_MARKER_PREFIX) ||
-    !trimmed.endsWith(REPL_CATALOG_MARKER_SUFFIX)
-  ) {
-    return null;
-  }
-  const payload = trimmed.slice(
-    REPL_CATALOG_MARKER_PREFIX.length,
-    trimmed.length - REPL_CATALOG_MARKER_SUFFIX.length,
-  );
-  try {
-    const parsed = JSON.parse(payload) as MarkerPayload;
-    const kind = parsed.k;
-    if (kind !== "full" && kind !== "removed") return null;
-    return { kind };
-  } catch {
-    // A marker we cannot read (hand-edited or truncated history) must not take the
-    // turn down; the worst case is announcing the list once more.
-    return null;
-  }
 }
 
 /**
@@ -415,21 +359,22 @@ function parseMarkerLine(line: string): ReplCatalogMarker | null {
 export function buildReplCatalogAnnouncement(
   last: ReplCatalogMarker | null,
   pool: readonly ReplCatalogPoolMember[] | undefined,
-): string | null {
+): AttachmentDraft<"repl_catalog", ReplCatalogPayload> | null {
   if (pool === undefined || pool.length === 0) {
-    // Nothing was ever announced, so there is nothing to retract: most sessions
-    // have no `REPL` at all, and a closing notice there would be a message about
-    // a channel the model never saw. Silence, not "observed absence".
     if (last === null || last.kind === "removed") return null;
-    return envelope({ kind: "removed" }, REMOVED_NOTE);
+    return {
+      kind: "repl_catalog",
+      payload: { kind: "removed", body: REMOVED_NOTE },
+      rendered: wrapInSystemReminder(REMOVED_NOTE),
+    };
   }
 
   const note = renderPoolNote(pool);
   if (last !== null && last.kind === "full" && last.body === note) return null;
 
-  return envelope({ kind: "full" }, note);
-}
-
-function envelope(marker: ReplCatalogMarker, body: string): string {
-  return `${renderMarker(marker)}\n${body}`;
+  return {
+    kind: "repl_catalog",
+    payload: { kind: "full", body: note },
+    rendered: wrapInSystemReminder(note),
+  };
 }

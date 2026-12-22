@@ -38,6 +38,7 @@ describe("InitializationService", () => {
 
     const mockAddUserMessage = vi.fn();
     const mockAddMetaMessageIfAbsent = vi.fn();
+    const mockAddAttachmentMessageIfAbsent = vi.fn();
 
     context = {
       skillManager: {
@@ -83,6 +84,7 @@ describe("InitializationService", () => {
         getCurrentWorkdir: vi.fn().mockReturnValue("/test/workdir"),
         addUserMessage: mockAddUserMessage,
         addMetaMessageIfAbsent: mockAddMetaMessageIfAbsent,
+        addAttachmentMessageIfAbsent: mockAddAttachmentMessageIfAbsent,
       } as unknown as InitializationContext["messageManager"],
       memoryRuleManager: {
         discoverRules: vi.fn(),
@@ -200,12 +202,19 @@ describe("InitializationService", () => {
 
       await InitializationService.initialize(context);
 
-      // The wrapped text is what lands; the "already there → skip" decision
-      // lives inside `addMetaMessageIfAbsent` (messageManager's own test).
+      // The attachment lands with structured payload + frozen rendering; the
+      // "already there → skip" decision lives inside
+      // `addAttachmentMessageIfAbsent` (messageManager's own test).
       expect(
-        context.messageManager.addMetaMessageIfAbsent,
+        context.messageManager.addAttachmentMessageIfAbsent,
       ).toHaveBeenCalledWith(
-        `<system-reminder>\nSessionStart hook additional context: Project context from hook\n</system-reminder>`,
+        "hook_additional_context",
+        {
+          hookName: "SessionStart",
+          hookEvent: "SessionStart",
+          content: "Project context from hook",
+        },
+        "<system-reminder>\nSessionStart hook additional context: Project context from hook\n</system-reminder>",
       );
     });
 
@@ -237,9 +246,15 @@ describe("InitializationService", () => {
       await InitializationService.initialize(context);
 
       expect(
-        context.messageManager.addMetaMessageIfAbsent,
+        context.messageManager.addAttachmentMessageIfAbsent,
       ).toHaveBeenCalledWith(
-        `<system-reminder>\nSessionStart hook additional context: Extra context\n</system-reminder>`,
+        "hook_additional_context",
+        {
+          hookName: "SessionStart",
+          hookEvent: "SessionStart",
+          content: "Extra context",
+        },
+        "<system-reminder>\nSessionStart hook additional context: Extra context\n</system-reminder>",
       );
       expect(context.messageManager.addUserMessage).toHaveBeenCalledWith({
         content: "Initial message",
@@ -258,7 +273,7 @@ describe("InitializationService", () => {
 
       expect(context.messageManager.addUserMessage).not.toHaveBeenCalled();
       expect(
-        context.messageManager.addMetaMessageIfAbsent,
+        context.messageManager.addAttachmentMessageIfAbsent,
       ).not.toHaveBeenCalled();
     });
 

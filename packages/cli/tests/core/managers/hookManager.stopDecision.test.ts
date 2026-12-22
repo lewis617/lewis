@@ -14,6 +14,8 @@ describe("HookManager stop decision:block channel", () => {
   let manager: HookManager;
   let messageManager: {
     addUserMessage: ReturnType<typeof vi.fn>;
+    addAttachmentMessage: ReturnType<typeof vi.fn>;
+    addAttachmentMessageIfAbsent: ReturnType<typeof vi.fn>;
     addNoticeBlock: ReturnType<typeof vi.fn>;
     removeLastUserMessage: ReturnType<typeof vi.fn>;
     updateToolBlock: ReturnType<typeof vi.fn>;
@@ -39,6 +41,8 @@ describe("HookManager stop decision:block channel", () => {
     manager = new HookManager(container, "/test/workdir", new HookMatcher());
     messageManager = {
       addUserMessage: vi.fn(),
+        addAttachmentMessage: vi.fn(),
+        addAttachmentMessageIfAbsent: vi.fn(),
       addNoticeBlock: vi.fn(),
       removeLastUserMessage: vi.fn(),
       updateToolBlock: vi.fn(),

@@ -80,7 +80,9 @@ describe("AIManager Plan Mode Prompt", () => {
           isMeta: params.isMeta,
         } as Message);
       }),
-      appendCurrentMessageContent: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
+    appendCurrentMessageContent: vi.fn(),
       setlatestTotalTokens: vi.fn(),
       getCombinedMemory: vi.fn().mockResolvedValue(""),
       getMemoryForInjection: vi.fn().mockResolvedValue({ prependContent: "" }),

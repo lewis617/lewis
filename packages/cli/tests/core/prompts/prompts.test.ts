@@ -46,10 +46,7 @@ describe("prompts", () => {
   });
 
   describe("buildSystemPrompt", () => {
-    it("should include environment details when workdir is provided", () => {
-      const originalShell = process.env.SHELL;
-      process.env.SHELL = "/bin/zsh";
-
+    it("keeps the main agent's environment facts out of the system prompt", () => {
       vi.mocked(isGitRepository).mockReturnValue("Yes");
       vi.mocked(os.platform).mockReturnValue("linux");
       vi.mocked(os.type).mockReturnValue("Linux");
@@ -58,71 +55,20 @@ describe("prompts", () => {
       const result = flattenBlocks(
         buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
           workdir: "/some/path",
+          worktreeSession: worktreeSessionActive,
+          additionalWorkingDirectories: ["/some/path/config"],
         }),
       );
 
-      expect(result).toContain("# Environment");
-      expect(result).toContain(
-        "You have been invoked in the following environment:",
-      );
-      expect(result).toContain("Shell: zsh");
-      expect(result).toContain("Primary working directory: /some/path");
-      expect(result).toContain("Is a git repository: Yes");
-      expect(result).toContain("OS Version: Linux 6.8.0");
-
-      process.env.SHELL = originalShell;
-    });
-
-    it("should use originalWorkdir for Primary working directory when provided", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path/subdir",
-          originalWorkdir: "/some/path",
-        }),
-      );
-
-      expect(result).toContain("Primary working directory: /some/path");
-      expect(result).not.toContain(
-        "Primary working directory: /some/path/subdir",
-      );
-    });
-
-    it("should fall back to workdir when originalWorkdir is not provided", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-
-      expect(result).toContain("Primary working directory: /some/path");
-    });
-
-    it("should handle bash shell in buildSystemPrompt", () => {
-      const originalShell = process.env.SHELL;
-      process.env.SHELL = "/bin/bash";
-
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-      expect(result).toContain("Shell: bash");
-
-      process.env.SHELL = originalShell;
-    });
-
-    it("should handle unknown shell in buildSystemPrompt", () => {
-      const originalShell = process.env.SHELL;
-      delete process.env.SHELL;
-
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-      expect(result).toContain("Shell: unknown");
-
-      process.env.SHELL = originalShell;
+      // Announced as an isMeta user message instead: a mid-session change to any
+      // of these facts must not rewrite the cached prefix (see
+      // utils/environmentContext.ts).
+      expect(result).not.toContain("# Environment");
+      expect(result).not.toContain("Primary working directory");
+      expect(result).not.toContain("Is a git repository");
+      expect(result).not.toContain("Additional working directories");
+      expect(result).not.toContain("This is a git worktree");
+      expect(result).not.toContain("OS Version:");
     });
 
     it("should include autoMemory when provided", () => {
@@ -168,31 +114,7 @@ describe("prompts", () => {
       expect(result).not.toContain("## Memory Context");
     });
 
-    it("should include worktree warning when worktree session is active", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/original/repo/.lewis/worktrees/test-feature",
-          worktreeSession: worktreeSessionActive,
-        }),
-      );
-
-      expect(result).toContain("This is a git worktree");
-      expect(result).toContain("Do NOT `cd` to the original repository root.");
-      expect(result).not.toContain("original repository root at");
-    });
-
-    it("should not include worktree warning when no worktree session", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-
-      expect(result).not.toContain("This is a git worktree");
-      expect(result).not.toContain("original repository root");
-    });
-
-    it("should use subagent env format (Notes + <env>) when isSubagent is true", () => {
+    it("keeps the subagent behavioural notes but no environment facts in a subagent's system prompt", () => {
       const originalShell = process.env.SHELL;
       process.env.SHELL = "/bin/bash";
 
@@ -205,94 +127,35 @@ describe("prompts", () => {
         buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
           workdir: "/some/path",
           isSubagent: true,
+          worktreeSession: worktreeSessionActive,
+          additionalWorkingDirectories: ["/some/path/config", "/opt/shared"],
         }),
       );
 
+      // The behavioural notes are not environment facts and stay.
       expect(result).toContain("Notes:");
       expect(result).toContain(
         "Agent threads always have their cwd reset between shell calls",
       );
-      expect(result).toContain(
-        "Here is useful information about the environment you are running in:",
-      );
-      expect(result).toContain("<env>");
-      expect(result).toContain("Working directory: /some/path");
-      expect(result).toContain("Is directory a git repo: Yes");
+      expect(result).toContain("MUST avoid using emojis");
+      expect(result).toContain("Do not use a colon before tool calls");
+
+      // Environment facts come from the isMeta user message for every agent,
+      // subagents included (see utils/environmentContext.ts).
       expect(result).not.toContain("# Environment");
+      expect(result).not.toContain("<env>");
+      expect(result).not.toContain("Here is useful information about the environment");
       expect(result).not.toContain("Primary working directory");
-      expect(result).not.toContain("Today's date");
-
-      process.env.SHELL = originalShell;
-    });
-
-    it("should not include worktree warning in subagent env format", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/original/repo/.lewis/worktrees/test-feature",
-          worktreeSession: worktreeSessionActive,
-          isSubagent: true,
-        }),
-      );
-
+      expect(result).not.toContain("Working directory:");
+      expect(result).not.toContain("Is directory a git repo");
+      expect(result).not.toContain("Is a git repository");
+      expect(result).not.toContain("Additional working directories");
       expect(result).not.toContain("This is a git worktree");
       expect(result).not.toContain("original repository root");
-    });
-
-    it("should list additional working directories as bullets in main agent env", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-          additionalWorkingDirectories: ["/some/path/config", "/opt/shared"],
-        }),
-      );
-
-      expect(result).toContain("Additional working directories:");
-      expect(result).toContain("  - /some/path/config");
-      expect(result).toContain("  - /opt/shared");
-      // Title appears before the first bullet
-      expect(result.indexOf("Additional working directories:")).toBeLessThan(
-        result.indexOf("  - /some/path/config"),
-      );
-    });
-
-    it("should not include additional working directories section when empty", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-
-      expect(result).not.toContain("Additional working directories:");
-    });
-
-    it("should list additional working directories on a single line in subagent env", () => {
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-          isSubagent: true,
-          additionalWorkingDirectories: ["/some/path/config", "/opt/shared"],
-        }),
-      );
-
-      expect(result).toContain(
-        "Additional working directories: /some/path/config, /opt/shared",
-      );
-    });
-
-    it("should append Unix shell syntax hint when platform is win32", () => {
-      const originalShell = process.env.SHELL;
-      process.env.SHELL = "/bin/bash";
-
-      vi.mocked(os.platform).mockReturnValue("win32");
-
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-      expect(result).toContain(
-        "Shell: bash (use Unix shell syntax, not Windows — e.g., /dev/null not NUL, forward slashes in paths)",
-      );
+      expect(result).not.toContain("Platform:");
+      expect(result).not.toContain("Shell:");
+      expect(result).not.toContain("OS Version:");
+      expect(result).not.toContain("Today's date");
 
       process.env.SHELL = originalShell;
     });
@@ -346,31 +209,6 @@ describe("prompts", () => {
       });
     });
 
-    it("should use friendly OS version on win32", () => {
-      vi.mocked(os.platform).mockReturnValue("win32");
-      vi.mocked(os.version).mockReturnValue("Windows 11 Pro");
-      vi.mocked(os.release).mockReturnValue("10.0.26100");
-
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-      expect(result).toContain("OS Version: Windows 11 Pro 10.0.26100");
-    });
-
-    it("should not include Today's date in the env section", () => {
-      vi.mocked(os.platform).mockReturnValue("linux");
-      vi.mocked(os.type).mockReturnValue("Linux");
-      vi.mocked(os.release).mockReturnValue("6.8.0");
-
-      const result = flattenBlocks(
-        buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-          workdir: "/some/path",
-        }),
-      );
-      expect(result).not.toContain("Today's date");
-    });
   });
 
   describe("buildSystemPrompt block structure", () => {
@@ -398,25 +236,26 @@ describe("prompts", () => {
       expect(blocks[0].text).toContain(DEFAULT_SYSTEM_PROMPT);
     });
 
-    it("should mark dynamic blocks as not cacheable", () => {
+    it("should mark session blocks as not cacheable", () => {
       const blocks = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-        workdir: "/some/path",
+        language: "English",
         autoMemory: { directory: "/mem", content: "some memory" },
       });
 
-      // Find the dynamic block (contains env info)
       const dynamicBlock = blocks.find((b) => !b.cacheable);
       expect(dynamicBlock).toBeDefined();
-      expect(dynamicBlock!.text).toContain("Primary working directory");
+      expect(dynamicBlock!.text).toContain("# Language");
       expect(dynamicBlock!.text).toContain("auto memory");
+      // Environment facts are an isMeta message now, not a session section.
+      expect(dynamicBlock!.text).not.toContain("# Environment");
     });
 
     it("should keep static block stable regardless of dynamic content changes", () => {
       const blocks1 = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-        workdir: "/path/a",
+        language: "Spanish",
       });
       const blocks2 = buildSystemPrompt(DEFAULT_SYSTEM_PROMPT, [], {
-        workdir: "/path/b",
+        language: "French",
       });
 
       // Static block (cacheable) should be identical regardless of workdir

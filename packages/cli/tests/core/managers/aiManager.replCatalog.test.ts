@@ -6,6 +6,7 @@ import type { ToolManager } from "@core/managers/toolManager.js";
 import type { ReplPoolEntry } from "@core/repl/catalog.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { Message } from "@core/types/messaging.js";
+import { createAttachmentBlock, isAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 import * as aiService from "@core/services/aiService.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
@@ -75,6 +76,20 @@ function createHarness(
       });
       return `m${messages.length}`;
     }),
+    addAttachmentMessage: vi.fn(
+      (attachmentKind: string, payload: unknown, rendered: string) => {
+        const id = "m" + messages.length;
+        messages.push({
+          id,
+          role: "user",
+          timestamp: "2026-10-01T00:00:00.000Z",
+          isMeta: true,
+          blocks: [createAttachmentBlock(attachmentKind, payload, rendered)],
+        } as Message);
+        return id;
+      },
+    ),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),
@@ -187,15 +202,13 @@ function callAgentReturningText() {
 
 function announcements(messages: Message[]): Message[] {
   return messages.filter((message) =>
-    message.blocks.some(
-      (block) =>
-        block.type === "text" && block.content.includes("exec-catalog"),
-    ),
+    message.blocks.some((block) => isAttachmentBlock(block, "repl_catalog")),
   );
 }
 
 function textOf(message: Message): string {
   const [block] = message.blocks;
+  if (block.type === "attachment") return block.rendered;
   return block.type === "text" ? block.content : "";
 }
 
@@ -410,11 +423,11 @@ describe("AIManager on-demand tool announcement", () => {
       timestamp: "2026-09-15T00:00:00.000Z",
       isMeta: true,
       blocks: [
-        {
-          type: "text",
-          content:
-            '<!-- exec-catalog {"k":"full"} -->\n<system-reminder>\nTools reachable inside a sandbox script…\n</system-reminder>',
-        },
+        createAttachmentBlock(
+          "repl_catalog",
+          { kind: "full", body: "Tools reachable inside a sandbox script…" },
+          "<system-reminder>\nTools reachable inside a sandbox script…\n</system-reminder>",
+        ),
       ],
     });
 

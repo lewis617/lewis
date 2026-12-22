@@ -5,6 +5,7 @@ import type { MessageManager } from "@core/managers/messageManager.js";
 import type { ToolManager } from "@core/managers/toolManager.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { Message } from "@core/types/messaging.js";
+import { createAttachmentBlock, isAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 import * as aiService from "@core/services/aiService.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
@@ -72,6 +73,20 @@ function createHarness(mcpManager: unknown) {
       });
       return `m${messages.length}`;
     }),
+    addAttachmentMessage: vi.fn(
+      (attachmentKind: string, payload: unknown, rendered: string) => {
+        const id = "m" + messages.length;
+        messages.push({
+          id,
+          role: "user",
+          timestamp: "2026-10-01T00:00:00.000Z",
+          isMeta: true,
+          blocks: [createAttachmentBlock(attachmentKind, payload, rendered)],
+        } as Message);
+        return id;
+      },
+    ),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),
@@ -184,11 +199,15 @@ function callAgentReturningText() {
 
 function announcements(messages: Message[]): Message[] {
   return messages.filter((message) =>
-    message.blocks.some(
-      (block) =>
-        block.type === "text" && block.content.includes("mcp-instructions"),
+    message.blocks.some((block) =>
+      isAttachmentBlock(block, "mcp_instructions"),
     ),
   );
+}
+
+function renderedOf(message: Message | undefined): string {
+  const block = message?.blocks[0];
+  return block && isAttachmentBlock(block) ? block.rendered : "";
 }
 
 function lastCallOptions(): CallOptions {
@@ -214,13 +233,9 @@ describe("AIManager MCP usage notes announcement", () => {
 
     const [announcement] = announcements(messages);
     expect(announcement?.isMeta).toBe(true);
-    const text = announcement.blocks[0];
-    expect(text.type === "text" && text.content).toContain(
-      "Use lookup before mutate.",
-    );
-    expect(text.type === "text" && text.content).toContain(
-      '<server name="guide">',
-    );
+    const text = renderedOf(announcement);
+    expect(text).toContain("Use lookup before mutate.");
+    expect(text).toContain('<server name="guide">');
 
     // Same request: the snapshot is taken after the announcement is persisted.
     expect(JSON.stringify(lastCallOptions().messages)).toContain(
@@ -259,11 +274,9 @@ describe("AIManager MCP usage notes announcement", () => {
 
     const all = announcements(messages);
     expect(all).toHaveLength(2);
-    const departure = all[1].blocks[0];
-    expect(departure.type === "text" && departure.content).toContain(
-      "no longer apply",
-    );
-    expect(departure.type === "text" && departure.content).toContain("guide");
+    const departure = renderedOf(all[1]);
+    expect(departure).toContain("no longer apply");
+    expect(departure).toContain("guide");
   });
 
   it("does not announce a server as gone while it is still being dialed", async () => {
@@ -287,8 +300,7 @@ describe("AIManager MCP usage notes announcement", () => {
     await aiManager.sendAIMessage({ recursionDepth: 0 });
     const all = announcements(messages);
     expect(all).toHaveLength(2);
-    const departure = all[1].blocks[0];
-    expect(departure.type === "text" && departure.content).toContain("guide");
+    expect(renderedOf(all[1])).toContain("guide");
   });
 
   it("reads the server table only after the turn's MCP dials settle", async () => {
@@ -371,11 +383,14 @@ describe("AIManager MCP usage notes announcement", () => {
       timestamp: "2026-09-15T00:00:00.000Z",
       isMeta: true,
       blocks: [
-        {
-          type: "text",
-          content:
-            '<!-- mcp-instructions {"added":["guide"],"removed":[]} -->\n<system-reminder>\n<mcp_instructions>\n...\n</mcp_instructions>\n</system-reminder>',
-        },
+        createAttachmentBlock(
+          "mcp_instructions",
+          {
+            added: [{ name: "guide", instructions: "Use lookup before mutate." }],
+            removed: [],
+          },
+          "<system-reminder>\n<mcp_instructions>\n...\n</mcp_instructions>\n</system-reminder>",
+        ),
       ],
     });
 

@@ -64,6 +64,8 @@ function build(
 
   const mockMessageManager = {
     addUserMessage: vi.fn(),
+      addAttachmentMessage: vi.fn(),
+      addAttachmentMessageIfAbsent: vi.fn(),
     addNoticeBlock: vi.fn(),
     getSessionId: vi.fn().mockReturnValue("session-1"),
     getTranscriptPath: vi.fn().mockReturnValue("/tmp/transcript.jsonl"),

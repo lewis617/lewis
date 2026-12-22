@@ -6,6 +6,10 @@ import type { ToolManager } from "@core/managers/toolManager.js";
 import type { GatewayConfig, ModelConfig } from "@core/types/index.js";
 import type { Message } from "@core/types/messaging.js";
 import type { NestedMemoryFile } from "@core/utils/nestedMemory.js";
+import {
+  createAttachmentBlock,
+  isAttachmentBlock,
+} from "@core/utils/attachmentBlocks.js";
 import * as aiService from "@core/services/aiService.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
@@ -74,6 +78,20 @@ function createHarness() {
       });
       return `m${messages.length}`;
     }),
+    addAttachmentMessage: vi.fn(
+      (attachmentKind: string, payload: unknown, rendered: string) => {
+        const id = "m" + messages.length;
+        messages.push({
+          id,
+          role: "user",
+          timestamp: "2026-10-01T00:00:00.000Z",
+          isMeta: true,
+          blocks: [createAttachmentBlock(attachmentKind, payload, rendered)],
+        } as Message);
+        return id;
+      },
+    ),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),
@@ -209,11 +227,15 @@ function nestedMemoryMessages(messages: Message[]): Message[] {
   return messages.filter(
     (message) =>
       message.isMeta &&
-      message.blocks.some(
-        (block) =>
-          block.type === "text" && block.content.includes("Contents of "),
+      message.blocks.some((block) =>
+        isAttachmentBlock(block, "nested_memory"),
       ),
   );
+}
+
+function renderedOf(message: Message): string {
+  const [block] = message.blocks;
+  return block.type === "attachment" ? block.rendered : "";
 }
 
 describe("AIManager nested memory injection", () => {
@@ -233,9 +255,14 @@ describe("AIManager nested memory injection", () => {
 
     const injected = nestedMemoryMessages(messages);
     expect(injected).toHaveLength(1);
-    expect(injected[0].blocks[0]).toEqual({
-      type: "text",
-      content:
+    expect(injected[0].blocks[0]).toMatchObject({
+      type: "attachment",
+      kind: "nested_memory",
+      payload: {
+        path: "/test/workdir/packages/foo/AGENTS.md",
+        content: "foo conventions",
+      },
+      rendered:
         "<system-reminder>\nContents of /test/workdir/packages/foo/AGENTS.md:\n\nfoo conventions\n</system-reminder>",
     });
 
@@ -269,17 +296,9 @@ describe("AIManager nested memory injection", () => {
     await aiManager.sendAIMessage({ recursionDepth: 0 });
 
     const injected = nestedMemoryMessages(messages);
-    expect(injected.map((message) => message.blocks[0])).toEqual([
-      {
-        type: "text",
-        content:
-          "<system-reminder>\nContents of /test/workdir/packages/AGENTS.md:\n\npackages memory\n</system-reminder>",
-      },
-      {
-        type: "text",
-        content:
-          "<system-reminder>\nContents of /test/workdir/packages/foo/AGENTS.md:\n\nfoo memory\n</system-reminder>",
-      },
+    expect(injected.map(renderedOf)).toEqual([
+      "<system-reminder>\nContents of /test/workdir/packages/AGENTS.md:\n\npackages memory\n</system-reminder>",
+      "<system-reminder>\nContents of /test/workdir/packages/foo/AGENTS.md:\n\nfoo memory\n</system-reminder>",
     ]);
   });
 
@@ -295,15 +314,11 @@ describe("AIManager nested memory injection", () => {
     textReply();
     await aiManager.sendAIMessage({ recursionDepth: 0 });
 
-    const injectedTexts = nestedMemoryMessages(messages).map(
-      (message) => message.blocks[0],
-    );
+    const injectedTexts = nestedMemoryMessages(messages).map(renderedOf);
     expect(injectedTexts).toHaveLength(1);
-    expect(injectedTexts[0]).toEqual({
-      type: "text",
-      content:
-        "<system-reminder>\nContents of /test/workdir/packages/bar/AGENTS.md:\n\nbar memory\n</system-reminder>",
-    });
+    expect(injectedTexts[0]).toBe(
+      "<system-reminder>\nContents of /test/workdir/packages/bar/AGENTS.md:\n\nbar memory\n</system-reminder>",
+    );
     expect(requestPayload(1)).toContain("bar memory");
   });
 

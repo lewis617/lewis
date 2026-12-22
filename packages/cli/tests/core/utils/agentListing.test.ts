@@ -2,14 +2,15 @@ import { describe, it, expect } from "vitest";
 import type { Message } from "@core/types/messaging.js";
 import type { SubagentConfiguration } from "@core/utils/subagentParser.js";
 import {
-  AGENT_LISTING_MARKER_PREFIX,
-  AGENT_LISTING_MARKER_SUFFIX,
   DEFAULT_AGENT_LISTING_CHAR_BUDGET,
   buildAgentListingAnnouncement,
   collectAgentListingState,
   formatAgentLine,
   formatAgentsWithinBudget,
+  renderAgentListingPayload,
+  type AgentListingPayload,
 } from "@core/utils/agentListing.js";
+import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 
 /**
  * 子代理清单的标记/哈希协议。
@@ -34,14 +35,34 @@ function agent(
   };
 }
 
-/** A meta message carrying `content`, i.e. what the announcement writes. */
-function metaMessage(content: string, id = "m"): Message {
+interface ListingDraft {
+  kind: "agent_listing";
+  payload: AgentListingPayload;
+  rendered: string;
+}
+
+/** A meta message carrying the attachment draft, i.e. what the announcement writes. */
+function metaMessage(draft: ListingDraft, id = "m"): Message {
   return {
     id,
     role: "user",
     timestamp: "2026-10-01T00:00:00.000Z",
     isMeta: true,
-    blocks: [{ type: "text", content }],
+    blocks: [
+      createAttachmentBlock(draft.kind, draft.payload, draft.rendered),
+    ],
+  };
+}
+
+function brokenMetaMessage(payload: unknown, id = "m"): Message {
+  return {
+    id,
+    role: "user",
+    timestamp: "2026-10-01T00:00:00.000Z",
+    isMeta: true,
+    blocks: [
+      createAttachmentBlock("agent_listing", payload, "<system-reminder>\n</system-reminder>"),
+    ],
   };
 }
 
@@ -52,6 +73,13 @@ function plainMessage(content: string, id = "m"): Message {
     timestamp: "2026-10-01T00:00:00.000Z",
     blocks: [{ type: "text", content }],
   };
+}
+
+function bodyOf(rendered: string): string {
+  const lines = rendered.split("\n");
+  expect(lines[0]).toBe("<system-reminder>");
+  expect(lines[lines.length - 1]).toBe("</system-reminder>");
+  return lines.slice(1, -1).join("\n");
 }
 
 describe("formatAgentLine", () => {
@@ -134,11 +162,14 @@ describe("formatAgentsWithinBudget", () => {
 });
 
 describe("buildAgentListingAnnouncement", () => {
-  it("首次下发全量并带标记", () => {
-    const text = buildAgentListingAnnouncement(null, [agent("a"), agent("b")]);
-    expect(text).toBeTruthy();
-    expect(text).toContain(AGENT_LISTING_MARKER_PREFIX);
-    expect(text).toContain("- a: a does things");
+  it("首次下发全量并写进 attachment payload", () => {
+    const draft = buildAgentListingAnnouncement(null, [agent("a"), agent("b")])!;
+    expect(draft).toBeTruthy();
+    expect(draft.kind).toBe("agent_listing");
+    expect(draft.rendered).not.toContain("<!--");
+    expect(bodyOf(draft.rendered)).toContain("- a: a does things");
+    expect(draft.payload.body).toContain("- a: a does things");
+    expect(renderAgentListingPayload(draft.payload)).toBe(draft.rendered);
   });
 
   it("集合没变时沉默", () => {
@@ -150,10 +181,10 @@ describe("buildAgentListingAnnouncement", () => {
   it("集合变化后重发全量（不是增量）", () => {
     const first = buildAgentListingAnnouncement(null, [agent("a")])!;
     const last = collectAgentListingState([metaMessage(first)]);
-    const next = buildAgentListingAnnouncement(last, [agent("a"), agent("b")]);
-    expect(next).toContain("- a:");
-    expect(next).toContain("- b:");
-    expect(next).not.toContain("new");
+    const next = buildAgentListingAnnouncement(last, [agent("a"), agent("b")])!;
+    expect(next.rendered).toContain("- a:");
+    expect(next.rendered).toContain("- b:");
+    expect(next.rendered).not.toContain("new");
   });
 
   it("没有子代理且从没下发过 → 沉默；下发过 → 说明旧清单失效", () => {
@@ -161,22 +192,40 @@ describe("buildAgentListingAnnouncement", () => {
 
     const first = buildAgentListingAnnouncement(null, [agent("a")])!;
     const last = collectAgentListingState([metaMessage(first)]);
-    const empty = buildAgentListingAnnouncement(last, []);
-    expect(empty).toContain("No subagents are currently available");
+    const empty = buildAgentListingAnnouncement(last, [])!;
+    expect(empty.rendered).toContain("No subagents are currently available");
     // 再问一次就不再重复。
-    const emptyMarker = collectAgentListingState([metaMessage(empty!)]);
+    const emptyMarker = collectAgentListingState([metaMessage(empty)]);
     expect(buildAgentListingAnnouncement(emptyMarker, [])).toBeNull();
   });
 
-  it("压缩把标记带走后退化成重新下发全量", () => {
+  it("压缩把 attachment 带走后退化成重新下发全量", () => {
     // 历史里只剩普通消息：等价于「没发过」。
     const last = collectAgentListingState([plainMessage("hello")]);
     expect(last).toBeNull();
     expect(buildAgentListingAnnouncement(last, [agent("a")])).toBeTruthy();
+
+    const first = buildAgentListingAnnouncement(null, [agent("a")])!;
+    const compacted: Message = {
+      id: "compact",
+      role: "assistant",
+      timestamp: "2026-10-01T00:00:00.000Z",
+      blocks: [{ type: "compact", content: "Summary" }],
+    };
+    expect(collectAgentListingState([metaMessage(first)])).not.toBeNull();
+    expect(collectAgentListingState([compacted])).toBeNull();
   });
 
-  it("只认元消息里的标记，正文里引用的标记不算", () => {
-    const marker = `${AGENT_LISTING_MARKER_PREFIX}{"h":"deadbeef0000"}${AGENT_LISTING_MARKER_SUFFIX}`;
-    expect(collectAgentListingState([plainMessage(marker)])).toBeNull();
+  it("只认元消息里的 attachment，正文里引用的文字不算", () => {
+    const draft = buildAgentListingAnnouncement(null, [agent("a")])!;
+    expect(
+      collectAgentListingState([plainMessage(draft.rendered)]),
+    ).toBeNull();
+    expect(collectAgentListingState([brokenMetaMessage({ h: "deadbeef0000" })])).toBeNull();
+  });
+
+  it("renderer fallback returns null for malformed payloads", () => {
+    expect(renderAgentListingPayload({ hash: "abc", body: "" })).toBeNull();
+    expect(renderAgentListingPayload(null)).toBeNull();
   });
 });

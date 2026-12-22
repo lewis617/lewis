@@ -134,6 +134,8 @@ function buildMessageManager(messages: Message[]) {
         return message.id;
       },
     ),
+    addAttachmentMessage: vi.fn(),
+    addAttachmentMessageIfAbsent: vi.fn(() => false),
     appendCurrentMessageContent: vi.fn(),
     updateToolBlock: vi.fn(),
     mergeAssistantAdditionalFields: vi.fn(),
