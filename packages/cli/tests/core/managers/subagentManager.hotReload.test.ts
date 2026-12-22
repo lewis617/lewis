@@ -268,8 +268,12 @@ describe("SubagentManager agents directory hot reload", () => {
 
     const next = announce(messages, manager.getConfigurations());
     expect(next).not.toBeNull();
-    expect(next!.payload.hash).not.toBe(first.payload.hash);
+    // Delta, not a full re-send: only the created subagent is named.
+    expect(next!.payload.isInitial).toBe(false);
+    expect(next!.payload.addedTypes).toEqual(["beta"]);
+    expect(next!.payload.removedTypes).toEqual([]);
     expect(next!.rendered).toContain("- beta: beta does things");
+    expect(next!.rendered).not.toContain("- alpha:");
   });
 
   it("change: an edited .md file yields a new listing hash on the next turn", async () => {
@@ -294,7 +298,9 @@ describe("SubagentManager agents directory hot reload", () => {
     expect(loadMock).toHaveBeenCalledTimes(2);
     const next = announce(messages, manager.getConfigurations());
     expect(next).not.toBeNull();
-    expect(next!.payload.hash).not.toBe(first.payload.hash);
+    expect(next!.payload.isInitial).toBe(false);
+    expect(next!.payload.addedTypes).toEqual(["alpha"]);
+    expect(next!.payload.digests[0]).not.toBe(first.payload.digests[0]);
     expect(next!.rendered).toContain("alpha v2 description");
     expect(next!.rendered).not.toContain("alpha v1 description");
   });
@@ -322,7 +328,9 @@ describe("SubagentManager agents directory hot reload", () => {
     expect(manager.getConfigurations().map((c) => c.name)).toEqual(["alpha"]);
     const next = announce(messages, manager.getConfigurations());
     expect(next).not.toBeNull();
-    expect(next!.payload.hash).not.toBe(first.payload.hash);
+    expect(next!.payload.isInitial).toBe(false);
+    expect(next!.payload.addedTypes).toEqual([]);
+    expect(next!.payload.removedTypes).toEqual(["beta"]);
     expect(next!.rendered).not.toContain("- beta:");
   });
 

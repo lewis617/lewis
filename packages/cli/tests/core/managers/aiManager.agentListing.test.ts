@@ -305,7 +305,7 @@ describe("AIManager subagent listing", () => {
     ).toEqual(before);
   });
 
-  it("子代理被删掉后重发清单，而不是留着旧清单", async () => {
+  it("子代理被删掉后追加一条移除公告，而不是重发整份清单", async () => {
     givenAgents(agent("reviewer", "reviews diffs"));
     const { aiManager, messages } = createHarness();
 
@@ -315,9 +315,10 @@ describe("AIManager subagent listing", () => {
 
     const all = listings(messages);
     expect(all).toHaveLength(2);
-    // The built-in fork is always listed, so the set never actually goes empty; what the second announcement has
-    // to show is that the deleted definition is gone.
-    expect(textOf(all[1])).not.toContain("- reviewer");
-    expect(textOf(all[1])).toContain("- fork: ");
+    // The delta retires the deleted definition; the untouched built-in fork is
+    // not announced again.
+    expect(textOf(all[1])).toContain("Subagents no longer available");
+    expect(textOf(all[1])).toContain("- reviewer");
+    expect(textOf(all[1])).not.toContain("- fork:");
   });
 });

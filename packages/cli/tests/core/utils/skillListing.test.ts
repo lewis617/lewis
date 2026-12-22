@@ -31,20 +31,20 @@ interface ListingDraft {
 }
 
 /** A meta message carrying the attachment draft, i.e. what the announcement writes. */
-function metaMessage(
-  draft: ListingDraft | null,
-  id = "m",
-): Message {
-  const value = draft!;
+function metaMessage(draft: ListingDraft, id = "m"): Message {
   return {
     id,
     role: "user",
     timestamp: "2026-10-01T00:00:00.000Z",
     isMeta: true,
-    blocks: [
-      createAttachmentBlock(value.kind, value.payload, value.rendered),
-    ],
+    blocks: [createAttachmentBlock(draft.kind, draft.payload, draft.rendered)],
   };
+}
+
+/** Append a draft's meta message to the history, the way the manager does. */
+function push(messages: Message[], draft: ListingDraft | null): void {
+  expect(draft).not.toBeNull();
+  messages.push(metaMessage(draft!, "m" + messages.length));
 }
 
 function brokenMetaMessage(payload: unknown, id = "m"): Message {
@@ -120,8 +120,8 @@ describe("formatSkillsWithinBudget", () => {
       skill("alpha", "a"),
     ]).body;
 
-    // The body *is* the hash source, so discovery order must not reach it —
-    // otherwise two sessions with the same skills would disagree every turn.
+    // The body is the announcement's stable text, so discovery order must not
+    // reach it — otherwise two sessions with the same skills would disagree.
     expect(forward).toBe(reverse);
   });
 
@@ -150,7 +150,7 @@ describe("formatSkillsWithinBudget", () => {
   it("shares the leftover budget between non-builtin skills instead of cutting each to a fixed length", () => {
     // Two 200-char non-builtin descriptions plus one builtin. One character
     // short of the full rendering, the builtin keeps its text and every other
-    // skill gets what is *left over*, divided evenly — close to 200 here. The
+    // skill gets what is left over, divided evenly — close to 200 here. The
     // fixed 80-char cut this replaced left 81% of the budget unused.
     const long = "x".repeat(200);
     const skills = [
@@ -243,26 +243,44 @@ describe("collectSkillListingState", () => {
     ).toBeNull();
   });
 
-  it("reads the payload the announcement wrote", () => {
-    const draft = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
+  it("reads the structured payload the announcement wrote", () => {
+    const draft = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
 
     const state = collectSkillListingState([metaMessage(draft)]);
 
-    expect(state?.hash).toMatch(/^[0-9a-f]{12}$/);
-    expect(state?.hash).toBe(draft!.payload.hash);
+    expect(state).not.toBeNull();
+    expect(state!.announced.get("alpha")).toBe(draft.payload.digests[0]);
+    expect(state!.announced.size).toBe(1);
+    expect(state!.isEmpty).toBe(false);
   });
 
-  it("takes the newest attachment, scanning from the tail", () => {
-    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const second = buildSkillListingAnnouncement(null, [skill("beta", "b")]);
+  it("folds multiple announcements into the accumulated set", () => {
+    const messages: Message[] = [];
+    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
+    push(messages, first);
+    const second = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [skill("alpha", "a"), skill("beta", "b")],
+    )!;
+    push(messages, second);
 
-    const state = collectSkillListingState([
-      metaMessage(first, "m1"),
-      metaMessage(second, "m2"),
-    ]);
+    const state = collectSkillListingState(messages)!;
+    expect([...state.announced.keys()].sort()).toEqual(["alpha", "beta"]);
+    expect(state.announced.get("beta")).toBe(second.payload.digests[0]);
+  });
 
-    const newest = collectSkillListingState([metaMessage(second)]);
-    expect(state?.hash).toBe(newest?.hash);
+  it("drops names a later delta retires", () => {
+    const messages: Message[] = [];
+    push(messages, buildSkillListingAnnouncement(null, [skill("alpha", "a"), skill("beta", "b")]));
+    push(
+      messages,
+      buildSkillListingAnnouncement(collectSkillListingState(messages), [
+        skill("alpha", "a"),
+      ]),
+    );
+
+    const state = collectSkillListingState(messages)!;
+    expect([...state.announced.keys()]).toEqual(["alpha"]);
   });
 
   it("ignores rendered prose quoted in ordinary conversation", () => {
@@ -270,7 +288,7 @@ describe("collectSkillListingState", () => {
       'A listing starts with a system-reminder like <system-reminder>\n{"h":"deadbeefcafe"}\n</system-reminder>',
     );
 
-    // Prose *about* an announcement is not a statement about the skill set;
+    // Prose about an announcement is not a statement about the skill set;
     // counting it would suppress the real listing.
     expect(collectSkillListingState([quoted])).toBeNull();
   });
@@ -306,6 +324,19 @@ describe("collectSkillListingState", () => {
     expect(collectSkillListingState([metaMessage(draft)])).not.toBeNull();
     expect(collectSkillListingState([compacted])).toBeNull();
   });
+
+  it("folds a pre-delta { hash, body } listing as an unknown full announcement", () => {
+    const legacy = {
+      hash: "deadbeef0000",
+      body: "Skills available for use with the Skill tool (name: when to use it):\n- alpha: a",
+    };
+    const state = collectSkillListingState([brokenMetaMessage(legacy)])!;
+
+    expect(state).not.toBeNull();
+    // Membership is unknown, so the next turn re-announces the full list.
+    expect(state.announced.size).toBe(0);
+    expect(state.isEmpty).toBe(false);
+  });
 });
 
 describe("buildSkillListingAnnouncement", () => {
@@ -323,77 +354,188 @@ describe("buildSkillListingAnnouncement", () => {
     expect(draft.rendered).not.toContain("<!--");
     expect(bodyOf(draft.rendered)).toContain("- alpha: does letters");
     expect(draft.payload.body).toContain("- alpha: does letters");
+    expect(draft.payload.isInitial).toBe(true);
+    expect(draft.payload.names).toEqual(["alpha"]);
+    expect(draft.payload.digests).toHaveLength(1);
+    expect(draft.payload.removedNames).toEqual([]);
     expect(renderSkillListingPayload(draft.payload)).toBe(draft.rendered);
   });
 
   it("goes quiet once the same set is on record", () => {
     const skills = [skill("alpha", "a"), skill("beta", "b")];
     const first = buildSkillListingAnnouncement(null, skills);
-    const state = collectSkillListingState([metaMessage(first)]);
+    const state = collectSkillListingState([metaMessage(first!)]);
 
     expect(buildSkillListingAnnouncement(state, skills)).toBeNull();
   });
 
-  it("re-announces when the set changes", () => {
-    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const state = collectSkillListingState([metaMessage(first)]);
+  it("appends only the added skill when a skill is added", () => {
+    const messages: Message[] = [];
+    push(messages, buildSkillListingAnnouncement(null, [skill("alpha", "a")]));
+    const before = [...messages];
 
-    const next = buildSkillListingAnnouncement(state, [
-      skill("alpha", "a"),
-      skill("beta", "b"),
-    ])!;
+    const next = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [skill("alpha", "a"), skill("beta", "b")],
+    )!;
 
-    expect(next.rendered).toContain("- beta: b");
-    expect(next.payload.body).toContain("- beta: b");
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual(["beta"]);
+    expect(next.payload.removedNames).toEqual([]);
+    expect(bodyOf(next.rendered)).toContain("- beta: b");
+    // The delta does not re-send what the model already has.
+    expect(bodyOf(next.rendered)).not.toContain("- alpha");
+    expect(next.rendered).toContain("not the full list");
+
+    push(messages, next);
+    expect(before.map((m) => JSON.stringify(m))).toEqual(
+      messages.slice(0, before.length).map((m) => JSON.stringify(m)),
+    );
+    expect(
+      buildSkillListingAnnouncement(collectSkillListingState(messages), [
+        skill("alpha", "a"),
+        skill("beta", "b"),
+      ]),
+    ).toBeNull();
   });
 
-  it("re-announces when a description changes, not only the names", () => {
-    const first = buildSkillListingAnnouncement(null, [skill("alpha", "old")]);
-    const state = collectSkillListingState([metaMessage(first)]);
+  it("re-announces only the skill whose description changed", () => {
+    const messages: Message[] = [];
+    push(messages, buildSkillListingAnnouncement(null, [skill("alpha", "old"), skill("beta", "b")]));
 
-    // The listing is what the model selects from, so a reworded "when to use it"
-    // is a change it needs to see.
+    const next = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [skill("alpha", "new"), skill("beta", "b")],
+    )!;
+
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual(["alpha"]);
+    expect(next.payload.removedNames).toEqual([]);
+    expect(bodyOf(next.rendered)).toContain("- alpha: new");
+    expect(next.rendered).not.toContain("beta");
+  });
+
+  it("treats a whitespace-only rewording as no change", () => {
+    const draft = buildSkillListingAnnouncement(null, [
+      skill("alpha", "line one\n  line two"),
+    ])!;
+    const state = collectSkillListingState([metaMessage(draft)]);
+
     expect(
-      buildSkillListingAnnouncement(state, [skill("alpha", "new")])!.rendered,
-    ).toContain("- alpha: new");
+      buildSkillListingAnnouncement(state, [skill("alpha", "line one line two")]),
+    ).toBeNull();
+  });
+
+  it("names removed skills and does not re-send the survivors", () => {
+    const messages: Message[] = [];
+    push(messages, buildSkillListingAnnouncement(null, [skill("alpha", "a"), skill("beta", "b"), skill("gamma", "g")]));
+
+    const next = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [skill("alpha", "a"), skill("gamma", "g")],
+    )!;
+
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual([]);
+    expect(next.payload.removedNames).toEqual(["beta"]);
+    expect(bodyOf(next.rendered)).toBe(
+      ["Skills no longer available:", "- beta"].join("\n"),
+    );
+  });
+
+  it("accumulates across turns: A -> B -> C, then silent", () => {
+    const messages: Message[] = [];
+    const a = skill("alpha", "a");
+    const b = skill("beta", "b");
+    const c = skill("gamma", "g");
+
+    push(messages, buildSkillListingAnnouncement(null, [a]));
+    const addB = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [a, b],
+    )!;
+    expect(addB.payload.names).toEqual(["beta"]);
+    push(messages, addB);
+
+    const addC = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      [a, b, c],
+    )!;
+    expect(addC.payload.names).toEqual(["gamma"]);
+    expect(addC.payload.isInitial).toBe(false);
+    push(messages, addC);
+
+    const state = collectSkillListingState(messages)!;
+    expect([...state.announced.keys()].sort()).toEqual([
+      "alpha",
+      "beta",
+      "gamma",
+    ]);
+    expect(buildSkillListingAnnouncement(state, [a, b, c])).toBeNull();
   });
 
   it("corrects an earlier list once it becomes empty", () => {
     const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const state = collectSkillListingState([metaMessage(first)]);
+    const state = collectSkillListingState([metaMessage(first!)]);
 
     const correction = buildSkillListingAnnouncement(state, [])!;
 
     expect(correction.rendered).toContain("No skills are currently available");
     expect(correction.rendered).toContain("no longer current");
     expect(correction.payload.body).toContain("No skills are currently available");
+    expect(correction.payload.listEmpty).toBe(true);
+    expect(correction.payload.removedNames).toEqual(["alpha"]);
   });
 
   it("says the list is empty only once", () => {
-    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
-    const afterFirst = collectSkillListingState([metaMessage(first)]);
-    const correction = buildSkillListingAnnouncement(afterFirst, []);
+    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
+    const correction = buildSkillListingAnnouncement(
+      collectSkillListingState([metaMessage(first)]),
+      [],
+    )!;
     const afterCorrection = collectSkillListingState([
       metaMessage(first, "m1"),
       metaMessage(correction, "m2"),
     ]);
 
+    expect(afterCorrection).not.toBeNull();
+    expect(afterCorrection!.isEmpty).toBe(true);
     expect(buildSkillListingAnnouncement(afterCorrection, [])).toBeNull();
   });
 
   it("re-announces the full list after the correction", () => {
-    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")]);
+    const first = buildSkillListingAnnouncement(null, [skill("alpha", "a")])!;
     const correction = buildSkillListingAnnouncement(
       collectSkillListingState([metaMessage(first)]),
       [],
-    );
+    )!;
     const state = collectSkillListingState([metaMessage(correction)]);
 
-    // Not compared by content: the empty note is not a list, so there is nothing
-    // to hash against and comparing would leave the session mute for good.
-    expect(
-      buildSkillListingAnnouncement(state, [skill("alpha", "a")])!.rendered,
-    ).toContain("- alpha: a");
+    const revived = buildSkillListingAnnouncement(state, [skill("alpha", "a")])!;
+    // The empty note is not a list, so the next one has to be the full list.
+    expect(revived.payload.isInitial).toBe(true);
+    expect(revived.rendered).toContain("- alpha: a");
+  });
+
+  it("re-announces a delta after a rewind dropped it from history", () => {
+    const messages: Message[] = [];
+    const a = skill("alpha", "a");
+    const b = skill("beta", "b");
+    const initial = buildSkillListingAnnouncement(null, [a])!;
+    push(messages, initial);
+    push(
+      messages,
+      buildSkillListingAnnouncement(collectSkillListingState(messages), [a, b]),
+    );
+
+    // Rewind back to just after the initial listing: the delta is gone from
+    // history, so the model is once again holding only the initial set.
+    const rewound = collectSkillListingState([metaMessage(initial)])!;
+    const again = buildSkillListingAnnouncement(rewound, [a, b])!;
+
+    expect(again.payload.isInitial).toBe(false);
+    expect(again.payload.names).toEqual(["beta"]);
+    expect(again.rendered).toContain("- beta: b");
   });
 
   it("announces the full list again when the history lost the attachment", () => {
@@ -401,19 +543,19 @@ describe("buildSkillListingAnnouncement", () => {
     const first = buildSkillListingAnnouncement(null, skills);
     expect(
       buildSkillListingAnnouncement(
-        collectSkillListingState([metaMessage(first)]),
+        collectSkillListingState([metaMessage(first!)]),
         skills,
       ),
     ).toBeNull();
 
     // Compaction or a rewind: nothing left to compare against. A duplicate beats
     // a loss — the model would otherwise act on a list that no longer exists.
-    expect(buildSkillListingAnnouncement(null, skills)!.rendered).toContain(
-      "- alpha: a",
-    );
+    const revived = buildSkillListingAnnouncement(null, skills)!;
+    expect(revived.payload.isInitial).toBe(true);
+    expect(revived.rendered).toContain("- alpha: a");
   });
 
-  it("honours the budget it is given", () => {
+  it("honours the budget it is given for the full list", () => {
     const long = "y".repeat(500);
     const draft = buildSkillListingAnnouncement(
       null,
@@ -423,6 +565,115 @@ describe("buildSkillListingAnnouncement", () => {
 
     expect(draft.rendered).toContain("skills not listed");
     expect(draft.payload.body.length).toBeLessThan(400);
+  });
+
+  it("does not treat budget compression of unchanged skills as a change", () => {
+    // Just below the full rendering size, every non-builtin description gets
+    // compressed. Adding one more skill moves that shared compression again;
+    // the delta must still name only the skill that was actually added.
+    const long = "x".repeat(200);
+    const skills = [
+      skill("alpha", long),
+      skill("bravo", long),
+      skill("zulu", long, "builtin"),
+    ];
+    const budget = formatSkillsWithinBudget(skills, 10_000).body.length - 1;
+    const messages: Message[] = [];
+
+    const first = buildSkillListingAnnouncement(null, skills, budget)!;
+    expect(first.rendered).toContain("…");
+    push(messages, first);
+
+    const state = collectSkillListingState(messages)!;
+    for (let turn = 0; turn < 3; turn++) {
+      expect(buildSkillListingAnnouncement(state, skills, budget)).toBeNull();
+    }
+
+    const added = skill("charlie", "does charlie things");
+    const next = buildSkillListingAnnouncement(state, [...skills, added], budget)!;
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual(["charlie"]);
+    expect(bodyOf(next.rendered)).toContain("- charlie: does charlie things");
+    expect(next.payload.body).not.toContain("- alpha");
+    expect(next.payload.body).not.toContain("- bravo");
+
+    push(messages, next);
+    expect(
+      buildSkillListingAnnouncement(
+        collectSkillListingState(messages),
+        [...skills, added],
+        budget,
+      ),
+    ).toBeNull();
+  });
+
+  it("does not treat budget compression when a skill is removed as a change", () => {
+    const long = "x".repeat(200);
+    const skills = [
+      skill("alpha", long),
+      skill("bravo", long),
+      skill("zulu", long, "builtin"),
+    ];
+    const budget = formatSkillsWithinBudget(skills, 10_000).body.length - 1;
+    const messages: Message[] = [];
+    push(messages, buildSkillListingAnnouncement(null, skills, budget));
+
+    const survivors = [skills[0], skills[2]];
+    const next = buildSkillListingAnnouncement(
+      collectSkillListingState(messages),
+      survivors,
+      budget,
+    )!;
+
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual([]);
+    expect(next.payload.removedNames).toEqual(["bravo"]);
+    expect(bodyOf(next.rendered)).toBe(
+      ["Skills no longer available:", "- bravo"].join("\n"),
+    );
+  });
+
+  it("records skills the budget omitted so they are not re-announced every turn", () => {
+    const skills = Array.from({ length: 40 }, (_, index) =>
+      skill("skill-" + String(index).padStart(2, "0"), "d"),
+    );
+    const budget = 400;
+    const messages: Message[] = [];
+
+    const first = buildSkillListingAnnouncement(null, skills, budget)!;
+    expect(first.rendered).toContain("more skills not listed");
+    expect(first.payload.names).toHaveLength(40);
+    push(messages, first);
+
+    const state = collectSkillListingState(messages)!;
+    expect(state.announced.size).toBe(40);
+    expect(buildSkillListingAnnouncement(state, skills, budget)).toBeNull();
+
+    // A skill that the full listing had omitted still moves the digest when its
+    // description changes, and the delta is small enough to show it.
+    const changed = skills.map((entry) =>
+      entry.name === "skill-39" ? skill(entry.name, "changed") : entry,
+    );
+    const next = buildSkillListingAnnouncement(state, changed, budget)!;
+    expect(next.payload.names).toEqual(["skill-39"]);
+    expect(next.payload.body).toContain("- skill-39: changed");
+  });
+
+  it("detects a description change past the per-entry display cap", () => {
+    const base = "x".repeat(300);
+    const first = buildSkillListingAnnouncement(null, [
+      skill("alpha", base + "one"),
+    ])!;
+    const state = collectSkillListingState([metaMessage(first)]);
+
+    // The rendered line is truncated at 250 chars, but the digest is over the
+    // full canonical line, so a real edit still announces.
+    const next = buildSkillListingAnnouncement(state, [
+      skill("alpha", base + "two"),
+    ])!;
+    expect(next.payload.isInitial).toBe(false);
+    expect(next.payload.names).toEqual(["alpha"]);
+    expect(next.rendered).toContain("- alpha: " + "x".repeat(249) + "…");
   });
 
   it("renderer fallback returns null for an empty body", () => {

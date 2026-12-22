@@ -6,42 +6,72 @@
  * session runs (MCP connect/drop, plugin reload, permission changes). The list
  * is appended at the tail where it cannot rewrite the cached tools[] prefix.
  *
- * State lives in the history, not in the process: each announcement carries a
- * structured payload with the hash of the body it introduces. Compaction,
- * rewind and process restart all degrade to "nothing announced yet => announce
- * the full list". There is no delta (same reasoning as skillListing.ts).
+ * Announcements are incremental, the way Claude Code's agent_listing_delta is:
+ * the payload carries the types this message introduces (`addedTypes` with their
+ * `digests` and rendered `addedLines`) and the types it retires
+ * (`removedTypes`), and the state is rebuilt by folding every agent_listing
+ * attachment in history (see `collectAgentListingState`), not held in process
+ * memory. Compaction, rewind and process restart leave no history, which
+ * degrades to announcing the full list: a duplicate is better than a loss.
+ *
+ * A digest covers the type's untruncated canonical line (description, tools,
+ * disallowed tools, isolation), so a re-described subagent is announced again
+ * while budget compression of an unchanged one is not mistaken for a change.
  */
 import { createHash } from "node:crypto";
 import { wrapInSystemReminder } from "../prompts/planModeReminders.js";
 import type { AttachmentDraft, Message } from "../types/messaging.js";
 import { isAttachmentBlock } from "./attachmentBlocks.js";
+import {
+  MAX_LISTING_DESC_CHARS,
+  formatListingWithinBudget,
+  sortByName,
+  type ListingFormatSpec,
+} from "./listingFormatter.js";
 import type { SubagentConfiguration } from "./subagentParser.js";
 
-/** Structured payload of a subagent listing attachment. */
+export { MAX_LISTING_DESC_CHARS };
+
+/** Structured payload of one subagent listing attachment (full or delta). */
 export interface AgentListingPayload {
-  /** Hash of the listing body as of this announcement. */
-  hash: string;
-  /** The listing body, kept so the fallback renderer can rebuild the text. */
+  /** Types introduced by this announcement: new subagents and re-described ones. */
+  addedTypes: string[];
+  /** Digest of each added type's canonical line, parallel to addedTypes. */
+  digests: string[];
+  /** Rendered full lines, parallel to addedTypes (per-entry cap applied). */
+  addedLines: string[];
+  /** Types that are no longer available (sorted). */
+  removedTypes: string[];
+  /** True when this announcement is the whole list, not a delta. */
+  isInitial: boolean;
+  /** True when the list is empty and this notice invalidates the earlier one. */
+  listEmpty: boolean;
+  /** The rendered body, frozen at creation for the fallback renderer. */
   body: string;
 }
 
-/** What a later turn needs to compare against. */
-export interface AgentListingMarker {
-  /** Hash of the listing body as of this announcement. */
-  hash: string;
+/** Everything the history has already announced, folded in message order. */
+export interface AgentListingState {
+  /** type -> digest of the canonical line last announced for that subagent. */
+  announced: Map<string, string>;
+  /** Whether the newest announcement stated that the list is empty. */
+  isEmpty: boolean;
 }
 
 /** Opens the list; one subagent per line follows. */
 const LISTING_HEADER =
   "Subagents available for use with the Agent tool (name: when to use it):";
 
+/** Opens a delta listing: only entries that changed follow. */
+const LISTING_DELTA_HEADER =
+  "Subagents added or updated (this adds to the subagent list earlier in the conversation; it is not the full list):";
+
+/** Opens the removed-entry section of a delta listing. */
+const LISTING_REMOVED_HEADER = "Subagents no longer available:";
+
 /** Shown when the list is empty but an earlier one had been announced. */
 const EMPTY_NOTE =
   "No subagents are currently available. The subagent list an earlier message showed is no longer current.";
-
-export const MAX_LISTING_DESC_CHARS = 250;
-
-const MIN_DESCRIPTION_CHARS = 20;
 
 export const DEFAULT_AGENT_LISTING_CHAR_BUDGET = 8_000;
 
@@ -52,8 +82,12 @@ export function resolveAgentListingCharBudget(contextWindow: number): number {
   );
 }
 
+function squashDescription(description: string): string {
+  return description.replace(/\s+/g, " ").trim();
+}
+
 function formatDescription(description: string, maxChars: number): string {
-  const oneLine = description.replace(/\s+/g, " ").trim();
+  const oneLine = squashDescription(description);
   if (oneLine.length <= maxChars) return oneLine;
   return oneLine.slice(0, Math.max(0, maxChars - 1)).trimEnd() + "…";
 }
@@ -93,139 +127,270 @@ function prefixLength(config: SubagentConfiguration): number {
   return ("- " + config.name + ": ").length + toolsSuffix(config).length;
 }
 
+const AGENT_FORMAT: ListingFormatSpec<SubagentConfiguration> = {
+  name: (config) => config.name,
+  renderLine,
+  prefixLength,
+  isBuiltin: (config) => config.scope === "builtin",
+  omittedNoun: "subagents",
+};
+
 export function formatAgentsWithinBudget(
   configs: readonly SubagentConfiguration[],
   budgetChars: number = DEFAULT_AGENT_LISTING_CHAR_BUDGET,
 ): { body: string; omitted: number } {
-  const sorted = [...configs].sort((a, b) => a.name.localeCompare(b.name));
-  const assemble = (lines: string[], omitted = 0): string => {
-    const tail =
-      omitted > 0 ? ["- (" + omitted + " more subagents not listed)"] : [];
-    return [LISTING_HEADER, ...lines, ...tail].join("\n");
-  };
-
-  const full = sorted.map((config) =>
-    renderLine(config, MAX_LISTING_DESC_CHARS),
+  return formatListingWithinBudget(
+    configs,
+    budgetChars,
+    AGENT_FORMAT,
+    LISTING_HEADER,
   );
-  const fullBody = assemble(full);
-  if (fullBody.length <= budgetChars) return { body: fullBody, omitted: 0 };
-
-  const isBuiltin = (config: SubagentConfiguration) =>
-    config.scope === "builtin";
-  const builtins = sorted.filter(isBuiltin);
-  const rest = sorted.filter((config) => !isBuiltin(config));
-
-  let reserved = LISTING_HEADER.length;
-  for (const config of builtins) {
-    reserved += 1 + renderLine(config, MAX_LISTING_DESC_CHARS).length;
-  }
-  const restOverhead = rest.reduce(
-    (sum, config) => sum + 1 + prefixLength(config),
-    0,
-  );
-  const maxDescChars =
-    rest.length === 0
-      ? 0
-      : Math.floor((budgetChars - reserved - restOverhead) / rest.length);
-
-  if (maxDescChars >= MIN_DESCRIPTION_CHARS) {
-    const shared = sorted.map((config) =>
-      renderLine(
-        config,
-        isBuiltin(config) ? MAX_LISTING_DESC_CHARS : maxDescChars,
-      ),
-    );
-    const sharedBody = assemble(shared);
-    if (sharedBody.length <= budgetChars)
-      return { body: sharedBody, omitted: 0 };
-  }
-
-  const names = sorted.map((config) => renderLine(config, null));
-  const nameBody = assemble(names);
-  if (nameBody.length <= budgetChars) return { body: nameBody, omitted: 0 };
-
-  const kept: string[] = [];
-  let used = LISTING_HEADER.length + 1;
-  for (const line of names) {
-    if (used + line.length + 1 > budgetChars) break;
-    kept.push(line);
-    used += line.length + 1;
-  }
-  const omitted = names.length - kept.length;
-  return { body: assemble(kept, omitted), omitted };
 }
 
-function hashBody(body: string): string {
-  return createHash("sha256").update(body).digest("hex").slice(0, 12);
+/**
+ * The subagent's canonical full line — name, whole one-line description and
+ * tool/isolation suffix, with no character cap and no budget compression.
+ */
+function canonicalAgentLine(config: SubagentConfiguration): string {
+  const description = squashDescription(config.description);
+  return (
+    "- " +
+    config.name +
+    (description ? ": " + description : "") +
+    toolsSuffix(config)
+  );
+}
+
+function hashText(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 12);
+}
+
+function agentDigest(config: SubagentConfiguration): string {
+  return hashText(canonicalAgentLine(config));
 }
 
 function parsePayload(value: unknown): AgentListingPayload | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return null;
   }
-  const candidate = value as { hash?: unknown; body?: unknown };
-  if (typeof candidate.hash !== "string") return null;
+  const candidate = value as Record<string, unknown>;
+  if (
+    !Array.isArray(candidate.addedTypes) ||
+    !Array.isArray(candidate.digests) ||
+    !Array.isArray(candidate.addedLines) ||
+    !Array.isArray(candidate.removedTypes)
+  ) {
+    return null;
+  }
+  const isStringArray = (input: unknown): input is string[] =>
+    Array.isArray(input) && input.every((item) => typeof item === "string");
+  if (
+    !isStringArray(candidate.addedTypes) ||
+    !isStringArray(candidate.digests) ||
+    !isStringArray(candidate.addedLines) ||
+    !isStringArray(candidate.removedTypes)
+  ) {
+    return null;
+  }
+  if (
+    candidate.addedTypes.length !== candidate.digests.length ||
+    candidate.addedTypes.length !== candidate.addedLines.length
+  ) {
+    return null;
+  }
+  if (
+    typeof candidate.isInitial !== "boolean" ||
+    typeof candidate.listEmpty !== "boolean"
+  ) {
+    return null;
+  }
   return {
-    hash: candidate.hash,
+    addedTypes: [...candidate.addedTypes],
+    digests: [...candidate.digests],
+    addedLines: [...candidate.addedLines],
+    removedTypes: [...candidate.removedTypes],
+    isInitial: candidate.isInitial,
+    listEmpty: candidate.listEmpty,
     body: typeof candidate.body === "string" ? candidate.body : "",
   };
 }
 
+/**
+ * Payloads written before this listing became incremental (`{ hash, body }`).
+ * They still state "a full list was announced, membership unknown", so folding
+ * one leaves the history with no announced types and the next turn re-announces
+ * the full list rather than trusting nothing.
+ */
+function parseLegacyPayload(value: unknown): { body: string } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const candidate = value as { hash?: unknown; body?: unknown };
+  if (typeof candidate.hash !== "string" && typeof candidate.body !== "string") {
+    return null;
+  }
+  return { body: typeof candidate.body === "string" ? candidate.body : "" };
+}
+
 /** Renderer fallback for a stored agent_listing attachment. */
 export function renderAgentListingPayload(payload: unknown): string | null {
-  const parsed = parsePayload(payload);
-  if (!parsed || parsed.body.length === 0) return null;
-  return wrapInSystemReminder(parsed.body);
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return null;
+  }
+  const { body } = payload as { body?: unknown };
+  if (typeof body !== "string" || body.length === 0) return null;
+  return wrapInSystemReminder(body);
 }
 
 /**
- * Read the last subagent listing out of the history, or null when there is
- * none (or its payload is unreadable). Scanned from the tail and stopped at
- * the first matching attachment; only meta messages count.
+ * Fold every agent_listing attachment in the history into the announced set, or
+ * null when there is none (or none readable). Attachments are folded in message
+ * order; only meta messages count.
  */
 export function collectAgentListingState(
   messages: Message[],
-): AgentListingMarker | null {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
+): AgentListingState | null {
+  const announced = new Map<string, string>();
+  let isEmpty = false;
+  let sawListing = false;
+
+  for (const message of messages) {
     if (message.isMeta !== true) continue;
-    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex--) {
-      const block = message.blocks[blockIndex];
+    for (const block of message.blocks) {
       if (!isAttachmentBlock(block, "agent_listing")) continue;
-      const parsed = parsePayload(block.payload);
-      return parsed ? { hash: parsed.hash } : null;
+
+      const payload = parsePayload(block.payload);
+      if (payload) {
+        sawListing = true;
+        if (payload.isInitial) announced.clear();
+        payload.addedTypes.forEach((type, index) => {
+          announced.set(type, payload.digests[index]);
+        });
+        for (const type of payload.removedTypes) announced.delete(type);
+        if (payload.listEmpty) {
+          announced.clear();
+          isEmpty = true;
+        } else {
+          isEmpty = false;
+        }
+        continue;
+      }
+
+      const legacy = parseLegacyPayload(block.payload);
+      if (!legacy) continue;
+      sawListing = true;
+      announced.clear();
+      isEmpty = legacy.body === EMPTY_NOTE;
     }
   }
 
-  return null;
+  return sawListing ? { announced, isEmpty } : null;
+}
+
+/** Render the added/changed block and the removed block of a delta body. */
+function renderDeltaBody(
+  added: readonly SubagentConfiguration[],
+  removedTypes: readonly string[],
+  budgetChars: number,
+): string {
+  const sections: string[] = [];
+  const removedSection =
+    removedTypes.length > 0
+      ? [
+          LISTING_REMOVED_HEADER,
+          ...removedTypes.map((type) => "- " + type),
+        ].join("\n")
+      : "";
+
+  if (added.length > 0) {
+    const reserve = removedSection ? removedSection.length + 2 : 0;
+    const { body } = formatListingWithinBudget(
+      added,
+      Math.max(0, budgetChars - reserve),
+      AGENT_FORMAT,
+      LISTING_DELTA_HEADER,
+    );
+    sections.push(body);
+  }
+
+  if (removedSection) sections.push(removedSection);
+  return sections.join("\n\n");
 }
 
 /**
  * The next listing draft for this turn, or null when there is nothing to say.
  */
 export function buildAgentListingAnnouncement(
-  last: AgentListingMarker | null,
+  state: AgentListingState | null,
   configs: readonly SubagentConfiguration[],
   budgetChars: number = DEFAULT_AGENT_LISTING_CHAR_BUDGET,
 ): AttachmentDraft<"agent_listing", AgentListingPayload> | null {
   if (configs.length === 0) {
-    if (last === null) return null;
-    const hash = hashBody(EMPTY_NOTE);
-    if (last.hash === hash) return null;
+    if (state === null || state.isEmpty) return null;
+    const removedTypes = [...state.announced.keys()].sort();
     return {
       kind: "agent_listing",
-      payload: { hash, body: EMPTY_NOTE },
+      payload: {
+        addedTypes: [],
+        digests: [],
+        addedLines: [],
+        removedTypes,
+        isInitial: false,
+        listEmpty: true,
+        body: EMPTY_NOTE,
+      },
       rendered: wrapInSystemReminder(EMPTY_NOTE),
     };
   }
 
-  const { body } = formatAgentsWithinBudget(configs, budgetChars);
-  const hash = hashBody(body);
-  if (last !== null && last.hash === hash) return null;
+  const sorted = sortByName(configs, (config) => config.name);
+  const current = new Map(
+    sorted.map((config) => [config.name, agentDigest(config)] as const),
+  );
+  const previous = state?.announced ?? new Map<string, string>();
 
+  const added = sorted.filter(
+    (config) => previous.get(config.name) !== current.get(config.name),
+  );
+  const removedTypes = [...previous.keys()]
+    .filter((name) => !current.has(name))
+    .sort();
+
+  if (added.length === 0 && removedTypes.length === 0) return null;
+
+  const isInitial = previous.size === 0;
+
+  if (isInitial) {
+    const { body } = formatAgentsWithinBudget(sorted, budgetChars);
+    const payload: AgentListingPayload = {
+      addedTypes: sorted.map((config) => config.name),
+      digests: sorted.map((config) => current.get(config.name)!),
+      addedLines: sorted.map((config) => renderLine(config, MAX_LISTING_DESC_CHARS)),
+      removedTypes: [],
+      isInitial: true,
+      listEmpty: false,
+      body,
+    };
+    return {
+      kind: "agent_listing",
+      payload,
+      rendered: wrapInSystemReminder(body),
+    };
+  }
+
+  const body = renderDeltaBody(added, removedTypes, budgetChars);
+  const payload: AgentListingPayload = {
+    addedTypes: added.map((config) => config.name),
+    digests: added.map((config) => current.get(config.name)!),
+    addedLines: added.map((config) => renderLine(config, MAX_LISTING_DESC_CHARS)),
+    removedTypes,
+    isInitial: false,
+    listEmpty: false,
+    body,
+  };
   return {
     kind: "agent_listing",
-    payload: { hash, body },
+    payload,
     rendered: wrapInSystemReminder(body),
   };
 }

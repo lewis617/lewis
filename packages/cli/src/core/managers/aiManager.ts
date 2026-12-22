@@ -1586,7 +1586,7 @@ export class AIManager {
    * changes mid-session (watcher refresh, plugin reload, subtree discovery) and
    * the description sits in the cached `tools[]` prefix, so inlining it would
    * rewrite that prefix on every change. See `utils/skillListing.ts` for the
-   * marker/hash protocol that keeps this from re-announcing every turn.
+   * incremental protocol: a delta on change, the full list only with no history.
    */
   private maybeAnnounceSkillListing(): void {
     const skillManager = this.skillManager;
@@ -1632,7 +1632,7 @@ export class AIManager {
    * often: the subagent set follows MCP connections, plugin reloads and
    * permission rules, and the `Agent` description it used to live in sits in
    * the cached `tools[]` prefix. See `utils/agentListing.ts` for the
-   * marker/hash protocol.
+   * incremental protocol.
    */
   private async maybeAnnounceAgentListing(): Promise<void> {
     const subagentManager = this.subagentManager;
