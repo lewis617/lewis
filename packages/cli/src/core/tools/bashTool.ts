@@ -452,7 +452,7 @@ The working directory persists between commands, but shell state (environment va
         backgroundCommand = prepared.command;
         backgroundOptions = {
           env: prepared.env,
-          onExit: () => sandbox.cleanup(),
+          onExit: () => sandbox.cleanup(context.toolCallId),
         };
       }
 
@@ -686,7 +686,7 @@ The working directory persists between commands, but shell state (environment va
           terminateChildProcessTree(child);
 
           cleanupTempFile();
-          if (sandboxed && sandbox) sandbox.cleanup();
+          if (sandboxed && sandbox) sandbox.cleanup(context.toolCallId);
 
           const data: BashResultData = {
             stdout: outputBuffer + (errorBuffer ? "\n" + errorBuffer : ""),
@@ -870,7 +870,7 @@ The working directory persists between commands, but shell state (environment va
             context.toolCallId ?? command,
             combinedOutput,
           );
-          sandbox.cleanup();
+          sandbox.cleanup(context.toolCallId);
         }
 
         // 正文由 `data` 现场渲染（resultData/bash.ts）：三处提示只把「输入」交给
@@ -977,7 +977,7 @@ The working directory persists between commands, but shell state (environment va
             clearTimeout(timeoutHandle);
           }
           cleanupTempFile();
-          if (sandboxed && sandbox) sandbox.cleanup();
+          if (sandboxed && sandbox) sandbox.cleanup(context.toolCallId);
           resolve({
             success: false,
             content: "",

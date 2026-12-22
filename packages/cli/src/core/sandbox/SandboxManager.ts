@@ -9,7 +9,23 @@
  *
  * 平台支持与 Claude Code 保持一致：macOS、Linux（含 WSL2）支持，Windows
  * 恒为不支持——不包装命令，命令照常走既有权限流程。
+ *
+ * 已知限制（per-call 边界改完仍存在的语义）：
+ * - 进程级 first-wins：srt 只从 initialize() 的配置读取的字段仍按**首个初始化
+ *   会话**决定，后起会话无法按调用覆盖：allowUnixSockets / allowAllUnixSockets /
+ *   allowLocalBinding / ignoreViolations / ripgrep / seccomp / allowGitConfig /
+ *   parentProxy / bwrapPath / socatPath。
+ * - refresh() 是 no-op：每次 wrap() 从实时配置现算文件系统与网络名单，但上面
+ *   这些进程级字段热重载不生效，改它们需要重启进程重新 initialize。
+ * - deniedDomains 折进 per-invocation allow list 是保守近似：srt 的 per-command
+ *   名单只有 allow、没有 deny；与 deny 相交的 allowed 条目会被整条丢弃（例如
+ *   allow *.example.com + deny secret.example.com 会丢掉整个 *.example.com），
+ *   fail-closed over-deny，语义与旧的全局 deniedDomains 不完全等价。
+ * - 真机只在 Linux（bwrap + socat）验证过；macOS Seatbelt 未做真机验证。
+ * - cleanup() 漏调会让该次 invocation 的网络登记残留到进程结束；bashTool 的
+ *   正常/abort/error/background 退出路径都传 toolCallId 收尾，直接调用方需自行保证。
  */
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { logger } from "../utils/globalLogger.js";
@@ -18,9 +34,12 @@ import type {
   LewisConfiguration,
 } from "../types/configuration.js";
 import {
+  buildSandboxBaseConfig,
   buildSandboxRuntimeConfig,
+  filterAllowedDomainsByDenied,
   getSandboxTempDir,
 } from "./runtimeConfig.js";
+import type { SandboxRuntimeConfig } from "./runtimeConfig.js";
 import { loadSandboxRuntime } from "../utils/sandboxRuntime.js";
 import type { SandboxRuntimeModule } from "../utils/sandboxRuntime.js";
 import { splitBashCommand, stripEnvVars } from "../utils/bashParser.js";
@@ -123,18 +142,33 @@ export function commandMatchesExcludedPattern(
 }
 
 /**
- * 已经装进运行时的配置指纹（键是运行时模块本身）。
+ * 进程级初始化只做一次（键是运行时模块本身）。
  *
  * `sandbox-runtime` 的 `initialize()` 是**进程级且幂等**的（第二次直接 return），
- * 所以同一进程里第二个 `SandboxManager`（另一个会话 / Agent，各自的工作目录不
- * 同）的边界原本不会生效 —— 后起会话静默沿用先起会话的配置。运行时的
- * `updateConfig()` 才是换边界的那条通路（Claude Code 的 sandbox-adapter 也只用
- * 它，不重启代理与 CA），这里按指纹决定要不要推一次。
+ * 而它的并发初始化也不安全（第一次还在 await 依赖探测时，第二次会改写全局
+ * config）。所以放在进程级 WeakMap 里串行化：同一运行时模块只发起一次
+ * `initialize`，其他 `SandboxManager`（一进程多会话 / daemon）等同一个 promise。
  *
- * 键用运行时模块对象：Node 的模块缓存让同一模块实例共享指纹；测试注入的 fake
- * 模块则各自独立。
+ * 会话边界不走全局 `updateConfig()`：那会把共享全局 config 换成某个会话的，
+ * 正在跑的长跑子进程（尤其代理按请求读全局 `network`）就被别的会话改规则。
+ * 每次 `wrap` 把本会话配置作为 per-call `customConfig` 传下去；网络白名单则用
+ * `registerCommandNetworkLists` 绑定到本次 invocation 的随机 commandId（代理按
+ * proxy username 取名单，长跑子进程的后续请求同样命中）。
+ *
+ * 键用运行时模块对象：Node 的模块缓存让同一模块实例共享初始化状态；测试注入
+ * 的 fake 模块则各自独立。
  */
-const installedConfigFingerprints = new WeakMap<SandboxRuntimeModule, string>();
+const runtimeInitializations = new WeakMap<
+  SandboxRuntimeModule,
+  Promise<void>
+>();
+
+/** 一次 `wrap` 登记的网络白名单与标注 key，命令结束后由 `cleanup` 解除。 */
+interface ActiveInvocation {
+  runtimeKey: string;
+  commandId?: string;
+  command: string;
+}
 
 export class SandboxManager {
   private readonly deps: SandboxManagerDeps;
@@ -143,6 +177,7 @@ export class SandboxManager {
   private runtime: SandboxRuntimeModule | null = null;
   private readonly warned = new Set<string>();
   private depsCache: { ok: boolean; missing: string[] } | null = null;
+  private activeInvocations: ActiveInvocation[] = [];
 
   constructor(deps: SandboxManagerDeps) {
     this.deps = deps;
@@ -259,43 +294,34 @@ export class SandboxManager {
     });
   }
 
-  /**
-   * 把「这一份」配置推到运行时上。
-   *
-   * `initialize()` 是进程级的（第一次真正建代理 / CA，之后是空操作），
-   * `updateConfig()` 才是同进程里换边界的手段。所以初始化时两步都做：先
-   * `initialize`（进程里的第一次才有效），再 `updateConfig` 把配置钉成我们这份
-   * —— 不能靠「`initialize` 刚才是空操作还是真跑了」来判断，那取决于谁先来。
-   */
-  private async installConfig(runtime: SandboxRuntimeModule): Promise<boolean> {
+  /** 进程级基础配置：只有第一次 `initialize` 会采用，见 buildSandboxBaseConfig。 */
+  private buildBaseConfig(): SandboxRuntimeConfig | null {
     const config = this.buildConfig();
-    if (!config) return false;
-    await runtime.SandboxManager.initialize(config);
-    runtime.SandboxManager.updateConfig(config);
-    installedConfigFingerprints.set(runtime, JSON.stringify(config));
-    return true;
+    if (!config) return null;
+    return buildSandboxBaseConfig(config);
   }
 
   /**
-   * 每条沙箱命令前对一次指纹：同进程里可能有多个 Agent（各自工作目录不同），
-   * 边界必须跟着**当前**这条命令的调用方走。只按「本实例初始化过」判断会让后
-   * 跑的命令用上别人的边界。
+   * 进程级 `initialize` 只发起一次。
+   *
+   * srt 的 `initialize()` 幂等，但并发调用在它自己的第一个 await 之前就会写
+   * 全局 config 并各自往下跑；这里用 WeakMap 串行化，保证同进程只有一个
+   * `initialize` 在飞、基础配置只由第一个会话决定。
    */
-  private syncRuntimeConfig(runtime: SandboxRuntimeModule): void {
-    const config = this.buildConfig();
-    if (!config) return;
-    const fingerprint = JSON.stringify(config);
-    if (installedConfigFingerprints.get(runtime) === fingerprint) return;
-    try {
-      runtime.SandboxManager.updateConfig(config);
-      installedConfigFingerprints.set(runtime, fingerprint);
-    } catch (error) {
-      logger.warn(
-        `[sandbox] failed to update the runtime configuration: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+  private async initializeRuntime(
+    runtime: SandboxRuntimeModule,
+    baseConfig: SandboxRuntimeConfig,
+  ): Promise<void> {
+    let initialization = runtimeInitializations.get(runtime);
+    if (!initialization) {
+      initialization = runtime.SandboxManager.initialize(baseConfig);
+      runtimeInitializations.set(runtime, initialization);
+      initialization.catch(() => {
+        // 失败后允许下一条命令重试，而不是永远卡在被拒绝的 promise 上。
+        runtimeInitializations.delete(runtime);
+      });
     }
+    await initialization;
   }
 
   /**
@@ -309,9 +335,12 @@ export class SandboxManager {
     this.initializing = (async () => {
       const runtime = await this.loadRuntimeWithFallback();
       if (!runtime) return false;
+      const baseConfig = this.buildBaseConfig();
+      if (!baseConfig) return false;
       try {
-        this.initialized = await this.installConfig(runtime);
-        return this.initialized;
+        await this.initializeRuntime(runtime, baseConfig);
+        this.initialized = true;
+        return true;
       } catch (error) {
         this.warnOnce(
           "init-failed",
@@ -368,30 +397,69 @@ export class SandboxManager {
   /**
    * 把命令包装成沙箱内的调用。返回 `null` 表示包装失败（调用方按
    * `failIfUnavailable` 决定失败还是降级）。
+   *
+   * 会话边界全部 per-call：
+   * - 文件系统四个清单作为第三参 `customConfig` 传给本次 `wrapWithSandbox`，
+   *   srt 生成 profile/argv 时按调用读，不再碰进程全局 config；
+   * - 网络白名单用随机 commandId 注册到 `registerCommandNetworkLists`，同一个
+   *   key 通过 `options.commandId` 进 proxy username，长跑子进程后续的每个请求
+   *   都按这次登记的那份名单过滤；命令结束时由 `cleanup()` 反注册。
    */
   async wrap(
     command: string,
     shellPath?: string,
     commandId?: string,
   ): Promise<string | null> {
-    // 必须先 initialize：`wrapWithSandbox` 用的是运行时里那份已注册的配置，没
-    // 初始化就包装，命令会按运行时的默认配置跑 —— 边界看起来存在，实际不是我们
-    // 算出来的那套。生产路径上 `decide()` 总先跑一遍，这里兜住直接调用的场景。
+    // 必须先 initialize：`wrapWithSandbox` 依赖运行时建好的代理/CA（以及
+    // per-call 覆盖不到的全局字段），没初始化就包装会按运行时的默认配置跑。
+    // 生产路径上 `decide()` 总先跑一遍，这里兜住直接调用的场景。
     if (!(await this.ensureInitialized())) return null;
     const runtime = this.runtime;
     if (!runtime) return null;
-    // 同进程里另一个 Agent 可能刚刚换过边界（运行时配置是进程级的），这条命令
-    // 必须按**本会话**的配置跑。
-    this.syncRuntimeConfig(runtime);
+    const config = this.buildConfig();
+    if (!config) return null;
+
+    const runtimeKey = randomBytes(16).toString("base64url");
+    const allowedDomains = filterAllowedDomainsByDenied(
+      config.network.allowedDomains,
+      config.network.deniedDomains,
+    );
+    try {
+      runtime.SandboxManager.registerCommandNetworkLists(runtimeKey, {
+        allowedDomains,
+      });
+    } catch (error) {
+      // 名单非法时这条命令的代理侧没有任何 allow list：网络全拒，fail-closed。
+      this.warnOnce(
+        "network-list-failed",
+        `failed to register the per-invocation network allow list: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+    const invocation: ActiveInvocation = { runtimeKey, commandId, command };
+    this.activeInvocations.push(invocation);
+
+    const customConfig: SandboxRuntimeConfig = {
+      ...config,
+      network: {
+        ...config.network,
+        // srt 0.0.81 的代理不读 customConfig.network，但这里仍传本会话经
+        // denied 收窄后的名单，避免将来语义变化时把 denied 项放出去。
+        allowedDomains,
+      },
+    };
+
     try {
       return await runtime.SandboxManager.wrapWithSandbox(
         command,
         shellPath,
+        customConfig,
         undefined,
-        undefined,
-        commandId ? { commandId } : undefined,
+        { commandId: runtimeKey },
       );
     } catch (error) {
+      this.releaseInvocation(runtime, invocation);
       this.warnOnce(
         "wrap-failed",
         `failed to wrap a command with the sandbox: ${
@@ -402,13 +470,47 @@ export class SandboxManager {
     }
   }
 
+  private findInvocation(key: string): ActiveInvocation | undefined {
+    for (let i = this.activeInvocations.length - 1; i >= 0; i--) {
+      const invocation = this.activeInvocations[i]!;
+      if (invocation.commandId === key) return invocation;
+    }
+    for (let i = this.activeInvocations.length - 1; i >= 0; i--) {
+      const invocation = this.activeInvocations[i]!;
+      if (invocation.commandId === undefined && invocation.command === key) {
+        return invocation;
+      }
+    }
+    return undefined;
+  }
+
+  private releaseInvocation(
+    runtime: SandboxRuntimeModule,
+    invocation: ActiveInvocation,
+  ): void {
+    const index = this.activeInvocations.indexOf(invocation);
+    if (index !== -1) this.activeInvocations.splice(index, 1);
+    try {
+      runtime.SandboxManager.unregisterCommandNetworkLists(
+        invocation.runtimeKey,
+      );
+    } catch (error) {
+      logger.debug(
+        `[sandbox] failed to unregister the network allow list: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
   /** 把这次调用里被拦的操作拼到输出尾部，让模型知道是沙箱而不是命令写错了。 */
   annotate(commandId: string, output: string): string {
     const runtime = this.runtime;
     if (!runtime) return output;
+    const invocation = this.findInvocation(commandId);
     try {
       return runtime.SandboxManager.annotateStderrWithSandboxFailures(
-        commandId,
+        invocation?.runtimeKey ?? commandId,
         output,
       );
     } catch {
@@ -416,8 +518,13 @@ export class SandboxManager {
     }
   }
 
-  /** 每条沙箱命令跑完后的收尾（Linux 的 bwrap 会在宿主留下零字节占位文件）。 */
-  cleanup(): void {
+  /**
+   * 每条沙箱命令跑完后的收尾：清宿主占位文件，并解除本次 invocation 的网络
+   * 白名单登记（登记存活越久，泄露出去的 key 越久有用）。
+   *
+   * `commandId` 与 `wrap()` 收到的一致；省略时清理没有 commandId 的那些调用。
+   */
+  cleanup(commandId?: string): void {
     try {
       this.runtime?.SandboxManager.cleanupAfterCommand();
     } catch (error) {
@@ -427,23 +534,44 @@ export class SandboxManager {
         }`,
       );
     }
+    const runtime = this.runtime;
+    if (!runtime) return;
+    const remaining: ActiveInvocation[] = [];
+    for (const invocation of this.activeInvocations) {
+      const matches =
+        commandId === undefined
+          ? invocation.commandId === undefined
+          : invocation.commandId === commandId;
+      if (!matches) {
+        remaining.push(invocation);
+        continue;
+      }
+      try {
+        runtime.SandboxManager.unregisterCommandNetworkLists(
+          invocation.runtimeKey,
+        );
+      } catch (error) {
+        logger.debug(
+          `[sandbox] failed to unregister the network allow list: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    this.activeInvocations = remaining;
   }
 
-  /** 配置热重载：把新的白名单/可写路径推给运行时。 */
+  /**
+   * 配置热重载钩子：no-op，不再推送全局 `updateConfig()`。
+   *
+   * 每次 `wrap()` 都从 `getConfiguration()` 现算文件系统与网络 allowed 名单，
+   * 所以这两类改动的下一条命令自然生效；但 srt 进程级 first-wins 的字段
+   * （allowUnixSockets / allowAllUnixSockets / allowLocalBinding / ignoreViolations /
+   * ripgrep / seccomp / allowGitConfig / parentProxy / bwrapPath / socatPath）
+   * 热重载不生效，需要重启进程重新 initialize。
+   */
   refresh(): void {
-    if (!this.initialized || !this.runtime) return;
-    const config = this.buildConfig();
-    if (!config) return;
-    try {
-      this.runtime.SandboxManager.updateConfig(config);
-      installedConfigFingerprints.set(this.runtime, JSON.stringify(config));
-    } catch (error) {
-      logger.warn(
-        `[sandbox] failed to update configuration: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
+    // Intentionally empty: see the comment above.
   }
 
   /** 沙箱内命令的临时目录（同时进可写清单与子进程的 TMPDIR）。 */
