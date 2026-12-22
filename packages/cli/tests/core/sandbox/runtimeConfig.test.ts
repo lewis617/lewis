@@ -3,8 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  buildSandboxBaseConfig,
   buildSandboxRuntimeConfig,
   canonicalizePath,
+  filterAllowedDomainsByDenied,
   getSandboxTempDir,
 } from "@core/sandbox/runtimeConfig.js";
 
@@ -196,4 +198,89 @@ describe("path canonicalization", () => {
       );
     },
   );
+});
+describe("per-invocation network allow lists", () => {
+  it("keeps every allowed entry when no deny list is configured", () => {
+    expect(
+      filterAllowedDomainsByDenied(["api.github.com", "*.example.com"], []),
+    ).toEqual(["api.github.com", "*.example.com"]);
+  });
+
+  it("drops allowed entries that overlap a denied entry", () => {
+    expect(
+      filterAllowedDomainsByDenied(
+        ["api.github.com", "*.example.com", "other.org"],
+        ["secret.example.com", "API.github.com"],
+      ),
+    ).toEqual(["other.org"]);
+  });
+
+  it("drops a wildcard when any nested host is denied (fail-closed)", () => {
+    expect(
+      filterAllowedDomainsByDenied(["*.example.com"], ["secret.example.com"]),
+    ).toEqual([]);
+    expect(
+      filterAllowedDomainsByDenied(["*.api.example.com"], ["*.example.com"]),
+    ).toEqual([]);
+  });
+
+  it("keeps disjoint wildcard subdomains and distinguishes ports", () => {
+    expect(
+      filterAllowedDomainsByDenied(
+        ["*.a.example.com", "*.b.example.com"],
+        ["*.a.example.com"],
+      ),
+    ).toEqual(["*.b.example.com"]);
+    expect(
+      filterAllowedDomainsByDenied(["example.com:443"], ["example.com:8443"]),
+    ).toEqual(["example.com:443"]);
+    expect(
+      filterAllowedDomainsByDenied(["example.com:443"], ["example.com"]),
+    ).toEqual([]);
+  });
+
+  it("drops everything under a deny-all rule", () => {
+    expect(filterAllowedDomainsByDenied(["api.github.com"], ["*"])).toEqual([]);
+  });
+});
+
+describe("buildSandboxBaseConfig", () => {
+  it("neutralizes per-session network allow/deny and filesystem lists", () => {
+    const session = buildSandboxRuntimeConfig({
+      workdir: WORKDIR,
+      sandbox: {
+        enabled: true,
+        network: {
+          allowedDomains: ["api.github.com"],
+          deniedDomains: ["example.com"],
+          allowUnixSockets: ["/tmp/docker.sock"],
+          allowAllUnixSockets: true,
+          allowLocalBinding: true,
+        },
+        filesystem: { allowWrite: ["extra"], denyRead: ["~/.ssh"] },
+        ignoreViolations: { "git status": ["/tmp/index.lock"] },
+      },
+      rgPath: "/usr/bin/rg",
+    });
+
+    const base = buildSandboxBaseConfig(session);
+
+    expect(base.network.allowedDomains).toEqual([]);
+    expect(base.network.deniedDomains).toEqual([]);
+    expect(base.filesystem).toEqual({
+      denyRead: [],
+      allowRead: [],
+      allowWrite: [],
+      denyWrite: [],
+    });
+    // Fields srt only reads from the initialized config are first-wins, so the
+    // first session's values seed them.
+    expect(base.network.allowUnixSockets).toEqual(["/tmp/docker.sock"]);
+    expect(base.network.allowAllUnixSockets).toBe(true);
+    expect(base.network.allowLocalBinding).toBe(true);
+    expect(base.ignoreViolations).toEqual({
+      "git status": ["/tmp/index.lock"],
+    });
+    expect(base.ripgrep).toEqual({ command: "/usr/bin/rg" });
+  });
 });

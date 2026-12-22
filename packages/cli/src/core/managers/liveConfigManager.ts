@@ -361,9 +361,10 @@ export class LiveConfigManager {
         this.syncAutoMemorySafeZone();
       }
 
-      // Sandbox boundaries (writable paths, allowed domains) may have changed:
-      // push them to the running sandbox runtime so the next command is judge
-      // under the new rules instead of the ones captured at startup.
+      // Sandbox boundaries (writable paths, allowed domains) may have changed.
+      // The manager computes each command's boundary from the live config at
+      // wrap time (per-call customConfig); refresh() is only a compatibility
+      // hook now and does not push a process-wide config.
       this.sandboxManager?.refresh();
 
       // Trigger reload callback. Awaited so fire-and-forget work spawned by the

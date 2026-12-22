@@ -24,7 +24,11 @@ export interface SandboxRuntimeModule {
       commandId: string,
       stderr: string,
     ): string;
-    updateConfig(config: unknown): void;
+    registerCommandNetworkLists(
+      commandId: string,
+      lists: { allowedDomains?: string[] },
+    ): void;
+    unregisterCommandNetworkLists(commandId: string): void;
     cleanupAfterCommand(): void;
     isSupportedPlatform(): boolean;
   };
@@ -50,5 +54,3 @@ export async function loadSandboxRuntime(): Promise<SandboxRuntimeModule | null>
   }
   return runtimePromise;
 }
-
-

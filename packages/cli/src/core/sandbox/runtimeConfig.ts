@@ -190,3 +190,152 @@ export function buildSandboxRuntimeConfig(options: {
   }
   return config;
 }
+
+/**
+ * Split a domain pattern into its host part and optional port.
+ *
+ * Mirrors sandbox-runtime's `splitDomainPatternPort` closely enough for the
+ * conservative overlap check below (bracketed IPv6, trailing numeric port).
+ */
+function parseDomainPattern(pattern: string): {
+  host: string;
+  port?: number;
+} {
+  const trimmed = pattern.trim().toLowerCase();
+  if (trimmed.startsWith("[")) {
+    const close = trimmed.indexOf("]");
+    if (close !== -1) {
+      const host = trimmed.slice(1, close);
+      const rest = trimmed.slice(close + 1);
+      if (rest.startsWith(":")) {
+        const suffix = rest.slice(1);
+        if (/^[1-9][0-9]{0,4}$/.test(suffix)) {
+          const port = Number(suffix);
+          if (port <= 65535) return { host, port };
+        }
+      }
+      return { host };
+    }
+  }
+  const firstColon = trimmed.indexOf(":");
+  if (firstColon !== -1 && trimmed.indexOf(":", firstColon + 1) === -1) {
+    const suffix = trimmed.slice(firstColon + 1);
+    if (/^[1-9][0-9]{0,4}$/.test(suffix)) {
+      const port = Number(suffix);
+      if (port <= 65535) {
+        return { host: trimmed.slice(0, firstColon), port };
+      }
+    }
+  }
+  // Unbracketed IPv6 (or a malformed pattern): keep the whole string as host.
+  return { host: trimmed };
+}
+
+function isIpLiteral(host: string): boolean {
+  return host.includes(":") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+
+function hostPatternsIntersect(a: string, b: string): boolean {
+  if (a === "*" || b === "*") return true;
+  const aWildcard = a.startsWith("*.");
+  const bWildcard = b.startsWith("*.");
+  if (!aWildcard && !bWildcard) return a === b;
+  if (aWildcard && bWildcard) {
+    const aBase = a.slice(2);
+    const bBase = b.slice(2);
+    return (
+      aBase === bBase ||
+      aBase.endsWith(`.${bBase}`) ||
+      bBase.endsWith(`.${aBase}`)
+    );
+  }
+  const exact = aWildcard ? b : a;
+  const wildcardBase = (aWildcard ? a : b).slice(2);
+  if (isIpLiteral(exact)) return false;
+  return exact.endsWith(`.${wildcardBase}`);
+}
+
+function patternsIntersect(a: string, b: string): boolean {
+  const parsedA = parseDomainPattern(a);
+  const parsedB = parseDomainPattern(b);
+  if (
+    parsedA.port !== undefined &&
+    parsedB.port !== undefined &&
+    parsedA.port !== parsedB.port
+  ) {
+    return false;
+  }
+  return hostPatternsIntersect(parsedA.host, parsedB.host);
+}
+
+/**
+ * Narrow an allow list by a deny list so it can ride srt's per-invocation
+ * allow list (which has no deny counterpart).
+ *
+ * `registerCommandNetworkLists` only accepts `allowedDomains`; the proxy's
+ * global deny list is process-wide. To keep a session's `deniedDomains` from
+ * being bypassed, any allowed entry that *could* overlap a denied entry is
+ * dropped. That over-denies when a deny is narrower than an allowed wildcard
+ * (e.g. allow `*.example.com`, deny `secret.example.com` drops the whole
+ * wildcard) — fail-closed, never fail-open.
+ */
+export function filterAllowedDomainsByDenied(
+  allowedDomains: string[],
+  deniedDomains: string[],
+): string[] {
+  if (deniedDomains.length === 0) return [...allowedDomains];
+  return allowedDomains.filter(
+    (allowed) =>
+      !deniedDomains.some((denied) => patternsIntersect(allowed, denied)),
+  );
+}
+
+/**
+ * Process-level base config for srt's `initialize()`.
+ *
+ * `initialize()` is idempotent and process-wide (first call owns the proxy,
+ * CA and the fields `customConfig` cannot override). Boundary fields are
+ * neutralized:
+ * - `network.allowedDomains`/`deniedDomains` are empty so no session's
+ *   domain rules become the global rule; each invocation registers its own
+ *   allow list (and gets its deny list folded into it). An empty list still
+ *   turns the proxy on, so block-all stays block-all.
+ * - `filesystem` lists are empty because every `wrapWithSandbox` call passes
+ *   the session's full per-call filesystem override.
+ *
+ * Fields srt only reads from the initialized config (unix sockets, local
+ * binding, ignoreViolations, ripgrep, ...) are carried from the first
+ * session's config; with several sessions in one process they are first-wins.
+ */
+export function buildSandboxBaseConfig(
+  seed: SandboxRuntimeConfig,
+): SandboxRuntimeConfig {
+  const config: SandboxRuntimeConfig = {
+    network: {
+      allowedDomains: [],
+      deniedDomains: [],
+      ...(seed.network.allowUnixSockets !== undefined
+        ? { allowUnixSockets: seed.network.allowUnixSockets }
+        : {}),
+      ...(seed.network.allowAllUnixSockets !== undefined
+        ? { allowAllUnixSockets: seed.network.allowAllUnixSockets }
+        : {}),
+      ...(seed.network.allowLocalBinding !== undefined
+        ? { allowLocalBinding: seed.network.allowLocalBinding }
+        : {}),
+    },
+    filesystem: {
+      denyRead: [],
+      allowRead: [],
+      allowWrite: [],
+      denyWrite: [],
+    },
+  };
+  if (seed.ignoreViolations) {
+    config.ignoreViolations = seed.ignoreViolations;
+  }
+  if (seed.ripgrep) {
+    config.ripgrep = seed.ripgrep;
+  }
+  return config;
+}

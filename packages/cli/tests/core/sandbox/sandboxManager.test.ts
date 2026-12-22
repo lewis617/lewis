@@ -4,6 +4,10 @@ import {
   SandboxManager,
   commandMatchesExcludedPattern,
 } from "@core/sandbox/SandboxManager.js";
+import {
+  canonicalizePath,
+  type SandboxRuntimeConfig,
+} from "@core/sandbox/runtimeConfig.js";
 import type {
   SandboxConfiguration,
   LewisConfiguration,
@@ -27,14 +31,22 @@ const WORKDIR = path.resolve("/fake/project");
 function createRuntime() {
   return {
     SandboxManager: {
-      initialize: vi.fn(async () => {}),
+      initialize: vi.fn(async (_config: SandboxRuntimeConfig) => {}),
       wrapWithSandbox: vi.fn(
-        async (command: string) => `sandboxed[${command}]`,
+        async (
+          command: string,
+          _shellPath?: string,
+          _customConfig?: SandboxRuntimeConfig,
+          _abortSignal?: AbortSignal,
+          _options?: { commandId?: string },
+        ) => `sandboxed[${command}]`,
       ),
       annotateStderrWithSandboxFailures: vi.fn(
         (_commandId: string, stderr: string) =>
           `${stderr}\n<sandbox_violations>\ndeny file-write /\n</sandbox_violations>`,
       ),
+      registerCommandNetworkLists: vi.fn(),
+      unregisterCommandNetworkLists: vi.fn(),
       updateConfig: vi.fn(),
       cleanupAfterCommand: vi.fn(),
       isSupportedPlatform: vi.fn(() => true),
@@ -184,32 +196,87 @@ describe("SandboxManager", () => {
     });
   });
 
-  it("wraps, annotates and cleans up", async () => {
+  it("wraps, annotates and cleans up with per-call config and a random network key", async () => {
     const { manager, runtime } = createManager({ enabled: true });
     await manager.decide("ls");
 
     const wrapped = await manager.wrap("ls", "/bin/bash", "tool_1");
 
     expect(wrapped).toBe("sandboxed[ls]");
-    expect(runtime?.SandboxManager.wrapWithSandbox).toHaveBeenCalledWith(
-      "ls",
-      "/bin/bash",
-      undefined,
-      undefined,
-      { commandId: "tool_1" },
+    const wrapCall = runtime?.SandboxManager.wrapWithSandbox.mock.calls[0];
+    expect(wrapCall?.[0]).toBe("ls");
+    expect(wrapCall?.[1]).toBe("/bin/bash");
+    const customConfig = wrapCall?.[2];
+    expect(customConfig?.filesystem.allowWrite).toContain(
+      canonicalizePath(WORKDIR),
     );
+    expect(wrapCall?.[3]).toBeUndefined();
+    const runtimeKey = wrapCall?.[4]?.commandId;
+    expect(runtimeKey).toBeTruthy();
+    expect(runtimeKey!.length).toBeGreaterThanOrEqual(22);
+    expect(
+      runtime?.SandboxManager.registerCommandNetworkLists,
+    ).toHaveBeenCalledWith(runtimeKey, { allowedDomains: [] });
+    expect(runtime?.SandboxManager.updateConfig).not.toHaveBeenCalled();
 
     expect(manager.annotate("tool_1", "boom")).toContain(
       "<sandbox_violations>",
     );
-    manager.cleanup();
+    expect(
+      runtime?.SandboxManager.annotateStderrWithSandboxFailures,
+    ).toHaveBeenCalledWith(runtimeKey, "boom");
+    manager.cleanup("tool_1");
+    expect(
+      runtime?.SandboxManager.unregisterCommandNetworkLists,
+    ).toHaveBeenCalledWith(runtimeKey);
     expect(runtime?.SandboxManager.cleanupAfterCommand).toHaveBeenCalled();
   });
 
+  it("cleans up network registrations for commands wrapped without an id", async () => {
+    const { manager, runtime } = createManager({ enabled: true });
+
+    await manager.wrap("ls", "/bin/bash");
+    const runtimeKey =
+      runtime?.SandboxManager.wrapWithSandbox.mock.calls[0]?.[4]?.commandId;
+    expect(runtimeKey).toBeTruthy();
+
+    manager.cleanup();
+    expect(
+      runtime?.SandboxManager.unregisterCommandNetworkLists,
+    ).toHaveBeenCalledWith(runtimeKey);
+  });
+
+  it("keeps concurrent invocations registered until their own cleanup", async () => {
+    const { manager, runtime } = createManager({ enabled: true });
+
+    await manager.wrap("echo a", "/bin/bash", "call_a");
+    await manager.wrap("echo b", "/bin/bash", "call_b");
+    const keys = runtime?.SandboxManager.wrapWithSandbox.mock.calls.map(
+      (call) => call[4]?.commandId,
+    );
+    expect(keys?.[0]).toBeTruthy();
+    expect(keys?.[1]).toBeTruthy();
+    expect(keys?.[0]).not.toBe(keys?.[1]);
+
+    runtime?.SandboxManager.unregisterCommandNetworkLists.mockClear();
+    manager.cleanup("call_a");
+    expect(
+      runtime?.SandboxManager.unregisterCommandNetworkLists,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      runtime?.SandboxManager.unregisterCommandNetworkLists,
+    ).toHaveBeenCalledWith(keys?.[0]);
+
+    manager.cleanup("call_b");
+    expect(
+      runtime?.SandboxManager.unregisterCommandNetworkLists,
+    ).toHaveBeenCalledWith(keys?.[1]);
+  });
+
   it("initializes before wrapping, even when decide() was never called", async () => {
-    // `wrapWithSandbox` uses the config registered by `initialize()`. Wrapping
-    // without it would run the command under the runtime's own defaults — a
-    // boundary that looks present but is not the one we computed.
+    // `wrapWithSandbox` depends on the proxy/CA and process-wide fields set up
+    // by `initialize()`; per-call customConfig alone cannot stand in for it.
+    // Wrapping without it would leave the runtime uninitialized.
     const { manager, runtime } = createManager({ enabled: true });
 
     const wrapped = await manager.wrap("ls", "/bin/bash", "tool_1");
@@ -276,71 +343,184 @@ describe("SandboxManager", () => {
 });
 
 /**
- * `sandbox-runtime` 的配置是**进程级**的（`initialize()` 之后幂等），而每个
- * Agent 的 `SandboxManager` 带着自己的工作目录 —— 一进程多会话（daemon /
- * stdio 桥）时，后起会话原本会静默沿用先起会话的边界。这里钉住「每条命令都
- * 按自己那份配置」这条语义（Claude Code 用的是同一条 `updateConfig` 通路）。
+ * `sandbox-runtime` 的 `initialize()` 是进程级的（第一次建代理/CA，之后幂等），
+ * 而每个 Agent 的 `SandboxManager` 带着自己的工作目录和沙箱配置 —— 一进程多
+ * 会话（daemon / stdio 桥）时，边界必须按**调用**走：
+ * - 文件系统清单作为 `wrapWithSandbox` 的第三参 `customConfig` 传下去；
+ * - 网络白名单按 invocation 注册到 `registerCommandNetworkLists`，key 走
+ *   `options.commandId`（proxy username），不再用全局 `updateConfig` 换边界。
  */
-describe("process-wide runtime configuration", () => {
+describe("per-call session boundaries", () => {
   const SESSION_A = path.resolve("/fake/session-a");
   const SESSION_B = path.resolve("/fake/session-b");
 
-  function lastPushedWorkdirs(
-    runtime: ReturnType<typeof createRuntime>,
-  ): string[] {
-    const calls = runtime.SandboxManager.updateConfig.mock.calls;
-    const config = calls.at(-1)?.[0] as
-      | { filesystem: { allowWrite: string[] } }
-      | undefined;
-    return config?.filesystem.allowWrite ?? [];
+  function wrappedCalls(runtime: ReturnType<typeof createRuntime>) {
+    return runtime.SandboxManager.wrapWithSandbox.mock.calls.map((call) => ({
+      command: call[0],
+      config: call[2]!,
+      commandId: call[4]!.commandId!,
+    }));
   }
 
-  it("pushes this session's boundary when another session initialized the runtime first", async () => {
+  it("passes each session's own config as customConfig and never touches updateConfig", async () => {
     const runtime = createRuntime();
     const first = createManager(
-      { enabled: true },
+      {
+        enabled: true,
+        network: { allowedDomains: ["a.example.com"] },
+      },
       { runtime, workdir: SESSION_A },
     );
     const second = createManager(
-      { enabled: true },
+      {
+        enabled: true,
+        network: { allowedDomains: ["b.example.com"] },
+      },
       { runtime, workdir: SESSION_B },
     );
 
     await first.manager.wrap("echo a", "/bin/bash", "a");
     await second.manager.wrap("echo b", "/bin/bash", "b");
 
-    expect(lastPushedWorkdirs(runtime)).toContain(SESSION_B);
+    expect(runtime.SandboxManager.initialize).toHaveBeenCalledTimes(1);
+    expect(runtime.SandboxManager.updateConfig).not.toHaveBeenCalled();
+    // 进程级基础配置不把任何一个会话的域名清单钉成全局规则。
+    const baseConfig = runtime.SandboxManager.initialize.mock.calls[0]?.[0];
+    expect(baseConfig?.network.allowedDomains).toEqual([]);
+    expect(baseConfig?.network.deniedDomains).toEqual([]);
+
+    const calls = wrappedCalls(runtime);
+    const callA = calls.find((call) => call.command === "echo a")!;
+    const callB = calls.find((call) => call.command === "echo b")!;
+
+    expect(callA.config.filesystem.allowWrite).toContain(
+      canonicalizePath(SESSION_A),
+    );
+    expect(callA.config.filesystem.allowWrite).not.toContain(
+      canonicalizePath(SESSION_B),
+    );
+    expect(callB.config.filesystem.allowWrite).toContain(
+      canonicalizePath(SESSION_B),
+    );
+    expect(callB.config.filesystem.allowWrite).not.toContain(
+      canonicalizePath(SESSION_A),
+    );
+    expect(callA.config.network.allowedDomains).toEqual(["a.example.com"]);
+    expect(callB.config.network.allowedDomains).toEqual(["b.example.com"]);
+
+    expect(
+      runtime.SandboxManager.registerCommandNetworkLists,
+    ).toHaveBeenCalledWith(callA.commandId, {
+      allowedDomains: ["a.example.com"],
+    });
+    expect(
+      runtime.SandboxManager.registerCommandNetworkLists,
+    ).toHaveBeenCalledWith(callB.commandId, {
+      allowedDomains: ["b.example.com"],
+    });
+    expect(callA.commandId).not.toBe(callB.commandId);
   });
 
-  it("re-pushes on every command, not only when the session first initializes", async () => {
+  it("keeps boundaries separate when two sessions wrap concurrently", async () => {
     const runtime = createRuntime();
+    // Make the first initialization resolve on a later turn so both sessions
+    // race through ensureInitialized and wrap concurrently.
+    runtime.SandboxManager.initialize.mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(resolve, 0)),
+    );
     const first = createManager(
-      { enabled: true },
+      {
+        enabled: true,
+        network: { allowedDomains: ["a.example.com"] },
+      },
       { runtime, workdir: SESSION_A },
     );
     const second = createManager(
-      { enabled: true },
+      {
+        enabled: true,
+        network: { allowedDomains: ["b.example.com"] },
+      },
       { runtime, workdir: SESSION_B },
     );
 
-    await first.manager.wrap("echo a1", "/bin/bash", "a1");
-    await second.manager.wrap("echo b1", "/bin/bash", "b1");
-    runtime.SandboxManager.updateConfig.mockClear();
+    await Promise.all([
+      first.manager.wrap("echo a", "/bin/bash", "a"),
+      second.manager.wrap("echo b", "/bin/bash", "b"),
+    ]);
 
-    // 第一条命令之后 first 已经「初始化过」，靠的就是每条命令前的指纹同步。
-    await first.manager.wrap("echo a2", "/bin/bash", "a2");
-
-    expect(lastPushedWorkdirs(runtime)).toContain(SESSION_A);
+    expect(runtime.SandboxManager.initialize).toHaveBeenCalledTimes(1);
+    expect(runtime.SandboxManager.updateConfig).not.toHaveBeenCalled();
+    const calls = wrappedCalls(runtime);
+    const callA = calls.find((call) => call.command === "echo a")!;
+    const callB = calls.find((call) => call.command === "echo b")!;
+    expect(callA.config.filesystem.allowWrite).toContain(
+      canonicalizePath(SESSION_A),
+    );
+    expect(callA.config.filesystem.allowWrite).not.toContain(
+      canonicalizePath(SESSION_B),
+    );
+    expect(callB.config.filesystem.allowWrite).toContain(
+      canonicalizePath(SESSION_B),
+    );
+    expect(callB.config.filesystem.allowWrite).not.toContain(
+      canonicalizePath(SESSION_A),
+    );
+    expect(callA.config.network.allowedDomains).toEqual(["a.example.com"]);
+    expect(callB.config.network.allowedDomains).toEqual(["b.example.com"]);
   });
 
-  it("does not push a configuration that is already installed", async () => {
+  it("folds a session's deniedDomains into its per-invocation allow list", async () => {
     const runtime = createRuntime();
-    const { manager } = createManager({ enabled: true }, { runtime });
+    const { manager } = createManager(
+      {
+        enabled: true,
+        network: {
+          allowedDomains: ["*.example.com", "api.github.com"],
+          deniedDomains: ["secret.example.com"],
+        },
+      },
+      { runtime },
+    );
+
+    await manager.wrap("echo hi", "/bin/bash", "call");
+
+    const call = wrappedCalls(runtime)[0]!;
+    // The wildcard could admit the denied host, so it is dropped conservatively.
+    expect(
+      runtime.SandboxManager.registerCommandNetworkLists,
+    ).toHaveBeenCalledWith(call.commandId, {
+      allowedDomains: ["api.github.com"],
+    });
+    expect(call.config.network.allowedDomains).toEqual(["api.github.com"]);
+  });
+
+  it("does not call updateConfig when configuration is refreshed between commands", async () => {
+    const runtime = createRuntime();
+    const configuration: LewisConfiguration = {
+      sandbox: { enabled: true },
+    };
+    const manager = new SandboxManager({
+      getConfiguration: () => configuration,
+      workdir: WORKDIR,
+      platform: "darwin",
+      loadRuntime: async () => runtime as never,
+    });
 
     await manager.wrap("echo a", "/bin/bash", "a");
-    runtime.SandboxManager.updateConfig.mockClear();
+    configuration.sandbox = {
+      enabled: true,
+      filesystem: { allowWrite: ["changed"] },
+    };
+    manager.refresh();
     await manager.wrap("echo b", "/bin/bash", "b");
 
     expect(runtime.SandboxManager.updateConfig).not.toHaveBeenCalled();
+    const calls = wrappedCalls(runtime);
+    expect(calls[0]!.config.filesystem.allowWrite).not.toContain(
+      canonicalizePath(path.resolve(WORKDIR, "changed")),
+    );
+    expect(calls[1]!.config.filesystem.allowWrite).toContain(
+      canonicalizePath(path.resolve(WORKDIR, "changed")),
+    );
   });
 });
