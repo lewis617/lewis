@@ -368,7 +368,10 @@ describe("AIManager environment context announcement", () => {
     expect(all).toHaveLength(2);
     expect(textOf(all[1])).toContain("# Environment update");
     expect(textOf(all[1])).toContain("Shell: PowerShell 7");
-    expect(textOf(all[1])).toContain("(was bash)");
+    // The previous shell's value is the whole description: on Windows a bash
+    // line carries a platform suffix ("bash (use Unix shell syntax…)"), so
+    // match the prefix instead of a bare "(was bash)".
+    expect(textOf(all[1])).toContain("(was bash");
     expect(textOf(all[1])).not.toContain("Primary working directory");
   });
 

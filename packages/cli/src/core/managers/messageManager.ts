@@ -55,6 +55,7 @@ import {
   findNestedMemoryFiles,
   type NestedMemoryFile,
 } from "../utils/nestedMemory.js";
+import { normalizePathForComparison } from "../utils/worktreePaths.js";
 import { READ_TOOL_NAME } from "../constants/tools.js";
 import { MESSAGE_PAGE_SIZE } from "../constants/messageWindow.js";
 import { takeTailFromMemory } from "../utils/messageWindow.js";
@@ -2115,7 +2116,9 @@ export class MessageManager {
 
   /**
    * Rebuild loadedNestedMemoryPaths from persisted nested_memory attachments
-   * (session restore / post-compaction).
+   * (session restore / post-compaction). The set is keyed by
+   * normalizePathForComparison (see findNestedMemoryFiles), so restored paths
+   * must use the same normalized key or Windows would re-inject the file.
    */
   public rebuildLoadedNestedMemoryPaths(): void {
     for (const message of this.messages) {
@@ -2124,7 +2127,9 @@ export class MessageManager {
         if (!isAttachmentBlock(block, "nested_memory")) continue;
         const payload = block.payload as { path?: unknown } | null;
         if (payload && typeof payload.path === "string" && payload.path) {
-          this.loadedNestedMemoryPaths.add(payload.path);
+          this.loadedNestedMemoryPaths.add(
+            normalizePathForComparison(payload.path),
+          );
         }
       }
     }

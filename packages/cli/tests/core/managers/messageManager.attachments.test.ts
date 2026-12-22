@@ -26,6 +26,19 @@ vi.mock("@core/services/memory.js", () => ({
   getCombinedMemoryContent: vi.fn().mockResolvedValue("base memory"),
 }));
 
+// Simulate Windows' case-folding comparison key on Linux: a raw path and its
+// normalized key must land on the same loadedNestedMemoryPaths entry, or a
+// restored nested_memory attachment gets injected again after restart/compact.
+vi.mock("@core/utils/worktreePaths.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@core/utils/worktreePaths.js")>();
+  return {
+    ...actual,
+    normalizePathForComparison: (p: string) =>
+      actual.normalizePathForComparison(p).toLowerCase(),
+  };
+});
+
 const workdir = "/test/workdir";
 
 function makeManager(extra?: Record<string, unknown>): MessageManager {
@@ -280,6 +293,30 @@ describe("MessageManager attachments", () => {
             createAttachmentBlock(
               "nested_memory",
               { path: memoryFile, content: "foo conventions" },
+              "rendered memory",
+            ),
+          ],
+        },
+      ]),
+    );
+
+    mm.triggerNestedMemory("packages/foo/src/a.ts");
+    expect(await mm.collectNestedMemoryFiles()).toEqual([]);
+  });
+
+  it("rebuilds nested memory dedup keys through normalizePathForComparison (Windows case folding)", async () => {
+    const mm = makeManager();
+    mm.initializeFromSession(
+      sessionData([
+        {
+          id: "m-nested-case",
+          role: "user",
+          isMeta: true,
+          timestamp: "2026-01-01T00:00:00.000Z",
+          blocks: [
+            createAttachmentBlock(
+              "nested_memory",
+              { path: memoryFile.toUpperCase(), content: "foo conventions" },
               "rendered memory",
             ),
           ],
