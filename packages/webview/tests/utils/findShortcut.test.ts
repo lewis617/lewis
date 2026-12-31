@@ -3,6 +3,8 @@
  *
  * 钉的是这几条：
  * - mac 的 ⌘F、Windows/Linux 的 Ctrl+F 照常命中；
+ * - meta / ctrl 必须恰好一个：⌃⌘F 是 macOS 的全屏菜单 accelerator，当成 ⌘F 命
+ *   中会 preventDefault 把它吞掉，全屏失灵只剩查找条；
  * - Shift / Alt 在场一律不算 —— `Ctrl+Alt+F`（mac 上 `key` 仍是 `"f"`）曾误触
  *   会话内查找，`Shift+Cmd+F` 归文件面板；
  * - 按 `code` 认键位：输入法/非拉丁布局把 `key` 变成别的字符时 ⌘F 仍要开查找条；
@@ -28,6 +30,19 @@ describe("matchesFindShortcut", () => {
         keyEvent({ key: "f", code: "KeyF", ctrlKey: true }),
       ),
     ).toBe(true);
+  });
+
+  it("⌃⌘F 不算（mac 的全屏菜单 accelerator，命中会吞掉全屏）", () => {
+    expect(
+      matchesFindShortcut(
+        keyEvent({
+          key: "f",
+          code: "KeyF",
+          metaKey: true,
+          ctrlKey: true,
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("Ctrl+Alt+F 不算（mac 上 key 仍是 f，正是误触来源）", () => {
