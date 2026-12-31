@@ -188,7 +188,7 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(install).not.toMatch(/wave/i);
   });
 
-  it("ships a Lewis codicon app icon and matching native icon references", () => {
+  it("ships a Lewis manga-ink app icon and matching native icon references", () => {
     const svg = readFile("assets/icon.svg");
     expect(svg).toContain('width="1024"');
     expect(svg).toContain('height="1024"');
@@ -199,10 +199,17 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(svg).toContain('width="824"');
     expect(svg).toContain('height="824"');
     expect(svg).toContain('rx="185"');
-    // Lewis glyph comes from the @vscode/codicons "chat-sparkle" path.
-    expect(svg).toContain("@vscode/codicons");
-    expect(svg).toContain("chat-sparkle");
-    expect(svg).toContain('transform="translate(256 256) scale(32)"');
+    // Manga-panel identity: ink illustration traced from the author's GitHub
+    // avatar (github.com/lewis617), clipped to the rounded-square panel.
+    expect(svg).toContain("github.com/lewis617");
+    expect(svg).toContain('fill="#14120F"');
+    expect(svg).toContain('fill="#F7F4EC"');
+    expect(svg).toContain('clip-path="url(#panel)"');
+    expect(svg).toMatch(/fill-rule="evenodd" d="M/);
+    // The icon carries no brand red and no stock codicon glyph.
+    expect(svg).not.toMatch(/d23a3f|a31e23|c1292e/i);
+    expect(svg).not.toContain("@vscode/codicons");
+    expect(svg).toContain('fill="none"');
     expect(svg).not.toMatch(
       /codechat|codewave|@wave\/|wave-agent-sdk|wave-webview|~\/\.wave/i,
     );
