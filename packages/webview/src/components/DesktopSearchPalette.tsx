@@ -5,6 +5,7 @@ import {
   type DesktopAction,
 } from "../utils/desktopActions";
 import { splitWorkdir } from "../utils/workdirPath";
+import { matchesFindShortcut } from "../utils/findShortcut";
 import {
   ContextDirectoryIcon,
   NewSessionIcon,
@@ -303,7 +304,7 @@ const SearchPalette: React.FC<DesktopSearchPaletteProps> = ({
         return;
       }
       // 面板开着时 ⌘/Ctrl+F 会唤出被遮住的会话内查找条并把焦点抢走，一并吞掉。
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+      if (matchesFindShortcut(event)) {
         event.preventDefault();
         event.stopPropagation();
         return;

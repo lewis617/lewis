@@ -13,6 +13,7 @@ import { DelegatedTooltip } from "./DelegatedTooltip";
 import { Tooltip } from "./Tooltip";
 import { ScrollToBottomArrowIcon } from "./HeaderIcons";
 import { isDesktopHost } from "../utils/platform";
+import { matchesFindShortcut } from "../utils/findShortcut";
 import { TranscriptOutline } from "./TranscriptOutline";
 import {
   OUTLINE_QUESTION_LIMIT,
@@ -1006,6 +1007,7 @@ export const MessageList = forwardRef<
   // `Ctrl/Cmd+F` 打开（场景 1）。焦点可能在任何地方（输入框、消息行、工具行），
   // 所以监听挂在 window 上；文件/预览面板有自己的查找条（spec
   // desktop-file-panel.md），事件源落在那边时这条不接管，否则会同时开两个。
+  // 修饰键的判据在 `matchesFindShortcut`：exact match，Shift/Alt 在场都不算。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
@@ -1015,8 +1017,7 @@ export const MessageList = forwardRef<
           '[data-testid="preview-pane"], .file-pane-layout, .file-pane-find',
         );
       if (inAuxPanel) return;
-      const accel = event.ctrlKey || event.metaKey;
-      if (accel && event.key.toLowerCase() === "f") {
+      if (matchesFindShortcut(event)) {
         event.preventDefault();
         setFind((prev) => ({ ...prev, open: true }));
         return;

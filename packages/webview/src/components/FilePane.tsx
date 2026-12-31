@@ -25,6 +25,7 @@ import { useCodeCommentEntry } from "../utils/useCodeCommentEntry";
 import { useHostMessage } from "../utils/useHostMessage";
 import { ancestorsWithin, isUnder } from "../utils/fileTreePaths";
 import { isDesktopHost } from "../utils/platform";
+import { matchesFindShortcut } from "../utils/findShortcut";
 import { CodeCommentEntry } from "./CodeCommentEntry";
 import { FileEditor } from "./fileEditor/FileEditor";
 import { loadEditorLib } from "./fileEditor/editorLoader";
@@ -824,8 +825,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   /** `Ctrl/Cmd+F` opens the find bar; `Esc` closes it (scenarios 1/5). */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f")
-        return;
+      if (!matchesFindShortcut(event)) return;
       // 面板没在显示文本时沿用视图既有行为（markdown / 图片，场景 6）。
       if (!contentLines || !codeViewing || fileView?.imageBase64) return;
       event.preventDefault();
