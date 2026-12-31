@@ -198,6 +198,7 @@ export interface InputState {
   showResumeSelector: boolean;
   showHelp: boolean;
   showStatusCommand: boolean;
+  showDiffManager: boolean;
   showPluginManager: boolean;
   showModelSelector: boolean;
   showSkillsManager: boolean;
@@ -237,6 +238,7 @@ export const initialState: InputState = {
   showResumeSelector: false,
   showHelp: false,
   showStatusCommand: false,
+  showDiffManager: false,
   showPluginManager: false,
   showModelSelector: false,
   showSkillsManager: false,
@@ -537,6 +539,7 @@ export type InputAction =
   | { type: "SET_SHOW_RESUME_SELECTOR"; payload: boolean }
   | { type: "SET_SHOW_HELP"; payload: boolean }
   | { type: "SET_SHOW_STATUS_COMMAND"; payload: boolean }
+  | { type: "SET_SHOW_DIFF_MANAGER"; payload: boolean }
   | { type: "SET_SHOW_PLUGIN_MANAGER"; payload: boolean }
   | { type: "SET_SHOW_MODEL_SELECTOR"; payload: boolean }
   | { type: "SET_SHOW_SKILLS_MANAGER"; payload: boolean }
@@ -753,6 +756,12 @@ export function inputReducer(
       return {
         ...state,
         showStatusCommand: action.payload,
+        selectorJustUsed: !action.payload ? true : state.selectorJustUsed,
+      };
+    case "SET_SHOW_DIFF_MANAGER":
+      return {
+        ...state,
+        showDiffManager: action.payload,
         selectorJustUsed: !action.payload ? true : state.selectorJustUsed,
       };
     case "SET_SHOW_PLUGIN_MANAGER":
@@ -1158,6 +1167,7 @@ export function inputReducer(
             state.showResumeSelector ||
             state.showHelp ||
             state.showStatusCommand ||
+            state.showDiffManager ||
             state.showPluginManager ||
             state.showModelSelector
           )

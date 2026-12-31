@@ -35,6 +35,7 @@ describe("inputReducer", () => {
       showHooksManager: false,
       showHelp: false,
       showStatusCommand: false,
+      showDiffManager: false,
       showModelSelector: false,
       permissionMode: "default",
       selectorJustUsed: false,
@@ -404,6 +405,22 @@ describe("inputReducer", () => {
       payload: false,
     });
     expect(state.showStatusCommand).toBe(false);
+    expect(state.selectorJustUsed).toBe(true);
+  });
+
+  it("should handle SET_SHOW_DIFF_MANAGER", () => {
+    let state = inputReducer(initialState, {
+      type: "SET_SHOW_DIFF_MANAGER",
+      payload: true,
+    });
+    expect(state.showDiffManager).toBe(true);
+    expect(state.selectorJustUsed).toBe(false);
+
+    state = inputReducer(state, {
+      type: "SET_SHOW_DIFF_MANAGER",
+      payload: false,
+    });
+    expect(state.showDiffManager).toBe(false);
     expect(state.selectorJustUsed).toBe(true);
   });
 

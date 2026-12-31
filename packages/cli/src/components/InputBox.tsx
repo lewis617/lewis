@@ -19,6 +19,7 @@ import { RewindCommand } from "./RewindCommand.js";
 import { ResumeCommand } from "./ResumeCommand.js";
 import { HelpView } from "./HelpView.js";
 import { StatusCommand } from "./StatusCommand.js";
+import { DiffManager } from "./DiffManager.js";
 import { PluginManagerShell } from "./PluginManagerShell.js";
 import { ModelSelector } from "./ModelSelector.js";
 import { StatusLine } from "./StatusLine.js";
@@ -125,6 +126,8 @@ export const InputBox: React.FC<InputBoxProps> = ({
     getRewindCheckpoints,
     sessionId,
     workingDirectory,
+    workspaceRoot,
+    messages,
     askBtw,
     clearMessages,
     compact,
@@ -201,6 +204,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
     showResumeSelector,
     showHelp,
     showStatusCommand,
+    showDiffManager,
     showPluginManager,
     showModelSelector,
     showSkillsManager,
@@ -212,6 +216,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
     setShowResumeSelector,
     setShowHelp,
     setShowStatusCommand,
+    setShowDiffManager,
     setShowPluginManager,
     setShowModelSelector,
     setShowSkillsManager,
@@ -281,6 +286,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
       showResumeSelector ||
       showHelp ||
       showStatusCommand ||
+      showDiffManager ||
       showPluginManager ||
       showModelSelector ||
       showBackgroundTaskManager ||
@@ -490,6 +496,14 @@ export const InputBox: React.FC<InputBoxProps> = ({
         <StatusCommand onCancel={() => setShowStatusCommand(false)} />
       )}
 
+      {showDiffManager && (
+        <DiffManager
+          workspaceRoot={workspaceRoot || workingDirectory}
+          messages={messages}
+          onCancel={() => setShowDiffManager(false)}
+        />
+      )}
+
       {showPluginManager && (
         <PluginManagerShell
           onCancel={() => setShowPluginManager(false)}
@@ -540,6 +554,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
               showResumeSelector ||
               showHelp ||
               showStatusCommand ||
+              showDiffManager ||
               showPluginManager ||
               showModelSelector || (
                 <Box flexDirection="column">

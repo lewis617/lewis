@@ -62,6 +62,13 @@ export const AVAILABLE_COMMANDS: SlashCommand[] = [
     handler: () => {}, // Handler here won't be used, actual processing is in the hook
   },
   {
+    id: "diff",
+    name: "diff",
+    // 与 Claude Code 的命令描述逐字一致。
+    description: "View uncommitted changes and per-turn diffs",
+    handler: () => {}, // Handler here won't be used, actual processing is in the hook
+  },
+  {
     id: "plugin",
     name: "plugin",
     description: "View and manage plugins",

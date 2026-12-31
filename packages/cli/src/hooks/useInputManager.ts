@@ -268,6 +268,8 @@ export const useInputManager = (
                 dispatch({ type: "SET_SHOW_HELP", payload: true });
               } else if (command === "status") {
                 dispatch({ type: "SET_SHOW_STATUS_COMMAND", payload: true });
+              } else if (command === "diff") {
+                dispatch({ type: "SET_SHOW_DIFF_MANAGER", payload: true });
               } else if (command === "btw") {
                 // Bare /btw executed via the command selector — show usage
                 // (aligned with Claude Code's empty-args message).
@@ -550,6 +552,10 @@ export const useInputManager = (
     dispatch({ type: "SET_SHOW_STATUS_COMMAND", payload: show });
   }, []);
 
+  const setShowDiffManager = useCallback((show: boolean) => {
+    dispatch({ type: "SET_SHOW_DIFF_MANAGER", payload: show });
+  }, []);
+
   const setShowPluginManager = useCallback((show: boolean) => {
     dispatch({ type: "SET_SHOW_PLUGIN_MANAGER", payload: show });
   }, []);
@@ -691,6 +697,7 @@ export const useInputManager = (
     showResumeSelector: state.showResumeSelector,
     showHelp: state.showHelp,
     showStatusCommand: state.showStatusCommand,
+    showDiffManager: state.showDiffManager,
     showPluginManager: state.showPluginManager,
     showModelSelector: state.showModelSelector,
     showSkillsManager: state.showSkillsManager,
@@ -737,6 +744,7 @@ export const useInputManager = (
     setShowRewindManager,
     setShowHelp,
     setShowStatusCommand,
+    setShowDiffManager,
     setShowPluginManager,
     setShowModelSelector,
     setShowResumeSelector,
