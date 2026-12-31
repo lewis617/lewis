@@ -198,9 +198,10 @@ i.codicon.model-picker-check {
   color: #1f2329;
 }
 
+/* 品牌色跟图标走（墨色 #14120F / 纸白 #F7F4EC），不再用品牌红。 */
 :root .model-picker-vision {
-  color: var(--lewis-brand-primary, #c1292e);
-  background: rgba(193, 41, 46, 0.08);
+  color: var(--lewis-brand-primary, #14120f);
+  background: rgba(20, 18, 15, 0.07);
   line-height: 18px;
 }
 
@@ -242,6 +243,5 @@ i.codicon.model-picker-check {
 }
 
 :root[data-theme="dark"] .model-picker-vision {
-  color: #f0a6a8;
-  background: rgba(240, 166, 168, 0.14);
+  background: rgba(247, 244, 236, 0.1);
 }
