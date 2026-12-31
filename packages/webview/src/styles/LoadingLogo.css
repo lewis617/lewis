@@ -1,6 +1,7 @@
 /* Loading logo with light-sweep animation.
-   Two stacked copies of the codicon mark; the top copy has a clip-path
-   light band that sweeps across, using brightness + screen blend. */
+   Two stacked copies of the "Lewis" wordmark (LewisLogo): the bottom copy is
+   the dim base, the top copy carries a clip-path light band that sweeps
+   across, using brightness + screen blend. */
 
 .loading-logo-container {
   flex: 1;
@@ -45,30 +46,22 @@
   min-height: 0;
 }
 
+/* Base copy stays in flow so it defines the box the light copy covers. */
 .loading-logo {
   position: relative;
-  width: 48px;
-  height: 48px;
   opacity: 0;
   animation: loading-logo-fade-in 110ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.loading-logo-base,
-.loading-logo-light {
-  position: absolute;
-  inset: 0;
-}
-
-.loading-logo-base .codicon {
+.loading-logo-base {
   color: var(--lewis-text-default, #cccccc);
   opacity: 0.25;
 }
 
-.loading-logo-light .codicon {
-  color: var(--lewis-text-default, #cccccc);
-}
-
 .loading-logo-light {
+  position: absolute;
+  inset: 0;
+  color: var(--lewis-text-default, #cccccc);
   opacity: 0;
   clip-path: polygon(-42% 0, -12% 0, 10% 100%, -20% 100%);
   filter: brightness(3);

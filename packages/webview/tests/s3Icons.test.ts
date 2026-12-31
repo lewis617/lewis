@@ -34,7 +34,6 @@ const ICON_WRAPPER_FILES = [
   "src/components/PanelKindIcon.tsx",
   "src/components/MessageActionButton.tsx",
   "src/components/ToastStack.tsx",
-  "src/components/LoadingLogo.tsx",
 ];
 
 function validCodiconNames(): Set<string> {
@@ -167,9 +166,10 @@ describe("S3 codicon icon migration guards", () => {
     }
     expect(toast).toContain("codicon-loading");
     expect(toast).toContain("codicon-modifier-spin");
-    expect(read("src/components/LoadingLogo.tsx")).toContain(
-      "codicon-chat-sparkle",
-    );
+    // The loading sweep paints the Lewis wordmark, not a codicon glyph.
+    const loadingLogo = read("src/components/LoadingLogo.tsx");
+    expect(loadingLogo).toContain("LewisLogo");
+    expect(loadingLogo).not.toMatch(/codicon-/);
   });
 
   it("only references glyph names present in the installed @vscode/codicons set", () => {
@@ -217,7 +217,6 @@ describe("S3 codicon icon migration guards", () => {
     expect(errors).toEqual([]);
     expect(used.size).toBeGreaterThan(50);
     for (const name of [
-      "chat-sparkle",
       "device-desktop",
       "layout-sidebar-left-off",
       "terminal-linux",
