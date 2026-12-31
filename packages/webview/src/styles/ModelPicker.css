@@ -64,7 +64,9 @@ i.codicon.model-picker-icon {
   color: var(--lewis-composer-icon, var(--lewis-icon-foreground));
 }
 .input-buttons-row.is-compact .model-picker-name,
-.input-buttons-row.is-compact .model-picker-caret {
+/* 同权限按钮：base 的 `i.codicon.model-picker-caret` 是 0-2-1（带 display:flex），
+   只写 `.model-picker-caret`（0-2-0）被反超 —— 图标档里箭头该藏没藏。 */
+.input-buttons-row.is-compact .model-picker-trigger .model-picker-caret {
   display: none;
 }
 .input-buttons-row.is-compact .model-picker-container {

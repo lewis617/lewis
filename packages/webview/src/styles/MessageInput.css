@@ -216,7 +216,9 @@ i.codicon.ai-send-icon,
 .input-buttons-row.is-compact .permission-mode-label {
   display: none;
 }
-.input-buttons-row.is-compact .permission-mode-caret {
+/* 同 host-desktop.css：要压过 base 的 `i.codicon.permission-mode-caret`（0-2-1），
+   只写 `.permission-mode-caret`（0-2-0）会被反超，图标档里 caret 照样露出来。 */
+.input-buttons-row.is-compact .permission-mode-select .permission-mode-caret {
   display: none;
 }
 .input-buttons-row.is-compact .permission-mode-container {

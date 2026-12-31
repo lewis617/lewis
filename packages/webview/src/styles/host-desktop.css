@@ -439,8 +439,13 @@
 }
 
 /* 权限下拉 caret：第二十轮起 desktop 移除（desktop permission-button 无
-   chevron；8×5 箭头仅 contextbar picker 保留） */
-:root .permission-mode-caret {
+   chevron；8×5 箭头仅 contextbar picker 保留）。
+   选择器要多带一层 `.permission-mode-select`（0-3-0）：base 是
+   `i.codicon.permission-mode-caret`（MessageInput.css，0-2-1 且带 display:flex），
+   此前只写 `:root .permission-mode-caret`（0-2-0）被它反超 —— caret 一直没藏掉，
+   固定 112px 的按钮里塞进 16 + 6 + 文案 84 + 6 + 8 = 120px，整条向两侧溢出约
+   5px（图标探出左缘、箭头探出右缘）。 */
+:root .permission-mode-select .permission-mode-caret {
   display: none;
 }
 
