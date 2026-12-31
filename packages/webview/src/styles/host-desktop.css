@@ -2649,8 +2649,8 @@
    toolbar action buttons use 8px radius, including compact 22–24px boxes. Keep glyph
    size separate from the hit target.」）。改前同一组里面板开关 24×24、其余 22×22，
    两颗图标的墨迹间距随盒宽浮动（24 与 22 的内衬差 1px），点「展开面板」/「隐藏
-   对话信息栏」两处时读起来不齐。统一盒宽后 hover 面与图标间距都恒定，图标尺寸
-   （16 / 面板开关 24 画板）与组内 4px 间距（--lewis-space-1）均不动。 */
+   对话信息栏」两处时读起来不齐。统一盒宽后 hover 面与图标间距都恒定，图标字号
+   （整组统一 16px，含面板开关）与组内 4px 间距（--lewis-space-1）均不动。 */
 :root .header-buttons .header-button {
   width: 24px;
   height: 24px;

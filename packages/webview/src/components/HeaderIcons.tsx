@@ -348,15 +348,20 @@ export const ClockIcon: React.FC<IconProps> = ({
 );
 
 /**
- * Spin ring used by sidebar/session status slots. Size is the old SVG box;
- * color follows the consumer (theme overrides --loading-ring-head).
+ * Spin ring used by sidebar/session status slots. `size` is the glyph em, like
+ * every other codicon wrapper here, so the default 16 draws the ring 12px across
+ * (codicon `loading` inks 12/16 em) — the same size as the `history`/`clock`
+ * glyphs it sits next to. Centering inside the 24px status slot is the slot's job
+ * (flex center), not the box's: the old default of 24 passed straight through as
+ * em and drew an 18px ring, 1.3x the SVG it replaced (13.8px on the old 24 box).
+ * Color follows the consumer (theme overrides --loading-ring-head).
  */
 export const LoadingRingIcon: React.FC<{
   size?: number;
   /** Pass null for decorative use (container already describes the state). */
   ariaLabel?: string | null;
   className?: string;
-}> = ({ size = 24, ariaLabel = "正在运行", className = "loading-ring" }) => (
+}> = ({ size = 16, ariaLabel = "正在运行", className = "loading-ring" }) => (
   <i
     className={iconClass("loading", `codicon-modifier-spin${className ? ` ${className}` : ""}`)}
     role={ariaLabel ? "img" : undefined}
