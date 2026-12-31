@@ -44,6 +44,12 @@ vi.mock("../../src/utils/worktree.js", () => ({
   listWorktrees: vi.fn().mockResolvedValue([]),
 }));
 
+// The /diff overlay mounts DiffManager, which reads the working tree through
+// git; keep the smoke test off the real repository.
+vi.mock("../../src/core/utils/workspaceDiff.ts", () => ({
+  getWorkspaceDiff: vi.fn().mockResolvedValue({ kind: "not-a-repo" }),
+}));
+
 const mockSetPermissionMode = vi.fn();
 const mockHandleRewindSelect = vi.fn();
 // `/rewind` 的检查点表由 SDK 扫转录投影（这里给空表：本文件只验弹出与关闭）。
@@ -59,6 +65,8 @@ vi.mock("../../src/contexts/useChat.js", () => ({
   useChat: () => ({
     permissionMode: "default",
     setPermissionMode: mockSetPermissionMode,
+    workingDirectory: "/repo",
+    workspaceRoot: "/repo",
     setIsBtwActive: vi.fn(),
     backgroundTasks: mockBackgroundTasks,
     // 后台任务面板把 workflow 任务的 id 对到运行列表上（任务 id 即 runId），
@@ -365,6 +373,37 @@ describe("InputBox Smoke Tests", () => {
           );
         },
         { timeout: 2000 },
+      );
+    });
+
+    it("should handle DiffManager", async () => {
+      const { stdin, lastFrame } = render(<InputBox />);
+      await vi.waitFor(() =>
+        expect(lastFrame()).toContain("Type your message"),
+      );
+
+      stdin.write("/");
+      await vi.waitFor(() => expect(lastFrame()).toContain("Command Selector"));
+
+      stdin.write("diff");
+      await vi.waitFor(() => expect(lastFrame()).toContain("▶ /diff"));
+
+      stdin.write("\r");
+      await vi.waitFor(
+        () => {
+          expect(stripAnsiColors(lastFrame() || "")).toContain(
+            "Uncommitted changes",
+          );
+        },
+        { timeout: 2000 },
+      );
+
+      stdin.write("\u001b"); // Escape closes the overlay
+      await vi.waitFor(
+        () => {
+          expect(lastFrame()).toContain("Type your message");
+        },
+        { timeout: 3000 },
       );
     });
 

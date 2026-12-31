@@ -329,6 +329,7 @@ export interface ChatContextType {
   getGatewayConfig: () => import("../core/index.js").GatewayConfig;
   getModelConfig: () => import("../core/index.js").ModelConfig;
   workingDirectory: string;
+  workspaceRoot: string;
   version?: string;
   workdir?: string;
   // Plugin in-place reload
@@ -764,6 +765,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
   // Status metadata state
   const [workingDirectory, setWorkingDirectory] = useState("");
+  const [workspaceRoot, setWorkspaceRoot] = useState("");
 
   const agentRef = useRef<Agent | null>(null);
 
@@ -1014,6 +1016,9 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         onCommandRunningChange: (running) => {
           setIsCommandRunning(running);
         },
+        onWorkspaceRootChange: (root) => {
+          setWorkspaceRoot(root);
+        },
         onQueuedMessagesChange: (messages) => {
           setQueuedMessages([...messages]);
         },
@@ -1107,6 +1112,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         setIsCompacting(agent.isCompacting);
         setPermissionModeState(agent.getPermissionMode());
         setWorkingDirectory(agent.currentWorkdir);
+        setWorkspaceRoot(agent.workspaceRoot);
         setCurrentModelState(agent.getModelConfig().model || "");
         setConfiguredModels(agent.getConfiguredModels().map((m) => m.name));
         setContextWindow(agent.getContextWindow());
@@ -1426,6 +1432,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
         setSessionId(agent.sessionId);
         setWorkingDirectory(agent.currentWorkdir);
+        setWorkspaceRoot(agent.workspaceRoot);
         setIsLoading(agent.isLoading);
         syncSessionTitle(agent);
         refreshMessages();
@@ -1634,6 +1641,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
       setSessionId(agent.sessionId);
       setWorkingDirectory(agent.currentWorkdir);
+      setWorkspaceRoot(agent.workspaceRoot);
       setIsLoading(agent.isLoading);
       syncSessionTitle(agent);
       // `/focus` 的覆盖随 sessionId 在 `onSessionIdChange` 里一起回到持久默认，
@@ -2001,6 +2009,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     getGatewayConfig,
     getModelConfig,
     workingDirectory,
+    workspaceRoot,
     version,
     workdir,
     reloadPlugins,
