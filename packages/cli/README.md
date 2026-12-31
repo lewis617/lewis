@@ -76,6 +76,32 @@ never to stdout — a hook's stdout is its JSON response channel. For a terminal
 speaks OSC 777 (Konsole / gnome-terminal / Windows Terminal) use
 `\033]777;notify;lewis;本轮已完成\007` instead.
 
+### Terminal title
+
+The interactive TUI sets the terminal tab / window title with OSC 0
+(`ESC ] 0 ; <title> BEL`, ST-terminated on kitty), the same mechanism Claude Code
+uses. The title is `<mark> <title>`:
+
+- **Mark**: `✳` while idle; `◐` / `◑` alternate every 960 ms while a turn is
+  running (the marks Claude Code 2.1.337 uses). The animation pauses in
+  tmux / screen / zellij (`TMUX` / `STY` / `ZELLIJ`, keeping `✳`, same as
+  Claude Code), while a confirmation or the `/btw` overlay is open, and when
+  `prefersReducedMotion` is on.
+- **Title**: the session's `/rename` title (unless `terminalTitleFromRename` is
+  `false`), else the conversation topic (first real user message, truncated to
+  30 characters), else `lewis`.
+- **Cleanup**: quitting (normal exit, Ctrl+C, signal) clears the title
+  (`ESC ] 0 ; BEL`), with a `process.on("exit")` fallback. On Windows the CLI also
+  sets `process.title` for classic conhost and writes OSC 0 in VT terminals
+  (Windows Terminal, mintty / Git Bash, VS Code).
+- **Off**: nothing is written when stdout is not a TTY, in `-p` / `--print` /
+  `--daemon` runs, or when `LEWIS_DISABLE_TERMINAL_TITLE` is truthy
+  (`1`/`true`/`yes`/`on`) — disabled also skips the exit clear.
+
+| setting                                          | default | what it does                                             |
+| ------------------------------------------------ | ------- | -------------------------------------------------------- |
+| `terminalTitleFromRename` (in `settings.json`)   | `true`  | `false` ignores `/rename` titles and uses the topic only |
+
 ## License
 
 MIT — see [LICENSE](./LICENSE) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

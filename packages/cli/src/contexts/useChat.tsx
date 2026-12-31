@@ -175,6 +175,10 @@ export interface ChatContextType {
   queuedMessages: QueuedMessage[];
   // AI functionality
   sessionId: string;
+  /** 当前会话的用户自定义标题（/rename 写盘的 custom-title）；未命名为 undefined。 */
+  customTitle?: string;
+  /** 当前会话首条真实用户消息的原文（会话主题；终端标题的兜底文本来源）。 */
+  sessionTopic?: string;
   sendMessage: (
     content: string,
     images?: Array<{ path: string; mimeType: string }>,
@@ -586,6 +590,18 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [notifPreference] = useState(
     () => readCliSettings().preferredNotifChannel,
   );
+  // 会话标题的两个来源（终端标题只是读者）：用户命名标题（/rename）与首条用户
+  // 消息主题。两者都由 agent 的 messageManager 维护（压缩 / 恢复都不会丢），
+  // 这里只在显式同步点读回 state。
+  const [customTitle, setCustomTitle] = useState<string | undefined>(undefined);
+  const [sessionTopic, setSessionTopic] = useState<string | undefined>(
+    undefined,
+  );
+  const syncSessionTitle = useCallback((agent: Agent | null | undefined) => {
+    if (!agent) return;
+    setCustomTitle(agent.customTitle);
+    setSessionTopic(agent.getThreadSummary?.().firstUserText);
+  }, []);
   const isExpandedRef = useRef(isExpanded);
 
   const [isTaskListVisible, setIsTaskListVisible] = useState(true);
@@ -842,6 +858,9 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         // Arrival order = application order; terminal write frequency is
         // bounded by Ink's built-in maxFps:30.
         onUserMessageAdded: () => {
+          // 首条用户消息就是会话主题：第一条进来时同步一次（meta 消息由
+          // getThreadSummary 自己过滤）。
+          syncSessionTitle(agentRef.current);
           if (isExpandedRef.current || !agentRef.current) return;
           const msgs = agentRef.current.messages;
           const last = msgs[msgs.length - 1];
@@ -1092,6 +1111,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         setConfiguredModels(agent.getConfiguredModels().map((m) => m.name));
         setContextWindow(agent.getContextWindow());
         setMaxOutputTokens(agent.getMaxOutputTokens?.() ?? 32_000);
+        syncSessionTitle(agent);
 
         // Get initial MCP servers state
         const initialMcpServers = agent.getMcpServers?.() || [];
@@ -1144,6 +1164,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       mcpServers,
       refreshMessages,
       notifPreference,
+      syncSessionTitle,
     ],
   );
 
@@ -1315,9 +1336,10 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
   const clearMessages = useCallback(async () => {
     await agentRef.current?.clearMessages();
+    syncSessionTitle(agentRef.current);
     refreshMessages();
     forceRemount({ preserveScrollback: true });
-  }, [refreshMessages, forceRemount]);
+  }, [syncSessionTitle, refreshMessages, forceRemount]);
 
   const compact = useCallback(
     async (instructions?: string) => {
@@ -1356,6 +1378,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
     try {
       await agent.renameSession(title);
+      syncSessionTitle(agent);
       showResult(`Conversation renamed to "${title}".`);
     } catch (error) {
       showResult(
@@ -1364,7 +1387,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         }`,
       );
     }
-  }, []);
+  }, [syncSessionTitle]);
 
   // /branch: copy this conversation into a new session and switch to it. The copy is an ordinary session file, so the
   // switch below is the same one /resume does — only the notice differs.
@@ -1404,6 +1427,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         setSessionId(agent.sessionId);
         setWorkingDirectory(agent.currentWorkdir);
         setIsLoading(agent.isLoading);
+        syncSessionTitle(agent);
         refreshMessages();
         forceRemount();
         showResult(
@@ -1417,7 +1441,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         );
       }
     },
-    [forceRemount, refreshMessages],
+    [syncSessionTitle, forceRemount, refreshMessages],
   );
 
   // /context: append a read-only report of what is occupying the context
@@ -1611,12 +1635,13 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       setSessionId(agent.sessionId);
       setWorkingDirectory(agent.currentWorkdir);
       setIsLoading(agent.isLoading);
+      syncSessionTitle(agent);
       // `/focus` 的覆盖随 sessionId 在 `onSessionIdChange` 里一起回到持久默认，
       // 这里不再单独复位。
       refreshMessages();
       forceRemount();
     },
-    [forceRemount, refreshMessages],
+    [syncSessionTitle, forceRemount, refreshMessages],
   );
 
   // Unified interrupt method, interrupt both AI messages and command execution
@@ -1819,6 +1844,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
       if (agentRef.current) {
         try {
           await agentRef.current.truncateHistory(index);
+          syncSessionTitle(agentRef.current);
           refreshMessages();
           forceRemount();
         } catch (error) {
@@ -1826,7 +1852,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         }
       }
     },
-    [forceRemount, refreshMessages],
+    [syncSessionTitle, forceRemount, refreshMessages],
   );
 
   const getRewindCheckpoints = useCallback(async () => {
@@ -1907,6 +1933,8 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     setIsBtwActive,
     queuedMessages,
     sessionId,
+    customTitle,
+    sessionTopic,
     sendMessage,
     askBtw,
     clearMessages,

@@ -5,6 +5,7 @@ import { ChatProvider } from "../contexts/useChat.js";
 import { AppProvider } from "../contexts/useAppConfig.js";
 import { TerminalSizeProvider } from "../contexts/useTerminalSize.js";
 import { WorktreeExitPrompt } from "./WorktreeExitPrompt.js";
+import { TerminalTitle } from "./TerminalTitle.js";
 import { useExitSignals } from "../hooks/useExitSignals.js";
 import { assessWorktreeSessionChanges } from "../utils/worktree.js";
 import { BaseAppProps } from "../types.js";
@@ -133,6 +134,7 @@ const AppWithProviders: React.FC<AppWithProvidersProps> = ({
         mcpServers={mcpServers}
         onClearOutput={onClearOutput}
       >
+        <TerminalTitle />
         <ChatWithExitPrompt worktreeSession={worktreeSession} onExit={onExit} />
       </ChatProvider>
     );
@@ -155,6 +157,7 @@ const AppWithProviders: React.FC<AppWithProvidersProps> = ({
       mcpServers={mcpServers}
       onClearOutput={onClearOutput}
     >
+      <TerminalTitle />
       <ChatInterface />
     </ChatProvider>
   );

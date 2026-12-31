@@ -19,6 +19,7 @@
  */
 
 import { DEFAULT_PREFERRED_NOTIF_CHANNEL } from "../core/constants/notifChannel.js";
+import { interactiveStdoutAvailable } from "./interactiveTty.js";
 import {
   ASK_USER_QUESTION_TOOL_NAME,
   EDIT_TOOL_NAME,
@@ -130,28 +131,14 @@ export function buildNotifPayload(
   }
 }
 
-/** print 模式与 daemon 进程的开关：这两种形态下 stdout 不属于交互 UI。 */
-function isNonInteractiveArg(arg: string): boolean {
-  return (
-    arg === "-p" ||
-    arg === "--print" ||
-    arg.startsWith("--print=") ||
-    arg === "--daemon" ||
-    arg.startsWith("--daemon=")
-  );
-}
-
-/** 这一次调用该不该闭嘴。 */
+/** 这一次调用该不该闭嘴。判据与终端标题共用（utils/interactiveTty.ts）。 */
 export function terminalNotifySuppressed(
   options: {
     isTTY?: boolean;
     argv?: readonly string[];
   } = {},
 ): boolean {
-  const isTTY = options.isTTY ?? process.stdout.isTTY === true;
-  if (!isTTY) return true;
-  const argv = options.argv ?? process.argv;
-  return argv.some(isNonInteractiveArg);
+  return !interactiveStdoutAvailable(options);
 }
 
 /** 调用方可注入的依赖（测试注入用；生产一律走缺省）。 */

@@ -53,6 +53,12 @@ describe("readCliSettings", () => {
     );
     expect(readCliSettings(file)).toEqual({});
   });
+  it("读取 terminalTitleFromRename（只认布尔值）", () => {
+    writeFileSync(file, JSON.stringify({ terminalTitleFromRename: false }));
+    expect(readCliSettings(file)).toEqual({ terminalTitleFromRename: false });
+    writeFileSync(file, JSON.stringify({ terminalTitleFromRename: "no" }));
+    expect(readCliSettings(file)).toEqual({});
+  });
   it("读取 preferredNotifChannel，认不出的取值当作没设置", () => {
     writeFileSync(
       file,
@@ -107,6 +113,22 @@ describe("user preference settings", () => {
     expect(raw.preferredNotifChannel).toBe("notifications_disabled");
     expect(contextLengthToContextWindow(128)).toBe(128000);
     expect(contextWindowToContextLength("128000")).toBe(128);
+  });
+
+  it("terminalTitleFromRename 只落在用户层并可写回", async () => {
+    const updated = await updateUserPreferenceSettings(
+      { terminalTitleFromRename: false },
+      file,
+    );
+    expect(updated.terminalTitleFromRename).toBe(false);
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    expect(raw.terminalTitleFromRename).toBe(false);
+    const view = readUserPreferenceView(null, file, {});
+    expect(view.values.terminalTitleFromRename).toBe(false);
+    expect(view.sources.terminalTitleFromRename).toBe("user");
   });
 
   it("attributes user-file values and falls back to process env when unset", () => {
