@@ -8,7 +8,6 @@ import type { ToolManager } from "@core/managers/toolManager.js";
 import type { PermissionManager } from "@core/managers/permissionManager.js";
 import type { GatewayConfig, Message, ModelConfig } from "@core/types/index.js";
 import * as aiService from "@core/services/aiService.js";
-import { DEFAULT_LANGUAGE } from "@core/utils/constants.js";
 import { logger } from "@core/utils/globalLogger.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
@@ -378,10 +377,8 @@ describe("AIManager", () => {
       expect(langSpText).toContain("Always respond in Chinese");
     });
 
-    // prompt 层守卫：`options.language` 为空则不注入。注意解析链
-    // （`ConfigurationService.resolveLanguage`）现在总有兜底默认（zh-CN），
-    // 所以「undefined」不再是从 SDK 自身解析链可达的状态——本用例锁的是
-    // `buildSystemPrompt` 这一层的行为。
+    // prompt 层守卫：`options.language` 为空则不注入（默认不预设回复语言，
+    // 解析链在未设置时给的就是 undefined）。
     it("should NOT inject language prompt when language is undefined", async () => {
       await aiManager.sendAIMessage();
 
@@ -390,15 +387,15 @@ describe("AIManager", () => {
       expect(noLangSpText).not.toContain("# Language");
     });
 
-    it("should inject the resolution default (zh-CN) into the prompt on a fresh install", async () => {
+    it("should NOT inject a language prompt on a fresh install (language defaults to unset)", async () => {
       const taskManager = {
         on: vi.fn(),
         listTasks: vi.fn().mockResolvedValue([]),
       } as unknown as TaskManager;
 
       // 语言这一格走**真**解析链（其余字段照旧 mock）：未被任何一层设置时
-      // `resolveLanguage()` 必须给出兜底默认，这样本用例才真的锁住「全新安装
-      // 也注入语言指令」——mock 成 DEFAULT_LANGUAGE 的同义反复不构成回归网。
+      // `resolveLanguage()` 必须给出 undefined，这样本用例才真的锁住「全新安装
+      // 不注入语言指令」——mock 成 undefined 的同义反复不构成回归网。
       const realConfigService = new ConfigurationService();
 
       const container = new Container();
@@ -442,8 +439,7 @@ describe("AIManager", () => {
 
       const callArgs = vi.mocked(aiService.callAgent).mock.calls[0][0];
       const spText = flattenSystemPrompt(callArgs.systemPrompt);
-      expect(spText).toContain("# Language");
-      expect(spText).toContain(`Always respond in ${DEFAULT_LANGUAGE}`);
+      expect(spText).not.toContain("# Language");
     });
 
     it("should NOT inject dontAsk permission mode into system prompt", async () => {

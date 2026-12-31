@@ -530,7 +530,7 @@ export class AIManager {
     );
   }
 
-  public getLanguage(): string {
+  public getLanguage(): string | undefined {
     return this.configurationService.resolveLanguage();
   }
 

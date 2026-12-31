@@ -32,10 +32,7 @@ import {
 } from "@core/services/configurationService.js";
 import { onHostNotice, type HostNotice } from "@core/services/hostNotice.js";
 import { atomicWriteFile } from "@core/utils/atomicWrite.js";
-import {
-  DEFAULT_LEWIS_CONTEXT_WINDOW,
-  DEFAULT_LANGUAGE,
-} from "@core/utils/constants.js";
+import { DEFAULT_LEWIS_CONTEXT_WINDOW } from "@core/utils/constants.js";
 import type { LewisConfiguration } from "@core/types/configuration.js";
 
 const mockExistsSync = vi.mocked(existsSync);
@@ -1217,10 +1214,9 @@ describe("ConfigurationService", () => {
   });
 
   describe("resolveLanguage", () => {
-    it("should fall back to the default language when nothing is set (fresh install)", () => {
-      // 未设置时也必须给出明确生效值：与设置页下拉默认项同串，保证「显示 ≡ 生效」。
-      expect(configService.resolveLanguage()).toBe(DEFAULT_LANGUAGE);
-      expect(DEFAULT_LANGUAGE).toBe("zh-CN");
+    it("should stay undefined when nothing is set (fresh install)", () => {
+      // 默认不预设回复语言：未设置时返回 undefined，调用方据此不注入语言指令。
+      expect(configService.resolveLanguage()).toBeUndefined();
     });
 
     it("should resolve from constructor", () => {
