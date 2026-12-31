@@ -263,6 +263,43 @@ describe("PermissionManager — PowerShell branch", () => {
     expect(result.behavior).toBe("deny");
   });
 
+  it("should allow an ask-worthy command in plan mode without asking", async () => {
+    mockParse(leaf("Set-Content", ["-Path", "a.txt", "-Value", "x"]));
+    const callback = vi.fn<PermissionCallback>();
+    const context = manager.createContext(
+      POWERSHELL_TOOL_NAME,
+      "plan",
+      callback,
+      {
+        command: "Set-Content -Path a.txt -Value x",
+        workdir: WORKDIR,
+      },
+    );
+
+    const result = await manager.checkPermission(context);
+
+    expect(result.behavior).toBe("allow");
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("should still deny a dangerous target in plan mode", async () => {
+    mockParse(leaf("Remove-Item", [".", "-Recurse"]));
+    const context = manager.createContext(
+      POWERSHELL_TOOL_NAME,
+      "plan",
+      undefined,
+      {
+        command: "Remove-Item . -Recurse",
+        workdir: WORKDIR,
+      },
+    );
+
+    const result = await manager.checkPermission(context);
+
+    expect(result.behavior).toBe("deny");
+    expect(result.message).toContain("Refusing to Remove-Item");
+  });
+
   it("should not let a bash allow rule cover a PowerShell command", async () => {
     manager.updateAllowedRules(["Bash(Get-ChildItem*)"]);
     mockParse(leaf("Set-Content", ["-Path", "a.txt", "-Value", "x"]));

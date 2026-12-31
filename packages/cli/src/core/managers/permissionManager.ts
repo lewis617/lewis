@@ -1129,16 +1129,19 @@ export class PermissionManager {
     // person no longer has to be the control. Two conditions keep this honest —
     // the Bash tool reports `sandboxed: true` only after the runtime actually
     // came up for *this* command (not merely "sandbox.enabled is set"), and the
-    // deny rules at step 0 have already won. Plan mode keeps asking: a sandboxed
-    // command can still write inside the worktree, which plan mode forbids.
+    // deny rules at step 0 have already won. Plan mode is excluded from this
+    // shortcut: it has its own Bash allow below, and keeping the sandbox gate
+    // off in plan mode stops a tool-level ask rule from being waived by it.
     if (sandboxAutoAllows) {
       return { decision: "allow", source: "config" };
     }
 
-    // If bypassPermissions mode — or plan mode in a session that was authorized
-    // to bypass at creation time — always allow.
+    // If bypassPermissions mode — or plan mode, where Bash is always allowed
+    // like bypass, plus the other tools when the session was authorized to
+    // bypass at creation time — always allow.
     // Worktree safety check above runs unconditionally, so bypass never skips it;
-    // tools that require user interaction never reach here (step 1 above).
+    // tools that require user interaction never reach here (step 1 above), and
+    // deny/ask rules and the dangerous-removal check ran earlier still win.
     if (this.bypassesPermissionChecks(context)) {
       return { decision: "allow", source: "config" };
     }
@@ -1252,6 +1255,13 @@ export class PermissionManager {
         };
       }
 
+      // Plan mode auto-allows shell commands. The engine's deny band above
+      // (deny rules, hard denies, dangerous targets) ran first, so only its
+      // `ask` verdict is turned into an allow here.
+      if (context.permissionMode === "plan") {
+        return { decision: "allow", source: "config" };
+      }
+
       // `ask`: carry what the dialog needs, then let the mode decide who
       // answers. `dontAsk` denies here exactly as step 2.1 would.
       context.suggestedPrefix =
@@ -1355,14 +1365,18 @@ export class PermissionManager {
 
   /**
    * Modes that answer every card themselves: `bypassPermissions`, and plan mode
-   * in a session that was authorized to bypass when it was created. Used by the
-   * automatic allow below only — {@link dangerousRemovalVerdict} is deliberately
-   * not on this list, so it still asks in these modes.
+   * — for Bash always, for other tools when the session was authorized to bypass
+   * when it was created. Used by the automatic allow below only —
+   * {@link dangerousRemovalVerdict} is deliberately not on this list, so it still
+   * asks in these modes. PowerShell is left to its own engine in plan mode so its
+   * hard-deny band runs before the plan-mode allow.
    */
   private bypassesPermissionChecks(context: ToolPermissionContext): boolean {
+    if (context.permissionMode === "bypassPermissions") return true;
+    if (context.permissionMode !== "plan") return false;
     return (
-      context.permissionMode === "bypassPermissions" ||
-      (context.permissionMode === "plan" && this.getBypassAuthorization())
+      this.isBashShellContext(context) ||
+      (!this.isPowerShellShellContext(context) && this.getBypassAuthorization())
     );
   }
 

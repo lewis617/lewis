@@ -105,7 +105,7 @@ describe("PermissionManager plan-mode bypass authorization", () => {
       expect(decision.behavior).toBe("allow");
     });
 
-    it("still requires approval for the same command when not authorized", async () => {
+    it("allows the same Bash command even when not authorized (plan mode always allows Bash)", async () => {
       const manager = createManager({}, "default");
       manager.captureBypassAuthorization();
       const context = manager.createContext("Bash", "plan", undefined, {
@@ -113,8 +113,7 @@ describe("PermissionManager plan-mode bypass authorization", () => {
       });
 
       const decision = await manager.checkPermission(context);
-      expect(decision.behavior).toBe("deny");
-      expect(decision.message).toContain("requires permission approval");
+      expect(decision.behavior).toBe("allow");
     });
 
     it("allows editing a file outside the plan file when authorized", async () => {
