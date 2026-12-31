@@ -1,20 +1,26 @@
 /**
  * SettingsPage - Full-height settings page (left navigation + right content)
  *
- * Editable views (2026-09-01 用户拍板：语言/上下文长度/自动记忆恢复可编辑，
+ * Editable views (2026-09-01 用户拍板：语言/上下文长度恢复可编辑，
  * 经 updateConfiguration 写回，与旧设置弹窗一致；设置页只针对当前项目，
  * 删除项目切换按钮与 4 个管理视图的项目分组卡片；2026-09-04 拍板：
  * 「记忆」AGENTS.md 一并恢复可编辑 + 独立保存，写回对应文件):
- * - 全局设置 (global): 「基础设置」= AI 回复语言下拉 + 上下文长度输入 + 核心
- *   工具收进 REPL（**改一下就写一次**，没有「保存」按钮——2026-11-04
- *   拍板，见 spec agent-config「设置页控件的保存时机」：开关/下拉选中即写，数字与
- *   文本失焦或回车时写）；「聊天显示」区块 = 视图档位；「桌面端设置」区块 =
- *   主题 + 系统通知 + 保持唤醒（仅桌面端渲染，host 直连 configStore 通道即时
- *   生效，无保存按钮；2026-09-08 拍板从「基础设置」拆出）
+ * - 基础设置 (basic): AI 回复语言下拉 + 上下文长度输入 + 核心工具收进 REPL +
+ *   视图档位（**改一下就写一次**，没有「保存」按钮——2026-11-04 拍板，见 spec
+ *   agent-config「设置页控件的保存时机」：开关/下拉选中即写，数字与文本失焦
+ *   或回车时写）
+ * - 桌面端设置 (desktop): 主题 + 系统通知 + 保持唤醒（仅桌面端渲染，host 直连
+ *   configStore 通道即时生效，无保存按钮；2026-09-08 拍板从「基础设置」拆出）
+ * - 2026-12-31 拍板：上面两项原来是同一个「全局设置」(global) 视图里的三张卡片
+ *   （基础设置 / 聊天显示 / 桌面端设置），按用户要求摊平到左导航「通用」组下；
+ *   同日又把只有「视图档位」一行的「聊天显示」并回「基础设置」卡片，所以
+ *   global 这个 nav key 现在拆成 basic / desktop 两个（/config 默认落 basic）
  * - 项目设置 (project): SDD 内置插件开关（唯一交互控件，即时启停插件）
  * - 记忆 (personalization): AGENTS.md 可编辑（用户级/项目级/个人级三档 tab +
- *   独立保存，经 setAgentsContent RPC 写回对应文件——整文件写入，故保留显式保存按钮）
- *   + 自动记忆开关/轮次输入（同样即时提交）
+ *   独立保存，经 setAgentsContent RPC 写回对应文件——整文件写入，故保留显式保存
+ *   按钮；2026-12-31 起布局对齐管理视图：tab 在卡片外工具栏、保存按钮在右）。
+ *   同日撤掉「自动记忆规则」整节（「开启自动记忆」开关 + 轮次输入都不再露在
+ *   设置页；配置键 autoMemoryEnabled / autoMemoryFrequency 仍由 CLI 读取）
  * - 钩子 (hooks): 用户级/项目级双 tab，按来源平铺展示已配置命令
  * - MCP 服务 (mcp): 用户级/项目级双 tab，服务器列表 + 连接状态 + 连接/断开
  * - 子代理 (subagents) / 技能 (skills): agent 定义与技能列表，内容自
@@ -46,6 +52,7 @@ import SettingsMcpView from "./SettingsMcpView";
 import SettingsPluginView from "./SettingsPluginView";
 import {
   SettingsBackIcon,
+  SettingsDesktopIcon,
   SettingsGlobalIcon,
   SettingsHooksIcon,
   SettingsMcpIcon,
@@ -56,6 +63,7 @@ import {
   SettingsSubagentsIcon,
 } from "./HeaderIcons";
 import { SettingsSelect } from "./SettingsSelect";
+import { SettingsTabs } from "./SettingsManageComponents";
 import "../styles/SettingsPage.css";
 import { useDesktopChrome } from "./DesktopChromeContext";
 import { isDesktopHost, isMacHiddenTitlebar } from "../utils/platform";
@@ -187,7 +195,8 @@ export interface SettingsPageProps {
 import type { McpSettingsFocus } from "../types";
 
 export type NavKey =
-  | "global"
+  | "basic"
+  | "desktop"
   | "personalization"
   | "project"
   | "plugins"
@@ -253,10 +262,10 @@ export const UNSET_OPTION_LABEL = "未设置（默认：中文）";
 /**
  * 视图档位下拉的未设置态（settings.json 顶层没有 `viewMode`）：与「AI 回复语言」
  * 同一口径 —— 下拉没有 placeholder 语义，未设置就用显式项表达，文案点明缺省档
- * （`DEFAULT_VIEW_MODE` = 聚焦视图），保证「未设置时显示 ≡ 生效」。一旦文件里写过
- * 该键就不再显示此项。
+ * （缺省是**完整转录**，不是聚焦视图：`isFocusViewMode` 只认显式 `"focus"`），
+ * 保证「未设置时显示 ≡ 生效」。一旦文件里写过该键就不再显示此项。
  */
-export const VIEW_MODE_UNSET_LABEL = "未设置（默认：聚焦视图）";
+export const VIEW_MODE_UNSET_LABEL = "未设置（默认：完整转录）";
 /** 主题下拉的选项（静态，值与 host 侧 configStore 的 themeSource 同串）。 */
 const THEME_OPTIONS = [
   { value: "system", label: "跟随系统" },
@@ -264,7 +273,8 @@ const THEME_OPTIONS = [
   { value: "dark", label: "深色" },
 ];
 /** 视图档位下拉的选项（spec ui/focus-view.md 场景 1）：值与 settings.json 的
- *  `viewMode` 同串，缺省 `"focus"`（不写这个键就是聚焦视图）。控件用下拉而不是
+ *  `viewMode` 同串，缺省是完整转录（不写这个键就是完整转录，只有显式 `"focus"`
+ *  才是聚焦视图）。控件用下拉而不是
  *  开关，是为将来加档位（2026-12-10 拍板）。 */
 const VIEW_MODE_OPTIONS = [
   { value: "focus", label: "聚焦视图" },
@@ -309,7 +319,6 @@ const NOTIFICATION_ROWS: Array<{
   },
 ];
 export const CONTEXT_LENGTH_PLACEHOLDER = "跟随模型配置（默认 200k）";
-export const AUTO_MEMORY_FREQUENCY_PLACEHOLDER = "默认 1 轮";
 /** 生效值来自机器环境变量时的行内说明（可编辑，保存后写入用户级 settings.json）。 */
 export const ENV_SOURCE_HINT = "当前值来自系统环境变量；保存后以本页设置为准";
 
@@ -334,21 +343,18 @@ export interface NavGroup {
 
 /** 导航：8 项分 3 组（对齐原型 settings-navigation.ts；插件市场 2026-09 由
     「新对话」下方入口迁入设置页）。图标 = Figma 导出的 SVG（settings-*.svg），
-    非 codicon 字体。 */
+    非 codicon 字体。
+    2026-12-31 拍板：组名「AI 与扩展」改为「自定义」（对齐 CC 桌面端 Customize），
+    「记忆」从「通用」移进这一组——它和技能/子代理/钩子/MCP 同属用户可定制的配置。 */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "通用",
+    // 2026-12-31 拍板：全局设置页原来的三张卡片（基础设置 / 聊天显示 /
+    // 桌面端设置）摊平到「通用」组下，各自成为一个导航项——不再有合并的
+    // 「全局设置」总览页（/config 现在落在「基础设置」）。
     items: [
-      { key: "global", label: "全局设置", icon: SettingsGlobalIcon },
-      {
-        // 2026-12-09 拍板：这一项的用户可见名字由「记忆」改为「记忆」——该视图
-        // 的全部内容都是记忆（三档 AGENTS.md + 自动记忆规则），且与 CC 桌面设置页
-        // （Customize → Memory，官方中文译作「记忆」）对齐。导航 key 保持
-        // `personalization` 不动（宿主下发 nav 时用的就是它）。
-        key: "personalization",
-        label: "记忆",
-        icon: SettingsPersonalizationIcon,
-      },
+      { key: "basic", label: "基础设置", icon: SettingsGlobalIcon },
+      { key: "desktop", label: "桌面端设置", icon: SettingsDesktopIcon },
     ],
   },
   {
@@ -356,8 +362,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ key: "project", label: "项目设置", icon: SettingsProjectIcon }],
   },
   {
-    label: "AI 与扩展",
+    label: "自定义",
     items: [
+      {
+        // 2026-12-09 拍板：这一项的用户可见名字由「记忆」改为「记忆」——该视图
+        // 的全部内容都是记忆（三档 AGENTS.md），且与 CC 桌面设置页
+        // （Customize → Memory，官方中文译作「记忆」）对齐。导航 key 保持
+        // `personalization` 不动（宿主下发 nav 时用的就是它）。
+        key: "personalization",
+        label: "记忆",
+        icon: SettingsPersonalizationIcon,
+      },
       { key: "plugins", label: "插件市场", icon: SettingsPluginsIcon },
       { key: "skills", label: "技能", icon: SettingsSkillsIcon },
       { key: "subagents", label: "子代理", icon: SettingsSubagentsIcon },
@@ -373,9 +388,13 @@ export const NAV_GROUPS: NavGroup[] = [
 const navGroupsForCurrentHost = (): NavGroup[] =>
   NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) => !(item.key === "plugins" && isDesktopHost()),
-    ),
+    items: group.items.filter((item) => {
+      if (item.key === "plugins" && isDesktopHost()) return false;
+      // 「桌面端设置」是桌面独有的本地偏好（主题 / 系统通知 / 保持唤醒），
+      // 非桌面宿主没有这些控件，整项隐藏。
+      if (item.key === "desktop" && !isDesktopHost()) return false;
+      return true;
+    }),
   })).filter((group) => group.items.length > 0);
 
 const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -415,7 +434,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   onToggleBuiltinPlugin,
   onPrefillPrompt,
 }) => {
-  const [activeNav, setActiveNav] = useState<NavKey>(initialNav ?? "global");
+  const [activeNav, setActiveNav] = useState<NavKey>(initialNav ?? "basic");
 
   // macOS 全屏状态（desktop 宿主有 Provider 供值，无 Provider 时读默认
   // false）——设置页占满整个 view 时由自身窗口行承接红绿灯让位，系统全屏
@@ -449,9 +468,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   // 提交时不写该键（见文件顶部 UNSET 说明与 spec agent-config 场景 7–8）。
   const [language, setLanguage] = useState("");
   const [contextLength, setContextLength] = useState("");
-  const [autoMemoryFrequency, setAutoMemoryFrequency] = useState("");
-  // 自动记忆开关不做占位态：它的真实默认就是「开」，三态开关更难用（spec 场景 7）。
-  const [autoMemoryEnabled, setAutoMemoryEnabled] = useState(true);
   // 核心工具收进 REPL（Code Mode）（`enableReplCoreTools`）：缺省**开**（与 Claude Code 的
   // code mode 同形态：七个热工具只在脚本里可达，`tools[]` 因此缩到载体本身；读起来更
   // 该平铺的工作形态用 `enableReplCoreTools: false` 退回）。总开关 `enableRepl` 不进设置页，
@@ -459,7 +475,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const [enableReplCoreTools, setEnableReplCoreTools] = useState(true);
   // 视图档位（spec ui/focus-view.md 场景 1）：settings.json 顶层键 `viewMode`，
   // 草稿直接存档位字符串（`"focus"` 收起过程块 / `"verbose"` 完整转录），`""` 表示
-  // 文件里没有这个键（未设置态，生效值即缺省档聚焦视图）。控件是下拉而非开关：
+  // 文件里没有这个键（未设置态，生效值即缺省档完整转录）。控件是下拉而非开关：
   // 将来加档位只需要往 VIEW_MODE_OPTIONS 里加一项。
   // 这里改的是**持久默认**；`/focus on|off` 是会话级覆盖、不落盘，两边互不写。
   const [viewMode, setViewMode] = useState<string>("");
@@ -622,16 +638,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       if (canWrite("contextLength")) {
         setContextLength(
           data.contextLength === undefined ? "" : String(data.contextLength),
-        );
-      }
-      if (canWrite("autoMemoryEnabled")) {
-        setAutoMemoryEnabled(data.autoMemoryEnabled ?? true);
-      }
-      if (canWrite("autoMemoryFrequency")) {
-        setAutoMemoryFrequency(
-          data.autoMemoryFrequency === undefined
-            ? ""
-            : String(data.autoMemoryFrequency),
         );
       }
       if (canWrite("enableReplCoreTools")) {
@@ -975,16 +981,13 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
         </aside>
 
         <main className="settings-content">
-          {activeNav === "global" && (
+          {activeNav === "basic" && (
             <div className="settings-view">
               <header className="settings-page-header">
-                <h1>全局设置</h1>
-                <p>管理 Lewis IDE 的界面、模型和基础行为。</p>
+                <h1>基础设置</h1>
+                <p>AI 回复语言、上下文长度、核心工具与对话呈现方式。</p>
               </header>
               <section className="settings-section">
-                <div className="settings-section-heading">
-                  <h2>基础设置</h2>
-                </div>
                 <div className="settings-card">
                   <div className="settings-row">
                     <div className="settings-row-copy">
@@ -1110,20 +1113,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                       </label>
                     </div>
                   </div>
-                </div>
-              </section>
-              {/* 「聊天显示」区块（spec ui/focus-view.md 场景 1）：聚焦视图的唯一
-                  入口 —— 聊天界面上不挂按钮（输入框工具行与聊天顶栏都试过，均被
-                  否：前者的按钮已经排满，后者在桌面端本来就是「展开面板」一颗，
-                  2026-11-27 用户拍板）。独立成节、不塞进「基础设置」：它不改模型
-                  行为，只改「这段对话怎么显示」。形态与「桌面端设置」同构，用一级
-                  h2 分节——卡内的 settings-row-group-title 是桌面端「系统通知」
-                  那一档内部的二级小字，不是通用分组形态，别拿它开小组。 */}
-              <section className="settings-section">
-                <div className="settings-section-heading">
-                  <h2>聊天显示</h2>
-                </div>
-                <div className="settings-card">
+                  {/* 「视图档位」（spec ui/focus-view.md 场景 1）：聚焦视图的唯一入口 ——
+                      聊天界面上不挂按钮（输入框工具行与聊天顶栏都试过，均被否：前者的按钮
+                      已经排满，后者在桌面端本来就是「展开面板」一颗，2026-11-27 用户拍板）。
+                      2026-12-31 先随全局设置摊平时单独成为「聊天显示」页，同日用户又拍板
+                      并回「基础设置」卡片（只有一个下拉，单占一个导航项太重）。 */}
                   <div className="settings-row">
                     <div className="settings-row-copy">
                       <h3>视图档位</h3>
@@ -1160,215 +1154,220 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                   </div>
                 </div>
               </section>
-              {/* 「桌面端设置」区块（仅桌面端渲染，见 spec desktop-settings
-                  场景 3）：主题为桌面端独有的本地偏好——经 host 直连通道
-                  （setThemeSource）持久化于桌面 configStore，不走 stdio
-                  updateConfiguration/共享 settings.json，选择即时生效、无「保存」
-                  按钮。2026-09-08 拍板从「基础设置」拆出。「系统通知」分组（spec
-                  desktop-notifications.md 故事 3）同属此档：经
-                  setNotificationSettings 持久化于同一 configStore，三类等级
-                  （回合完成只有两档）+ 提示音下拉 + 「通知时提醒我」开关；未收到
-                  desktopNotificationSettings 广播时不渲染。 */}
-              {(themeSource !== undefined ||
-                keepAwakeSettings !== undefined ||
-                notificationLevels !== undefined) && (
-                <section className="settings-section">
-                  <div className="settings-section-heading">
-                    <h2>桌面端设置</h2>
-                  </div>
-                  <div className="settings-card">
-                    {themeSource !== undefined && (
-                      <div className="settings-row">
-                        <div className="settings-row-copy">
-                          <h3>主题</h3>
-                          <p>选择应用的显示外观，跟随系统或固定浅色/深色</p>
-                        </div>
-                        <div className="settings-control">
-                          <SettingsSelect
-                            testId="settings-select-theme"
-                            label="主题"
-                            value={theme}
-                            options={THEME_OPTIONS}
-                            onChange={(next) => {
-                              const source = next as ThemeSource;
-                              setDraftTheme(source);
-                              onThemeChange?.(source);
-                            }}
-                          />
-                        </div>
+            </div>
+          )}
+
+          {/* 「桌面端设置」视图（仅桌面端渲染，见 spec desktop-settings 场景 3）：
+              主题为桌面端独有的本地偏好——经 host 直连通道（setThemeSource）持久化
+              于桌面 configStore，不走 stdio updateConfiguration/共享 settings.json，
+              选择即时生效、无「保存」按钮。2026-09-08 拍板从「基础设置」拆出；
+              「系统通知」分组（spec desktop-notifications.md 故事 3）同属此档：经
+              setNotificationSettings 持久化于同一 configStore，三类等级（回合完成
+              只有两档）+ 提示音下拉 + 「通知时提醒我」开关；未收到
+              desktopNotificationSettings 广播时不渲染。2026-12-31 摊平为「通用」组
+              下的独立导航项，各项 props 条件保留在卡片内部。 */}
+          {activeNav === "desktop" &&
+            (themeSource !== undefined ||
+              keepAwakeSettings !== undefined ||
+              notificationLevels !== undefined) && (
+            <div className="settings-view">
+              <header className="settings-page-header">
+                <h1>桌面端设置</h1>
+                <p>应用的显示外观、系统通知与保持电脑唤醒。</p>
+              </header>
+              <section className="settings-section">
+                <div className="settings-card">
+                  {themeSource !== undefined && (
+                    <div className="settings-row">
+                      <div className="settings-row-copy">
+                        <h3>主题</h3>
+                        <p>选择应用的显示外观，跟随系统或固定浅色/深色</p>
                       </div>
-                    )}
-                    {notificationLevels !== undefined && (
-                      <>
-                        <div className="settings-row-group-title">系统通知</div>
-                        {NOTIFICATION_ROWS.map((row) => (
-                          <div className="settings-row" key={row.channel}>
-                            <div className="settings-row-copy">
-                              <h3>{row.title}</h3>
-                              <p>{row.description}</p>
-                            </div>
-                            <div className="settings-control">
-                              <SettingsSelect
-                                testId={`settings-select-notification-${row.channel}`}
-                                label={`${row.title}提醒`}
-                                value={notificationLevels[row.channel]}
-                                options={
-                                  row.channel === "idle"
-                                    ? NOTIFICATION_LEVEL_OPTIONS_IDLE
-                                    : NOTIFICATION_LEVEL_OPTIONS
-                                }
-                                onChange={(next) =>
-                                  onNotificationLevelsChange?.({
-                                    [row.channel]: next as NotificationLevel,
-                                  })
-                                }
-                              />
-                            </div>
-                          </div>
-                        ))}
-                        <div className="settings-row">
+                      <div className="settings-control">
+                        <SettingsSelect
+                          testId="settings-select-theme"
+                          label="主题"
+                          value={theme}
+                          options={THEME_OPTIONS}
+                          onChange={(next) => {
+                            const source = next as ThemeSource;
+                            setDraftTheme(source);
+                            onThemeChange?.(source);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {notificationLevels !== undefined && (
+                    <>
+                      <div className="settings-row-group-title">系统通知</div>
+                      {NOTIFICATION_ROWS.map((row) => (
+                        <div className="settings-row" key={row.channel}>
                           <div className="settings-row-copy">
-                            <h3>提示音</h3>
-                            <p>系统通知弹出时播放提示音</p>
+                            <h3>{row.title}</h3>
+                            <p>{row.description}</p>
                           </div>
                           <div className="settings-control">
                             <SettingsSelect
-                              testId="settings-select-notification-sound"
-                              label="提示音"
-                              value={notificationSound ?? "system"}
-                              options={NOTIFICATION_SOUND_OPTIONS}
+                              testId={`settings-select-notification-${row.channel}`}
+                              label={`${row.title}提醒`}
+                              value={notificationLevels[row.channel]}
+                              options={
+                                row.channel === "idle"
+                                  ? NOTIFICATION_LEVEL_OPTIONS_IDLE
+                                  : NOTIFICATION_LEVEL_OPTIONS
+                              }
                               onChange={(next) =>
-                                onNotificationSoundChange?.(
-                                  next as NotificationSound,
-                                )
-                              }
-                            />
-                          </div>
-                        </div>
-                        <div className="settings-row">
-                          <div className="settings-row-copy">
-                            <h3>通知时提醒我</h3>
-                            <p>
-                              {notificationLevels.permission === "off" &&
-                              notificationLevels.question === "off"
-                                ? "权限请求和回答提问都是「关闭」，这条不会触发"
-                                : "窗口不在前台时，弹跳 Dock 图标（macOS）/ 闪烁任务栏按钮（Windows）"}
-                            </p>
-                          </div>
-                          <label className="settings-switch">
-                            <input
-                              type="checkbox"
-                              aria-label="通知时提醒我"
-                              data-testid="settings-switch-notification-draw-attention"
-                              checked={notificationDrawAttention ?? false}
-                              disabled={
-                                notificationLevels.permission === "off" &&
-                                notificationLevels.question === "off"
-                              }
-                              onChange={(e) => {
-                                // 置灰时不可切换（spec 故事 3 场景 7）：disabled 已
-                                // 挡住真实点击，这里再挡一次自动化派发。
-                                if (
-                                  notificationLevels.permission === "off" &&
-                                  notificationLevels.question === "off"
-                                ) {
-                                  return;
-                                }
-                                onNotificationDrawAttentionChange?.(
-                                  e.target.checked,
-                                );
-                              }}
-                            />
-                            <span className="settings-switch-slider"></span>
-                          </label>
-                        </div>
-                      </>
-                    )}
-                    {/* 保活三开关（spec desktop-keep-awake.md 故事 1）：总开关
-                        只放行不产生占用。关着时两个细化项**不渲染**（场景 3），
-                        「电池供电时也保持」还挂在「工作时保持电脑唤醒」下面
-                        （缩进子项，故事 3 场景 6）—— 取值照旧记在本地偏好里，
-                        重新打开按原选择生效。初值 null = 快照还没到，整组不渲染。 */}
-                    {keepAwakeSettings != null && (
-                      <>
-                        <div className="settings-row-group-title">保持唤醒</div>
-                        <div className="settings-row">
-                          <div className="settings-row-copy">
-                            <h3>保持电脑唤醒</h3>
-                            <p>
-                              会话工作时阻止电脑进入空闲休眠；不会阻止屏幕关闭，也不会阻止合盖休眠
-                            </p>
-                          </div>
-                          <label className="settings-switch">
-                            <input
-                              type="checkbox"
-                              aria-label="保持电脑唤醒"
-                              data-testid="settings-switch-keep-awake-enabled"
-                              checked={keepAwakeSettings.enabled}
-                              onChange={(e) =>
-                                onKeepAwakeChange?.({
-                                  enabled: e.target.checked,
+                                onNotificationLevelsChange?.({
+                                  [row.channel]: next as NotificationLevel,
                                 })
                               }
                             />
-                            <span className="settings-switch-slider"></span>
-                          </label>
+                          </div>
                         </div>
-                        {keepAwakeSettings.enabled && (
-                          <>
-                            <div className="settings-row settings-row-nested">
+                      ))}
+                      <div className="settings-row">
+                        <div className="settings-row-copy">
+                          <h3>提示音</h3>
+                          <p>系统通知弹出时播放提示音</p>
+                        </div>
+                        <div className="settings-control">
+                          <SettingsSelect
+                            testId="settings-select-notification-sound"
+                            label="提示音"
+                            value={notificationSound ?? "system"}
+                            options={NOTIFICATION_SOUND_OPTIONS}
+                            onChange={(next) =>
+                              onNotificationSoundChange?.(
+                                next as NotificationSound,
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                      <div className="settings-row">
+                        <div className="settings-row-copy">
+                          <h3>通知时提醒我</h3>
+                          <p>
+                            {notificationLevels.permission === "off" &&
+                            notificationLevels.question === "off"
+                              ? "权限请求和回答提问都是「关闭」，这条不会触发"
+                              : "窗口不在前台时，弹跳 Dock 图标（macOS）/ 闪烁任务栏按钮（Windows）"}
+                          </p>
+                        </div>
+                        <label className="settings-switch">
+                          <input
+                            type="checkbox"
+                            aria-label="通知时提醒我"
+                            data-testid="settings-switch-notification-draw-attention"
+                            checked={notificationDrawAttention ?? false}
+                            disabled={
+                              notificationLevels.permission === "off" &&
+                              notificationLevels.question === "off"
+                            }
+                            onChange={(e) => {
+                              // 置灰时不可切换（spec 故事 3 场景 7）：disabled 已
+                              // 挡住真实点击，这里再挡一次自动化派发。
+                              if (
+                                notificationLevels.permission === "off" &&
+                                notificationLevels.question === "off"
+                              ) {
+                                return;
+                              }
+                              onNotificationDrawAttentionChange?.(
+                                e.target.checked,
+                              );
+                            }}
+                          />
+                          <span className="settings-switch-slider"></span>
+                        </label>
+                      </div>
+                    </>
+                  )}
+                  {/* 保活三开关（spec desktop-keep-awake.md 故事 1）：总开关
+                      只放行不产生占用。关着时两个细化项**不渲染**（场景 3），
+                      「电池供电时也保持」还挂在「工作时保持电脑唤醒」下面
+                      （缩进子项，故事 3 场景 6）—— 取值照旧记在本地偏好里，
+                      重新打开按原选择生效。初值 null = 快照还没到，整组不渲染。 */}
+                  {keepAwakeSettings != null && (
+                    <>
+                      <div className="settings-row-group-title">保持唤醒</div>
+                      <div className="settings-row">
+                        <div className="settings-row-copy">
+                          <h3>保持电脑唤醒</h3>
+                          <p>
+                            会话工作时阻止电脑进入空闲休眠；不会阻止屏幕关闭，也不会阻止合盖休眠
+                          </p>
+                        </div>
+                        <label className="settings-switch">
+                          <input
+                            type="checkbox"
+                            aria-label="保持电脑唤醒"
+                            data-testid="settings-switch-keep-awake-enabled"
+                            checked={keepAwakeSettings.enabled}
+                            onChange={(e) =>
+                              onKeepAwakeChange?.({
+                                enabled: e.target.checked,
+                              })
+                            }
+                          />
+                          <span className="settings-switch-slider"></span>
+                        </label>
+                      </div>
+                      {keepAwakeSettings.enabled && (
+                        <>
+                          <div className="settings-row settings-row-nested">
+                            <div className="settings-row-copy">
+                              <h3>工作时保持电脑唤醒</h3>
+                              <p>
+                                会话有正在进行的模型调用、工具执行或后台任务时保持唤醒
+                              </p>
+                            </div>
+                            <label className="settings-switch">
+                              <input
+                                type="checkbox"
+                                aria-label="工作时保持电脑唤醒"
+                                data-testid="settings-switch-keep-awake-working"
+                                checked={keepAwakeSettings.whileWorking}
+                                onChange={(e) =>
+                                  onKeepAwakeChange?.({
+                                    whileWorking: e.target.checked,
+                                  })
+                                }
+                              />
+                              <span className="settings-switch-slider"></span>
+                            </label>
+                          </div>
+                          {keepAwakeSettings.whileWorking && (
+                            <div className="settings-row settings-row-nested-deep">
                               <div className="settings-row-copy">
-                                <h3>工作时保持电脑唤醒</h3>
+                                <h3>电池供电时也保持</h3>
                                 <p>
-                                  会话有正在进行的模型调用、工具执行或后台任务时保持唤醒
+                                  用电池供电时也保持唤醒；关掉后拔掉电源立即允许休眠
                                 </p>
                               </div>
                               <label className="settings-switch">
                                 <input
                                   type="checkbox"
-                                  aria-label="工作时保持电脑唤醒"
-                                  data-testid="settings-switch-keep-awake-working"
-                                  checked={keepAwakeSettings.whileWorking}
+                                  aria-label="电池供电时也保持"
+                                  data-testid="settings-switch-keep-awake-on-battery"
+                                  checked={keepAwakeSettings.onBattery}
                                   onChange={(e) =>
                                     onKeepAwakeChange?.({
-                                      whileWorking: e.target.checked,
+                                      onBattery: e.target.checked,
                                     })
                                   }
                                 />
                                 <span className="settings-switch-slider"></span>
                               </label>
                             </div>
-                            {keepAwakeSettings.whileWorking && (
-                              <div className="settings-row settings-row-nested-deep">
-                                <div className="settings-row-copy">
-                                  <h3>电池供电时也保持</h3>
-                                  <p>
-                                    用电池供电时也保持唤醒；关掉后拔掉电源立即允许休眠
-                                  </p>
-                                </div>
-                                <label className="settings-switch">
-                                  <input
-                                    type="checkbox"
-                                    aria-label="电池供电时也保持"
-                                    data-testid="settings-switch-keep-awake-on-battery"
-                                    checked={keepAwakeSettings.onBattery}
-                                    onChange={(e) =>
-                                      onKeepAwakeChange?.({
-                                        onBattery: e.target.checked,
-                                      })
-                                    }
-                                  />
-                                  <span className="settings-switch-slider"></span>
-                                </label>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </section>
-              )}
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              </section>
             </div>
           )}
 
@@ -1408,34 +1407,36 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="settings-view">
               <header className="settings-page-header">
                 <h1>记忆</h1>
-                <p>配置用户级、项目级和个人级 AGENTS.md，以及自动记忆规则。</p>
+                <p>配置用户级、项目级和个人级 AGENTS.md。</p>
               </header>
               <section className="settings-section">
-                <div className="settings-section-heading">
-                  <h2>AGENTS.md</h2>
-                  <p>通过文本内容定义 AI 的长期工作规则</p>
-                </div>
+                {/* 2026-12-31 拍板：改成技能/子代理/钩子/MCP 那套管理视图布局——
+                    tab 栏移到卡片外（SettingsTabs 工具栏：tab 在左、主操作在右），
+                    正文留在下方卡片里，不再另起「AGENTS.md」小节标题。 */}
+                <SettingsTabs
+                  tabs={AGENTS_SCOPES.map((scope) => ({
+                    key: scope,
+                    label: AGENTS_SCOPE_LABELS[scope],
+                  }))}
+                  activeTab={activeScope}
+                  onChange={(key) => setActiveScope(key as AgentsScope)}
+                  ariaLabel="规则范围"
+                  actions={
+                    <button
+                      type="button"
+                      className="settings-save-btn"
+                      disabled={
+                        !onSaveAgentsContent ||
+                        agentsSaving ||
+                        !isScopeEditable(activeScope)
+                      }
+                      onClick={handleSaveAgents}
+                    >
+                      保存{AGENTS_SCOPE_LABELS[activeScope]}配置
+                    </button>
+                  }
+                />
                 <div className="settings-card agents-card">
-                  <div
-                    className="settings-tabs"
-                    role="tablist"
-                    aria-label="规则范围"
-                  >
-                    {AGENTS_SCOPES.map((scope) => (
-                      <button
-                        key={scope}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeScope === scope}
-                        className={`settings-tab${
-                          activeScope === scope ? " is-active" : ""
-                        }`}
-                        onClick={() => setActiveScope(scope)}
-                      >
-                        {AGENTS_SCOPE_LABELS[scope]}
-                      </button>
-                    ))}
-                  </div>
                   {activeScope === "local" && (
                     <p className="agents-local-hint">
                       个人级记忆只对本项目生效、不进 git；请确认 .gitignore
@@ -1475,104 +1476,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                         setContentForScope(activeScope, e.target.value)
                       }
                     />
-                    <div className="settings-actions">
-                      <button
-                        type="button"
-                        className="settings-save-btn"
-                        disabled={
-                          !onSaveAgentsContent ||
-                          agentsSaving ||
-                          !isScopeEditable(activeScope)
-                        }
-                        onClick={handleSaveAgents}
-                      >
-                        保存{AGENTS_SCOPE_LABELS[activeScope]}配置
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section className="settings-section">
-                <div className="settings-section-heading">
-                  <h2>自动记忆规则</h2>
-                </div>
-                <div className="settings-card memory-card">
-                  <div className="settings-row">
-                    <div className="settings-row-copy">
-                      <h3>开启自动记忆</h3>
-                      <p>自动从对话中提取稳定偏好并写入记忆，默认开启</p>
-                      {orgManaged("autoMemoryEnabled") && (
-                        <p className="settings-row-hint">由组织配置管理</p>
-                      )}
-                      {envManaged("autoMemoryEnabled") && (
-                        <p className="settings-row-hint">{ENV_SOURCE_HINT}</p>
-                      )}
-                    </div>
-                    <label className="settings-switch">
-                      <input
-                        type="checkbox"
-                        aria-label="开启自动记忆"
-                        checked={autoMemoryEnabled}
-                        disabled={
-                          !configurationData || orgManaged("autoMemoryEnabled")
-                        }
-                        onChange={(e) => {
-                          const next = e.target.checked;
-                          setAutoMemoryEnabled(next);
-                          commitToggle(
-                            "autoMemoryEnabled",
-                            next,
-                            configurationData?.autoMemoryEnabled ?? true,
-                          );
-                        }}
-                      />
-                      <span className="settings-switch-slider"></span>
-                    </label>
-                  </div>
-                  <div className="settings-row">
-                    <div className="settings-row-copy">
-                      <h3>触发记忆提取会话轮次</h3>
-                      <p>达到指定对话轮次后执行记忆提取，默认 1 轮</p>
-                      {orgManaged("autoMemoryFrequency") && (
-                        <p className="settings-row-hint">由组织配置管理</p>
-                      )}
-                      {envManaged("autoMemoryFrequency") && (
-                        <p className="settings-row-hint">{ENV_SOURCE_HINT}</p>
-                      )}
-                    </div>
-                    <div className="memory-turns">
-                      {/* 未设置态：文件里没有 autoMemoryFrequency 时留空 +
-                          placeholder 显示系统默认（1 轮），保存时不写该键。
-                          开关一行刻意不做占位态（真实默认即「开」，三态更难用，
-                          spec agent-config 场景 7）。
-                          被组织配置覆盖时显示的是**生效值**并置灰（不可编辑）。 */}
-                      <input
-                        className="settings-number-input memory-turns-input"
-                        type="number"
-                        aria-label="触发记忆提取会话轮次"
-                        min={1}
-                        max={100}
-                        placeholder={AUTO_MEMORY_FREQUENCY_PLACEHOLDER}
-                        value={autoMemoryFrequency}
-                        disabled={
-                          !configurationData ||
-                          orgManaged("autoMemoryFrequency")
-                        }
-                        onChange={(e) => {
-                          pendingKeysRef.current.add("autoMemoryFrequency");
-                          setAutoMemoryFrequency(e.target.value);
-                        }}
-                        {...submitOnBlurOrEnter(() =>
-                          commitNumber(
-                            "autoMemoryFrequency",
-                            autoMemoryFrequency,
-                            configurationData?.autoMemoryFrequency,
-                          ),
-                        )}
-                      />
-                      <span>轮</span>
-                    </div>
                   </div>
                 </div>
               </section>

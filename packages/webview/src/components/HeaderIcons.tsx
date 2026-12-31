@@ -269,6 +269,13 @@ export const SettingsGlobalIcon: React.FC<IconProps> = ({
   <i className={iconClass("settings", className)} aria-hidden="true" />
 );
 
+/** 「桌面端设置」导航项（2026-12-31 从全局设置拆出）：显示器。 */
+export const SettingsDesktopIcon: React.FC<IconProps> = ({
+  className = "header-icon",
+}) => (
+  <i className={iconClass("device-desktop", className)} aria-hidden="true" />
+);
+
 export const SettingsPersonalizationIcon: React.FC<IconProps> = ({
   className = "header-icon",
 }) => (

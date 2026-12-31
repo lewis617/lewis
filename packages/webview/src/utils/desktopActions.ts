@@ -19,7 +19,7 @@ export interface DesktopAction {
   label: string;
   /** 分组：导航类动作 vs 设置页入口 */
   group: "navigation" | "settings";
-  /** 副标题。设置类写 "设置 → 通用" / "设置 → 工作区" / "设置 → AI 与扩展"；导航类写空字符串 */
+  /** 副标题。设置类写 "设置 → 通用" / "设置 → 工作区" / "设置 → 自定义"；导航类写空字符串 */
   groupLabel: string;
   /** 别名，参与匹配但不出现在界面文案里 */
   hints: string[];
@@ -99,7 +99,22 @@ const navigationActions: DesktopAction[] = [
  *  别名表按 NavKey 穷举成 Record：设置页新增一个导航分组时，这里少了对应条目
  *  会**编译报错**，不会像手抄两份那样静默漏进面板。 */
 const settingsHints: Record<NavKey, string[]> = {
-  global: ["设置", "全局", "settings", "general"],
+  // 「视图档位 / 聊天显示」：焦点视图开关 2026-12-31 从单独的「聊天显示」页并回
+  // 基础设置卡片，搜索别名一并保留在这里。
+  basic: [
+    "基础设置",
+    "全局设置",
+    "全局",
+    "语言",
+    "上下文",
+    "视图档位",
+    "聊天显示",
+    "聚焦视图",
+    "settings",
+    "general",
+    "view",
+  ],
+  desktop: ["桌面端设置", "主题", "通知", "保持唤醒", "desktop", "theme"],
   // 视图名 2026-12-09 由「个性化」改为「记忆」（见 SettingsPage 的 NAV_GROUPS），
   // 旧名留作搜索别名：改名前用过的人继续打「个性化」也能搜到同一项。
   personalization: ["记忆", "个性化", "memory", "customize"],
