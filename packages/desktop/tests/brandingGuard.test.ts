@@ -87,6 +87,7 @@ describe("Lewis desktop branding and packaging guard", () => {
       win: { target: unknown; icon: string };
       asar?: boolean;
       asarUnpack?: string[];
+      extraResources?: Array<{ from: string; to: string }>;
       npmRebuild?: boolean;
     };
   };
@@ -104,6 +105,11 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(pkg.build.mac.hardenedRuntime).toBe(false);
     expect(pkg.build.mac.notarize).toBe(false);
     expect(pkg.build.files).not.toContain("resources/wave-cli");
+    // The bundled CLI ships as an extraResource (copied out of the asar so the
+    // daemon can run it under ELECTRON_RUN_AS_NODE).
+    expect(pkg.build.extraResources).toEqual([
+      { from: "resources/cli", to: "cli" },
+    ]);
     expect(pkg.build.files).toContain("assets/icon.png");
     expect(pkg.build.mac.icon).toBe("assets/icon.png");
     expect(pkg.build.win.icon).toBe("assets/icon.png");
@@ -148,13 +154,14 @@ describe("Lewis desktop branding and packaging guard", () => {
       expect(fs.existsSync(path.join(packageRoot, "scripts", script))).toBe(true);
     }
     const gitignore = readFile(".gitignore");
-    expect(gitignore).not.toMatch(/wave|bundleCli/i);
+    expect(gitignore).not.toMatch(/wave/i);
+    // The bundled CLI (resources/cli) is generated at build time — never commit it.
+    expect(gitignore).toContain("resources/cli/");
     const scriptNames = fs.readdirSync(path.join(packageRoot, "scripts"));
     expect(
-      scriptNames.filter((name) =>
-        /releaseNotes|bundleCli|binaryResolver/.test(name),
-      ),
+      scriptNames.filter((name) => /releaseNotes|binaryResolver/.test(name)),
     ).toEqual([]);
+    expect(scriptNames).toContain("bundleCli.mjs");
     expect(pkg.scripts).toMatchObject({
       "sync:webview": "node scripts/syncWebview.mjs",
       prerun: "node scripts/prerun.mjs",

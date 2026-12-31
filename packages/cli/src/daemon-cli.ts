@@ -11,6 +11,7 @@
  */
 
 import {
+  ensureRuntimeDeps,
   installUnhandledRejectionClaim,
   rethrowUnhandledRejection,
 } from "./core/index.js";
@@ -40,5 +41,17 @@ export async function startDaemonCli(socketPath: string): Promise<void> {
     socketPath: resolvedSocketPath,
   });
   await server.start();
+
+  // Install the on-demand runtime dependencies (image codec + ripgrep + search
+  // tools) *after* the socket is listening. The desktop client waits 10s for
+  // this socket to accept and reports "初始化失败" when it does not; a cold-cache
+  // install pulls ~25MB, which takes longer than that on a slow link — blocking
+  // `server.start()` behind it turned a first launch that was merely slow into
+  // one that looked like a crash. Nothing races: each tool resolves its
+  // dependency lazily, and `onInstalled` resets those memos as each one lands, so
+  // a turn that ran while the download was in flight is re-resolved afterwards.
+  // A failure here is non-fatal by construction (`ensureRuntimeDeps` never
+  // throws); the affected tool degrades.
+  void ensureRuntimeDeps();
   // Ready — any error that follows goes to the daemon log via stderr.
 }

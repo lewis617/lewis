@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "pnpm run compile",
-    "compile": "pnpm run sync:webview && tsup",
+    "compile": "pnpm run sync:webview && node scripts/bundleCli.mjs && tsup",
     "sync:webview": "node scripts/syncWebview.mjs",
     "prerun": "node scripts/prerun.mjs",
     "run": "pnpm run compile && node scripts/dev.mjs",
@@ -59,6 +59,12 @@
     "asarUnpack": [
       "**/node_modules/node-pty/build/**",
       "**/node_modules/node-pty/prebuilds/**"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/cli",
+        "to": "cli"
+      }
     ],
     "npmRebuild": false,
     "afterPack": "scripts/afterPack.js",

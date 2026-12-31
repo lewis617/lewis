@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { resolveFromAnchors } from "./cliHome.js";
 import { isPackageOnDisk } from "./packageOnDisk.js";
 
 /**
@@ -39,19 +39,24 @@ export function resolveRipgrep(requireFn: NodeRequire): string | undefined {
 /**
  * Path to the ripgrep binary, or `undefined` when grep is unavailable (the Grep
  * tool reports it, file search throws its own error). Memoised once resolved —
- * callers on a hot path pay a string check after that. Resolved from this
- * package's own `node_modules`.
+ * callers on a hot path pay a string check after that.
+ *
+ * Looked up through both anchors (`cliHome.ts`): an install that cannot see the
+ * wrapper from its own position still finds the downloaded copy.
  */
 export function getRgPath(): string | undefined {
   if (!resolutionAttempted) {
     resolutionAttempted = true;
-    cached = resolveRipgrep(createRequire(import.meta.url));
+    cached = resolveFromAnchors(resolveRipgrep);
   }
   return cached;
 }
 
 /**
- * Forget the memoised path so the next {@link getRgPath} resolves again (tests).
+ * Forget the memoised path so the next {@link getRgPath} resolves again. Called
+ * by the runtime-dependency installer once rg is on disk — without it a process
+ * that asked for rg *before* the download finished would report grep as missing
+ * for its whole lifetime. Also used by tests.
  */
 export function resetRipgrep(): void {
   cached = undefined;

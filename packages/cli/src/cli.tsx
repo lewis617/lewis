@@ -1,6 +1,7 @@
 import React from "react";
 import { render } from "ink";
 import {
+  ensureRuntimeDeps,
   installUnhandledRejectionClaim,
   rethrowUnhandledRejection,
 } from "./core/index.js";
@@ -73,6 +74,14 @@ export async function startCli(options: CliOptions): Promise<void> {
     report: (note) => logger.warn(`[cli] ${note}`),
     crash: rethrowUnhandledRejection,
   });
+
+  // Install the on-demand runtime dependencies (image codec + ripgrep +
+  // search tools) before the UI comes up. Waiting is the point: pasting an image
+  // or running a search a second later must not race a download. Costs ~16ms
+  // once they are installed (marker hit), ~6MB/20MB worth of time on the first
+  // run of a host-bundled CLI. A failed download only degrades the affected
+  // tool — never throws.
+  await ensureRuntimeDeps();
 
   const {
     restoreSessionId,

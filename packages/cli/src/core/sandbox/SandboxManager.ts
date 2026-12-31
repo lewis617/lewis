@@ -40,8 +40,13 @@ import {
   getSandboxTempDir,
 } from "./runtimeConfig.js";
 import type { SandboxRuntimeConfig } from "./runtimeConfig.js";
-import { loadSandboxRuntime } from "../utils/sandboxRuntime.js";
+import {
+  isSandboxRuntimeAvailable,
+  loadSandboxRuntime,
+  resetSandboxRuntime,
+} from "../utils/sandboxRuntime.js";
 import type { SandboxRuntimeModule } from "../utils/sandboxRuntime.js";
+import { ensureRuntimeDeps } from "../utils/runtimeDeps.js";
 import { splitBashCommand, stripEnvVars } from "../utils/bashParser.js";
 
 export interface SandboxDecision {
@@ -270,16 +275,44 @@ export class SandboxManager {
     return this.runtime;
   }
 
-  /** 加载运行时；缺包时警告一次并降级为不启用沙箱。 */
+  /**
+   * 加载运行时；缺包时先按需下载一次再重试，仍失败就警告一次并降级为不启用沙箱。
+   *
+   * `@anthropic-ai/sandbox-runtime` 不进 CLI bundle（12MB vendor），宿主副本的
+   * CLI 也没有 node_modules，所以「装了没装」是运行期的事实。这里把它当第三个
+   * 运行时依赖交给 `ensureRuntimeDeps`：只在真的启用沙箱、真的要跑第一条沙箱命令
+   * 时付这一次下载；装好之后 `resetSandboxRuntime()` 让同一个进程（daemon）重新
+   * 解析。
+   */
   private async loadRuntimeWithFallback(): Promise<SandboxRuntimeModule | null> {
     const loaded = await this.loadRuntime();
-    if (!loaded) {
+    if (loaded) return loaded;
+    // 测试注入的 loadRuntime（`deps.loadRuntime`）不走按需下载：那条路径是运行期
+    // 事实，只在真实加载时成立。
+    if (!this.deps.loadRuntime) {
+      const installed = await ensureRuntimeDeps({ includeSandbox: true });
+      // 只看沙箱自己这一行。`installed.available` 是整批的结论：图片编解码或
+      // ripgrep 失败也会把它判成 false，这与「沙箱能不能用」毫无关系，却会让
+      // 刚下好的沙箱在本次会话里彻底不生效。
+      resetSandboxRuntime();
+      if (isSandboxRuntimeAvailable()) {
+        this.runtime = null;
+        const retried = await this.loadRuntime();
+        if (retried) return retried;
+      }
       this.warnOnce(
         "runtime-missing",
-        "sandbox-runtime is not installed; commands run without the sandbox",
+        `sandbox-runtime is not installed and could not be downloaded${
+          installed.reason ? `: ${installed.reason}` : ""
+        }; commands run without the sandbox`,
       );
+      return null;
     }
-    return loaded;
+    this.warnOnce(
+      "runtime-missing",
+      "sandbox-runtime is not installed; commands run without the sandbox",
+    );
+    return null;
   }
 
   private buildConfig() {
@@ -333,11 +366,15 @@ export class SandboxManager {
     if (this.initializing) return this.initializing;
 
     this.initializing = (async () => {
-      const runtime = await this.loadRuntimeWithFallback();
-      if (!runtime) return false;
-      const baseConfig = this.buildBaseConfig();
-      if (!baseConfig) return false;
+      // The `finally` has to cover the early returns too: leaving a resolved
+      // `false` in `this.initializing` made every later call this session read
+      // that promise instead of retrying (the sandbox runtime did get installed
+      // by then, but this instance never looked again).
       try {
+        const runtime = await this.loadRuntimeWithFallback();
+        if (!runtime) return false;
+        const baseConfig = this.buildBaseConfig();
+        if (!baseConfig) return false;
         await this.initializeRuntime(runtime, baseConfig);
         this.initialized = true;
         return true;
