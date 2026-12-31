@@ -14,9 +14,11 @@
  * sessionId.
  */
 
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { app } from "electron";
 import {
   LewisDaemonClient,
   type ClientNotificationMethod,
@@ -65,10 +67,91 @@ export interface DaemonTransportOptions {
   log?: (...args: unknown[]) => void;
 }
 
-/** Resolve the local CLI entry script: env override, then repo layout. */
+/**
+ * Bundled CLI dir shipped by electron-builder as an extraResource:
+ * `<resources>/cli` packaged, `<app>/resources/cli` in dev. A packaged
+ * install dir is read-only on macOS/Windows, so the CLI that actually runs is a
+ * copy under the user home (see {@link prepareBundledCli}).
+ */
+export function bundledCliDir(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, "cli")
+    : path.join(app.getAppPath(), "resources", "cli");
+}
+
+/**
+ * Runtime CLI dir under the user home (writable, mirrors a flat npm install).
+ * Same dir the remote path pushes to (`~/.lewis/cli/desktop`, see
+ * `remoteHosts.ts`), so the desktop app and a remote host run the CLI from the
+ * same layout — and the runtime dependencies the CLI installs itself land in the
+ * shared `~/.lewis/cli/node_modules` one level up, which the bundle resolves
+ * through its own parent chain.
+ */
+export function cliInstallDir(): string {
+  return path.join(os.homedir(), ".lewis", "cli", "desktop");
+}
+
+/**
+ * Copy the bundled CLI at [bundledDir] into [installDir] when it is missing or
+ * when its bundle bytes drift from the bundled one. Returns the runtime entry.
+ */
+export function prepareBundledCliFrom(
+  bundledDir: string,
+  installDir: string,
+): string {
+  const dir = bundledDir;
+  const bundledEntry = path.join(dir, "bin", "lewis.js");
+  if (!fs.existsSync(bundledEntry)) {
+    throw new Error(`内置 CLI 缺失（${bundledEntry}）。请重新安装应用。`);
+  }
+  const installEntry = path.join(installDir, "bin", "lewis.js");
+  const bundledBundle = path.join(dir, "dist", "bundle", "lewis.mjs");
+  const installedBundle = path.join(installDir, "dist", "bundle", "lewis.mjs");
+  // Content comparison instead of a version-string check: local dev reinstalls
+  // (`desktop:install`) refresh the app without bumping its version, so an
+  // unchanged version number cannot be trusted as "same CLI".
+  const needCopy =
+    !fs.existsSync(installEntry) ||
+    fileHash(bundledBundle) !== fileHash(installedBundle);
+  if (needCopy) {
+    fs.mkdirSync(installDir, { recursive: true });
+    // Replace the CLI files only — the downloaded runtime dependencies live in
+    // the shared ~/.lewis/cli dir, so an upgrade never forces re-downloading
+    // them.
+    fs.rmSync(path.join(installDir, "dist"), { recursive: true, force: true });
+    fs.rmSync(installEntry, { force: true });
+    fs.rmSync(path.join(installDir, "package.json"), { force: true });
+    fs.cpSync(dir, installDir, { recursive: true });
+  }
+  return installEntry;
+}
+
+/**
+ * Copy the app's bundled CLI into `~/.lewis/cli/desktop` when it is missing or
+ * when the bundled bundle bytes drift. Returns the runtime entry path.
+ */
+function prepareBundledCli(): string {
+  return prepareBundledCliFrom(bundledCliDir(), cliInstallDir());
+}
+
+/** sha256 of a file's bytes, or "" when it can't be read (missing/corrupt). */
+function fileHash(p: string): string {
+  try {
+    return createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Resolve the local CLI entry script: env override, then the CLI bundled inside
+ * the app (packaged: copied into `~/.lewis/cli/desktop` on first use), then the
+ * repo layout (dev).
+ */
 export function resolveLewisBin(): string {
   const override = process.env.LEWIS_CLI_PATH?.trim();
   if (override) return override;
+  if (app.isPackaged) return prepareBundledCli();
   const candidates = [
     // dist/main/index.cjs -> packages/desktop/dist/main -> packages/cli
     path.resolve(__dirname, "../../../cli/bin/lewis.js"),

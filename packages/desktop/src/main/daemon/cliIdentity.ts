@@ -24,9 +24,9 @@ function sha256File(filePath: string): string | undefined {
 /**
  * Walk up from `lewisBin` looking for a real CLI package (bin/lewis.js,
  * package.json and dist/bundle/lewis.mjs). Returns undefined when the desktop
- * cannot point at a launchable CLI — e.g. a packaged app without LEWIS_CLI_PATH
- * — so version checks are skipped instead of restarting a daemon we could not
- * replace.
+ * cannot point at a launchable CLI — e.g. a `LEWIS_CLI_PATH` pointing at a
+ * script outside an installed package — so version checks are skipped instead
+ * of restarting a daemon we could not replace.
  */
 export function readLocalCliIdentity(
   lewisBin: string,

@@ -61,6 +61,12 @@ export * from "./utils/globalLogger.js";
 export * from "./utils/mcpUtils.js";
 export * from "./utils/messageOperations.js";
 export * from "./utils/notificationXml.js";
+// 按需下载的运行时依赖（sharp / @vscode/ripgrep / search tools / sandbox）：
+// 两个 CLI 入口（`--daemon` 与交互式 TUI）都在起服务前 await 它。
+export {
+  ensureRuntimeDeps,
+  type RuntimeDepsResult,
+} from "./utils/runtimeDeps.js";
 export * from "./utils/path.js";
 export * from "./utils/promptHistory.js";
 export * from "./utils/rewindCheckpoints.js";

@@ -340,6 +340,27 @@ describe("SandboxManager", () => {
       expect.stringContaining("sandbox-runtime is not installed"),
     );
   });
+
+  it("tries again once the runtime shows up", async () => {
+    // A failed first attempt used to be left in `this.initializing`, so every
+    // later call read that resolved `false` instead of looking again — the
+    // sandbox stayed off for the rest of the session even after the runtime was
+    // installed.
+    const runtime = createRuntime();
+    let available = false;
+    const manager = new SandboxManager({
+      getConfiguration: () => ({ sandbox: { enabled: true } }),
+      workdir: WORKDIR,
+      platform: "darwin",
+      loadRuntime: async () => (available ? (runtime as never) : null),
+    });
+
+    await expect(manager.ensureInitialized()).resolves.toBe(false);
+
+    available = true;
+    await expect(manager.ensureInitialized()).resolves.toBe(true);
+    expect(runtime.SandboxManager.initialize).toHaveBeenCalledTimes(1);
+  });
 });
 
 /**

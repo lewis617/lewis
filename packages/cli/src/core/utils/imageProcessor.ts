@@ -26,7 +26,7 @@
  * so a missing codec costs one failed resolution rather than one per image.
  * {@link resetImageProcessor} forgets the memoised result for tests.
  */
-import { createRequire } from "node:module";
+import { resolveFromAnchors } from "./cliHome.js";
 import { logger } from "./globalLogger.js";
 import { isPackageOnDisk } from "./packageOnDisk.js";
 
@@ -121,18 +121,23 @@ export function resolveSharp(requireFn: NodeRequire): SharpFactory | undefined {
  * The image codec, or `undefined` when this process cannot resize images.
  * Resolved once on first call — callers on a hot path pay a single boolean
  * check after that.
+ *
+ * Looked up through both anchors (`cliHome.ts`): an install that cannot see the
+ * wrapper from its own position still finds the downloaded copy.
  */
 export function getImageProcessor(): SharpFactory | undefined {
   if (!resolutionAttempted) {
     resolutionAttempted = true;
-    cached = resolveSharp(createRequire(import.meta.url));
+    cached = resolveFromAnchors(resolveSharp);
   }
   return cached;
 }
 
 /**
  * Forget the memoised result so the next {@link getImageProcessor} resolves
- * again (tests).
+ * again. Called by the runtime-dependency installer once sharp is on disk (a
+ * process that asked for the codec before the download finished would otherwise
+ * keep "images unavailable" for its whole lifetime). Also used by tests.
  */
 export function resetImageProcessor(): void {
   cached = undefined;

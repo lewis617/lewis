@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { resolveFromAnchors } from "./cliHome.js";
 import { isPackageOnDisk } from "./packageOnDisk.js";
 
 /**
@@ -62,20 +62,24 @@ export function resolveSearchTools(
 
 /**
  * Binary paths for the search tools, or `undefined` when they are unavailable
- * (no package for this platform). Memoised once resolved — the Bash tool asks
- * on every call. Resolved from this package's own `node_modules`.
+ * (no package for this platform, download failed). Memoised once resolved — the
+ * Bash tool asks on every call.
+ *
+ * Looked up through both anchors (`cliHome.ts`): an install that cannot see the
+ * wrapper from its own position still finds the downloaded copy.
  */
 export function getSearchTools(): SearchToolPaths | undefined {
   if (!resolutionAttempted) {
     resolutionAttempted = true;
-    cached = resolveSearchTools(createRequire(import.meta.url));
+    cached = resolveFromAnchors(resolveSearchTools);
   }
   return cached;
 }
 
 /**
- * Forget the memoised paths so the next {@link getSearchTools} resolves again
- * (tests).
+ * Forget the memoised paths so the next {@link getSearchTools} resolves again.
+ * Called by the runtime-dependency installer once the binaries are on disk, and
+ * by tests.
  */
 export function resetSearchTools(): void {
   cached = undefined;

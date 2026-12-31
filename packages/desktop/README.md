@@ -66,8 +66,17 @@ xvfb-run -a pnpm --filter @lewis617/lewis-desktop run smoke:crash:headless  # Li
   (`LEWIS_LOGS_DIR` overrides the log directory).
 - Daemon socket: `~/.lewis/daemon.sock` on POSIX; on Windows a
   `\\.\pipe\lewis-daemon-<digest>` named pipe derived from that default path.
-- CLI entry: `LEWIS_CLI_PATH` if set, otherwise repo-layout candidates relative
-  to the main bundle / cwd (`packages/cli/bin/lewis.js`).
+- CLI entry: `LEWIS_CLI_PATH` if set; otherwise the CLI bundled inside the app
+  (`<resources>/cli` as an extraResource, copied into `~/.lewis/cli/desktop` on
+  first use — refreshed whenever the bundle bytes drift from the app's);
+  otherwise, in dev, repo-layout candidates relative to the main bundle / cwd
+  (`packages/cli/bin/lewis.js`).
+- CLI runtime dependencies: the CLI installs what it needs on demand (sharp,
+  `@vscode/ripgrep`, the embedded search tools, and
+  `@anthropic-ai/sandbox-runtime` once the sandbox is enabled) into the shared
+  `~/.lewis/cli/node_modules`, so the bundled copy is just three files and an
+  app upgrade never re-downloads them. A failed download degrades only the tool
+  that needs it.
 - User settings: `~/.lewis/settings.json` via daemon RPC
   (`getUserSettings` / `updateUserSettings`).
 - Deep links: `lewis://` (declared in Info.plist on macOS via
@@ -108,6 +117,11 @@ What the electron-builder config (the `build` field of `package.json`) does:
 - **Files** — `dist/**`, `webview/**`, `assets/icon.png`, `package.json`
   inside `app.asar`, plus production `node_modules` chosen by
   electron-builder (`node-pty`, `js-yaml`, `tar` and their transitive deps).
+- **Bundled CLI** — `scripts/bundleCli.mjs` (run by `compile`) copies the CLI's
+  `bin/`, `dist/` and `package.json` into `resources/cli/`, and
+  `build.extraResources` ships that as `<resources>/cli`. The gitignored
+  `resources/cli/` is regenerated on every build; without it the packaged app
+  has no daemon to start (`初始化失败：lewis daemon exited with code 1`).
   `@lewis617/lewis` is a devDependency and is bundled into
   `dist/main/index.cjs` by tsup, so the packaged app does not depend on the
   workspace layout for the host surface.
