@@ -1,9 +1,11 @@
 /**
- * LoadingLogo - Lewis mark with a light-sweep animation shown while the
- * initial state is loading.
+ * LoadingLogo - the Lewis wordmark with a light-sweep animation shown while
+ * the initial state is loading.
  *
- * Uses the codicon chat-sparkle glyph; the sweep overlay is a second copy
- * with clip-path + brightness(3) + screen blend.
+ * The mark is the plain "Lewis" wordmark (LewisLogo), not the app icon's
+ * manga silhouette: a single line of text sweeps cleanly, while the traced
+ * figure just turns into noise at this size. The sweep overlay is a second
+ * copy painted with clip-path + brightness(3) + screen blend.
  *
  * Optionally carries one line of progress text under the mark: the host
  * reports what startup is doing right now so a slow start does not read as
@@ -11,26 +13,15 @@
  */
 
 import React, { useEffect, useState } from "react";
+import { LewisLogo } from "./LewisLogo";
 import "../styles/LoadingLogo.css";
 
 /** Delay before the first startup stage text appears, so fast starts stay quiet. */
 export const STAGE_REVEAL_DELAY_MS = 300;
 
-const BrandMark: React.FC<{ size: number }> = ({ size }) => (
-  <i
-    className="codicon codicon-chat-sparkle"
-    aria-hidden="true"
-    style={{
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      width: size,
-      height: size,
-      fontSize: size,
-      lineHeight: 1,
-    }}
-  />
-);
+/** Wordmark height in px — same as the welcome view's wordmark, so the
+ *  loading state and the welcome screen share one wordmark size. */
+export const LOADING_WORDMARK_HEIGHT = 24;
 
 /**
  * One line of progress text with a 300ms reveal threshold.
@@ -68,10 +59,10 @@ const LoadingLogo: React.FC<{ stage?: string | null }> = ({ stage }) => (
   <div className="loading-logo-container">
     <div className="loading-logo">
       <div className="loading-logo-base">
-        <BrandMark size={48} />
+        <LewisLogo height={LOADING_WORDMARK_HEIGHT} />
       </div>
       <div className="loading-logo-light" aria-hidden="true">
-        <BrandMark size={48} />
+        <LewisLogo height={LOADING_WORDMARK_HEIGHT} />
       </div>
     </div>
     <LoadingStageText text={stage} />
