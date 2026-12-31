@@ -21,6 +21,7 @@ const COMMAND = "./scripts/deploy.sh --check";
 function createManager(options: {
   autoAllowBashIfSandboxed?: boolean;
   withConfiguration?: boolean;
+  askRules?: string[];
 }): PermissionManager {
   const container = new Container();
   container.register("CurrentWorkdir", WORKDIR);
@@ -34,7 +35,7 @@ function createManager(options: {
     } as unknown as ConfigurationService;
     container.register("ConfigurationService", configurationService);
   }
-  return new PermissionManager(container);
+  return new PermissionManager(container, { askRules: options.askRules });
 }
 
 function bashContext(
@@ -95,14 +96,33 @@ describe("PermissionManager — sandboxed Bash auto-allow", () => {
     expect(decision.behavior).toBe("deny");
   });
 
-  it("does not let the sandbox bypass plan mode", async () => {
+  it("allows sandboxed Bash in plan mode through the plan-mode Bash allow", async () => {
     const manager = createManager({ autoAllowBashIfSandboxed: true });
 
     const decision = await manager.checkPermission(
       bashContext(manager, { sandboxed: true, permissionMode: "plan" }),
     );
 
-    expect(decision.behavior).toBe("deny");
+    expect(decision.behavior).toBe("allow");
+  });
+
+  it("still asks in plan mode when an ask rule matches a sandboxed Bash command", async () => {
+    const manager = createManager({
+      autoAllowBashIfSandboxed: true,
+      askRules: ["Bash"],
+    });
+    const callback = vi.fn(async () => ({ behavior: "allow" as const }));
+    const context = manager.createContext(
+      BASH_TOOL_NAME,
+      "plan",
+      callback,
+      { command: COMMAND, workdir: WORKDIR, sandboxed: true },
+      "tool_1",
+    );
+
+    await manager.checkPermission(context);
+
+    expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it("keeps explicit deny rules winning over the sandbox", async () => {
