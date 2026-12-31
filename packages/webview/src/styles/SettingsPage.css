@@ -584,6 +584,17 @@
   cursor: not-allowed;
 }
 
+/* 主按钮里的 codicon 跟随按钮文字色。globals.css:28-35 的 `.codicon` 直接声明
+   `color: var(--lewis-icon-foreground)`（浅 #606060 / 深 #CCCCCC），会盖掉从
+   按钮继承来的颜色——深色主题下主按钮是浅灰底深字（#e0e3e5 / #191c1e），
+   浅灰加号压在浅底上几乎看不见（2026-12-31 用户报「新增钩子的加号在 dark
+   theme 下看不清」）；浅色主题是深底白字，深灰加号同样不清楚。
+   特异性 `.settings-save-btn .codicon` (0,2,0) 高于 `.codicon` (0,1,0)。
+   覆盖「新增钩子」「新增技能」「新增子代理」「添加服务器」等全部主按钮图标。 */
+.settings-save-btn .codicon {
+  color: inherit;
+}
+
 /* ---- AGENTS.md editor (tabs + project list + textarea) ---- */
 
 .settings-tabs {
@@ -729,10 +740,15 @@
   background: var(--lewis-fill-hover);
 }
 
+/* 记忆编辑器（AGENTS.md，设置页里唯一的 textarea；2026-12-31 用户要求「记忆的
+   textarea 高度可以大一些」）：原 120px 只有 5 行，改成随视口撑高——
+   100vh - 440px 是扣掉页头 + tab 栏 + 卡片内边距 + 页底留白后的大致剩余高度，
+   上限 720px 防止超大屏拉太长；min-height 仍留 120px，resize: vertical
+   拖小 / 拖大的自由度不变。 */
 .settings-textarea {
   display: block;
   width: 100%;
-  height: 120px;
+  height: clamp(240px, calc(100vh - 440px), 720px);
   min-height: 120px;
   padding: 8px 12px;
   box-sizing: border-box;
@@ -744,12 +760,6 @@
   font-family: var(--lewis-font-sans);
   font-size: 14px;
   line-height: 22px;
-}
-
-/* ---- Auto-memory rules ---- */
-
-.memory-card {
-  padding: 0 12px;
 }
 
 .settings-switch {
@@ -810,19 +820,6 @@
 .settings-switch input:disabled + .settings-switch-slider {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.memory-turns {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  color: var(--lewis-text-description);
-  font-size: 14px;
-}
-
-.memory-turns .memory-turns-input {
-  width: 120px;
 }
 
 /* ---- Read-only value (settings page is a read-only browser) ---- */

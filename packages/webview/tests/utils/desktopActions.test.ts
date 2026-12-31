@@ -19,9 +19,9 @@ const isSettings = (
 const labels = (actions: DesktopAction[]) => actions.map((a) => a.label);
 
 describe("buildDesktopActions", () => {
-  it("lists the 12 desktop actions and keeps both focus jumps before the local-only restart action", () => {
+  it("lists the 13 desktop actions and keeps both focus jumps before the local-only restart action", () => {
     const actions = buildDesktopActions();
-    expect(actions).toHaveLength(12);
+    expect(actions).toHaveLength(13);
     const navigation = actions.filter((a) => a.group === "navigation");
     expect(navigation.map((a) => a.key)).toEqual([
       "newSession",
@@ -90,9 +90,10 @@ describe("buildDesktopActions", () => {
       (a) => a.group === "settings",
     );
     expect(settings.map((a) => a.key)).toEqual([
-      "settings.global",
-      "settings.personalization",
+      "settings.basic",
+      "settings.desktop",
       "settings.project",
+      "settings.personalization",
       "settings.skills",
       "settings.subagents",
       "settings.hooks",
@@ -102,10 +103,11 @@ describe("buildDesktopActions", () => {
       "设置 → 通用",
       "设置 → 通用",
       "设置 → 工作区",
-      "设置 → AI 与扩展",
-      "设置 → AI 与扩展",
-      "设置 → AI 与扩展",
-      "设置 → AI 与扩展",
+      "设置 → 自定义",
+      "设置 → 自定义",
+      "设置 → 自定义",
+      "设置 → 自定义",
+      "设置 → 自定义",
     ]);
     expect(settings.map((a) => a.key)).not.toContain("settings.plugins");
     expect(settings.map((a) => a.key)).not.toContain("settings.remoteControl");
@@ -138,12 +140,31 @@ describe("matchDesktopActions", () => {
     expect(labels(matchDesktopActions(all, "服务"))).toEqual(["MCP 服务"]);
   });
 
-  it("matches groupLabel: ai hits the four AI 与扩展 settings", () => {
-    const hits = matchDesktopActions(all, "ai").filter(
+  it("matches groupLabel: 通用 hits the two 通用 settings", () => {
+    const hits = matchDesktopActions(all, "通用").filter(
       (a) => a.group === "settings",
     );
-    expect(labels(hits)).toEqual(["技能", "子代理", "钩子", "MCP 服务"]);
-    expect(hits.every((a) => a.groupLabel === "设置 → AI 与扩展")).toBe(true);
+    expect(labels(hits)).toEqual(["基础设置", "桌面端设置"]);
+    expect(hits.every((a) => a.groupLabel === "设置 → 通用")).toBe(true);
+  });
+
+  it("仍能用「视图档位」/「聊天显示」搜到基础设置（并回卡片后的别名）", () => {
+    expect(labels(matchDesktopActions(all, "视图档位"))).toEqual(["基础设置"]);
+    expect(labels(matchDesktopActions(all, "聊天显示"))).toEqual(["基础设置"]);
+  });
+
+  it("matches groupLabel: 自定义 hits the five 自定义 settings", () => {
+    const hits = matchDesktopActions(all, "自定义").filter(
+      (a) => a.group === "settings",
+    );
+    expect(labels(hits)).toEqual([
+      "记忆",
+      "技能",
+      "子代理",
+      "钩子",
+      "MCP 服务",
+    ]);
+    expect(hits.every((a) => a.groupLabel === "设置 → 自定义")).toBe(true);
   });
 
   it("matches hint aliases", () => {

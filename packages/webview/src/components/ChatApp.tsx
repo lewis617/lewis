@@ -795,7 +795,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     value: boolean;
   } | null>(null);
   const persistentViewMode = state.configurationData?.viewMode;
-  // 缺省档是聚焦视图（`"verbose"` 才显式关），所以判据不看 `=== "focus"`。
+  // 缺省是完整转录，只有显式 `"focus"` 才是聚焦视图（`isFocusViewMode` 只认 `"focus"`）。
   const focusViewDefault = isFocusViewMode(persistentViewMode);
   const focusSessionId = state.currentSession?.id;
   // 新会话的 id 要到第一轮才铸出来：那一刻把覆盖认领到这条会话名下，别让
@@ -858,7 +858,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 打开设置页时选中的初始导航项（更多菜单打开 → global；/agents → subagents、
   // /skills → skills）。desktop 每次打开都会重挂载 SettingsPage，此值经
   // initialNav 传入。
-  const [settingsNav, setSettingsNav] = useState<NavKey>("global");
+  const [settingsNav, setSettingsNav] = useState<NavKey>("basic");
   // 设置页「MCP 服务」的落点上下文：从会话侧栏连接器卡那一行点进来时带服务器名
   // 与来源档，设置页据此选中对应 Tab 并描一下那一行（spec ecosystem/mcp.md 场景
   // 36）。其余入口置空 = 老落点（用户级 Tab 顶部）。
@@ -3953,9 +3953,9 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         return;
       }
       if (trimmedText === "/config") {
-        // 不再弹窗：与点击头部设置按钮一致，打开设置页「全局设置」选项卡
+        // 不再弹窗：与点击头部设置按钮一致，打开设置页「基础设置」选项卡
         // （2026-08-29 用户拍板，对齐 /agents → subagents、/skills → skills；
-        // 见 SettingsPage 全局设置视图）。
+        // 见 SettingsPage 基础设置视图；2026-12-31 全局设置摊平后落在 basic）。
         handleOpenSettings();
         return;
       }
@@ -4048,7 +4048,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         return;
       }
       if (trimmedText === "/memory") {
-        // 记忆的编辑面在设置页左导航「记忆」（三档 AGENTS.md + 自动记忆规则），
+        // 记忆的编辑面在设置页左导航「记忆」（用户级/项目级/个人级三档 AGENTS.md），
         // 所以这条与 /agents /skills /hooks 同一范式：唤起设置页并选中该视图
         // （spec memory-management.md「`/memory` 唤起设置页的记忆视图」）。
         handleOpenSettings("personalization");
@@ -4292,7 +4292,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     dispatch({ type: "HIDE_DIALOG" });
   }, []);
 
-  // 设置页提交用户偏好（全局设置 / 记忆）：**没有保存按钮**，每个控件改动时
+  // 设置页提交用户偏好（基础设置 / 桌面端设置 / 记忆）：**没有保存按钮**，每个控件改动时
   // 自己提交自己那一键，这里只负责转发 updateConfiguration。失败回执
   // （configurationError）由设置页用于回滚；成功/失败 toast 由宿主全局提示，
   // 设置页不渲染页面内反馈（见 spec agent-config「设置页控件的保存时机」与

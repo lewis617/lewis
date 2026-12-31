@@ -2,7 +2,8 @@
  * SettingsManageComponents - 设置页管理视图共享组件（技能 / 子代理 / 钩子 / MCP）
  *
  * 四个管理视图共用同一形态（2026-08-29 用户拍板：来源 Tab；2026-09-01 用户
- * 拍板：设置页只针对当前项目，删除项目分组卡片，项目 Tab 直接平铺）。
+ * 拍板：设置页只针对当前项目，删除项目分组卡片，项目 Tab 直接平铺）。记忆视图
+ * 2026-12-31 也换用这套 tab 工具栏（tab 在左、保存按钮在右）。
  * 这里只放纯展示的共享件；每个视图自己的数据获取 / 操作逻辑留在各视图内。
  */
 
@@ -23,6 +24,9 @@ export interface SettingsTabsProps {
   /** 切换条滚动容器（`.settings-tabs`）的 ref。调用方需要观察横向溢出时传入
    *  （插件市场用它决定两端渐隐提示的显隐，spec ecosystem/plugin 场景 5）。 */
   stripRef?: React.Ref<HTMLDivElement>;
+  /** tablist 的无障碍名称，缺省「来源范围」（技能/子代理/钩子/MCP 按来源分档）；
+   *  记忆视图的三档是作用域而不是来源，传「规则范围」。 */
+  ariaLabel?: string;
 }
 
 /** 来源 Tab 栏（复用记忆视图的 settings-tabs 样式） */
@@ -32,12 +36,13 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({
   onChange,
   actions,
   stripRef,
+  ariaLabel = "来源范围",
 }) => (
   <div className="settings-card-toolbar">
     <div
       className="settings-tabs"
       role="tablist"
-      aria-label="来源范围"
+      aria-label={ariaLabel}
       ref={stripRef}
     >
       {tabs.map((tab) => (

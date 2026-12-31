@@ -41,9 +41,8 @@ export interface DesktopConfigData {
   /** 用户偏好：减少动效（顶层 prefersReducedMotion）。 */
   prefersReducedMotion?: boolean;
   /**
-   * 用户偏好：默认视图档位（顶层 `viewMode`，缺省为 `focus`；`verbose` = 完整
-   * 转录）。设置页「视图档位」下拉写的就是这一键（spec ui/focus-view.md
-   * 场景 1）。
+   * 用户偏好：默认视图档位（顶层 `viewMode`，缺省为完整转录；`focus` = 聚焦
+   * 视图）。设置页「视图档位」下拉写的就是这一键（spec ui/focus-view.md 场景 1）。
    */
   viewMode?: ViewMode;
   /**

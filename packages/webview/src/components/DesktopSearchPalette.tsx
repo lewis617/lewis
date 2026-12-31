@@ -11,6 +11,7 @@ import {
   NewSessionIcon,
   RefreshIcon,
   SearchIcon,
+  SettingsDesktopIcon,
   SettingsGlobalIcon,
   SidebarExpandIcon,
   SlashBoxIcon,
@@ -58,8 +59,10 @@ const iconForAction = (action: DesktopAction): PaletteIcon => {
       return RefreshIcon;
     case "settings":
       switch (target.nav) {
-        case "global":
+        case "basic":
           return SettingsGlobalIcon;
+        case "desktop":
+          return SettingsDesktopIcon;
         case "personalization":
           return SettingsPersonalizationIcon;
         case "project":
