@@ -1439,7 +1439,7 @@ The top-level \`sandbox\` key runs Bash commands inside an OS-level sandbox (fil
 \`DISABLE_TELEMETRY\` stops all telemetry export; \`OTEL_EXPORTER_OTLP_*\` points Lewis at your own collector; the top-level \`otelHeadersHelper\` supplies a rotating credential. See the Telemetry section of [ENV.md](\${LEWIS_SKILL_DIR}/ENV.md).
 
 ### 14. Other Settings
-- \`language\`: Preferred language for agent communication, injected verbatim into the system prompt. Supported values are \`zh-CN\` / \`en-US\`; the default is \`zh-CN\`.
+- \`language\`: Preferred language for agent communication, injected verbatim into the system prompt. Supported values are \`zh-CN\` / \`en-US\`. Unset by default — nothing is injected, so the model answers in the user's language.
 - \`model\` / \`fastModel\`: Model scalars, each winning over its \`LEWIS_*\` environment variable.
 - \`autoMemoryEnabled\`: Enable or disable auto-memory (default: \`true\`).
 - \`autoMemoryFrequency\`: Frequency of auto-memory extraction turns (default: \`1\`).

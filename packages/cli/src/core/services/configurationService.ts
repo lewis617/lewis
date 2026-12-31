@@ -42,7 +42,6 @@ import {
 import {
   DEFAULT_LEWIS_CONTEXT_WINDOW,
   DEFAULT_LEWIS_MAX_OUTPUT_TOKENS,
-  DEFAULT_LANGUAGE,
 } from "../utils/constants.js";
 import { ClientOptions } from "openai";
 import { parseCustomHeaders } from "../utils/stringUtils.js";
@@ -801,15 +800,15 @@ export class ConfigurationService {
 
   /**
    * Resolves preferred language with fallbacks
-   * Resolution priority: override > options > settings.json > default (`zh-CN`)
+   * Resolution priority: override > options > settings.json > unset
    *
-   * 末尾的默认值保证「未设置」时也有明确生效值。调用方不得再假定
-   * 「undefined = 不注入语言指令」。
+   * 「未设置」是正常状态：返回 undefined，调用方据此**不注入**语言指令
+   * （模型按用户提问的语言作答）。默认不预设任何回复语言。
    *
    * @param constructorLanguage - Language override (optional)
-   * @returns Resolved language (never empty)
+   * @returns Resolved language, or undefined when unset
    */
-  resolveLanguage(constructorLanguage?: string): string {
+  resolveLanguage(constructorLanguage?: string): string | undefined {
     // 1. Override (highest priority)
     if (constructorLanguage !== undefined) {
       return constructorLanguage;
@@ -825,8 +824,8 @@ export class ConfigurationService {
       return this.liveConfiguration.language;
     }
 
-    // 4. Default
-    return DEFAULT_LANGUAGE;
+    // 4. Unset — no language instruction is injected
+    return undefined;
   }
 
   /**

@@ -258,7 +258,7 @@ export interface AgentsConflict {
  * 被「进设置页看一眼」钉成 200000（见同名边界说明）。把已写过的值清空等同
  * 「不改该键」——不提供「清除 / 恢复默认」按钮（载荷没有删键语义）。
  */
-export const UNSET_OPTION_LABEL = "未设置（默认：中文）";
+export const UNSET_OPTION_LABEL = "未设置（默认：不指定语言）";
 /**
  * 视图档位下拉的未设置态（settings.json 顶层没有 `viewMode`）：与「AI 回复语言」
  * 同一口径 —— 下拉没有 placeholder 语义，未设置就用显式项表达，文案点明缺省档
@@ -464,7 +464,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   }, [activeNav, mcpFocus, onMcpFocusConsumed]);
 
   // 用户偏好草稿（configurationData 回填后同步）。`""` = 未设置（settings.json
-  // 里没有该键）——此时控件显示系统默认（占位符 /「未设置（默认：中文）」项），
+  // 里没有该键）——此时控件显示系统默认（占位符 /「未设置（默认：不指定语言）」项），
   // 提交时不写该键（见文件顶部 UNSET 说明与 spec agent-config 场景 7–8）。
   const [language, setLanguage] = useState("");
   const [contextLength, setContextLength] = useState("");
@@ -992,7 +992,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                   <div className="settings-row">
                     <div className="settings-row-copy">
                       <h3>AI 回复语言</h3>
-                      <p>设置 AI 回复时使用的语言（技术术语与代码保持原文）</p>
+                      <p>设置 AI 回复时使用的语言（技术术语与代码保持原文）；不设置时由模型按提问语言作答</p>
                       {orgManaged("language") && (
                         <p className="settings-row-hint">由组织配置管理</p>
                       )}
@@ -1000,8 +1000,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div className="settings-control">
                       {/* 未设置态：文件里没有 language 键时用显式项表达（下拉
                           没有 placeholder 语义），选中它 = 保持未设置、保存时
-                          不写该键；其默认值与 SDK 解析链末尾的 DEFAULT_LANGUAGE
-                          （zh-CN）同串，保证「未设置时显示 ≡ 生效」。一旦文件里
+                          不写该键；未设置本身就是默认态（SDK 解析链没有兜底值，
+                          不注入语言指令），保证「未设置时显示 ≡ 生效」。一旦文件里
                           写过该键就不再显示此项（不提供「恢复默认」入口）。 */}
                       <SettingsSelect
                         testId="settings-select-language"

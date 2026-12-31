@@ -50,8 +50,8 @@ export interface AgentOptions {
   maxTokens?: number;
   /**
    * Preferred language for agent communication, injected verbatim into the
-   * system prompt (`# Language\nAlways respond in <value>`). When unset, the
-   * resolve chain falls back to `DEFAULT_LANGUAGE` (`zh-CN`).
+   * system prompt (`# Language\nAlways respond in <value>`). Unset by default —
+   * when nothing sets it, no language instruction is injected.
    */
   language?: string;
   /**

@@ -181,7 +181,7 @@ export class Agent {
     return this.configurationService.resolveMaxOutputTokens();
   }
 
-  public getLanguage(): string {
+  public getLanguage(): string | undefined {
     return this.configurationService.resolveLanguage();
   }
 
