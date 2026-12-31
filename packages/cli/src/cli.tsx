@@ -7,6 +7,7 @@ import {
 import { App } from "./components/App.js";
 import { getPendingAgentDestroy } from "./contexts/useChat.js";
 import { cleanupLogs, logger } from "./utils/logger.js";
+import { clearTerminalTitle } from "./utils/terminalTitle.js";
 import { describeWorktreeSurvival, removeWorktree } from "./utils/worktree.js";
 import { BaseAppProps } from "./types.js";
 
@@ -140,6 +141,11 @@ export async function startCli(options: CliOptions): Promise<void> {
 
   // Wait for the app to finish unmounting
   await waitUntilExit();
+
+  // 标题已在 <TerminalTitle> 卸载时清过一次（幂等，这里多半是 no-op）；但卸载
+  // 清理万一没跑到，也要在 teardown 等待之前把标签页标题让回去，别让
+  // 最长的 5 秒收尾把旧标题留在那里。
+  clearTerminalTitle();
 
   // ...which only *started* the agent teardown. Let it finish before exiting,
   // otherwise the bash trees it was about to signal survive as orphans.

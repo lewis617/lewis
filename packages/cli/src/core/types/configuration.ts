@@ -215,6 +215,14 @@ export interface LewisConfiguration {
    */
   preferredNotifChannel?: PreferredNotifChannel;
   /**
+   * 终端标签页 / 窗口标题是否跟随 `/rename` 设置的会话标题（默认 `true`，
+   * 键名照 Claude Code 的同名设置）。设为 `false` 时忽略会话的自定义标题，只用
+   * 首条用户消息（会话主题）或产品名。只在交互 TUI 生效（`-p` / `--daemon`
+   * 不写标题），且只读用户级 `~/.lewis/settings.json`（与 `prefersReducedMotion`
+   * 同一层）。
+   */
+  terminalTitleFromRename?: boolean;
+  /**
    * Retired spelling of `enableRepl`, still accepted in local settings files so
    * a settings file written before the rename keeps working.
    */
@@ -359,6 +367,8 @@ export interface UserPreferenceSettings {
   prefersReducedMotion?: boolean;
   /** 终端通知通道（settings.json 顶层 \`preferredNotifChannel\`）。 */
   preferredNotifChannel?: PreferredNotifChannel;
+  /** 终端标题是否跟随 /rename 的会话标题（settings.json 顶层 terminalTitleFromRename，默认 true）。 */
+  terminalTitleFromRename?: boolean;
 }
 
 /** 用户偏好键（设置页控件）。 */

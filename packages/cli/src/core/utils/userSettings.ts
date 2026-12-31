@@ -43,6 +43,7 @@ export interface CliSettings {
   viewMode?: ViewMode;
   prefersReducedMotion?: boolean;
   preferredNotifChannel?: PreferredNotifChannel;
+  terminalTitleFromRename?: boolean;
 }
 
 function envContextLength(raw: unknown): number | undefined {
@@ -140,6 +141,9 @@ function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
   if (preferredNotifChannel !== undefined) {
     settings.preferredNotifChannel = preferredNotifChannel;
   }
+  if (typeof data.terminalTitleFromRename === "boolean") {
+    settings.terminalTitleFromRename = data.terminalTitleFromRename;
+  }
   return settings;
 }
 
@@ -184,6 +188,7 @@ export function readUserPreferenceView(
     viewMode: "default",
     prefersReducedMotion: "default",
     preferredNotifChannel: "default",
+    terminalTitleFromRename: "default",
   };
 
   const language = selectPreference<string>([
@@ -268,6 +273,14 @@ export function readUserPreferenceView(
     sources.preferredNotifChannel = preferredNotifChannel.source;
   }
 
+  const terminalTitleFromRename = selectPreference<boolean>([
+    ["user", user.terminalTitleFromRename],
+  ]);
+  if (terminalTitleFromRename) {
+    values.terminalTitleFromRename = terminalTitleFromRename.value;
+    sources.terminalTitleFromRename = terminalTitleFromRename.source;
+  }
+
   return { values, sources };
 }
 
@@ -294,6 +307,8 @@ export async function updateUserPreferenceSettings(
   const hasReducedMotion = typeof patch.prefersReducedMotion === "boolean";
   const hasNotifChannel =
     asPreferredNotifChannel(patch.preferredNotifChannel) !== undefined;
+  const hasTitleFromRename =
+    typeof patch.terminalTitleFromRename === "boolean";
   if (
     !hasLanguage &&
     !hasContextLength &&
@@ -302,7 +317,8 @@ export async function updateUserPreferenceSettings(
     !hasReplCoreTools &&
     !hasViewMode &&
     !hasReducedMotion &&
-    !hasNotifChannel
+    !hasNotifChannel &&
+    !hasTitleFromRename
   ) {
     return toSettings(data);
   }
@@ -337,13 +353,16 @@ export async function updateUserPreferenceSettings(
       patch.preferredNotifChannel,
     );
   }
+  if (hasTitleFromRename) {
+    data.terminalTitleFromRename = patch.terminalTitleFromRename;
+  }
 
   mkdirSync(dirname(filePath), { recursive: true });
   await atomicWriteFile(filePath, `${JSON.stringify(data, null, 2)}\n`);
   return toSettings(data);
 }
 
-/** 只认 viewMode / prefersReducedMotion / preferredNotifChannel 的 CLI 启动期读取。 */
+/** 只认 viewMode / prefersReducedMotion / preferredNotifChannel / terminalTitleFromRename 的 CLI 启动期读取。 */
 export function readCliSettings(
   filePath: string = getUserConfigPaths()[0],
 ): CliSettings {
@@ -355,6 +374,9 @@ export function readCliSettings(
   }
   if (settings.preferredNotifChannel !== undefined) {
     result.preferredNotifChannel = settings.preferredNotifChannel;
+  }
+  if (settings.terminalTitleFromRename !== undefined) {
+    result.terminalTitleFromRename = settings.terminalTitleFromRename;
   }
   return result;
 }
