@@ -261,6 +261,111 @@ describe("DiffManager", () => {
     await vi.waitFor(() => {
       expect(frame()).toContain("Not a git repository");
     });
+    // No diff ran, so the header has no command to name.
+    expect(frame()).not.toContain("git diff");
+  });
+
+  it("names the range it actually diffed when there is no commit yet", async () => {
+    vi.mocked(getWorkspaceDiff).mockResolvedValue({
+      ...workspaceResult,
+      base: { label: "索引", sha: null, kind: "index", ref: null },
+    });
+    const { frame } = renderDiff();
+
+    await vi.waitFor(() => expect(frame()).toContain("src/a.ts"));
+    expect(frame()).toContain("git diff --cached");
+    expect(frame()).not.toContain("git diff HEAD");
+  });
+
+  it("keeps the overlay inside its row budget with a long file list", async () => {
+    const files = Array.from({ length: 30 }, (_, index) => ({
+      path: `src/file-${index}.ts`,
+      status: "modified" as const,
+      additions: 1,
+      deletions: 0,
+      hunks: "@@ -1 +1 @@\n-old\n+new",
+      truncated: false,
+      binary: false,
+    }));
+    vi.mocked(getWorkspaceDiff).mockResolvedValue({
+      ...workspaceResult,
+      files,
+    });
+    const { frame, stdin, settle } = renderDiff();
+
+    await vi.waitFor(() => expect(frame()).toContain("src/file-0.ts"));
+    // maxHeight={20} is the whole overlay: borders, title, stats and hint
+    // included, not just the scrolling list.
+    expect(frame().split("\n")).toHaveLength(20);
+    expect(frame()).toContain("Esc close");
+
+    stdin.write(ENTER);
+    await settle();
+    expect(frame()).toContain("@@ -1 +1 @@");
+    expect(frame()).toContain("Esc back");
+    expect(frame().split("\n").length).toBeLessThanOrEqual(20);
+  });
+
+  it("shows an untracked file's note above its lines", async () => {
+    vi.mocked(getWorkspaceDiff).mockResolvedValue(workspaceResult);
+    const { frame, stdin, settle } = renderDiff();
+    await vi.waitFor(() => expect(frame()).toContain("src/a.ts"));
+
+    stdin.write(DOWN);
+    await settle();
+    stdin.write(ENTER);
+    await settle();
+    const output = frame();
+    expect(output).toContain("New file not yet staged");
+    expect(output).toContain("+only line");
+  });
+
+  it("does not reset the file cursor when an arrow hits the end of the sources", async () => {
+    vi.mocked(getWorkspaceDiff).mockResolvedValue(workspaceResult);
+    const twoFileTurn: Message[] = [
+      {
+        id: "u1",
+        role: "user",
+        timestamp: new Date().toISOString(),
+        blocks: [{ type: "text", content: "edit two files", stage: "end" }],
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        timestamp: new Date().toISOString(),
+        blocks: [
+          editBlock("src/turn-a.ts", "one", "1"),
+          editBlock("src/turn-b.ts", "two", "2"),
+        ],
+      },
+    ];
+    const { frame, stdin, settle } = renderDiff(twoFileTurn);
+    await vi.waitFor(() => expect(frame()).toContain("src/a.ts"));
+
+    stdin.write(DOWN);
+    await settle();
+    expect(frame()).toContain("▶ src/b.ts");
+
+    // On the first source ← has nowhere to go: the file cursor must stay put
+    // instead of jumping back to the top for a switch that never happened.
+    stdin.write(LEFT);
+    await settle();
+    expect(frame()).toContain("▶ src/b.ts");
+
+    // → switches to the turn, and that switch does reset the cursor.
+    stdin.write(RIGHT);
+    await settle();
+    expect(frame()).toContain("Turn 1");
+    expect(frame()).toContain("▶ src/turn-a.ts");
+
+    stdin.write(DOWN);
+    await settle();
+    expect(frame()).toContain("▶ src/turn-b.ts");
+
+    // Already on the last source: → must leave the cursor on src/turn-b.ts.
+    stdin.write(RIGHT);
+    await settle();
+    expect(frame()).toContain("▶ src/turn-b.ts");
   });
 
   it("refuses to present a half-finished merge as the user's diff", async () => {

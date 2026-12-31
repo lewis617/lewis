@@ -40,7 +40,8 @@ const repoRoot = (() => {
     "init",
   ]);
   // One edit to a tracked file and one untracked file: the two shapes the
-  // overlay renders differently (hunks vs. a "not staged yet" note).
+  // overlay renders differently (hunks vs. hunks under a "not staged yet"
+  // note).
   fs.writeFileSync(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
   fs.writeFileSync(path.join(dir, "b.txt"), "brand new\n");
   return dir;
@@ -70,6 +71,7 @@ describe("DiffManager against real git", () => {
     });
     const output = stripAnsiColors(lastFrame() ?? "");
     expect(output).toContain("Uncommitted changes");
+    expect(output).toContain("git diff HEAD");
     expect(output).toContain("b.txt");
     expect(output).toContain("2 files changed");
   });
@@ -94,5 +96,27 @@ describe("DiffManager against real git", () => {
     expect(output).toContain("-two");
     expect(output).toContain("+TWO");
     expect(output).toContain("+three");
+  });
+
+  it("marks an untracked file as not staged above its lines", async () => {
+    const { lastFrame, stdin, settle } = render(
+      <DiffManager
+        workspaceRoot={repoRoot}
+        messages={[]}
+        onCancel={() => {}}
+        maxHeight={20}
+      />,
+    );
+    await vi.waitFor(() => {
+      expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
+    });
+
+    stdin.write("\u001B[B");
+    await settle();
+    stdin.write("\r");
+    await settle();
+    const output = stripAnsiColors(lastFrame() ?? "");
+    expect(output).toContain("New file not yet staged");
+    expect(output).toContain("+brand new");
   });
 });

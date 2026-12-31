@@ -3,6 +3,7 @@ import { Box, Text, useInput } from "ink";
 import {
   getWorkspaceDiff,
   type Message,
+  type WorkspaceDiffBase,
   type WorkspaceDiffFile,
 } from "../core/index.js";
 import {
@@ -18,10 +19,18 @@ import { useTerminalSize } from "../contexts/useTerminalSize.js";
 
 /** Overlay height as a fraction of the terminal height. */
 const DIFF_OVERLAY_HEIGHT_RATIO = 0.6;
-/** Title + stats row. */
-const LIST_CHROME_ROWS = 2;
-/** Title + source row + path row + hint row. */
-const DETAIL_CHROME_ROWS = 4;
+/**
+ * Rows the file list spends outside the scrollable content: the two border
+ * rows, the title, the stats row and the key hint. Every rendered row counts
+ * — the overlay has to stay inside `maxHeight` even in a short pane.
+ */
+const LIST_CHROME_ROWS = 5;
+/**
+ * Rows the detail view spends outside the hunks: the two border rows, the
+ * title, the file's path row and the key hint. The ↑/↓ "more" rows are
+ * budgeted separately in `SCROLL_INDICATOR_BUDGET`.
+ */
+const DETAIL_CHROME_ROWS = 5;
 /** ↑ / ↓ "more" indicators, at most one each. */
 const SCROLL_INDICATOR_BUDGET = 2;
 
@@ -33,7 +42,13 @@ type DiffSource =
 
 type WorkspaceState =
   | { status: "loading" }
-  | { status: "ready"; files: DiffFileEntry[]; note?: string }
+  | {
+      status: "ready";
+      files: DiffFileEntry[];
+      /** The git invocation the list stands for, e.g. `git diff HEAD`. */
+      subtitle?: string;
+      note?: string;
+    }
   | { status: "error"; message: string };
 
 export interface DiffManagerProps {
@@ -62,9 +77,18 @@ function toEntry(file: WorkspaceDiffFile): DiffFileEntry {
     note: file.binary
       ? "Binary file — no textual diff"
       : file.status === "untracked"
-        ? "New file, not staged yet"
+        ? "New file not yet staged"
         : undefined,
   };
+}
+
+/**
+ * The git invocation the uncommitted range stands for. A repository with no
+ * commit yet has no HEAD to diff against — the service compares the index
+ * instead (`--cached`), so the header must not claim `git diff HEAD` there.
+ */
+function workspaceSubtitle(base: WorkspaceDiffBase): string {
+  return base.kind === "index" ? "git diff --cached" : `git diff ${base.label}`;
 }
 
 function sourceLabel(source: DiffSource | undefined): string {
@@ -72,8 +96,15 @@ function sourceLabel(source: DiffSource | undefined): string {
   return `Turn ${source.turn.turnIndex}`;
 }
 
-function sourceSubLabel(source: DiffSource | undefined): string {
-  if (!source || source.kind === "workspace") return "git diff HEAD";
+function sourceSubLabel(
+  source: DiffSource | undefined,
+  workspace: WorkspaceState,
+): string {
+  if (!source || source.kind === "workspace") {
+    // Only a real diff has a range to name: "not a git repository" and a
+    // half-finished merge have no command behind them.
+    return workspace.status === "ready" ? (workspace.subtitle ?? "") : "";
+  }
   return source.turn.promptPreview ? `"${source.turn.promptPreview}"` : "";
 }
 
@@ -156,6 +187,7 @@ export const DiffManager: React.FC<DiffManagerProps> = ({
         setWorkspace({
           status: "ready",
           files: result.files.map(toEntry),
+          subtitle: workspaceSubtitle(result.base),
           note: result.files.length === 0 ? "Working tree is clean" : undefined,
         });
       } catch (error) {
@@ -262,23 +294,32 @@ export const DiffManager: React.FC<DiffManagerProps> = ({
       setViewMode("detail");
       return;
     }
+    // Moving past either end of the source list is a no-op: without the
+    // guard the file cursor would jump back to the top for a source change
+    // that never happened.
     if (key.leftArrow) {
-      setSourceIndex(Math.max(0, activeIndex - 1));
-      setSelectedIndex(0);
+      if (activeIndex > 0) {
+        setSourceIndex(activeIndex - 1);
+        setSelectedIndex(0);
+      }
       return;
     }
     if (key.rightArrow) {
-      setSourceIndex(Math.min(sources.length - 1, activeIndex + 1));
-      setSelectedIndex(0);
+      if (activeIndex < sources.length - 1) {
+        setSourceIndex(activeIndex + 1);
+        setSelectedIndex(0);
+      }
     }
   });
+
+  const sourceSubtitle = sourceSubLabel(activeSource, workspace);
 
   const header = (
     <Box>
       <Text color="cyan" bold>
         {sourceLabel(activeSource)}
       </Text>
-      <Text dimColor> {sourceSubLabel(activeSource)}</Text>
+      {sourceSubtitle && <Text dimColor> {sourceSubtitle}</Text>}
       {sources.length > 1 && (
         <Text dimColor>
           {"  "}
@@ -315,6 +356,10 @@ export const DiffManager: React.FC<DiffManagerProps> = ({
           scrollOffset={scrollOffset}
           onMeasuredRows={setContentRows}
         >
+          {/* The note sits above the hunks rather than replacing them: an
+              untracked file still carries its lines, it just is not in git's
+              index yet. It scrolls with the hunks, so it costs no fixed row. */}
+          {selectedFile.note ? <Text dimColor>{selectedFile.note}</Text> : null}
           {detailLines.length > 0 ? (
             detailLines.map((line, index) => (
               <Box key={index}>
@@ -324,8 +369,8 @@ export const DiffManager: React.FC<DiffManagerProps> = ({
                 </Text>
               </Box>
             ))
-          ) : (
-            <Text dimColor>{selectedFile.note ?? "No diff content"}</Text>
+          ) : selectedFile.note ? null : (
+            <Text dimColor>No diff content</Text>
           )}
         </ScrolledContent>
         {hasMoreBelow && (
@@ -371,7 +416,9 @@ export const DiffManager: React.FC<DiffManagerProps> = ({
             {stats.additions > 0 && (
               <Text color="green"> +{stats.additions}</Text>
             )}
-            {stats.deletions > 0 && <Text color="red"> -{stats.deletions}</Text>}
+            {stats.deletions > 0 && (
+              <Text color="red"> -{stats.deletions}</Text>
+            )}
           </Text>
         )}
       </Box>

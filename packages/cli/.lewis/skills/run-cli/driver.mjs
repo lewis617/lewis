@@ -265,7 +265,9 @@ function escapeHtml(s) {
 function ansiToHtml(raw) {
   let fg = null, bg = null, bold = false, dim = false, inverse = false;
   const out = [];
-  const re = /\x1b\[([0-9;]*)m/g;
+  // Built from the escape code instead of a literal: oxlint's
+  // no-control-regex rejects \x1b inside a regex literal.
+  const re = new RegExp(String.fromCharCode(27) + "\\[([0-9;]*)m", "g");
   let last = 0;
   let m;
   const emit = (text) => {

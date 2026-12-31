@@ -40,7 +40,8 @@ export interface DiffFileEntry {
   binary?: boolean;
   /** The hunks were cut short by a line cap. */
   truncated?: boolean;
-  /** Why there is nothing to show — rendered in place of the hunks. */
+  /** A dim note rendered above the hunks — or in place of them when the file
+   *  has no patch at all. */
   note?: string;
 }
 
