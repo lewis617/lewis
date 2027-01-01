@@ -6,34 +6,28 @@
   flex-shrink: 0;
 }
 
-/* 触发按钮：形制照预览工具条那套「带文字的工具条按钮」—— 24 高、圆角 6、
-   透明底 + hover 铺底。它比同排的 24×24 图标键宽（要放「服务」二字 + 角标），
-   所以宽度自适应，高度与图标键对齐，工具条不会因此长高。 */
+/* 触发按钮：尺寸 / hover / 深浅两档配色全部复用 .preview-pane-button（按钮上同时
+   挂着这个类，见 DevServersMenu.tsx），这里只补两件它不管的事：定位上下文（角标
+   绝对定位）与展开态常驻底色。自己另写一套 color/background 会和同排图标键的
+   深色档（#9a9ea5）对不上，看上去就是一颗比旁边亮的键。 */
 .dev-servers-menu-trigger {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--lewis-text-default);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.dev-servers-menu-trigger:hover {
-  background: var(--lewis-fill-hover);
+  position: relative;
 }
 
 /* 展开态给个常驻底色：菜单开着时用户要能看出「是这个按钮开的」，否则鼠标一移开
-   就没有任何线索（气泡按钮族同款处理）。 */
+   就没有任何线索（气泡按钮族同款处理）；两档配色照抄 .preview-pane-button:hover。 */
 .dev-servers-menu-trigger[data-open="true"] {
   background: var(--lewis-fill-hover);
+}
+
+:root[data-theme="light"] .dev-servers-menu-trigger[data-open="true"] {
+  background: #eef0f3;
+  color: #1f2329;
+}
+
+:root[data-theme="dark"] .dev-servers-menu-trigger[data-open="true"] {
+  background: #ffffff14;
+  color: #ffffff;
 }
 
 .dev-servers-menu-trigger:focus-visible {
@@ -44,6 +38,10 @@
 /* 运行中计数角标：底色走状态语义层（running = 蓝，与工具块/任务列表同源），
    数字用白色 —— 它是「有几个进程正在我这台机器上跑」，用弱化的灰会读成注释。 */
 .dev-servers-menu-badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;

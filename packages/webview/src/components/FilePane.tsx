@@ -43,7 +43,11 @@ import {
   TreeToggleIcon,
 } from "./FilePaneToolbarIcons";
 import { FileTree, type DirEntryState } from "./FileTree";
-import { OpenBrowserIcon, QueueEditIcon, SearchIcon } from "./HeaderIcons";
+import {
+  ExternalLinkIcon,
+  QueueEditIcon,
+  SearchIcon,
+} from "./HeaderIcons";
 import { LineCommentBox } from "./LineCommentBox";
 import { PanelKindIcon } from "./PanelKindIcon";
 import { PanePlaceholder, PaneShell } from "./PaneShell";
@@ -1377,7 +1381,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
                 data-testid="file-open-external"
                 onClick={() => onOpenExternal(fileView.path)}
               >
-                <OpenBrowserIcon className="preview-pane-icon" />
+                <ExternalLinkIcon className="preview-pane-icon" />
               </button>
             </Tooltip>
           )}

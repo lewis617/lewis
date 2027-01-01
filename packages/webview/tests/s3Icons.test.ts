@@ -67,7 +67,7 @@ describe("S3 codicon icon migration guards", () => {
       "arrow-left",
       "arrow-right",
       "arrow-up",
-      "browser",
+      "globe",
       "check-all",
       "checklist",
       "chevron-down",
