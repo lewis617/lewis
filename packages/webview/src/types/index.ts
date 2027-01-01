@@ -1346,8 +1346,8 @@ export interface ConfigurationData {
    */
   enableReplCoreTools?: boolean;
   /**
-   * 默认视图档位（settings.json 顶层 `viewMode`，缺省是完整转录 —— 只有显式
-   * `"focus"` 才是聚焦视图，见 `isFocusViewMode`）。这是**持久默认**——`/focus`
+   * 默认视图档位（settings.json 顶层 `viewMode`，缺省是聚焦视图 —— 只有显式
+   * `"verbose"` 才是完整转录，见 `isFocusViewMode`）。这是**持久默认**——`/focus`
    * 命令改的是当前会话的临时覆盖、不落盘（spec ui/focus-view.md 场景 1 的两层模型）。
    */
   viewMode?: ViewMode;

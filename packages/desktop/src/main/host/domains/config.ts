@@ -128,7 +128,7 @@ export class ConfigDomain {
     if (configData.enableReplCoreTools !== undefined) {
       patch.enableReplCoreTools = configData.enableReplCoreTools;
     }
-    // 视图档位（顶层 `viewMode`，缺省是完整转录，只有显式 `focus` 才是聚焦视图；
+    // 视图档位（顶层 `viewMode`，缺省是聚焦视图，只有显式 `verbose` 才是完整转录；
     // spec ui/focus-view.md 场景 1）：
     // 设置页「视图档位」下拉写的就是这一键，可写的只有这两档（`default`
     // 已退役，读到它按未设置处理，不往盘上写）。

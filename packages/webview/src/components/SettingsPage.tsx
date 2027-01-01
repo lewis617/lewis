@@ -262,10 +262,10 @@ export const UNSET_OPTION_LABEL = "未设置（默认：不指定语言）";
 /**
  * 视图档位下拉的未设置态（settings.json 顶层没有 `viewMode`）：与「AI 回复语言」
  * 同一口径 —— 下拉没有 placeholder 语义，未设置就用显式项表达，文案点明缺省档
- * （缺省是**完整转录**，不是聚焦视图：`isFocusViewMode` 只认显式 `"focus"`），
+ * （缺省是**聚焦视图**：只有显式 `"verbose"` 才是完整转录），
  * 保证「未设置时显示 ≡ 生效」。一旦文件里写过该键就不再显示此项。
  */
-export const VIEW_MODE_UNSET_LABEL = "未设置（默认：完整转录）";
+export const VIEW_MODE_UNSET_LABEL = "未设置（默认：聚焦视图）";
 /** 主题下拉的选项（静态，值与 host 侧 configStore 的 themeSource 同串）。 */
 const THEME_OPTIONS = [
   { value: "system", label: "跟随系统" },
@@ -273,8 +273,8 @@ const THEME_OPTIONS = [
   { value: "dark", label: "深色" },
 ];
 /** 视图档位下拉的选项（spec ui/focus-view.md 场景 1）：值与 settings.json 的
- *  `viewMode` 同串，缺省是完整转录（不写这个键就是完整转录，只有显式 `"focus"`
- *  才是聚焦视图）。控件用下拉而不是
+ *  `viewMode` 同串，缺省是聚焦视图（不写这个键就是聚焦视图，只有显式 `"verbose"`
+ *  才是完整转录）。控件用下拉而不是
  *  开关，是为将来加档位（2026-12-10 拍板）。 */
 const VIEW_MODE_OPTIONS = [
   { value: "focus", label: "聚焦视图" },
@@ -475,7 +475,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const [enableReplCoreTools, setEnableReplCoreTools] = useState(true);
   // 视图档位（spec ui/focus-view.md 场景 1）：settings.json 顶层键 `viewMode`，
   // 草稿直接存档位字符串（`"focus"` 收起过程块 / `"verbose"` 完整转录），`""` 表示
-  // 文件里没有这个键（未设置态，生效值即缺省档完整转录）。控件是下拉而非开关：
+  // 文件里没有这个键（未设置态，生效值即缺省档聚焦视图）。控件是下拉而非开关：
   // 将来加档位只需要往 VIEW_MODE_OPTIONS 里加一项。
   // 这里改的是**持久默认**；`/focus on|off` 是会话级覆盖、不落盘，两边互不写。
   const [viewMode, setViewMode] = useState<string>("");

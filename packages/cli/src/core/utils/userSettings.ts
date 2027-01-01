@@ -61,7 +61,12 @@ function envAutoMemoryFrequency(raw: unknown): number | undefined {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-/** 视图档位（`viewMode` 顶层键）：只认 `verbose` / `focus`，其余当作没设置。 */
+/**
+ * 视图档位（`viewMode` 顶层键）：只认这两档，其余当作「没设置」。本产品没有
+ * 第三档，旧的 `"default"` 已退役 —— 它与任何陌生值一样读作未设置（不留别名，
+ * 不像 `enableExec` 那样向后兼容）。未设置不等于普通视图：缺省档是 `"focus"`，
+ * 消费方一律用 constants/viewMode.ts 的 `isFocusViewMode`，别写 `=== "focus"`。
+ */
 function asViewMode(raw: unknown): ViewMode | undefined {
   return raw === "verbose" || raw === "focus" ? raw : undefined;
 }
@@ -130,6 +135,8 @@ function toSettings(data: Record<string, unknown>): UserPreferenceSettings {
   if (typeof data.enableReplCoreTools === "boolean") {
     settings.enableReplCoreTools = data.enableReplCoreTools;
   }
+  // 默认视图（顶层键，缺省 focus）：只有 focus /
+  // verbose 两档，别的值当未设置（未设置就是聚焦视图）。
   const viewMode = asViewMode(data.viewMode);
   if (viewMode !== undefined) settings.viewMode = viewMode;
   if (typeof data.prefersReducedMotion === "boolean") {
@@ -246,6 +253,8 @@ export function readUserPreferenceView(
     sources.enableReplCoreTools = enableReplCoreTools.source;
   }
 
+  // 默认视图（`viewMode` 顶层键，缺省 focus）：只归因用户级文件。注意这里给的
+  // 是**持久默认**，会话级的 /focus 覆盖不在本视图里（那个不落盘）。
   const viewMode = selectPreference<ViewMode>([
     ["remote", asViewMode(remote?.viewMode)],
     ["user", asViewMode(user.viewMode)],

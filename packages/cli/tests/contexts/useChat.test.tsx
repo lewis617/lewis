@@ -37,7 +37,7 @@ const hostNotice = vi.hoisted(() => ({
 // `settings.json` 的持久默认：只在这里变。`/focus` 是会话级覆盖，换会话后要回到
 // 它（bug：复位挂在 `/resume` 上，`/clear` 就把开关带进了新会话）。
 const preferences = vi.hoisted(() => ({
-  viewMode: undefined as "focus" | undefined,
+  viewMode: "verbose" as "focus" | "verbose",
   preferredNotifChannel: undefined as
     | "notifications_disabled"
     | "iterm2"
@@ -162,7 +162,7 @@ describe("ChatProvider", () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     hostNotice.subscribers.length = 0;
-    preferences.viewMode = undefined;
+    preferences.viewMode = "verbose";
     preferences.preferredNotifChannel = undefined;
     // 权限档位是会被改的状态：`setPermissionMode` 之后 `getPermissionMode` 就该
     // 读到新值（与真 agent 一致）。`clearAllMocks` 只清调用记录、不清实现，所以
