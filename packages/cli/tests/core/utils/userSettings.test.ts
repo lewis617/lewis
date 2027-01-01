@@ -47,11 +47,13 @@ describe("readCliSettings", () => {
       JSON.stringify({ viewMode: "verbose", prefersReducedMotion: "yes" }),
     );
     expect(readCliSettings(file)).toEqual({ viewMode: "verbose" });
-    writeFileSync(
-      file,
-      JSON.stringify({ viewMode: "compact", prefersReducedMotion: "yes" }),
-    );
-    expect(readCliSettings(file)).toEqual({});
+    for (const raw of ["compact", "default"]) {
+      writeFileSync(
+        file,
+        JSON.stringify({ viewMode: raw, prefersReducedMotion: "yes" }),
+      );
+      expect(readCliSettings(file)).toEqual({});
+    }
   });
   it("读取 terminalTitleFromRename（只认布尔值）", () => {
     writeFileSync(file, JSON.stringify({ terminalTitleFromRename: false }));
@@ -187,6 +189,47 @@ describe("user preference settings", () => {
       contextLength: "env",
       autoMemoryEnabled: "env",
       autoMemoryFrequency: "env",
+    });
+  });
+
+  describe("聚焦视图（顶层 viewMode）", () => {
+    it("回读顶层键；只认 verbose / focus 两档，其余按未设置处理", () => {
+      writeFileSync(file, JSON.stringify({ viewMode: "focus" }));
+      expect(readUserPreferenceSettings(file).viewMode).toBe("focus");
+      writeFileSync(file, JSON.stringify({ viewMode: "verbose" }));
+      expect(readUserPreferenceSettings(file).viewMode).toBe("verbose");
+
+      for (const raw of ["default", "brief", "FOCUS", true, 1, null]) {
+        writeFileSync(file, JSON.stringify({ viewMode: raw }));
+        expect(readUserPreferenceSettings(file).viewMode).toBe(undefined);
+      }
+    });
+
+    it("旧写法 default 已退役：按未设置处理（不留兼容别名）", () => {
+      writeFileSync(file, JSON.stringify({ viewMode: "default" }));
+      expect(readUserPreferenceSettings(file).viewMode).toBe(undefined);
+    });
+
+    it("写回 verbose 是显式值（不删键：载荷没有删键语义）", async () => {
+      writeFileSync(file, JSON.stringify({ viewMode: "focus" }));
+
+      await updateUserPreferenceSettings({ viewMode: "verbose" }, file);
+
+      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+        viewMode: "verbose",
+      });
+    });
+
+    it("非法档位（含退役的 default）算空载荷：不写盘，也不把文件改坏", async () => {
+      writeFileSync(file, JSON.stringify({ viewMode: "focus" }));
+
+      for (const raw of ["brief", "default"]) {
+        await updateUserPreferenceSettings({ viewMode: raw as never }, file);
+      }
+
+      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+        viewMode: "focus",
+      });
     });
   });
 });

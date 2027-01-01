@@ -2172,8 +2172,8 @@ export class AgentBridge {
 
   /**
    * 宿主首屏要的**持久默认**视图档位：回 `focus` / `verbose` 两档，且回的永远是
-   * **生效值**——只有显式 `focus` 才是聚焦视图，其余（含未设置）都是完整转录
-   * `verbose`（与设置页那颗开关同一判据：`isFocusViewMode`）。
+   * **生效值**——未设置按聚焦视图 `focus` 生效，只有显式 `verbose` 才是完整转录
+   * （与设置页那颗开关同一判据：`isFocusViewMode`）。
    */
   private getViewMode(): "focus" | "verbose" {
     return isFocusViewMode(readUserPreferenceView().values.viewMode)

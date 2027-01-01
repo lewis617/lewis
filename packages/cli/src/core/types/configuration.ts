@@ -89,10 +89,10 @@ export interface SandboxConfiguration {
 }
 
 /**
- * 视图档位（settings.json 顶层 `viewMode`）：`focus` 聚焦视图、`verbose` 完整
- * 转录。**缺省是完整转录**（lewis CLI 既有语义；未设置或无法识别的值都按完整
- * 转录生效，见 utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts
- * 的 `isFocusViewMode`）。`verbose` 可显式写入并回读，`default` 已退役。
+ * 视图档位（settings.json 顶层 `viewMode`）：`focus` 是聚焦视图，`verbose` 是
+ * 完整转录，只有这两档。读入时只认这两个值，其余一律当作「没设置」，而**没设置
+ * 就是聚焦视图**（见 utils/userSettings.ts 的 `asViewMode` 与 constants/viewMode.ts
+ * 的 `isFocusViewMode`：判定按「是不是显式 `verbose`」，不是 `=== "focus"`）。
  */
 export type ViewMode = "focus" | "verbose";
 
@@ -195,15 +195,15 @@ export interface LewisConfiguration {
   enableReplCoreTools?: boolean;
   /**
    * Default transcript view mode on startup — `"focus"` folds the process
-   * between assistant text blocks into one line each, and unset (the
-   * default) shows the full transcript.
+   * between assistant text blocks into one line each, `"verbose"` shows the
+   * full transcript, and unset follows `"focus"` (the default).
    *
    * This is the **persistent default**; the `/focus` command writes a
    * session-scoped overlay that is not persisted (same two layers as Claude
    * Code, whose settings key reads "Default transcript view mode on
-   * startup"). Both `"focus"` and `"verbose"` are recognized; unset or any
-   * other value reads as the full transcript (see `asViewMode` in
-   * utils/userSettings.ts and `isFocusViewMode` in constants/viewMode.ts).
+   * startup"). Both `"focus"` and `"verbose"` are recognized; any other value
+   * reads as unset, i.e. `"focus"` (see `asViewMode` in utils/userSettings.ts
+   * and `isFocusViewMode` in constants/viewMode.ts).
    */
   viewMode?: ViewMode;
   /**

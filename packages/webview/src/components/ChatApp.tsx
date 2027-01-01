@@ -795,7 +795,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     value: boolean;
   } | null>(null);
   const persistentViewMode = state.configurationData?.viewMode;
-  // 缺省是完整转录，只有显式 `"focus"` 才是聚焦视图（`isFocusViewMode` 只认 `"focus"`）。
+  // 缺省是聚焦视图，只有显式 `"verbose"` 才是完整转录（`isFocusViewMode` 按「不是 verbose 就算 focus」）。
   const focusViewDefault = isFocusViewMode(persistentViewMode);
   const focusSessionId = state.currentSession?.id;
   // 新会话的 id 要到第一轮才铸出来：那一刻把覆盖认领到这条会话名下，别让
