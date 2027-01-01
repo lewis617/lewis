@@ -18,6 +18,7 @@ import type {
 import { Container } from "@core/utils/container.js";
 import { logger } from "@core/utils/globalLogger.js";
 import type { ConfigurationService } from "@core/services/configurationService.js";
+import type { MemoryService } from "@core/services/memory.js";
 import { runWithHostAsked } from "@core/repl/permissionWait.js";
 
 // `Write` 的确认屏要带被覆盖文件的原文（见 PermissionManager
@@ -361,6 +362,106 @@ describe("PermissionManager", () => {
         const result = await manager.checkPermission(context);
         // Should fall through to manual confirmation (deny without callback)
         expect(result.behavior).toBe("deny");
+      });
+    });
+
+    describe("写自动记忆目录（没有权限回调时也放行）", () => {
+      // 路径用正斜杠拼：minimatch 的规则、path.resolve 的落盘路径两边都能对上，
+      // Windows 上也不会因为反斜杠被当成转义符而对不上。
+      const root = path.resolve("perm-project-fixture").split(path.sep).join("/");
+      const workdir = root + "/project";
+      const autoMemoryDir = root + "/auto-memory";
+      const memoryFile = autoMemoryDir + "/MEMORY.md";
+
+      function buildManager(
+        options: { autoMemoryEnabled?: boolean; askRules?: string[] } = {},
+      ): PermissionManager {
+        const container = createContainer(workdir);
+        container.register(
+          "ConfigurationService",
+          {
+            resolveAutoMemoryEnabled: () => options.autoMemoryEnabled !== false,
+          } as unknown as ConfigurationService,
+        );
+        container.register(
+          "MemoryService",
+          {
+            getAutoMemoryDirectory: () => autoMemoryDir,
+          } as unknown as MemoryService,
+        );
+        return new PermissionManager(container, { askRules: options.askRules });
+      }
+
+      const writeContext = (
+        filePath: string,
+        callback?: PermissionCallback,
+      ): ToolPermissionContext => ({
+        toolName: "Write",
+        permissionMode: "default",
+        toolInput: { file_path: filePath },
+        canUseToolCallback: callback,
+      });
+
+      it("allows Write/Edit into the memory directory with no callback", async () => {
+        const manager = buildManager();
+
+        const write = await manager.checkPermission(writeContext(memoryFile));
+        expect(write.behavior).toBe("allow");
+
+        const edit = await manager.checkPermission({
+          ...writeContext(memoryFile),
+          toolName: "Edit",
+        });
+        expect(edit.behavior).toBe("allow");
+      });
+
+      it("still denies writes outside the memory directory without a callback", async () => {
+        const manager = buildManager();
+
+        const result = await manager.checkPermission(
+          writeContext(workdir + "/notes.md"),
+        );
+
+        expect(result).toEqual({
+          behavior: "deny",
+          message:
+            "Tool 'Write' requires permission approval. No permission callback configured.",
+        });
+      });
+
+      it("does not carve out the memory directory when auto-memory is off", async () => {
+        const manager = buildManager({ autoMemoryEnabled: false });
+
+        const result = await manager.checkPermission(writeContext(memoryFile));
+
+        expect(result.behavior).toBe("deny");
+      });
+
+      it("keeps a tool-level ask rule ahead of the carve-out", async () => {
+        const callback = vi
+          .fn()
+          .mockResolvedValue({ behavior: "allow" as const });
+        const manager = buildManager({ askRules: ["Write"] });
+
+        await manager.checkPermission(writeContext(memoryFile, callback));
+
+        expect(callback).toHaveBeenCalledTimes(1);
+      });
+
+      it("lets the carve-out beat a path-level ask rule", async () => {
+        const callback = vi
+          .fn()
+          .mockResolvedValue({ behavior: "allow" as const });
+        const manager = buildManager({
+          askRules: ["Write(" + autoMemoryDir + "/**)"],
+        });
+
+        const result = await manager.checkPermission(
+          writeContext(memoryFile, callback),
+        );
+
+        expect(result.behavior).toBe("allow");
+        expect(callback).not.toHaveBeenCalled();
       });
     });
 
