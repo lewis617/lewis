@@ -259,9 +259,9 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
 
 /**
    * Selectable hosts in display order. WSL 1 distros are listed but disabled
-   * (场景 2): the session runs a Linux Node inside the distro, which WSL 1
-   * cannot be relied on to provide — hiding them outright would look like a
-   * missing install.
+   * (场景 2): the session runs a Linux daemon inside the distro (on the managed
+   * Node.js runtime), which WSL 1 cannot be relied on to provide — hiding them
+   * outright would look like a missing install.
    */
   hostOptions(this: DesktopHost): DesktopHostOption[] {
     const options: DesktopHostOption[] = [
@@ -599,12 +599,12 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
     entry.initPromise = (async () => {
       this.reportStartupStage(host, "connecting", distro);
       await assertWslDistroReady(distro);
-      const daemonSocket = await ensureRemoteDaemon(
+      const { socketPath: daemonSocket, runtimePath } = await ensureRemoteDaemon(
         host,
         (message) => this.showToast({ message, type: "info" }),
         (stage) => this.reportStartupStage(host, stage),
       );
-      const endpoint = await connectRemoteDaemon(host, daemonSocket);
+      const endpoint = await connectRemoteDaemon(host, daemonSocket, runtimePath);
       const client = new DaemonTransport({
         socketPath: endpoint.socketPath,
         autoStart: false,
@@ -676,12 +676,12 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
 
     entry.initPromise = (async () => {
       this.reportStartupStage(host, "connecting", host);
-      const daemonSocket = await ensureRemoteDaemon(
+      const { socketPath: daemonSocket, runtimePath } = await ensureRemoteDaemon(
         host,
         (message) => this.showToast({ message, type: "info" }),
         (stage) => this.reportStartupStage(host, stage),
       );
-      const endpoint = await connectRemoteDaemon(host, daemonSocket);
+      const endpoint = await connectRemoteDaemon(host, daemonSocket, runtimePath);
       const client = new DaemonTransport({
         socketPath: endpoint.socketPath,
         autoStart: false,

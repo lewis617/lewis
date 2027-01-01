@@ -24,7 +24,7 @@ const WSL_HOST_PREFIX = "wsl:";
 
 export interface WslDistro {
   name: string;
-  /** WSL version (1 or 2). Only 2 works: the session runs a Linux node inside. */
+  /** WSL version (1 or 2). Only 2 works: the session runs a Linux daemon inside. */
   version: number;
   isDefault: boolean;
   running: boolean;
@@ -195,7 +195,7 @@ export async function assertWslDistroReady(distro: string): Promise<WslDistro> {
     throw new Error(
       "WSL distro '" +
         distro +
-        "' is WSL 1. Sessions need a Linux node inside the distro — run " +
+        "' is WSL 1. Sessions need WSL 2 (Linux binaries) — run " +
         "'wsl --set-version " +
         distro +
         " 2' first.",
@@ -214,8 +214,8 @@ export function resetWslShellCache(): void {
 
 /**
  * The distro user's login shell, probed with a plain sh -c. Every command then
- * runs under it with -lic: -l loads .profile/.zprofile, -i loads .bashrc/.zshrc
- * — the combination covers where nvm-style version managers put node on PATH.
+ * runs under it with -lic so the user's environment (PATH, proxies, rc files)
+ * is what the command sees.
  */
 export function getWslLoginShell(distro: string): Promise<string> {
   let cached = wslShellCache.get(distro);
@@ -268,14 +268,27 @@ export const WSL_BRIDGE_SCRIPT =
   "process.stdin.pipe(s);s.pipe(process.stdout);" +
   "s.on('close',()=>process.exit(0));";
 
-/** Spawn spec for one bridge connection to the distro daemon socket. */
+/**
+ * Spawn spec for one bridge connection to the distro daemon socket. The bridge
+ * runs on the managed runtime's absolute `node` path (passed by the caller);
+ * the bare `node` default only keeps the spec valid when no runtime is known.
+ */
 export function buildWslBridgeSpec(
   distro: string,
   remoteSocketPath: string,
+  runtimePath?: string,
 ): WslExecSpec {
   return {
     file: wslExePath(),
-    args: ["-d", distro, "-e", "node", "-e", WSL_BRIDGE_SCRIPT, remoteSocketPath],
+    args: [
+      "-d",
+      distro,
+      "-e",
+      runtimePath ?? "node",
+      "-e",
+      WSL_BRIDGE_SCRIPT,
+      remoteSocketPath,
+    ],
   };
 }
 

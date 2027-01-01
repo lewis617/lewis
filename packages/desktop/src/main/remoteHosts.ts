@@ -11,9 +11,12 @@
  *   wsl distro-> same command inside the distro, through wsl.exe
  *
  * The CLI itself (the 4 MB single-file bundle) is pushed over the transport:
- * tar stream on stdin into a staging dir, then an atomic rename swap. The host
- * is expected to have Node.js >= 22 on its login-shell PATH; we do not ship a
- * managed Node runtime (left as follow-up work).
+ * tar stream on stdin into a staging dir, then an atomic rename swap. The
+ * host is NOT assumed to have Node.js: a pinned managed Node runtime is
+ * fetched from the mirror, shipped the same way, and installed to
+ * ~/.lewis/runtime/node (see ensureRemoteRuntime). Every host-side script —
+ * probes, daemon, WSL bridge — runs on that absolute binary, so neither the
+ * host's PATH nor nvm installs are consulted.
  *
  * Reaching that daemon socket from the desktop:
  *   - POSIX ssh: ssh -N -L <local unix socket>:<remote socket>, then the
@@ -28,7 +31,17 @@
 
 import { type ChildProcess } from "child_process";
 import {
+  HOST_PLATFORM_MARKER,
+  MANAGED_NODE_VERSION,
+  RUNTIME_MARKER_FILE,
+  RUNTIME_MARKER_PREFIX,
+  downloadNodeArchive,
   execFileAsyncHidden,
+  nodeDistTarget,
+  nodePlatformKey,
+  parseHostPlatform,
+  parseRuntimeMarker,
+  runtimeMarker,
   spawnHidden,
   type StartupStage,
 } from "@lewis617/lewis/host";
@@ -55,7 +68,6 @@ import {
 } from "./wslHosts";
 
 const PROBE_TIMEOUT_MS = 15_000;
-export const MIN_REMOTE_NODE_MAJOR = 22;
 export const DAEMON_START_TIMEOUT_MS = 10_000;
 export const DAEMON_POLL_INTERVAL_MS = 500;
 export const TUNNEL_READY_TIMEOUT_MS = 10_000;
@@ -223,7 +235,20 @@ export function resolveLocalCliSource(): LocalCliSource {
 
 // ── Command construction (pure, unit-testable) ───────────────────
 
-export function buildBundleShaProbeScript(cliDir: string): string {
+/**
+ * The node that runs a remote command: the managed runtime's absolute path,
+ * shell-quoted. The bare `node` default only applies when a caller has no
+ * runtime yet (unit tests, the "existing install still works" fallback); every
+ * resolved host path is absolute and needs no PATH.
+ */
+function nodeCommand(runtimePath?: string): string {
+  return runtimePath ? shellQuote(runtimePath) : "node";
+}
+
+export function buildBundleShaProbeScript(
+  cliDir: string,
+  runtimePath?: string,
+): string {
   const script =
     "const fs=require('fs'),crypto=require('crypto');" +
     "const dir=process.argv[1];" +
@@ -232,7 +257,9 @@ export function buildBundleShaProbeScript(cliDir: string): string {
     "}" +
     "const h=crypto.createHash('sha256').update(fs.readFileSync(dir+'/dist/bundle/lewis.mjs')).digest('hex');" +
     "process.stdout.write(h);";
-  return "node -e " + shellQuote(script) + " " + shellQuote(cliDir);
+  return (
+    nodeCommand(runtimePath) + " -e " + shellQuote(script) + " " + shellQuote(cliDir)
+  );
 }
 
 /**
@@ -256,12 +283,21 @@ export function buildPushReceiveCommand(cliDir: string): string {
   );
 }
 
+/**
+ * Launch the remote daemon detached: `nohup <runtime> <shim> --daemon <socket>
+ * </dev/null >/dev/null 2>&1 &`. The runtime is passed explicitly instead of
+ * relying on the shim's shebang: a host without a system node has no `env
+ * node` to resolve, and the managed runtime is the only guaranteed interpreter.
+ */
 export function buildDaemonStartCommand(
   shimPath: string,
   socketPath: string,
+  runtimePath?: string,
 ): string {
   return (
-    "nohup node " +
+    "nohup " +
+    nodeCommand(runtimePath) +
+    " " +
     shellQuote(shimPath) +
     " --daemon " +
     shellQuote(socketPath) +
@@ -280,8 +316,11 @@ export function buildDaemonProbeScript(socketPath: string): string {
   );
 }
 
-export function buildDaemonAliveCommand(socketPath: string): string {
-  return "node -e " + shellQuote(buildDaemonProbeScript(socketPath));
+export function buildDaemonAliveCommand(
+  socketPath: string,
+  runtimePath?: string,
+): string {
+  return nodeCommand(runtimePath) + " -e " + shellQuote(buildDaemonProbeScript(socketPath));
 }
 
 /** Kill only the desktop's own daemon (the [l] trick keeps pkill's shell out). */
@@ -394,54 +433,193 @@ async function hostStreamCommand(
   });
 }
 
-// ── Remote Node requirement ──────────────────────────────────────
+// ── Managed Node runtime ─────────────────────────────────────────
 
-export function parseNodeMajorVersion(text: string): number | null {
-  const line = lastMeaningfulLine(text);
-  const match = /^v?(\d+)\./.exec(line);
-  if (!match) return null;
-  return Number(match[1]);
+/**
+ * Remote runtime dir: `~/.lewis/runtime/node` (only `bin/node` and the
+ * marker are kept — no npm, no headers, nothing the CLI needs). Fixed path
+ * with a marker, unlike the versioned local dir: on a POSIX host a running
+ * binary can be renamed over, so the .new/.old swap is safe there.
+ */
+export function remoteRuntimeDir(homeDir: string): string {
+  return path.posix.join(homeDir, ".lewis", "runtime", "node");
 }
 
-export async function ensureRemoteNode(host: string): Promise<void> {
-  let stdout = "";
-  try {
-    ({ stdout } = await execOnHost(host, "node -v", {
-      timeout: PROBE_TIMEOUT_MS,
-    }));
-  } catch (error) {
+/** The managed `node` binary — what the CLI and every remote script run on. */
+export function remoteRuntimeNodePath(homeDir: string): string {
+  return path.posix.join(remoteRuntimeDir(homeDir), "bin", "node");
+}
+
+/**
+ * Decide glibc vs musl on the host. The bare presence of a musl loader is NOT
+ * proof of a musl system: Ubuntu/Debian's `musl` + `musl-tools` packages
+ * (installed by anyone cross-compiling) drop `/lib/ld-musl-x86_64.so.1` onto a
+ * perfectly ordinary glibc machine. `getconf GNU_LIBC_VERSION` is glibc
+ * answering about itself (musl's getconf prints nothing), so it is asked first;
+ * the loader file is only consulted when getconf cannot answer, and glibc is
+ * the default when neither does (macOS, minimal images).
+ */
+const LIBC_PROBE =
+  "if getconf GNU_LIBC_VERSION >/dev/null 2>&1; then echo glibc; " +
+  "elif [ -e /lib/ld-musl-x86_64.so.1 ] || [ -e /lib/ld-musl-aarch64.so.1 ]; then echo musl; " +
+  "else echo glibc; fi";
+
+/**
+ * Probe the host's platform AND the installed runtime marker in one round trip
+ * (an ssh round trip is the expensive unit here).
+ */
+async function probeRuntimeState(
+  host: string,
+  markerPath: string,
+): Promise<{ platform: { os: string; arch: string; libc?: string }; marker: string }> {
+  const command =
+    `printf '%s\\n' "${HOST_PLATFORM_MARKER} $(uname -s)|$(uname -m)|$(${LIBC_PROBE})"; ` +
+    `printf '%s\\n' "${RUNTIME_MARKER_PREFIX} $(cat ${shellQuote(markerPath)} 2>/dev/null)"`;
+  const { stdout } = await execOnHost(host, command, {
+    timeout: PROBE_TIMEOUT_MS,
+  });
+  const platform = parseHostPlatform(stripAnsiEscapes(stdout));
+  if (!platform) {
     throw new Error(
-      "Node.js " +
-        MIN_REMOTE_NODE_MAJOR +
-        "+ is required on " +
+      "Could not identify the platform of " +
         hostLabel(host) +
-        ", but running 'node -v' failed: " +
+        " (uname printed: " +
+        (lastMeaningfulLine(stdout) || "nothing") +
+        ").",
+    );
+  }
+  return {
+    platform,
+    marker: parseRuntimeMarker(stripAnsiEscapes(stdout)),
+  };
+}
+
+/**
+ * Download, ship and install the managed runtime, then swap it in. Same
+ * .new/.old atomic swap as the CLI bundle: extract into a staging dir, keep
+ * only `bin/node`, VERIFY IT RUNS on the host — the sha256 proves the bytes
+ * crossed intact, only an exec proves the binary matches the host's libc and
+ * CPU — then rename into place. A failed push leaves the previous runtime
+ * untouched, so a running daemon keeps working.
+ */
+async function pushRemoteRuntime(
+  host: string,
+  homeDir: string,
+  platformKey: string,
+  onStage?: (stage: StartupStage) => void,
+): Promise<void> {
+  const target = nodeDistTarget(platformKey);
+  // Only reached when the marker does not match, i.e. the download really
+  // happens — a warm host never reports this (no false "downloading" text).
+  notifyStage(onStage, "downloadingRuntime");
+  const archive = await downloadNodeArchive(platformKey);
+  notifyStage(onStage, "installingRuntime");
+  const runtimeDir = remoteRuntimeDir(homeDir);
+  const stagingDir = runtimeDir + ".new";
+  const backupDir = runtimeDir + ".old";
+  const stagingNode = path.posix.join(stagingDir, "bin", "node");
+  const member = path.posix.join(stagingDir, target.member);
+  const receive =
+    "rm -rf " + shellQuote(stagingDir) + "; " +
+    "mkdir -p " + shellQuote(path.posix.join(stagingDir, "bin")) + "; " +
+    "tar -xzf - -C " + shellQuote(stagingDir) + " " + shellQuote(target.member) + " || exit 3; " +
+    // Bundles built on Windows carry no executable bit; the runtime is exec'd
+    // directly, so set it explicitly rather than trusting the archive.
+    "chmod +x " + shellQuote(member) + " || exit 4; " +
+    "mv " + shellQuote(member) + " " + shellQuote(stagingNode) + " || exit 5; " +
+    "rm -rf " + shellQuote(path.posix.join(stagingDir, target.member.split("/")[0]));
+  await hostStreamCommand(host, receive, Readable.from([archive]));
+
+  const discard = async () => {
+    try {
+      await execOnHost(host, "rm -rf " + shellQuote(stagingDir), {
+        timeout: PROBE_TIMEOUT_MS,
+      });
+    } catch {
+      // Best effort — a leftover .new is wiped by the next push anyway.
+    }
+  };
+
+  let versionOutput = "";
+  try {
+    ({ stdout: versionOutput } = await execOnHost(
+      host,
+      shellQuote(stagingNode) + " --version",
+      { timeout: PROBE_TIMEOUT_MS },
+    ));
+  } catch (error) {
+    await discard();
+    throw new Error(
+      "The managed Node.js runtime could not run on " +
+        hostLabel(host) +
+        " (" +
+        describeError(error) +
+        "). This host platform (" +
+        platformKey +
+        ") may not be supported.",
+    );
+  }
+  const reported = lastMeaningfulLine(versionOutput);
+  if (reported !== "v" + MANAGED_NODE_VERSION) {
+    await discard();
+    throw new Error(
+      "The managed Node.js runtime on " +
+        hostLabel(host) +
+        " reported " +
+        (reported || "no output") +
+        " instead of v" +
+        MANAGED_NODE_VERSION +
+        ".",
+    );
+  }
+
+  // The marker is written INTO the staging dir before the swap, so a runtime
+  // that is installed is always a runtime with a marker — no window where the
+  // next connect sees `bin/node` but no marker (and redownloads ~50 MB).
+  const finalize =
+    "printf '%s' " + shellQuote(runtimeMarker(platformKey)) + " > " +
+    shellQuote(path.posix.join(stagingDir, RUNTIME_MARKER_FILE)) + " || exit 6; " +
+    "rm -rf " + shellQuote(backupDir) + "; " +
+    "mv " + shellQuote(runtimeDir) + " " + shellQuote(backupDir) + " 2>/dev/null || true; " +
+    "mv " + shellQuote(stagingDir) + " " + shellQuote(runtimeDir) + " || exit 7; " +
+    "rm -rf " + shellQuote(backupDir);
+  try {
+    await execOnHost(host, finalize, { timeout: PROBE_TIMEOUT_MS });
+  } catch (error) {
+    await discard();
+    throw new Error(
+      "Failed to install the managed Node.js runtime on " +
+        hostLabel(host) +
+        ": " +
         describeError(error),
     );
   }
-  const major = parseNodeMajorVersion(stdout);
-  if (major === null) {
-    throw new Error(
-      "Could not determine the Node.js version on " +
-        hostLabel(host) +
-        " ('node -v' printed: " +
-        lastMeaningfulLine(stdout) +
-        "). Install Node.js " +
-        MIN_REMOTE_NODE_MAJOR +
-        "+ on the host.",
-    );
+}
+
+/**
+ * Ensure the host has the managed runtime and return the absolute `node` path.
+ * One rule for every host kind — SSH remote and WSL distro alike: this is the
+ * node that runs the host's one-shot probes, the daemon and the CLI, and what
+ * the host itself has is never consulted. A marker matching {pinned version,
+ * host platform} short-circuits, so the download happens only on first use,
+ * after an upgrade that bumps MANAGED_NODE_VERSION, or when the host platform
+ * changed.
+ */
+export async function ensureRemoteRuntime(
+  host: string,
+  homeDir: string,
+  onStage?: (stage: StartupStage) => void,
+): Promise<string> {
+  const markerPath = path.posix.join(
+    remoteRuntimeDir(homeDir),
+    RUNTIME_MARKER_FILE,
+  );
+  const { platform, marker } = await probeRuntimeState(host, markerPath);
+  const platformKey = nodePlatformKey(platform);
+  if (marker !== runtimeMarker(platformKey)) {
+    await pushRemoteRuntime(host, homeDir, platformKey, onStage);
   }
-  if (major < MIN_REMOTE_NODE_MAJOR) {
-    throw new Error(
-      "Node.js " +
-        MIN_REMOTE_NODE_MAJOR +
-        "+ is required on " +
-        hostLabel(host) +
-        " (found v" +
-        major +
-        "). Upgrade Node.js on the host, then reconnect.",
-    );
-  }
+  return remoteRuntimeNodePath(homeDir);
 }
 
 export async function getRemoteHomeDir(host: string): Promise<string> {
@@ -483,11 +661,12 @@ async function remoteFilePresent(
 async function probeRemoteBundleSha256(
   host: string,
   homeDir: string,
+  runtimePath: string,
 ): Promise<string | null> {
   try {
     const { stdout } = await execOnHost(
       host,
-      buildBundleShaProbeScript(remoteCliDir(homeDir)),
+      buildBundleShaProbeScript(remoteCliDir(homeDir), runtimePath),
       { timeout: PROBE_TIMEOUT_MS },
     );
     const hex = lastMeaningfulLine(stdout);
@@ -546,10 +725,11 @@ export async function ensureRemoteCliUpToDate(
   host: string,
   homeDir: string,
   source: LocalCliSource,
+  runtimePath: string,
   onStage?: (stage: StartupStage) => void,
 ): Promise<RemoteCliUpToDateResult> {
   const binaryPath = remoteCliShimPath(homeDir);
-  const current = await probeRemoteBundleSha256(host, homeDir);
+  const current = await probeRemoteBundleSha256(host, homeDir, runtimePath);
   if (current !== null && current === source.bundleSha256) {
     return { binaryPath, upgraded: false };
   }
@@ -563,15 +743,16 @@ export async function ensureRemoteCliUpToDate(
 /**
  * True when the remote daemon socket exists AND accepts a probe connection.
  * "test -S" cannot tell a live daemon from a stale socket left by a crash, and
- * a stale socket would never be relaunched — probe with node's net.connect on
- * the host (running through the login shell, so PATH nodes are found).
+ * a stale socket would never be relaunched — probe with node's net.connect,
+ * run by the managed runtime (never the host's PATH node).
  */
 export async function remoteDaemonAlive(
   host: string,
   socketPath: string,
+  runtimePath?: string,
 ): Promise<boolean> {
   try {
-    await execOnHost(host, buildDaemonAliveCommand(socketPath), {
+    await execOnHost(host, buildDaemonAliveCommand(socketPath, runtimePath), {
       timeout: PROBE_TIMEOUT_MS,
     });
     return true;
@@ -585,19 +766,23 @@ export async function startRemoteDaemon(
   host: string,
   binaryPath: string,
   socketPath: string,
+  runtimePath?: string,
 ): Promise<void> {
-  await execOnHost(host, buildDaemonStartCommand(binaryPath, socketPath), {
-    timeout: PROBE_TIMEOUT_MS,
-  });
+  await execOnHost(
+    host,
+    buildDaemonStartCommand(binaryPath, socketPath, runtimePath),
+    { timeout: PROBE_TIMEOUT_MS },
+  );
 }
 
 export async function waitForRemoteDaemon(
   host: string,
   socketPath: string,
+  runtimePath?: string,
 ): Promise<void> {
   const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (await remoteDaemonAlive(host, socketPath)) return;
+    if (await remoteDaemonAlive(host, socketPath, runtimePath)) return;
     await new Promise((resolve) =>
       setTimeout(resolve, DAEMON_POLL_INTERVAL_MS),
     );
@@ -614,10 +799,11 @@ export async function waitForRemoteDaemon(
 export async function waitForRemoteDaemonExit(
   host: string,
   socketPath: string,
+  runtimePath?: string,
 ): Promise<void> {
   const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (!(await remoteDaemonAlive(host, socketPath))) return;
+    if (!(await remoteDaemonAlive(host, socketPath, runtimePath))) return;
     await new Promise((resolve) =>
       setTimeout(resolve, DAEMON_POLL_INTERVAL_MS),
     );
@@ -629,21 +815,25 @@ export async function waitForRemoteDaemonExit(
 
 /**
  * Ensure a lewis daemon backed by THIS app's bundled CLI is running on host
- * (ssh host or WSL distro) and return its remote socket path.
+ * (ssh host or WSL distro). Returns the remote socket path plus the managed
+ * runtime's `node` path, which the caller needs again to start the WSL
+ * bridge. A host without Node.js is fine: the managed runtime is fetched on
+ * first use.
  *
- * Sync failures do not fail the whole connection when a earlier installation
- * still works: surface a notice and reuse/launch whatever is there.
+ * CLI sync failures do not fail the whole connection when an earlier
+ * installation still works: surface a notice and reuse/launch whatever is
+ * there.
  */
 export async function ensureRemoteDaemon(
   host: string,
   onNotice?: (message: string) => void,
   onStage?: (stage: StartupStage) => void,
-): Promise<string> {
+): Promise<{ socketPath: string; runtimePath: string }> {
   notifyStage(onStage, "checkingEnvironment");
   const homeDir = await getRemoteHomeDir(host);
   const socketPath = remoteDaemonSocketPath(homeDir);
   const source = resolveLocalCliSource();
-  await ensureRemoteNode(host);
+  const runtimePath = await ensureRemoteRuntime(host, homeDir, onStage);
 
   let upgraded = false;
   let syncError: string | null = null;
@@ -652,6 +842,7 @@ export async function ensureRemoteDaemon(
       host,
       homeDir,
       source,
+      runtimePath,
       onStage,
     );
     upgraded = info.upgraded;
@@ -671,7 +862,7 @@ export async function ensureRemoteDaemon(
       await execOnHost(host, buildKillDaemonCommand(socketPath), {
         timeout: PROBE_TIMEOUT_MS,
       });
-      await waitForRemoteDaemonExit(host, socketPath);
+      await waitForRemoteDaemonExit(host, socketPath, runtimePath);
     } catch (error) {
       console.warn(
         "[remoteHosts] failed to stop the old daemon on " + host + ":",
@@ -680,7 +871,9 @@ export async function ensureRemoteDaemon(
     }
   }
 
-  if (await remoteDaemonAlive(host, socketPath)) return socketPath;
+  if (await remoteDaemonAlive(host, socketPath, runtimePath)) {
+    return { socketPath, runtimePath };
+  }
 
   const binaryPath = remoteCliShimPath(homeDir);
   if (!(await remoteFilePresent(host, binaryPath))) {
@@ -692,9 +885,9 @@ export async function ensureRemoteDaemon(
         ". Check the host and try again.",
     );
   }
-  await startRemoteDaemon(host, binaryPath, socketPath);
-  await waitForRemoteDaemon(host, socketPath);
-  return socketPath;
+  await startRemoteDaemon(host, binaryPath, socketPath, runtimePath);
+  await waitForRemoteDaemon(host, socketPath, runtimePath);
+  return { socketPath, runtimePath };
 }
 
 // ── Local endpoint proxy (what DaemonTransport connects to) ──────
@@ -786,6 +979,7 @@ export async function startTcpEndpointProxy(
 export async function startWslEndpointProxy(
   host: string,
   remoteSocketPath: string,
+  runtimePath?: string,
 ): Promise<LocalEndpointProxy> {
   const distro = parseWslHostId(host);
   if (!distro) throw new Error("Not a WSL host: " + host);
@@ -795,7 +989,7 @@ export async function startWslEndpointProxy(
   const children = new Set<ChildProcess>();
   server.on("connection", (client) => {
     sockets.add(client);
-    const spec = buildWslBridgeSpec(distro, remoteSocketPath);
+    const spec = buildWslBridgeSpec(distro, remoteSocketPath, runtimePath);
     let child: ChildProcess;
     try {
       child = spawnHidden(spec.file, spec.args, {
@@ -863,9 +1057,10 @@ export async function startWslEndpointProxy(
 export async function connectRemoteDaemon(
   host: string,
   remoteSocketPath: string,
+  runtimePath?: string,
 ): Promise<LocalEndpointProxy> {
   if (parseWslHostId(host)) {
-    return startWslEndpointProxy(host, remoteSocketPath);
+    return startWslEndpointProxy(host, remoteSocketPath, runtimePath);
   }
   if (process.platform === "win32") {
     return connectSshDaemonTcp(host, remoteSocketPath);

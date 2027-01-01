@@ -1466,7 +1466,6 @@ export function spawnSessionWorkerProcess(
     detached: process.platform !== "win32",
     env: {
       ...process.env,
-      ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
       // Diagnostics for the child process; the worker gets its state over IPC.
       LEWIS_SESSION_WORKER_SOCKET: options.socketPath,
       ...(options.restoreSessionId

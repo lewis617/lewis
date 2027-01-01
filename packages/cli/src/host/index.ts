@@ -13,6 +13,7 @@ export * from "../core/types/transcriptOutline.js";
 export * from "../core/types/transcriptExport.js";
 export * from "../core/utils/errorUtils.js";
 export * from "../core/utils/execFileHidden.js";
+export * from "../core/utils/managedNode.js";
 export * from "../core/utils/messageWindow.js";
 export * from "../stdio/protocol.js";
 export * from "./client/daemonClient.js";

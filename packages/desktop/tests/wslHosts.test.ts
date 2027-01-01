@@ -69,6 +69,19 @@ describe("wslHosts", () => {
     expect(bridge.args[4]).toBe("-e");
     expect(bridge.args[5]).toBe(WSL_BRIDGE_SCRIPT);
     expect(bridge.args[6]).toBe("/home/u/.lewis/d.sock");
+    const managedBridge = buildWslBridgeSpec(
+      "Ubuntu",
+      "/home/u/.lewis/d.sock",
+      "/home/u/.lewis/runtime/node/bin/node",
+    );
+    expect(managedBridge.args.slice(0, 4)).toEqual([
+      "-d",
+      "Ubuntu",
+      "-e",
+      "/home/u/.lewis/runtime/node/bin/node",
+    ]);
+    expect(managedBridge.args[5]).toBe(WSL_BRIDGE_SCRIPT);
+    expect(managedBridge.args[6]).toBe("/home/u/.lewis/d.sock");
     expect(WSL_BRIDGE_SCRIPT).toContain("require('net')");
   });
 
