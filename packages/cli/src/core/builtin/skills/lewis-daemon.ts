@@ -8,7 +8,7 @@ import type { BuiltinSkillHook, SkillPromptContext } from "../skillHooks.js";
  * （`dontAsk` 下直接自动拒）。三条判据都在权限层：规则按**整串**匹配
  * （`^pattern$`，`*` → `.*`），叶子级还会拿去掉一层引号的版本再比一次
  * （`unquotedLeafCommand`），前导 `VAR=value` 由 `stripEnvVars` 剥掉——所以
- * 带引号、带 `ELECTRON_RUN_AS_NODE=1` 的命令照样命中；行为钉在
+ * 带引号、带 `VAR=value` 前导赋值的命令照样命中；行为钉在
  * `tests/builtin-skills/lewis-daemon-allowed-tools.test.ts`。
  *
  * 前导 `*` 会把「任意解释器 + 任意路径下同名文件」一起放开，所以按**目录 + 文件名**
@@ -18,6 +18,9 @@ import type { BuiltinSkillHook, SkillPromptContext } from "../skillHooks.js";
  * 那两条只在「Windows 上由 bash 类 shell 驱动」时才有机会命中——PowerShell 会话里
  * 工具名是 `PowerShell`，`Bash(…)` 规则一条都不匹配（`matchesRule` 先比工具名），
  * 那些会话照旧走确认，这是权限层的现状，不是这里能补的。
+ *
+ * 引号、以及可能的 `LEWIS_NODE=…` 这类前导赋值都不影响命中：叶子级规则会先剥掉
+ * 前导赋值、再去掉一层引号重比一次。
  */
 export const lewisDaemonSkill: Record<string, string> = {
   "skills/lewis-daemon/SKILL.md": `---
@@ -235,7 +238,7 @@ Whose session is it? Only tear down sessions you created with \`lewis daemon cre
  * 要一次确认，还把那句「这台机器不一定有 lewis」说成假话。
  */
 export function buildLewisDaemonPrompt(ctx: SkillPromptContext): string {
-  const { entry, runtime, electron } = ctx.cli;
+  const { entry, runtime } = ctx.cli;
   // 源码直跑（`pnpm run lewis` 用 tsx 跑 `src/index.ts`）照源文件重执行跑不起来：
   // 此时不注入，正文里的 `lewis` 继续按 PATH 解析。
   if (!entry || /\.(ts|mts|cts|tsx)$/i.test(entry)) return "";
@@ -244,28 +247,14 @@ export function buildLewisDaemonPrompt(ctx: SkillPromptContext): string {
   if (!/\.[cm]?js$/i.test(basename(entry))) return "";
 
   const quoted = (value: string) => `"${value}"`;
-  // 前缀 = 本会话自己的运行时 + 入口。Electron 运行时还差一个环境变量，否则
-  // 拉起来的是第二个应用窗口而不是 CLI。
-  const direct = `${quoted(runtime)} ${quoted(entry)}`;
-  // 引号必须留着（路径里可能有空格），而它不影响 `allowed-tools` 命中：叶子级规则
-  // 会去掉一层引号再比一次，前导这条赋值也会被 `stripEnvVars` 剥掉再比。
-  const prefix = electron ? `ELECTRON_RUN_AS_NODE=1 ${direct}` : direct;
-  const powerShellNote = electron
-    ? [
-        "The leading `ELECTRON_RUN_AS_NODE=1` is what makes the runtime of the app behave as node. Drop it and the command opens a second app window instead of a CLI. In a PowerShell session write it this way instead:",
-        [
-          "```",
-          `$env:ELECTRON_RUN_AS_NODE=1; & ${direct} daemon list; Remove-Item Env:ELECTRON_RUN_AS_NODE`,
-          "```",
-        ].join("\n"),
-      ].join("\n\n")
-    : "";
+  // 前缀 = 本会话自己的运行时 + 入口。引号必须留着（路径里可能有空格），而它
+  // 不影响 `allowed-tools` 命中：叶子级规则会去掉一层引号再比一次。
+  const prefix = `${quoted(runtime)} ${quoted(entry)}`;
 
   return [
     "## This session's own CLI",
     "A host that ships this CLI inside its own bundle runs it on its own runtime, so `lewis` is not necessarily on `PATH`. Where it is missing, put this prefix in place of a leading `lewis` and copy the rest of the line unchanged — `lewis daemon list` becomes:",
     ["```", `${prefix} daemon list`, "```"].join("\n"),
-    powerShellNote,
     "- The socket is unchanged (`~/.lewis/daemon.sock`), so this reaches the same daemon `lewis daemon …` would, and a daemon missing at that socket is started on demand from this same bundle.",
     "- A `lewis` on `PATH` reaches that same daemon — either form works, and nothing here needs the two to be the same version. Everything else in this skill — socket, subcommands, exit codes, approvals — is unaffected.",
   ]

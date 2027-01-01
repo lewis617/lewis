@@ -18,12 +18,13 @@ import {
   describeError,
   lastMeaningfulLine,
   localDaemonEndpointPath,
-  parseNodeMajorVersion,
   parseRemoteFileOutput,
   remoteCliDir,
   remoteCliRootDir,
   remoteCliShimPath,
   remoteDaemonSocketPath,
+  remoteRuntimeDir,
+  remoteRuntimeNodePath,
   startTcpEndpointProxy,
   stripAnsiEscapes,
 } from "../src/main/remoteHosts";
@@ -45,6 +46,10 @@ describe("remoteHosts", () => {
     expect(remoteDaemonSocketPath("/home/u")).toBe(
       "/home/u/.lewis/daemon-desktop.sock",
     );
+    expect(remoteRuntimeDir("/home/u")).toBe("/home/u/.lewis/runtime/node");
+    expect(remoteRuntimeNodePath("/home/u")).toBe(
+      "/home/u/.lewis/runtime/node/bin/node",
+    );
   });
 
   it("maps host ids to a local endpoint path", () => {
@@ -58,14 +63,7 @@ describe("remoteHosts", () => {
     }
   });
 
-  it("parses node versions and strips ANSI / job-control noise", () => {
-    expect(parseNodeMajorVersion("v22.11.0")).toBe(22);
-    expect(parseNodeMajorVersion("18.19.1")).toBe(18);
-    expect(parseNodeMajorVersion("\u001b[32mv20.1.0\u001b[0m")).toBe(20);
-    expect(
-      parseNodeMajorVersion("bash: cannot set terminal process group (-1)\nv23.0.0\n"),
-    ).toBe(23);
-    expect(parseNodeMajorVersion("command not found")).toBeNull();
+  it("strips ANSI / job-control noise", () => {
     expect(stripAnsiEscapes("\u001b[31mred\u001b[0m plain")).toBe("red plain");
     expect(lastMeaningfulLine("a\n\nb\n  \n")).toBe("b");
     expect(
@@ -84,10 +82,18 @@ describe("remoteHosts", () => {
   });
 
   it("builds bundle probe, push, daemon and file commands", () => {
+    const runtime = "/home/u/.lewis/runtime/node/bin/node";
     const probe = buildBundleShaProbeScript("/home/u/.lewis/cli/desktop");
     expect(probe).toContain("node -e");
     expect(probe).toContain("dist/bundle/lewis.mjs");
     expect(probe).toContain("'/home/u/.lewis/cli/desktop'");
+    const managedProbe = buildBundleShaProbeScript(
+      "/home/u/.lewis/cli/desktop",
+      runtime,
+    );
+    expect(managedProbe).toBe(
+      "'" + runtime + "' -e " + probe.slice("node -e ".length),
+    );
     const push = buildPushReceiveCommand("/home/u/.lewis/cli/desktop");
     expect(push).toContain("tar -xf - -C '/home/u/.lewis/cli/desktop.new'");
     expect(push).toContain("chmod +x '/home/u/.lewis/cli/desktop.new/bin/lewis.js'");
@@ -96,10 +102,22 @@ describe("remoteHosts", () => {
     expect(start).toBe(
       "nohup node '/h/bin/lewis.js' --daemon '/h/.lewis/d.sock' </dev/null >/dev/null 2>&1 &",
     );
+    expect(
+      buildDaemonStartCommand("/h/bin/lewis.js", "/h/.lewis/d.sock", runtime),
+    ).toBe(
+      "nohup '" +
+        runtime +
+        "' '/h/bin/lewis.js' --daemon '/h/.lewis/d.sock' </dev/null >/dev/null 2>&1 &",
+    );
     expect(buildDaemonProbeScript("/h/d.sock")).toContain("require('net')");
     expect(buildDaemonAliveCommand("/h/d.sock").startsWith("node -e '")).toBe(
       true,
     );
+    expect(
+      buildDaemonAliveCommand("/h/d.sock", runtime).startsWith(
+        "'" + runtime + "' -e '",
+      ),
+    ).toBe(true);
     expect(buildKillDaemonCommand("/h/d.sock")).toContain("[l]ewis.*--daemon.*/h/d.sock");
     const read = buildReadRemoteFileCommand("~/notes/a.txt");
     expect(read).toContain("'~/notes/a.txt'");

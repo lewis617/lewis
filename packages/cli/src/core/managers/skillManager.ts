@@ -1102,12 +1102,11 @@ export class SkillManager extends EventEmitter {
       availableSkills,
       gitRemoteUrl: getRemoteUrl(workdir),
       // 本会话自己的 CLI：npm 安装时入口是包内 `bin/lewis.js`，由当前运行时执行，
-      // PATH 上没有全局 `lewis` 时也要能重执行。三项都是进程自己的事实，不做
+      // PATH 上没有全局 `lewis` 时也要能重执行。两项都是进程自己的事实，不做
       // 文件系统探测。
       cli: {
         entry: process.argv[1] ?? null,
         runtime: process.execPath,
-        electron: Boolean(process.versions.electron),
       },
     };
   }

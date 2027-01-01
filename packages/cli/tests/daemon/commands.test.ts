@@ -575,11 +575,11 @@ test("list: auto-starts a daemon on demand and retries when the socket is missin
   expect(exitSpy).toHaveBeenCalledWith(0);
 });
 
-test("auto-start: re-supplies ELECTRON_RUN_AS_NODE for the daemon it re-execs", async () => {
-  // The CLI deletes the flag at startup (utils/argvCompat.ts) so that tools can
-  // launch Electron programs. This child is the same bundle re-executed through
-  // the Electron runtime, so the flag must come back or the daemon starts as a
-  // GUI app instead of a headless server.
+test("auto-start: under Electron the daemon is hosted by the managed node, not the app exe", async () => {
+  // `process.execPath` under Electron is the installed app binary; a resident
+  // daemon spawned through it would hold the install directory locked. The
+  // managed node hosts it instead — never Electron with ELECTRON_RUN_AS_NODE.
+  // LEWIS_NODE pins that node here so the test downloads nothing.
   const missing = daemonTestSocketPath("autostart-electron");
   autoStartSocket = missing;
   const electronDescriptor = Object.getOwnPropertyDescriptor(
@@ -587,19 +587,22 @@ test("auto-start: re-supplies ELECTRON_RUN_AS_NODE for the daemon it re-execs", 
     "electron",
   );
   const savedFlag = process.env.ELECTRON_RUN_AS_NODE;
+  const savedNode = process.env.LEWIS_NODE;
+  const managedNode = process.execPath;
   Object.defineProperty(process.versions, "electron", {
     value: "37.0.0",
     configurable: true,
     writable: true,
   });
   delete process.env.ELECTRON_RUN_AS_NODE;
+  process.env.LEWIS_NODE = managedNode;
   try {
     await expect(daemonListCommand(missing)).rejects.toThrow("exit(0)");
     expect(spawn).toHaveBeenCalledWith(
-      process.execPath,
+      managedNode,
       [process.argv[1], "--daemon", missing],
       expect.objectContaining({
-        env: expect.objectContaining({ ELECTRON_RUN_AS_NODE: "1" }),
+        env: expect.not.objectContaining({ ELECTRON_RUN_AS_NODE: "1" }),
       }),
     );
   } finally {
@@ -612,6 +615,11 @@ test("auto-start: re-supplies ELECTRON_RUN_AS_NODE for the daemon it re-execs", 
       delete process.env.ELECTRON_RUN_AS_NODE;
     } else {
       process.env.ELECTRON_RUN_AS_NODE = savedFlag;
+    }
+    if (savedNode === undefined) {
+      delete process.env.LEWIS_NODE;
+    } else {
+      process.env.LEWIS_NODE = savedNode;
     }
   }
 });

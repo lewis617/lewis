@@ -74,23 +74,15 @@ function commandsInSection(cli: SkillPromptContext["cli"]): string[] {
 
 describe("/lewis-daemon allowed tools", () => {
   it.each([
-    [
-      "the shipped shim entry",
-      { entry: ENTRY, runtime: RUNTIME, electron: false },
-    ],
-    [
-      "the dev bundle entry",
-      { entry: BUNDLE, runtime: RUNTIME, electron: false },
-    ],
-    ["an Electron runtime", { entry: ENTRY, runtime: RUNTIME, electron: true }],
+    ["the shipped shim entry", { entry: ENTRY, runtime: RUNTIME }],
+    ["the dev bundle entry", { entry: BUNDLE, runtime: RUNTIME }],
   ])(
     "pre-authorizes the prefix the section hands out: %s",
     async (_label, cli) => {
       const [command] = commandsInSection(cli);
       expect(command).toContain("daemon list");
 
-      // 引号由叶子级「去掉一层引号再比一次」吃掉，前导 `ELECTRON_RUN_AS_NODE=1`
-      // 由 stripEnvVars 剥掉；少了任一条这里就会弹出确认
+      // 引号由叶子级「去掉一层引号再比一次」吃掉；少了这条规则这里就会弹出确认
       const { decision, ask } = check(command);
       await expect(decision).resolves.toMatchObject({ behavior: "allow" });
       expect(ask, command).not.toHaveBeenCalled();

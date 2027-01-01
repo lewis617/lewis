@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
+import { resolveDaemonRuntime } from "../../daemon/runtime.js";
 import {
   DEFAULT_DAEMON_SOCKET_FILE,
   resolveDaemonSocket,
@@ -563,7 +564,7 @@ export class LewisDaemonClient {
     this.log("starting lewis daemon", this.socketPath);
     let spawnError: Error | undefined;
     let exitCode: number | undefined;
-    const child = this.spawnDaemon();
+    const child = await this.spawnDaemon();
     child.once("error", (error) => {
       spawnError = error;
     });
@@ -625,7 +626,7 @@ export class LewisDaemonClient {
     });
   }
 
-  private spawnDaemon(): ChildProcess {
+  private async spawnDaemon(): Promise<ChildProcess> {
     const lewisBin = this.options.lewisBin;
     if (!lewisBin) {
       throw new Error("lewisBin is required to auto-start the lewis daemon");
@@ -646,19 +647,24 @@ export class LewisDaemonClient {
         ? ["ignore", "ignore", "ignore"]
         : ["ignore", logFd, logFd];
     try {
-      // When the host runs inside Electron (desktop main process),
-      // process.execPath is the Electron binary: ELECTRON_RUN_AS_NODE makes it
-      // behave as the bundled Node runtime so a plain script (lewis.js) runs.
-      const baseEnv = this.options.env ?? process.env;
-      const env = { ...baseEnv, ELECTRON_RUN_AS_NODE: "1" };
+      // Which exe hosts the daemon matters: when the host is Electron (desktop
+      // main process) the default would be the installed app binary, and a
+      // resident daemon keeps it — and with it the install directory — locked.
+      // Under Electron the managed Node.js runtime hosts it instead; see
+      // ../../daemon/runtime.ts.
+      const runtime = await resolveDaemonRuntime({
+        env: this.options.env,
+        log: this.log,
+      });
+      this.log("spawning lewis daemon", runtime.command, this.socketPath);
       const child = spawnHidden(
-        process.execPath,
+        runtime.command,
         [lewisBin, "--daemon", this.socketPath],
         {
           detached: true,
           stdio,
           windowsHide: true,
-          env,
+          env: runtime.env,
         },
       );
       child.unref();

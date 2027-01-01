@@ -106,7 +106,7 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(pkg.build.mac.notarize).toBe(false);
     expect(pkg.build.files).not.toContain("resources/wave-cli");
     // The bundled CLI ships as an extraResource (copied out of the asar so the
-    // daemon can run it under ELECTRON_RUN_AS_NODE).
+    // daemon can run it under the managed Node.js runtime).
     expect(pkg.build.extraResources).toEqual([
       { from: "resources/cli", to: "cli" },
     ]);

@@ -8,7 +8,7 @@ import { BUILTIN_SKILL_HOOKS } from "@core/builtin/index.js";
 import type { SkillPromptContext } from "@core/builtin/skillHooks.js";
 
 // npm 全局安装后 PATH 上未必有 `lewis`——正文里那几十条 `lewis daemon …` 需要
-// 用当前进程自己的入口重执行。这三项事实只有在进程里才拿得到，所以覆盖段由代码钩子追加。
+// 用当前进程自己的入口重执行。这两项事实只有在进程里才拿得到，所以覆盖段由代码钩子追加。
 const RUNTIME = resolvePath("/fake/runtime/node");
 const ENTRY = resolvePath(
   "/fake/global/node_modules/@lewis617/lewis/bin/lewis.js",
@@ -21,7 +21,7 @@ function ctx(cli: Partial<SkillPromptContext["cli"]> = {}): SkillPromptContext {
     toolNames: [],
     availableSkills: [],
     gitRemoteUrl: null,
-    cli: { entry: ENTRY, runtime: RUNTIME, electron: false, ...cli },
+    cli: { entry: ENTRY, runtime: RUNTIME, ...cli },
   };
 }
 
@@ -29,21 +29,8 @@ describe("buildLewisDaemonPrompt", () => {
   it("replaces the leading lewis with this session own CLI", () => {
     const text = buildLewisDaemonPrompt(ctx());
     expect(text).toContain(`"${RUNTIME}" "${ENTRY}" daemon list`);
-    // 非 Electron 运行时不需要那个环境变量，给了反而误导
-    expect(text).not.toContain("ELECTRON_RUN_AS_NODE");
     // socket 不变：前缀换的只是可执行文件
     expect(text).toContain("~/.lewis/daemon.sock");
-  });
-
-  it("gives both shell spellings when the runtime is Electron", () => {
-    const text = buildLewisDaemonPrompt(ctx({ electron: true }));
-    expect(text).toContain(
-      `ELECTRON_RUN_AS_NODE=1 "${RUNTIME}" "${ENTRY}" daemon list`,
-    );
-    // PowerShell 会话里 `VAR=1 cmd` 不成立
-    expect(text).toContain(
-      `$env:ELECTRON_RUN_AS_NODE=1; & "${RUNTIME}" "${ENTRY}"`,
-    );
   });
 
   it("stays silent when the entry cannot be re-executed", () => {

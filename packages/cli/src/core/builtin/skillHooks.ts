@@ -26,11 +26,11 @@ export interface SkillPromptContext {
    */
   gitRemoteUrl: string | null;
   /**
-   * 本会话自己的 CLI —— 入口脚本、运行时、以及是不是 Electron 运行时。
+   * 本会话自己的 CLI —— 入口脚本与运行时。
    *
    * npm 安装时入口在包内 `bin/lewis.js`，由 `process.execPath` 执行；`PATH`
    * 上没有全局 `lewis` 时，技能正文里写死的 `lewis …` 会 command not found。
-   * 这三项只能从本进程取：模型看不到 `argv`，`ps -o args= -p $PPID` 这类反推
+   * 这两项只能从本进程取：模型看不到 `argv`，`ps -o args= -p $PPID` 这类反推
    * 在 PowerShell 会话里也不成立。
    *
    * 与 `gitRemoteUrl` 同一条规矩：这里给的是**事实**，「这份入口能不能照着
@@ -39,10 +39,8 @@ export interface SkillPromptContext {
   cli: {
     /** `process.argv[1]`；拿不到时 `null`（消费侧不得据此拼命令）。 */
     entry: string | null;
-    /** `process.execPath`：node / Electron / IDE 宿主自带的运行时。 */
+    /** `process.execPath`：当前运行时的可执行文件。 */
     runtime: string;
-    /** `process.versions.electron` 是否在——重执行它需要 `ELECTRON_RUN_AS_NODE=1`。 */
-    electron: boolean;
   };
 }
 

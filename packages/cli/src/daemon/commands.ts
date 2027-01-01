@@ -26,7 +26,6 @@
  * must be destroyed via the envelope sessionId returned by `initialize`.
  */
 
-import { type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -47,6 +46,7 @@ import {
   type ToolPermissionContext,
 } from "../core/index.js";
 import { SocketClient } from "./socketClient.js";
+import { resolveDaemonRuntime } from "./runtime.js";
 import {
   openDaemonLogForChild,
   readDaemonLogTail,
@@ -112,8 +112,9 @@ function connectDaemon(socketPath: string): Promise<SocketClient> {
 
 /** The launched daemon child plus the log handle its stderr was sent to. */
 interface LaunchedDaemon {
-  child: ChildProcess;
   log: DaemonLogHandle | undefined;
+  /** Exit code observed since spawn — undefined while the child is alive. */
+  exitCode: () => number | null | undefined;
 }
 
 /**
@@ -128,22 +129,23 @@ interface LaunchedDaemon {
  * take it down. The file is what makes a failed start diagnosable — the real
  * cause lives in the dead child's stderr.
  */
-function startDaemon(socketPath: string): LaunchedDaemon {
+async function startDaemon(socketPath: string): Promise<LaunchedDaemon> {
   const entry = process.argv[1];
   if (!entry) {
     fail("Cannot start the lewis daemon: unknown CLI entry path");
   }
   const log = openDaemonLogForChild();
-  const child = spawnHidden(process.execPath, [entry, "--daemon", socketPath], {
+  // Under Electron this is the managed Node.js runtime, so the resident daemon
+  // does not hold the app's own exe (and with it the install directory)
+  // locked — see ./runtime.ts.
+  const runtime = await resolveDaemonRuntime({
+    log: (message) => {
+      process.stderr.write(message + "\n");
+    },
+  });
+  const child = spawnHidden(runtime.command, [entry, "--daemon", socketPath], {
     detached: true,
-    // The CLI drops ELECTRON_RUN_AS_NODE at startup (utils/argvCompat.ts) so
-    // that tools can launch Electron programs; this child is the same bundle
-    // re-executed and still needs the flag to run headless instead of opening
-    // a second app window. Set it only when we are in fact the Electron
-    // runtime: a plain node CLI must not hand its daemon a flag node ignores.
-    env: process.versions.electron
-      ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
-      : process.env,
+    env: runtime.env,
     // No-op here, kept for intent only: `windowsHide` reaches the child as
     // CREATE_NO_WINDOW, which Windows ignores when DETACHED_PROCESS is also
     // set — and `detached` is exactly that. The daemon's console window (if it
@@ -160,8 +162,12 @@ function startDaemon(socketPath: string): LaunchedDaemon {
       // Already closed — nothing to hand back to the caller either way.
     }
   }
+  let exitCode: number | null | undefined;
+  child.once("exit", (code) => {
+    exitCode = code;
+  });
   child.unref();
-  return { child, log };
+  return { log, exitCode: () => exitCode };
 }
 
 /**
@@ -202,11 +208,8 @@ export async function connectDaemonOrExit(
     return await connectDaemon(socketPath);
   } catch (err) {
     const firstErrorCode = (err as NodeJS.ErrnoException).code;
-    const { child, log } = startDaemon(socketPath);
+    const { log, exitCode: getExitCode } = await startDaemon(socketPath);
     let exitCode: number | null | undefined;
-    child.once("exit", (code) => {
-      exitCode = code;
-    });
     const deadline = Date.now() + daemonStartTimeout.ms;
     while (Date.now() < deadline) {
       await sleep(DAEMON_POLL_INTERVAL_MS);
@@ -215,6 +218,7 @@ export async function connectDaemonOrExit(
       } catch {
         // Daemon still coming up — keep polling.
       }
+      exitCode = getExitCode();
       if (exitCode !== undefined) {
         // The process that was supposed to serve this socket is gone. Keep
         // trying for a moment (another client's daemon may be the one coming
