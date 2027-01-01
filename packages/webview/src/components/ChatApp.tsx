@@ -6868,7 +6868,6 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         .map((file) => ({
           path: file.path,
           label: file.name,
-          lines: file.lines,
         }))}
       onOpen={handleOpenFile}
     />,
