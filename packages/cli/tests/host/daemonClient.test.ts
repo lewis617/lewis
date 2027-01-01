@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import net from "node:net";
 import readline from "node:readline";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import {
   DaemonClientError,
@@ -290,9 +290,11 @@ describe("LewisDaemonClient", () => {
       bin,
       `import net from "node:net";
 import readline from "node:readline";
+import fs from "node:fs";
 
 const args = process.argv.slice(2);
 const socketPath = args[args.indexOf("--daemon") + 1];
+fs.writeFileSync(${JSON.stringify(path.join(dir, "cwd.txt"))}, process.cwd());
 const server = net.createServer((socket) => {
   const rl = readline.createInterface({ input: socket });
   rl.on("line", (line) => {
@@ -339,6 +341,10 @@ server.listen(socketPath);
 
     const initialized = await client.connect();
     expect(initialized?.sessionId).toBe("auto-session");
+    // The resident daemon must not inherit the host's cwd (under the installed
+    // Electron app that is the install directory, which a live process's cwd keeps
+    // locked on Windows and breaks the next install); it is anchored at home.
+    expect(readFileSync(path.join(dir, "cwd.txt"), "utf8")).toBe(homedir());
     const dirs = (await client.request("listDirectories", {
       dir: "/repo",
     })) as { resolvedPath: string; dirs: string[] };
