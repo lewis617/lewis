@@ -2,11 +2,14 @@
  * AgentBridge — wraps the SDK Agent and translates between the JSON-RPC-like
  * stdio protocol and Agent method calls / callbacks.
  *
- * Multi-tenant: maintains a Map<sessionId, {agent, storedConfig}> so a single
- * `lewis --daemon` process can host multiple sessions. Session-scoped requests
- * carry `sessionId` on the JSON-RPC envelope for routing; global requests
- * (listSessions/searchFiles/auth/plugins) don't require it but may use it
- * for workdir fallback.
+ * Multi-tenant: maintains a Map<sessionId, {agent, storedConfig}>. In daemon
+ * mode the supervisor (`daemonServer.ts`) places each active session in its
+ * own worker process and constructs one bridge per worker (so this bridge
+ * normally holds exactly one session); stdio/embedded hosts still run one
+ * bridge with several sessions, which the bridge keeps supporting. Session-
+ * scoped requests carry `sessionId` on the JSON-RPC envelope for routing;
+ * global requests (listSessions/searchFiles/auth/plugins) don't require it but
+ * may use it for workdir fallback.
  *
  * Responsibilities:
  * - Route incoming requests to the appropriate Agent method (by sessionId)
@@ -150,9 +153,22 @@ export interface AgentBridgeOptions {
    * down its socket and exits. stdio mode leaves it unset, so `shutdown` is
    * "Method not found" there. */
   onShutdownRequest?: () => void;
+  /**
+   * Daemon worker mode: `branchSession` detach hands the forked session to the
+   * supervisor to host in its own worker process instead of registering it in
+   * this (single-session) bridge. Resolves once the new session is hosted and
+   * any system reminder has been delivered; rejection rolls the fork worktree
+   * back. Undefined outside daemon workers (the fork stays in this bridge).
+   */
+  hostForkedSession?: (request: HostForkedSessionRequest) => Promise<void>;
 }
 
-interface InitializeParams {
+export interface HostForkedSessionRequest {
+  initialize: InitializeParams;
+  systemReminder?: string;
+}
+
+export interface InitializeParams {
   workdir?: string;
   restoreSessionId?: string;
   apiKey?: string;
@@ -329,6 +345,12 @@ export class AgentBridge {
   private emit: NotificationEmitter;
   private daemonInfo: DaemonInfo | undefined;
   private onShutdownRequest: (() => void) | undefined;
+  private hostForkedSession:
+    | ((request: HostForkedSessionRequest) => Promise<void>)
+    | undefined;
+  /** Background work spawned by `destroy` (worktree removal) that must finish
+   * before the hosting worker exits. See `waitForPendingBackgroundWork`. */
+  private pendingBackgroundWork = new Set<Promise<void>>();
   private pluginCore: PluginCore | undefined;
   private pluginCoreWorkdir: string | undefined;
 
@@ -336,6 +358,7 @@ export class AgentBridge {
     this.emit = options.emit;
     this.daemonInfo = options.daemonInfo;
     this.onShutdownRequest = options.onShutdownRequest;
+    this.hostForkedSession = options.hostForkedSession;
     // 进程级一次性提示（配置文件解析失败等）：这些来源都发生在任何会话绑定
     // 之前或由进程自己持有的子系统发出，所以只能走不带 sessionId 的全局通知。
     // SDK 侧已按来源去重、各来源在自己的成功路径上重新武装，这里原样转发，
@@ -1242,7 +1265,10 @@ export class AgentBridge {
       // ordering guarantee — `removeSessionWorktree` starts only once
       // `agent.destroy()` (awaited above) settled.
       worktreeRemoval = "pending";
-      void this.removeSessionWorktree(createdWorkdir, createdWorktreeBranch)
+      const backgroundWork = this.removeSessionWorktree(
+        createdWorkdir,
+        createdWorktreeBranch,
+      )
         .then((removed) => {
           if (!removed) {
             logger.warn(
@@ -1257,6 +1283,10 @@ export class AgentBridge {
               `${createdWorkdir}: ${(e as Error).message}`,
           );
         });
+      this.pendingBackgroundWork.add(backgroundWork);
+      void backgroundWork.then(() => {
+        this.pendingBackgroundWork.delete(backgroundWork);
+      });
     }
     // Accounting line for every destroy, never skipped. On disk, "nobody asked
     // for the worktree to be removed" and "the removal ran and succeeded" leave
@@ -1365,6 +1395,48 @@ export class AgentBridge {
     await Promise.all(
       entries.map((entry) => entry.agent.destroy().catch(() => {})),
     );
+  }
+
+  /**
+   * Worker-host seam: deliver a system reminder to one hosted session (the
+   * supervisor calls this after hosting a forked session in its own worker).
+   */
+  public addSystemReminderToSession(sessionId: string, reminder: string): void {
+    this.requireSession(sessionId).agent.addSystemReminder(reminder);
+  }
+
+  /**
+   * Worker-host seam: reload live configuration for every session this bridge
+   * hosts. The supervisor writes user settings once and broadcasts this to all
+   * session workers.
+   */
+  public async reloadConfigurationForSessions(): Promise<void> {
+    await Promise.all(
+      [...this.sessions.values()].map((entry) =>
+        entry.agent.reloadConfiguration(),
+      ),
+    );
+  }
+
+  /**
+   * Worker-host seam: `/reload-plugins` across every session this bridge
+   * hosts. The supervisor broadcasts to every worker and reports the first
+   * result, mirroring the single-process bridge's "any session's view" reply.
+   */
+  public async reloadPluginsForSessions(): Promise<PluginReloadResult> {
+    return this.reloadPlugins();
+  }
+
+  /**
+   * Wait for background work spawned by `destroy` (worktree removal) to
+   * settle. The `destroy` reply deliberately returns before it; a worker
+   * retiring after destroy waits here before exiting so the removal is not cut
+   * off by the process going away.
+   */
+  public async waitForPendingBackgroundWork(): Promise<void> {
+    while (this.pendingBackgroundWork.size > 0) {
+      await Promise.all([...this.pendingBackgroundWork]);
+    }
   }
 
   private async restoreSession(
@@ -2079,11 +2151,7 @@ export class AgentBridge {
     const write = this.userSettingsWriteQueue.then(async () => {
       await updateUserPreferenceSettings(patch);
       if (!Object.values(patch).every((value) => value === undefined)) {
-        await Promise.all(
-          [...this.sessions.values()].map((entry) =>
-            entry.agent.reloadConfiguration(),
-          ),
-        );
+        await this.reloadConfigurationForSessions();
       }
       return this.userSettingsView();
     });
@@ -2344,35 +2412,46 @@ export class AgentBridge {
     // `detach` 只写了磁盘上的新转录，还没有人承载它。用「按 id 重挂一条已有会话」
     // 同一条路把它建成注册表里的一等公民：SessionStart（resume）照常触发，之后的
     // 读写都能按新 id 找到它；原 entry 一个字段都不动。
+    const forkedInitialize: InitializeParams = {
+      ...entry.storedConfig,
+      workdir: workdir ?? forkWorktree?.session.path ?? entry.createdWorkdir,
+      // 新会话在新树上，worktreeName 必须跟着换：它进的是工作树作用域与清理
+      // 计划，沿用父会话的名字会让作用域指向一个不存在的路径。
+      worktreeName:
+        forkWorktree?.session.name ?? entry.storedConfig.worktreeName,
+      isNewWorktree: forkWorktree ? false : entry.storedConfig.isNewWorktree,
+      restoreSessionId: created.sessionId,
+    };
+    // 派生会话得知道自己在哪棵树上：源会话工作树里未提交的改动不在它这儿，
+    // 而模型很容易默认「我刚才改的文件还在」。这条只进上下文、不打扰用户
+    // （spec commands/branch-command.md 场景 7：派生会话知道自己在哪棵树上）。
+    const forkReminder = forkWorktree
+      ? `This conversation was forked from another session into a new git worktree ` +
+        `at ${forkWorktree.session.path} (branch ${forkWorktree.session.branch}), ` +
+        `cut from ${forkWorktree.baseBranch ?? "the source session's branch"} at fork time. ` +
+        "Commits that existed then are here; uncommitted changes in the source " +
+        "session's working tree are not. Verify a file is actually changed here " +
+        "before building on it, and ask the user before bringing those edits over."
+      : undefined;
     try {
-      await this.initialize({
-        ...entry.storedConfig,
-        workdir: workdir ?? forkWorktree?.session.path ?? entry.createdWorkdir,
-        // 新会话在新树上，worktreeName 必须跟着换：它进的是工作树作用域与清理
-        // 计划，沿用父会话的名字会让作用域指向一个不存在的路径。
-        worktreeName:
-          forkWorktree?.session.name ?? entry.storedConfig.worktreeName,
-        isNewWorktree: forkWorktree ? false : entry.storedConfig.isNewWorktree,
-        restoreSessionId: created.sessionId,
-      });
+      if (this.hostForkedSession) {
+        await this.hostForkedSession({
+          initialize: forkedInitialize,
+          ...(forkReminder ? { systemReminder: forkReminder } : {}),
+        });
+      } else {
+        await this.initialize(forkedInitialize);
+        if (forkReminder) {
+          this.requireSession(created.sessionId).agent.addSystemReminder(
+            forkReminder,
+          );
+        }
+      }
     } catch (error) {
       // 派生会话没起来：连它在注册表里的半成品条目一起收掉，再删树。
       this.sessions.delete(created.sessionId);
       await rollback();
       throw error;
-    }
-    if (forkWorktree) {
-      // 派生会话得知道自己在哪棵树上：源会话工作树里未提交的改动不在它这儿，
-      // 而模型很容易默认「我刚才改的文件还在」。这条只进上下文、不打扰用户
-      // （spec commands/branch-command.md 场景 7：派生会话知道自己在哪棵树上）。
-      this.requireSession(created.sessionId).agent.addSystemReminder(
-        `This conversation was forked from another session into a new git worktree ` +
-          `at ${forkWorktree.session.path} (branch ${forkWorktree.session.branch}), ` +
-          `cut from ${forkWorktree.baseBranch ?? "the source session's branch"} at fork time. ` +
-          "Commits that existed then are here; uncommitted changes in the source " +
-          "session's working tree are not. Verify a file is actually changed here " +
-          "before building on it, and ask the user before bringing those edits over.",
-      );
     }
     return created;
   }

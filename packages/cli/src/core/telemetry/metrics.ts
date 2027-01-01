@@ -71,10 +71,11 @@ export interface RecordContext {
 /**
  * Attribute policy, resolved once from the telemetry config at init time.
  *
- * `session.id` is a per-record attribute rather than a resource one: one
- * process hosts several sessions (the daemon), so it cannot be resolved once
- * for the provider. `app.entrypoint` rides along for the same reason — the same
- * daemon hosts sessions created from different front ends.
+ * `session.id` is a per-record attribute rather than a resource one: a host
+ * can serve several sessions (stdio/embedded in one process, or the daemon's
+ * worker processes), so it cannot be resolved once for the provider.
+ * `app.entrypoint` rides along for the same reason — the daemon hosts sessions
+ * created from different front ends.
  */
 export interface MetricAttributePolicy {
   /** Attach `session.id` to every data point */

@@ -14,9 +14,11 @@
  * - 进程级 first-wins：srt 只从 initialize() 的配置读取的字段仍按**首个初始化
  *   会话**决定，后起会话无法按调用覆盖：allowUnixSockets / allowAllUnixSockets /
  *   allowLocalBinding / ignoreViolations / ripgrep / seccomp / allowGitConfig /
- *   parentProxy / bwrapPath / socatPath。
+ *   parentProxy / bwrapPath / socatPath。daemon 模式下每个活跃会话跑在独立
+ *   worker 子进程里（`stdio/daemonServer.ts`），所以那些字段在 daemon 里实际是
+ *   每会话一份；同进程多会话的 stdio / 内嵌宿主仍是首个会话生效。
  * - refresh() 是 no-op：每次 wrap() 从实时配置现算文件系统与网络名单，但上面
- *   这些进程级字段热重载不生效，改它们需要重启进程重新 initialize。
+ *   这些进程级字段热重载不生效，改它们需要重启会话（daemon 下即重建 worker）。
  * - deniedDomains 折进 per-invocation allow list 是保守近似：srt 的 per-command
  *   名单只有 allow、没有 deny；与 deny 相交的 allowed 条目会被整条丢弃（例如
  *   allow *.example.com + deny secret.example.com 会丢掉整个 *.example.com），
@@ -24,6 +26,9 @@
  * - 真机只在 Linux（bwrap + socat）验证过；macOS Seatbelt 未做真机验证。
  * - cleanup() 漏调会让该次 invocation 的网络登记残留到进程结束；bashTool 的
  *   正常/abort/error/background 退出路径都传 toolCallId 收尾，直接调用方需自行保证。
+ * - 临时目录按 uid 共享（getSandboxTempDir 返回 `lewis-sandbox-<uid>`，与
+ *   Claude Code 的 per-uid 共享临时根一致）；不按 worker/进程隔离，也不会在
+ *   worker 退出时删除，同用户的所有会话共用该目录。
  */
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";

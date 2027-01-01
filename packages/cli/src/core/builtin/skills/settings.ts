@@ -65,7 +65,7 @@ You can also define custom environment variables in the \`env\` field. These var
 - **Hooks**: Any shell command executed as a hook will have these variables in its environment (merged on top of OS env).
 - **Tools**: Tools like \`Bash\` will have access to these variables (merged on top of OS env).
 
-In \`lewis --daemon\` mode one process hosts multiple sessions; each session keeps its own snapshot, so sessions with different \`env\` do not pollute each other (no "last session wins").
+In \`lewis --daemon\` mode the supervisor runs each session in its own worker process; each session keeps its own snapshot, so sessions with different \`env\` do not pollute each other (no "last session wins").
 
 Example:
 \`\`\`json

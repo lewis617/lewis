@@ -2150,8 +2150,9 @@ async function stopDaemon(socketPath: string): Promise<boolean> {
   const client = await connectDaemonIfRunning(socketPath);
   if (!client) return false;
   try {
-    // The daemon may drop the socket before responding to the RPC — the wait
-    // below is the source of truth, so any request error is fine.
+    // Current daemons reply to shutdown before closing; older ones may drop
+    // the socket first. Either way the wait below is the source of truth, so
+    // any request error is fine.
     await client.request("shutdown").catch(() => {});
   } finally {
     client.dispose();

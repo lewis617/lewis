@@ -21,9 +21,13 @@ vi.mock("@core/index.js", async (importOriginal) => {
 
 // The daemon server is wiring, not the subject: never start a real socket.
 const daemonStart = vi.fn(async () => {});
+const daemonResetRuntimeDepsCaches = vi.fn();
 vi.mock("../src/stdio/daemonServer.js", () => ({
   DaemonServer: vi.fn().mockImplementation(function () {
-    return { start: daemonStart };
+    return {
+      start: daemonStart,
+      resetRuntimeDepsCaches: daemonResetRuntimeDepsCaches,
+    };
   }),
 }));
 // The TUI itself is not the subject: never mount Ink on the worker's stdio.

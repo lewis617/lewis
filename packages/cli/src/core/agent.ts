@@ -1449,7 +1449,7 @@ export class Agent {
 
     // Flush telemetry, and only flush it: the providers are process-scoped, and
     // tearing them down here would silence the other agents sharing this process
-    // (the daemon hosts every session at once).
+    // (a host process can serve several sessions).
     //
     // There is no `session_end` event to go with it. Claude Code's customer leg
     // has none — a session's length and its token total are metrics there, and

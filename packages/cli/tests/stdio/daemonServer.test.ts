@@ -9,6 +9,7 @@ import { Agent, loadUserConfigEnv } from "@core/index.js";
 // on Windows (a non-pipe path cannot be bound there at all). The daemon supports
 // both shapes, so these tests run on either platform.
 import { daemonTestSocketPath } from "../helpers/daemonSocket.js";
+import { createInProcessWorkers } from "../helpers/inProcessWorkers.js";
 
 // Mock the Agent SDK
 vi.mock("@core/index.js");
@@ -106,7 +107,10 @@ beforeEach(async () => {
   vi.mocked(loadUserConfigEnv).mockReturnValue({});
   vi.mocked(Agent.create).mockResolvedValue(createMockAgent());
   socketPath = daemonTestSocketPath("server");
-  server = new DaemonServer({ socketPath });
+  server = new DaemonServer({
+    socketPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await server.start();
 });
 
@@ -131,6 +135,7 @@ test("initialize request over the socket returns the session response", async ()
   });
 
   expect(msgs[0]).toEqual({
+    jsonrpc: "2.0",
     id: 1,
     result: {
       sessionId: "test-session-id",
@@ -220,7 +225,7 @@ test("pending permission survives disconnect; new connection lists and resolves 
     toolInput: { command: "ls" },
   });
   await vi.waitFor(async () => {
-    const listed = (await server.agentBridge.handleRequest(
+    const listed = (await server.handleRequest(
       "listPendingPermissions",
       {},
     )) as { requests: unknown[] };
@@ -266,7 +271,10 @@ test("pending permission survives disconnect; new connection lists and resolves 
 
 test("stop() closes the listener; new connections are refused", async () => {
   const localPath = daemonTestSocketPath("stop-local");
-  const localServer = new DaemonServer({ socketPath: localPath });
+  const localServer = new DaemonServer({
+    socketPath: localPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await localServer.start();
   await localServer.stop();
 
@@ -287,7 +295,10 @@ test.skipIf(process.platform === "win32")(
   async () => {
     const stalePath = daemonTestSocketPath("non-socket");
     fs.writeFileSync(stalePath, "not a socket");
-    const s = new DaemonServer({ socketPath: stalePath });
+    const s = new DaemonServer({
+      socketPath: stalePath,
+      createWorker: createInProcessWorkers().factory,
+    });
     await s.start();
     const client = connectClient(stalePath);
     const msgs = await client.send({ id: 1, method: "initialize", params: {} });
@@ -303,7 +314,10 @@ test.skipIf(process.platform === "win32")(
 );
 
 test("start() rejects when a live daemon already holds the socket", async () => {
-  const second = new DaemonServer({ socketPath });
+  const second = new DaemonServer({
+    socketPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await expect(second.start()).rejects.toThrow(
     `Another lewis daemon is already listening on ${socketPath}`,
   );
@@ -358,7 +372,10 @@ test("streaming notifications reach the socket directly and in order", async () 
 
 test("daemon with no sessions and no clients stays alive (no idle auto-exit)", async () => {
   const localPath = daemonTestSocketPath("resident-empty");
-  const s = new DaemonServer({ socketPath: localPath });
+  const s = new DaemonServer({
+    socketPath: localPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await s.start();
   // A zero-session daemon used to auto-exit after the 60s grace period; it
   // must now stay up until explicitly stopped or killed.
@@ -373,7 +390,10 @@ test("daemon with no sessions and no clients stays alive (no idle auto-exit)", a
 
 test("daemon stays resident after clients detach and the session settles", async () => {
   const localPath = daemonTestSocketPath("resident-idle");
-  const s = new DaemonServer({ socketPath: localPath });
+  const s = new DaemonServer({
+    socketPath: localPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await s.start();
   const a = connectClient(localPath);
   const initMsgs = await a.send({ id: 1, method: "initialize", params: {} });
@@ -402,11 +422,15 @@ test("daemon stays resident after clients detach and the session settles", async
 test("getDaemonInfo reports the daemon's version, bundle hash and pid", async () => {
   const localPath = daemonTestSocketPath("info");
   const info = { version: "9.9.9", buildId: "bundle-sha", pid: 4321 };
-  const s = new DaemonServer({ socketPath: localPath, daemonInfo: info });
+  const s = new DaemonServer({
+    socketPath: localPath,
+    daemonInfo: info,
+    createWorker: createInProcessWorkers().factory,
+  });
   await s.start();
   const client = connectClient(localPath);
   const msgs = await client.send({ id: 1, method: "getDaemonInfo" });
-  expect(msgs[0]).toEqual({ id: 1, result: info });
+  expect(msgs[0]).toEqual({ jsonrpc: "2.0", id: 1, result: info });
   client.close();
   await s.stop();
 });
@@ -431,14 +455,24 @@ test("shutdown RPC destroys sessions, removes the socket and exits", async () =>
   const localPath = daemonTestSocketPath("shutdown");
   const agent = createMockAgent();
   vi.mocked(Agent.create).mockResolvedValue(agent);
-  const s = new DaemonServer({ socketPath: localPath });
+  const s = new DaemonServer({
+    socketPath: localPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await s.start();
   const client = connectClient(localPath);
   await client.send({ id: 1, method: "initialize", params: {} });
 
-  // Ask the daemon to shut down gracefully. It drops the connection without
-  // answering (it is exiting), so fire the request raw and wait for the exit.
+  // Ask the daemon to shut down gracefully: the JSON-RPC reply must arrive
+  // before the socket teardown/process exit.
   client.socket.write(JSON.stringify({ id: 2, method: "shutdown" }) + "\n");
+  await vi.waitFor(() => {
+    expect(client.lines.map((line) => JSON.parse(line))).toContainEqual({
+      jsonrpc: "2.0",
+      id: 2,
+      result: null,
+    });
+  });
   await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(0));
   // Every hosted session was destroyed first (transcript flush on destroy).
   expect(agent.destroy).toHaveBeenCalled();
@@ -454,4 +488,55 @@ test("shutdown RPC destroys sessions, removes the socket and exits", async () =>
       socket.once("error", reject);
     }),
   ).rejects.toBeDefined();
+});
+
+test("shutdown drains workers once, rejects new requests while draining, then replies before exiting", async () => {
+  const localPath = daemonTestSocketPath("shutdown-drain");
+  const agent = createMockAgent();
+  let releaseDestroy!: () => void;
+  agent.destroy = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        releaseDestroy = resolve;
+      }),
+  );
+  vi.mocked(Agent.create).mockResolvedValue(agent);
+  const s = new DaemonServer({
+    socketPath: localPath,
+    createWorker: createInProcessWorkers().factory,
+  });
+  await s.start();
+  const client = connectClient(localPath);
+  await client.send({ id: 1, method: "initialize", params: {} });
+
+  client.socket.write(JSON.stringify({ id: 2, method: "shutdown" }) + "\n");
+  await vi.waitFor(() => expect(agent.destroy).toHaveBeenCalledTimes(1));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  // No reply while the worker is still draining.
+  expect(
+    client.lines
+      .map((line) => JSON.parse(line) as { id?: number })
+      .some((message) => message.id === 2),
+  ).toBe(false);
+
+  const rejected = await client.send({ id: 3, method: "getDaemonInfo" });
+  expect(rejected[0]).toMatchObject({
+    jsonrpc: "2.0",
+    id: 3,
+    error: { code: -32603, message: "Daemon is shutting down" },
+  });
+
+  // A concurrent shutdown request must share the same retirement, not destroy twice.
+  client.socket.write(JSON.stringify({ id: 4, method: "shutdown" }) + "\n");
+  releaseDestroy();
+  await vi.waitFor(() => {
+    expect(client.lines.map((line) => JSON.parse(line))).toContainEqual({
+      jsonrpc: "2.0",
+      id: 2,
+      result: null,
+    });
+  });
+  await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(0));
+  expect(agent.destroy).toHaveBeenCalledTimes(1);
+  client.close();
 });

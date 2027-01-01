@@ -550,7 +550,7 @@ export async function initializeTelemetry(
         api!.metrics.setGlobalMeterProvider(meterProvider);
         // Instruments are created on the meter and held by the metrics module;
         // before this call every record function no-ops. The attribute policy
-        // rides along: `session.id` is per-record (one process hosts several
+        // rides along: `session.id` is per-record (a host can serve several
         // sessions), and the resource keys the deployment declared are projected
         // onto the data points as well, so a collector that does not turn
         // resource attributes into series labels still lets them filter by team.
@@ -594,12 +594,12 @@ export async function initializeTelemetry(
 /**
  * Flush pending telemetry without tearing anything down.
  *
- * The providers are process-scoped: agents come and go inside one process (the
- * daemon hosts several sessions and re-creates an agent on `restoreSession`),
- * and one of them finishing must not stop collection
- * for the sessions still running. So an agent's teardown only flushes — the
- * lifetime teardown is `shutdownTelemetry()`, which callers reach for when the
- * process itself is done. Respects shutdownTimeoutMs config.
+ * The providers are process-scoped: within a host process agents come and go
+ * (a daemon worker re-creates its agent on `restoreSession`), and one of them
+ * finishing must not stop collection for the sessions still running. So an
+ * agent's teardown only flushes — the lifetime teardown is
+ * `shutdownTelemetry()`, which callers reach for when the process itself is
+ * done. Respects shutdownTimeoutMs config.
  */
 export async function flushTelemetry(): Promise<void> {
   if (!meterProvider && !loggerProvider) {

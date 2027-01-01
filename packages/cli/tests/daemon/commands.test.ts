@@ -35,6 +35,7 @@ import {
 // named pipe on Windows (a non-pipe path cannot be bound there at all). Both are
 // shapes the daemon supports, so this suite runs on either platform.
 import { daemonTestSocketPath } from "../helpers/daemonSocket.js";
+import { createInProcessWorkers } from "../helpers/inProcessWorkers.js";
 
 // Factory mock: keep the real SDK utils/constants, stub only the entry points.
 vi.mock("@core/index.js", async (importOriginal) => {
@@ -182,7 +183,10 @@ let fakeDaemonChild: { exitsWith: number; stderr?: string } | undefined;
 // whole start timeout — sees a real event.
 vi.mocked(spawn).mockImplementation(() => {
   if (autoStartSocket) {
-    const s = new DaemonServer({ socketPath: autoStartSocket });
+    const s = new DaemonServer({
+      socketPath: autoStartSocket,
+      createWorker: createInProcessWorkers().factory,
+    });
     void s.start().then(() => {
       autoStartServer = s;
     });
@@ -486,7 +490,10 @@ beforeEach(async () => {
   process.env.LEWIS_LOGS_DIR = logsDir;
   fs.rmSync(logsDir, { recursive: true, force: true });
   socketPath = daemonTestSocketPath("server");
-  server = new DaemonServer({ socketPath });
+  server = new DaemonServer({
+    socketPath,
+    createWorker: createInProcessWorkers().factory,
+  });
   await server.start();
 });
 

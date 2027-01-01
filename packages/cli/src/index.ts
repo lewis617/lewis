@@ -116,6 +116,13 @@ export async function main() {
         type: "string",
         global: false,
       })
+      .option("session-worker", {
+        description:
+          "Internal: run as a daemon session worker (spawned by the daemon)",
+        type: "boolean",
+        hidden: true,
+        global: false,
+      })
 
       .option("output-format", {
         description:
@@ -692,6 +699,14 @@ export async function main() {
       .recommendCommands()
       .strict()
       .parseAsync();
+
+    // Internal daemon worker entry: dispatch immediately, before any other
+    // CLI setup (model config, tools, UI). The process only speaks the
+    // supervisor IPC protocol.
+    if (argv.sessionWorker === true) {
+      const { startSessionWorkerCli } = await import("./daemon-cli.js");
+      return startSessionWorkerCli();
+    }
 
     const parseTools = (tools: string | undefined): string[] | undefined => {
       if (tools === undefined || tools === "default") return undefined;
