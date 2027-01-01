@@ -3,6 +3,8 @@ import type { MenuAnchorRect } from "../../utils/anchoredMenu";
 import { useAnchorRect, useAnchoredMenuStyle } from "../../utils/anchoredMenu";
 import { useClickOutside } from "../../utils/useClickOutside";
 import type { DevServerEntry, DevServerStatus } from "../../types";
+import { DevServersIcon } from "../HeaderIcons";
+import { Tooltip } from "../Tooltip";
 import "../../styles/DevServersMenu.css";
 
 /**
@@ -173,6 +175,8 @@ export const DevServersMenu: React.FC<DevServersMenuProps> = ({
     (entry) => entry.status === "running",
   ).length;
   const hasServers = servers.length > 0;
+  const triggerLabel =
+    runningCount > 0 ? `服务（${runningCount} 个运行中）` : "服务";
 
   const handleStart = (entry: DevServerEntry) => {
     // 置灰之外的第二道闸：重复点击不得产生第二个进程（规格场景 6）。
@@ -194,38 +198,38 @@ export const DevServersMenu: React.FC<DevServersMenuProps> = ({
 
   return (
     <div className="dev-servers-menu-anchor">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="dev-servers-menu-trigger"
-        aria-label={
-          runningCount > 0 ? `服务（${runningCount} 个运行中）` : "服务"
-        }
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        data-testid="dev-servers-menu-trigger"
-        data-open={open ? "true" : "false"}
-        onClick={() => {
-          if (open) {
-            close();
-            return;
-          }
-          setOpen(true);
-        }}
-      >
-        <span>服务</span>
-        {/* 角标只在真有服务在跑时出现：0 个运行中时这一格该留给「有没有服务」，
-            不是一句「0 个运行中」的假热闹（与信息栏那张卡的摘要同口径）。 */}
-        {runningCount > 0 && (
-          <span
-            className="dev-servers-menu-badge"
-            data-testid="dev-servers-menu-badge"
-          >
-            {runningCount}
-          </span>
-        )}
-      </button>
+      <Tooltip text={triggerLabel} position="bottom">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="preview-pane-button dev-servers-menu-trigger"
+          aria-label={triggerLabel}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          data-testid="dev-servers-menu-trigger"
+          data-open={open ? "true" : "false"}
+          onClick={() => {
+            if (open) {
+              close();
+              return;
+            }
+            setOpen(true);
+          }}
+        >
+          <DevServersIcon className="preview-pane-icon" />
+          {/* 角标只在真有服务在跑时出现：0 个运行中时这一格该留给「有没有服务」，
+              不是一句「0 个运行中」的假热闹（与信息栏那张卡的摘要同口径）。 */}
+          {runningCount > 0 && (
+            <span
+              className="dev-servers-menu-badge"
+              data-testid="dev-servers-menu-badge"
+            >
+              {runningCount}
+            </span>
+          )}
+        </button>
+      </Tooltip>
 
       {open && anchorRect && (
         <div

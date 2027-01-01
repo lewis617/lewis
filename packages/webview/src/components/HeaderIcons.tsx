@@ -245,10 +245,18 @@ export const ArrowRightIcon: React.FC<IconProps> = ({
   <i className={iconClass("arrow-right", className)} aria-hidden="true" />
 );
 
+/** 预览面板「在浏览器中打开」：地球。原来的 `browser` 是一个方框轮廓，跟同排
+ *  「服务」的 `server-process`（方框 + 齿轮）撞脸，换圆形轮廓拉开区分。 */
 export const OpenBrowserIcon: React.FC<IconProps> = ({
   className = "header-icon",
 }) => (
-  <i className={iconClass("browser", className)} aria-hidden="true" />
+  <i className={iconClass("globe", className)} aria-hidden="true" />
+);
+
+export const DevServersIcon: React.FC<IconProps> = ({
+  className = "header-icon",
+}) => (
+  <i className={iconClass("server-process", className)} aria-hidden="true" />
 );
 
 export const MaximizeIcon: React.FC<IconProps> = ({

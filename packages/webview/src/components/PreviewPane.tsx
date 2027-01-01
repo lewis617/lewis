@@ -915,26 +915,32 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             </span>
           )}
           {/* 预览 ↔ 源码（spec desktop-preview.md「HTML 预览的源码视图」）：
-              形制照 Claude 桌面端预览面板那颗按钮 —— 预览态给「查看源码 + Code
-              图标」，源码态给「预览 + Eye 图标」，同一颗按钮翻来翻去（不做
-              分段控件：那是独立页面式的做法）。只有从本地 .html 文件打开的
-              预览才有这个入口。 */}
+              预览态给 Code 图标（气泡「查看源码」），源码态给 Eye 图标（气泡
+              「预览」），同一颗按钮翻来翻去（不做分段控件：那是独立页面式的
+              做法）。只有从本地 .html 文件打开的预览才有这个入口。
+              纯图标是照 Claude 桌面端那颗来的（CC 快照 build 0a9973a010，预览
+              工具条里它也是 ghost + iconOnly，文案只进 aria-label），也和文件
+              面板 markdown 预览/源码切换同一形制。 */}
           {canShowSource && (
-            <button
-              className="preview-pane-button preview-pane-button--labeled"
-              aria-label={sourceMode ? "预览" : "查看源码"}
-              aria-pressed={sourceMode}
-              data-testid="preview-source-toggle"
-              data-mode={sourceMode ? "source" : "preview"}
-              onClick={toggleSource}
+            <Tooltip
+              text={sourceMode ? "预览" : "查看源码"}
+              position="bottom"
             >
-              {sourceMode ? (
-                <EyeIcon className="preview-pane-icon" />
-              ) : (
-                <CodeIcon className="preview-pane-icon" />
-              )}
-              <span>{sourceMode ? "预览" : "查看源码"}</span>
-            </button>
+              <button
+                className="preview-pane-button"
+                aria-label={sourceMode ? "预览" : "查看源码"}
+                aria-pressed={sourceMode}
+                data-testid="preview-source-toggle"
+                data-mode={sourceMode ? "source" : "preview"}
+                onClick={toggleSource}
+              >
+                {sourceMode ? (
+                  <EyeIcon className="preview-pane-icon" />
+                ) : (
+                  <CodeIcon className="preview-pane-icon" />
+                )}
+              </button>
+            </Tooltip>
           )}
           {/* 1009 评论（她点 `button.preview-pane-button`「这边三个功能缺少气泡提示」）：
               三颗图标按钮的气泡文案沿用原来各颗的 `title` 原文，`title` 换成
