@@ -72,7 +72,7 @@ describe("DesktopHost S5 remote hosts", () => {
     });
     const options = host.hostOptions();
     expect(options.slice(0, 3)).toEqual([
-      { id: LOCAL_HOST, label: "Local", kind: "local" },
+      { id: LOCAL_HOST, label: "本地", kind: "local" },
       { id: "wsl:Ubuntu", label: "Ubuntu", kind: "wsl" },
       {
         id: "wsl:Legacy",

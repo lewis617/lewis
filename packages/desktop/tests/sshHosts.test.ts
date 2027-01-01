@@ -114,7 +114,7 @@ describe("sshHosts", () => {
 
   it("labels hosts by kind and connection state", () => {
     setSshConnections([{ id: "ssh-1", name: "Box", host: "dev@box" }]);
-    expect(hostDisplayLabel(LOCAL_HOST)).toBe("Local");
+    expect(hostDisplayLabel(LOCAL_HOST)).toBe("本地");
     expect(hostDisplayLabel("wsl:Ubuntu")).toBe("Ubuntu (WSL)");
     expect(hostDisplayLabel("ssh-1")).toBe("Box");
     expect(hostDisplayLabel("gone")).toBe("gone (connection deleted)");
