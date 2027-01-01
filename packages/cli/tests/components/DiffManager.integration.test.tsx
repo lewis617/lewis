@@ -16,6 +16,12 @@ import { render, cleanup } from "../helpers/inkHarness.js";
 import { stripAnsiColors } from "@core/index.js";
 import { DiffManager } from "../../src/components/DiffManager.js";
 
+// Real git subprocesses can take longer than vi.waitFor's 1s default on a
+// loaded CI runner (Windows in particular); wait long enough for git to answer
+// and raise the test timeout to match.
+const GIT_WAIT_TIMEOUT_MS = 10_000;
+const GIT_TEST_TIMEOUT_MS = 15_000;
+
 function git(cwd: string, args: string[]): void {
   execFileSync("git", args, {
     cwd,
@@ -66,15 +72,18 @@ describe("DiffManager against real git", () => {
       />,
     );
 
-    await vi.waitFor(() => {
-      expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
-    });
+    await vi.waitFor(
+      () => {
+        expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
+      },
+      { timeout: GIT_WAIT_TIMEOUT_MS },
+    );
     const output = stripAnsiColors(lastFrame() ?? "");
     expect(output).toContain("Uncommitted changes");
     expect(output).toContain("git diff HEAD");
     expect(output).toContain("b.txt");
     expect(output).toContain("2 files changed");
-  });
+  }, GIT_TEST_TIMEOUT_MS);
 
   it("shows the edited file's real hunks", async () => {
     const { lastFrame, stdin, settle } = render(
@@ -85,9 +94,12 @@ describe("DiffManager against real git", () => {
         maxHeight={20}
       />,
     );
-    await vi.waitFor(() => {
-      expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
-    });
+    await vi.waitFor(
+      () => {
+        expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
+      },
+      { timeout: GIT_WAIT_TIMEOUT_MS },
+    );
 
     stdin.write("\r");
     await settle();
@@ -96,7 +108,7 @@ describe("DiffManager against real git", () => {
     expect(output).toContain("-two");
     expect(output).toContain("+TWO");
     expect(output).toContain("+three");
-  });
+  }, GIT_TEST_TIMEOUT_MS);
 
   it("marks an untracked file as not staged above its lines", async () => {
     const { lastFrame, stdin, settle } = render(
@@ -107,9 +119,12 @@ describe("DiffManager against real git", () => {
         maxHeight={20}
       />,
     );
-    await vi.waitFor(() => {
-      expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
-    });
+    await vi.waitFor(
+      () => {
+        expect(stripAnsiColors(lastFrame() ?? "")).toContain("a.txt");
+      },
+      { timeout: GIT_WAIT_TIMEOUT_MS },
+    );
 
     stdin.write("\u001B[B");
     await settle();
@@ -118,5 +133,5 @@ describe("DiffManager against real git", () => {
     const output = stripAnsiColors(lastFrame() ?? "");
     expect(output).toContain("New file not yet staged");
     expect(output).toContain("+brand new");
-  });
+  }, GIT_TEST_TIMEOUT_MS);
 });

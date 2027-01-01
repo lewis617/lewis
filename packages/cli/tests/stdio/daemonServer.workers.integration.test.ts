@@ -451,7 +451,9 @@ test(
     process.kill(s1.workerPid, "SIGKILL");
 
     await expect(hanging).rejects.toThrow(
-      /Session s1 is no longer available: session worker worker-1 exited unexpectedly \(code=null, signal=SIGKILL\)/,
+      process.platform === "win32"
+        ? /Session s1 is no longer available: session worker worker-1 exited unexpectedly \(code=1\)/
+        : /Session s1 is no longer available: session worker worker-1 exited unexpectedly \(code=null, signal=SIGKILL\)/,
     );
     await waitForPidDead(s1.workerPid);
     if (process.platform !== "win32") {
@@ -541,16 +543,23 @@ test(
     await waitForPidDead(s1.workerPid);
     const rejection = (await hanging) as Error;
     expect(rejection).toBeInstanceOf(Error);
-    expect(rejection.message).toContain("signal=SIGKILL");
-    if (process.platform !== "win32") {
+    if (process.platform === "win32") {
+      // Windows has no POSIX SIGTERM/SIGKILL signal delivery: the worker is
+      // force-terminated via taskkill /T /F and Node reports the child kill
+      // as a SIGTERM exit. The pid is still dead (asserted above).
+      expect(rejection.message).toContain(
+        "exited during shutdown (code=null, signal=SIGTERM)",
+      );
+    } else {
+      expect(rejection.message).toContain("signal=SIGKILL");
       await waitForPidDead(grandchildPid);
+      const signals = fs
+        .readFileSync(signalLog, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { signal: string; pid: number });
+      expect(signals).toContainEqual({ signal: "SIGTERM", pid: s1.workerPid });
     }
-    const signals = fs
-      .readFileSync(signalLog, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line) as { signal: string; pid: number });
-    expect(signals).toContainEqual({ signal: "SIGTERM", pid: s1.workerPid });
   },
   15000,
 );
