@@ -568,7 +568,7 @@ test("list: auto-starts a daemon on demand and retries when the socket is missin
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
     [process.argv[1], "--daemon", missing],
-    expect.objectContaining({ detached: true }),
+    expect.objectContaining({ detached: true, cwd: os.homedir() }),
   );
   // The on-demand daemon is now live — an empty registry is not an error.
   expect(stdoutLines()).toEqual(["No sessions"]);

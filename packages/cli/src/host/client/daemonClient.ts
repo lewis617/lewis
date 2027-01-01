@@ -665,6 +665,13 @@ export class LewisDaemonClient {
           stdio,
           windowsHide: true,
           env: runtime.env,
+          // The resident daemon must not inherit the host's cwd: under the
+          // installed Electron app that cwd is the install directory, and a
+          // live process sitting in a directory holds a handle on it on
+          // Windows — `desktop:install` then fails to clear it with EPERM.
+          // Sessions carry their own workdir, so the launch cwd is unused;
+          // anchor at home instead (the CLI's startDaemon does the same).
+          cwd: os.homedir(),
         },
       );
       child.unref();

@@ -28,6 +28,7 @@
 
 import * as fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import {
   ASK_USER_QUESTION_TOOL_NAME,
@@ -146,6 +147,14 @@ async function startDaemon(socketPath: string): Promise<LaunchedDaemon> {
   const child = spawnHidden(runtime.command, [entry, "--daemon", socketPath], {
     detached: true,
     env: runtime.env,
+    // A resident daemon must not inherit the launcher's cwd. When the desktop
+    // app auto-starts it, that cwd is the install directory (`Programs\Lewis`
+    // on Windows) — and a live process sitting in a directory keeps a handle
+    // on it, so the next `desktop:install` fails to clear/replace it with
+    // EPERM/EBUSY even though no exe is locked. The daemon does not use the
+    // launch directory (every session carries its own workdir); the home
+    // directory is a stable neutral anchor that is never replaced.
+    cwd: os.homedir(),
     // No-op here, kept for intent only: `windowsHide` reaches the child as
     // CREATE_NO_WINDOW, which Windows ignores when DETACHED_PROCESS is also
     // set — and `detached` is exactly that. The daemon's console window (if it
