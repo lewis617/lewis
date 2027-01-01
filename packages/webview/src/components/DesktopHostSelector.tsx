@@ -138,7 +138,7 @@ export const DesktopHostSelector: React.FC<DesktopHostSelectorProps> = ({
   const options: DesktopHostOption[] = useMemo(() => {
     if (hostOptions && hostOptions.length > 0) return hostOptions;
     const fallback: DesktopHostOption[] = [
-      { id: "local", label: "Local", kind: "local" },
+      { id: "local", label: "本地", kind: "local" },
     ];
     for (const h of hosts ?? []) {
       fallback.push({ id: h, label: h, kind: "ssh" });
@@ -219,7 +219,7 @@ export const DesktopHostSelector: React.FC<DesktopHostSelectorProps> = ({
 
   const isLocal = host === "local";
   const current = options.find((o) => o.id === host);
-  const triggerText = isLocal ? "Local" : (hostLabel ?? current?.label ?? host);
+  const triggerText = isLocal ? "本地" : (hostLabel ?? current?.label ?? host);
   // The trigger icon follows the current host kind (local desktop icon, SSH
   // host icon, WSL penguin), keeping name and caret positions identical.
   const triggerKind = isLocal ? "local" : (current?.kind ?? "ssh");

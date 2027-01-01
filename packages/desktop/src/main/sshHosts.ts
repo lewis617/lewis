@@ -298,11 +298,11 @@ export async function withRemoteLoginShell(
 
 /**
  * Display label for a host id: the connection entry's name, a WSL distro as
- * "<distro> (WSL)", "Local" for the local sentinel, and "<id> (connection
+ * "<distro> (WSL)", "本地" for the local sentinel, and "<id> (connection
  * deleted)" for an id whose entry is gone.
  */
 export function hostDisplayLabel(host: string): string {
-  if (host === LOCAL_HOST) return "Local";
+  if (host === LOCAL_HOST) return "本地";
   if (host.startsWith("wsl:")) {
     const distro = host.slice("wsl:".length);
     if (distro) return distro + " (WSL)";

@@ -377,7 +377,7 @@ describe("DesktopHost S1 core message dispatch", () => {
     // connections follow in host-owned order.
     expect(host.hostOptions()[0]).toMatchObject({
       id: LOCAL_HOST,
-      label: "Local",
+      label: "本地",
       kind: "local",
     });
 
@@ -393,7 +393,7 @@ describe("DesktopHost S1 core message dispatch", () => {
     const hostOptions = pushed.hostOptions as Array<Record<string, unknown>>;
     expect(hostOptions[0]).toMatchObject({
       id: LOCAL_HOST,
-      label: "Local",
+      label: "本地",
       kind: "local",
     });
   });
