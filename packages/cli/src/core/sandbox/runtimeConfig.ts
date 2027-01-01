@@ -38,6 +38,9 @@ export interface SandboxRuntimeConfig {
  * 独立于 `os.tmpdir()` 的根：沙箱把 `/tmp` 根当成可写等于把系统上所有进程的临时
  * 文件都交出去。这个目录必须同时是：可写路径之一、子进程的 `TMPDIR`、以及
  * Bash 记录新工作目录的临时文件落点。
+ *
+ * 按 uid 共享（与 Claude Code 的 per-uid 共享临时根一致）：daemon 的每个 worker
+ * 和同用户的其他会话都用同一个目录，不按进程/worker 隔离，退出时也不清理。
  */
 export function getSandboxTempDir(): string {
   const uid = typeof process.getuid === "function" ? process.getuid() : "user";
@@ -305,7 +308,9 @@ export function filterAllowedDomainsByDenied(
  *
  * Fields srt only reads from the initialized config (unix sockets, local
  * binding, ignoreViolations, ripgrep, ...) are carried from the first
- * session's config; with several sessions in one process they are first-wins.
+ * session's config. In the daemon every session has its own worker process, so
+ * those fields are per session there; in a process hosting several sessions
+ * (stdio / embedded hosts) they remain first-wins.
  */
 export function buildSandboxBaseConfig(
   seed: SandboxRuntimeConfig,

@@ -41,10 +41,11 @@ export interface McpToolsCacheEntry {
   name: string;
   fingerprint: string;
   /**
-   * The project the server was configured in. Used only to scope pruning: one
-   * `lewis --daemon` process hosts every session at once, so a session in project
-   * B must not delete project A's entries just because A's servers are not in
-   * B's config. Same privacy boundary as the config file itself.
+   * The project the server was configured in. Used only to scope pruning:
+   * every daemon session shares this cache file (each session runs in its own
+   * worker process), so a session in project B must not delete project A's
+   * entries just because A's servers are not in B's config. Same privacy
+   * boundary as the config file itself.
    */
   workdir: string;
   tools: McpCachedTool[];
@@ -156,18 +157,18 @@ export async function readMcpToolsCache(): Promise<McpToolsCacheFile> {
  * project (scenario 15).
  *
  * `configuredNames` is the caller's current server list and `workdir` its
- * project: only entries from the same project are judged against it, because one
- * process hosts every session at once and project B's write must not delete
+ * project: only entries from the same project are judged against it, because
+ * daemon sessions share this cache file and project B's write must not delete
  * project A's snapshots. Best-effort: a cache write failure only costs the next
  * panel some information, so it never propagates — the returned entry still
  * describes what this session should show.
  *
  * Writes are serialized in-process (one automatic dial connects up to
  * `MCP_CONNECT_BATCH_SIZE` servers at once, and a read-modify-write of the same
- * file would otherwise drop one).
- * Two *processes* writing at the same moment can still lose an entry; the
- * snapshot comes back on that server's next connect, which is the price of a
- * display-only cache that must never block a connection.
+ * file would otherwise drop one). Daemon session workers are separate
+ * processes, so two workers writing at the same moment can still lose an entry;
+ * the snapshot comes back on that server's next connect, which is the price of
+ * a display-only cache that must never block a connection.
  */
 export async function saveCachedTools(params: {
   name: string;

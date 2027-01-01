@@ -65,7 +65,7 @@ async function getOTelLogger(): Promise<OTelLogger | undefined> {
  *
  * `context` carries what the caller knows about the record (the session it
  * belongs to, and its working directory); every event gets the standard
- * attributes, not just the session bookends — one process hosts several
+ * attributes, not just the session bookends — a host can serve several
  * sessions, so an event without `session.id` cannot be attributed to the turn
  * it describes.
  */

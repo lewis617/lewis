@@ -173,12 +173,17 @@ function readServers(
  * One queue per credential file, shared by **every** store instance in this
  * process.
  *
- * An instance field would only serialize the writes of one `McpManager`, and a
- * daemon hosts several agents: each has its own store, so
- * two sessions writing `~/.lewis/mcp-oauth.json` at the same moment each did
- * their own read-modify-write and the later one dropped the other's entry. The
- * key is the absolute path, so a test that points two stores at one file sees
- * the same guarantee.
+ * An instance field would only serialize the writes of one `McpManager`, but a
+ * single host process can host several agents/MCP managers: two sessions
+ * writing `~/.lewis/mcp-oauth.json` at the same moment would each do their own
+ * read-modify-write and the later one would drop the other's entry. The key is
+ * the absolute path, so a test that points two stores at one file sees the same
+ * guarantee.
+ *
+ * Daemon session workers are separate processes, so this queue does NOT
+ * serialize across workers: concurrent OAuth writes from different sessions can
+ * still race. The write is atomic (no half-written file); the losing entry is
+ * dropped until that server re-authorizes.
  */
 const writeQueues = new Map<string, Promise<unknown>>();
 

@@ -81,7 +81,7 @@ export interface DaemonRequestOptions {
 export interface DaemonRestartOptions {
   /** Identity captured before shutdown, used for its pid fallback. */
   knownInfo?: DaemonInfo;
-  /** How long to await the shutdown RPC (daemon exits before replying). */
+  /** How long to await the shutdown RPC reply (daemon then closes/exits). */
   shutdownTimeoutMs?: number;
   /** How long to wait for the socket to stop accepting connections. */
   waitTimeoutMs?: number;
@@ -375,9 +375,8 @@ export class LewisDaemonClient {
           timeoutMs: options.shutdownTimeoutMs ?? 10_000,
         });
       } catch (error) {
-        // Expected: the daemon tears its socket down and exits instead of
-        // replying. A daemon too old for shutdown falls through to the wait
-        // and pid kill below.
+        // Older daemons tear the socket down without replying; the socket-down
+        // wait and pid signal fallback below still handle that case.
         this.log("shutdown request ended", errorMessage(error));
       }
       this.rejectPending(new Error("Lewis daemon is restarting"));

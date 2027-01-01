@@ -110,8 +110,8 @@ export class LewisOAuthProvider implements OAuthClientProvider {
    * The PKCE verifier of the flow *this instance* started.
    *
    * The verifier is one-flow state, but the store slot that holds it is keyed
-   * by server name + URL — and a daemon hosts several sessions, each with its
-   * own provider pointed at the same server. Keeping the authoritative copy on
+   * by server name + URL — and several sessions can point at the same server,
+   * each with its own provider instance. Keeping the authoritative copy on
    * the instance is what stops two concurrent authorizations from exchanging
    * each other's verifier (the server answers "PKCE verification failed").
    */

@@ -1,13 +1,18 @@
 /**
- * daemon-cli.ts — Entry point for `lewis --daemon <socket-path>` mode.
+ * daemon-cli.ts — Entry points for daemon mode.
  *
- * Starts a DaemonServer that serves JSON-RPC over a local socket (a unix domain
- * socket on POSIX, a named pipe on Windows). It is launched detached
+ * `lewis --daemon <socket-path>`: starts the supervisor DaemonServer. It owns
+ * the client-facing JSON-RPC socket (a unix domain socket on POSIX, a named
+ * pipe on Windows), routes session requests to per-session worker processes and
+ * answers global/disk-only requests itself. It is launched detached
  * (nohup/setsid) on the machine that owns the repository and reached either
  * over its socket path directly or through a tunnel such as `ssh -L`; multiple
- * attach/detach cycles share one process, so sessions and pending permissions
- * survive client disconnects. The net server keeps the process alive — there is
- * no stdin to wait on.
+ * attach/detach cycles share one supervisor, so sessions and pending
+ * permissions survive client disconnects. The net server keeps the process
+ * alive — there is no stdin to wait on.
+ *
+ * `lewis --session-worker`: internal entry for a single session worker
+ * subprocess spawned by the supervisor (one IPC channel, one AgentBridge).
  */
 
 import {
@@ -16,6 +21,7 @@ import {
   rethrowUnhandledRejection,
 } from "./core/index.js";
 import { DaemonServer } from "./stdio/daemonServer.js";
+import { startSessionWorkerHost } from "./stdio/sessionWorker.js";
 import { resolveDaemonSocket } from "./daemon/socketPath.js";
 
 export async function startDaemonCli(socketPath: string): Promise<void> {
@@ -51,7 +57,26 @@ export async function startDaemonCli(socketPath: string): Promise<void> {
   // dependency lazily, and `onInstalled` resets those memos as each one lands, so
   // a turn that ran while the download was in flight is re-resolved afterwards.
   // A failure here is non-fatal by construction (`ensureRuntimeDeps` never
-  // throws); the affected tool degrades.
-  void ensureRuntimeDeps();
+  // throws); the affected tool degrades. Session workers are separate processes,
+  // so when the install settles we tell them to clear any memoised miss.
+  void ensureRuntimeDeps().then(() => server.resetRuntimeDepsCaches());
   // Ready — any error that follows goes to the daemon log via stderr.
+}
+
+/**
+ * Internal entry for a daemon session worker subprocess (launched by the
+ * supervisor with `--session-worker` and a Node IPC channel). The host owns
+ * the one session's AgentBridge and keeps the process alive until the
+ * supervisor retires it or the IPC channel disconnects (supervisor crash).
+ */
+export function startSessionWorkerCli(): void {
+  installUnhandledRejectionClaim({
+    report: (note) => console.error(`[session-worker] ${note}`),
+    crash: rethrowUnhandledRejection,
+  });
+  const host = startSessionWorkerHost();
+  // srt registers SIGTERM/SIGINT listeners that clean up but do not exit the
+  // process; explicitly finish through the worker host with a bounded timer.
+  process.once("SIGTERM", () => host.handleSignal("SIGTERM"));
+  process.once("SIGINT", () => host.handleSignal("SIGINT"));
 }

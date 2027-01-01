@@ -15,11 +15,12 @@
  *
  * **Bucketed per session, not per process.** Claude Code is one process per
  * session, so a process-wide singleton is the same thing as a per-session one.
- * Lewis's daemon hosts every session at once: a process-wide interval would be
- * split by whichever session happened to close it, handing one session's
- * concurrent work to another. Each session therefore keeps its own operations
- * set and its own open interval, and the records carry that session's
- * attributes. The consequence is deliberate: the sum over sessions is the
+ * Lewis can host several sessions in one process (stdio/embedded), and the
+ * tracker's state is per session regardless of whether daemon workers isolate
+ * them: a process-wide interval would be split by whichever session happened
+ * to close it, handing one session's concurrent work to another. Each session
+ * therefore keeps its own operations set and its own open interval, and the
+ * records carry that session's attributes. The consequence is deliberate: the sum over sessions is the
  * fleet's total *session* time, which can exceed the process's wall clock when
  * several sessions run at once — this metric never answers "how long was the
  * process alive".

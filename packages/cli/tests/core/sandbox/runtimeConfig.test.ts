@@ -13,6 +13,14 @@ import {
 const WORKDIR = path.resolve("/fake/project");
 
 describe("buildSandboxRuntimeConfig", () => {
+  it("shares the sandbox temp dir per uid without a pid suffix", () => {
+    const uid =
+      typeof process.getuid === "function" ? process.getuid() : "user";
+    expect(getSandboxTempDir()).toBe(
+      path.join(os.tmpdir(), `lewis-sandbox-${uid}`),
+    );
+  });
+
   it("makes the workdir, the sandbox temp dir and the package caches writable", () => {
     const config = buildSandboxRuntimeConfig({
       workdir: WORKDIR,

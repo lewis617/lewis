@@ -1,16 +1,16 @@
 /**
  * JsonRpcConnection — one JSON-RPC connection over a Readable/Writable pair,
- * dispatching to a shared AgentBridge.
+ * dispatching to its JsonRpcHandler (the daemon supervisor).
  *
  * One instance per DaemonServer client connection (a unix socket or a Windows
- * named pipe). The AgentBridge owns all session/agent state, so any number of
- * connections can share it — a detached client loses nothing and every session
+ * named pipe). The supervisor owns the session map and routes session-scoped
+ * requests to the session's worker process; session state therefore outlives
+ * any client connection — a detached client loses nothing and every session
  * keeps running on the daemon side.
  */
 
 import readline from "readline";
 import type { Readable, Writable } from "stream";
-import { AgentBridge } from "./agentBridge.js";
 import {
   type ClientNotificationMethod,
   type JsonRpcRequest,
@@ -24,6 +24,22 @@ import {
   isNotification,
 } from "./protocol.js";
 
+/** The request/notification sink a connection dispatches into. */
+export interface JsonRpcHandler {
+  handleRequest(
+    method: RequestMethod,
+    params: unknown,
+    sessionId?: string,
+  ): Promise<unknown>;
+  handleNotification(method: ClientNotificationMethod, params: unknown): void;
+  /**
+   * Called after a successful response for `method` has been flushed to the
+   * client. The daemon uses this to tear down a connection/process only after
+   * the `shutdown` reply is on the wire.
+   */
+  onRequestAnswered?(method: RequestMethod): void;
+}
+
 export class JsonRpcConnection {
   private rl: readline.Interface | undefined;
   private started = false;
@@ -31,7 +47,7 @@ export class JsonRpcConnection {
   constructor(
     private input: Readable,
     private output: Writable,
-    private bridge: AgentBridge,
+    private bridge: JsonRpcHandler,
   ) {}
 
   start(): void {
@@ -51,7 +67,7 @@ export class JsonRpcConnection {
     this.rl.on("line", (line: string) => {
       this.handleLine(line).catch((err) => {
         // Should never reach here — handleLine catches internally
-        this.sendResponse(null, undefined, {
+        void this.sendResponse(null, undefined, {
           code: INTERNAL_ERROR,
           message: `Unhandled error: ${(err as Error).message}`,
         });
@@ -60,8 +76,8 @@ export class JsonRpcConnection {
 
     this.rl.on("close", () => {
       this.started = false;
-      // A client hanging up ends only this connection: the bridge keeps every
-      // session running for the next client that attaches.
+      // A client hanging up ends only this connection: the supervisor keeps
+      // every session running for the next client that attaches.
     });
   }
 
@@ -79,7 +95,7 @@ export class JsonRpcConnection {
     try {
       msg = JSON.parse(trimmed);
     } catch {
-      this.sendResponse(null, undefined, {
+      void this.sendResponse(null, undefined, {
         code: PARSE_ERROR,
         message: "Parse error: invalid JSON",
       });
@@ -100,7 +116,7 @@ export class JsonRpcConnection {
           typeof (msg as { id: unknown }).id === "string")
           ? (msg as { id: number | string }).id
           : null;
-      this.sendResponse(id, undefined, {
+      void this.sendResponse(id, undefined, {
         code: INVALID_REQUEST,
         message: "Invalid request: must have 'method' field",
       });
@@ -113,19 +129,21 @@ export class JsonRpcConnection {
       // Anything outside the union still reaches the bridge and is answered by
       // its `default:` branch with -32601 — the type stops at this line, and no
       // runtime allow-list is duplicated here.
+      const method = msg.method as RequestMethod;
       const result = await this.bridge.handleRequest(
-        msg.method as RequestMethod,
+        method,
         msg.params,
         msg.sessionId,
       );
-      this.sendResponse(msg.id, result);
+      await this.sendResponse(msg.id, result);
+      this.bridge.onRequestAnswered?.(method);
     } catch (err) {
       const code =
         err && typeof err === "object" && "code" in err
           ? (err as { code: number }).code
           : INTERNAL_ERROR;
       const message = err instanceof Error ? err.message : String(err);
-      this.sendResponse(msg.id, undefined, { code, message });
+      await this.sendResponse(msg.id, undefined, { code, message });
     }
   }
 
@@ -149,23 +167,40 @@ export class JsonRpcConnection {
     id: number | string | null,
     result?: unknown,
     error?: { code: number; message: string },
-  ): void {
-    const response: JsonRpcResponse = { id };
+  ): Promise<void> {
+    const response: JsonRpcResponse = { jsonrpc: "2.0", id };
     if (error) {
       response.error = error;
     } else {
       response.result = result ?? null;
     }
-    this.write(response);
+    return this.write(response);
   }
 
   sendNotification(method: string, params?: unknown, sessionId?: string): void {
     const notification: JsonRpcNotification = { method, params };
     if (sessionId) notification.sessionId = sessionId;
-    this.write(notification);
+    void this.write(notification);
   }
 
-  private write(obj: JsonRpcResponse | JsonRpcNotification): void {
-    this.output.write(JSON.stringify(obj) + "\n");
+  private write(obj: JsonRpcResponse | JsonRpcNotification): Promise<void> {
+    const payload = JSON.stringify(obj) + "\n";
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      if (this.output.destroyed || this.output.writableEnded) {
+        finish();
+        return;
+      }
+      try {
+        this.output.write(payload, () => finish());
+      } catch {
+        finish();
+      }
+    });
   }
 }

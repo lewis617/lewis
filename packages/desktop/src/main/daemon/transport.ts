@@ -2,10 +2,10 @@
  * Daemon transport adapter for the lewis desktop main process.
  *
  * Uses the narrow @lewis617/lewis/host LewisDaemonClient speaking to the
- * shared lewis daemon over a unix socket / Windows named pipe. The daemon
- * hosts every session in one process: requests carry the sessionId on the
- * envelope, and notifications are broadcast with sessionId so the
- * NotificationRouter can demultiplex them.
+ * shared lewis daemon over a unix socket / Windows named pipe. The daemon is a
+ * supervisor that routes session requests to per-session worker processes:
+ * requests carry the sessionId on the envelope, and notifications are
+ * broadcast with sessionId so the NotificationRouter can demultiplex them.
  *
  * Global / initialize requests must NOT inherit a default session id from the
  * client's internal state (LewisDaemonClient tracks the last sessionIdChange),
