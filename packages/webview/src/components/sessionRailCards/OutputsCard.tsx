@@ -6,7 +6,6 @@ import {
   type SessionRailCardSlots,
 } from "../SessionRailCard";
 import { baseNameOf } from "../../utils/fileTreePaths";
-import type { FileLines } from "../../utils/conversationFiles";
 import { FileTypeIcon } from "../FileTypeIcon";
 import { normalizeFilePath } from "../../utils/messageUtils";
 import "../../styles/sessionRailCards/outputs.css";
@@ -19,23 +18,23 @@ import "../../styles/sessionRailCards/outputs.css";
  * 消息流派生，见 `utils/conversationFiles.ts`）。标题行、折叠、右端「打开面板」
  * 的箭头都由 `SessionRailCard` 兜住。
  *
- * 四件事定在这里：
+ * 三件事定在这里：
  * - 行首一颗文件类型图标：按扩展名取，与文件面板的文件树、对话流交付清单同一套
  *   图标集（`FileTypeIcon`），认不出的扩展名用通用文件图标 —— 图标只回答「这是
  *   什么文件」，不带状态、不 hover 才出（对齐 CC 桌面端 Outputs 卡的行首图标）；
  * - 行文案取末段文件名（列只有 280 宽，完整路径放 `title`）；
- * - 行的右端给 `+N −M`：这份文件被写出时增删了多少行（与工具块 diff 同一份
- *   判据、同一组增删配色）；
  * - 超过 `maxRows`（默认 5，对齐 CC 的 Outputs 卡）的折成「还有 N 个」，那一行
  *   是按钮：点一次全展开、再点收起 —— 列里不该被一张卡占满，折起来的也不能是死
  *   信息（列里没有第二个入口能看到它们）。
+ *
+ * 行右端只放次要信息（同名文件的父目录）；不画 `+N −M` 行数统计 —— 点行打开的是
+ * 普通文件面板而不是 diff，行数统计属于 Changes/diff 视图（对齐 CC 桌面端 Outputs
+ * 卡：文件行只有图标、文件名、目录/来源标签）。
  */
 export interface OutputsCardProps extends SessionRailCardSlots {
   items: Array<{
     path: string;
     label?: string;
-    /** 写出这个文件的增删行数；没有就不画 `+N −M`（缺 = 不知道，不是 0 行）。 */
-    lines?: FileLines;
   }>;
   onOpen?: (path: string) => void;
   maxRows?: number; // 默认 5
@@ -162,16 +161,6 @@ export const OutputsCard: React.FC<OutputsCardProps> = ({
             </span>
             {secondary && (
               <span className="session-rail-row-secondary">{secondary}</span>
-            )}
-            {item.lines && (
-              <span className="session-rail-output-counts">
-                <span className="session-rail-output-add">
-                  +{item.lines.additions}
-                </span>
-                <span className="session-rail-output-del">
-                  −{item.lines.deletions}
-                </span>
-              </span>
             )}
           </>
         );
