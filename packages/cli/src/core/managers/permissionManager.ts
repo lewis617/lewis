@@ -75,6 +75,7 @@ import {
 } from "../constants/tools.js";
 import { Container } from "../utils/container.js";
 import { ConfigurationService } from "../services/configurationService.js";
+import type { MemoryService } from "../services/memory.js";
 import type { WorktreeSession } from "../utils/worktreeSession.js";
 
 /**
@@ -1117,13 +1118,19 @@ export class PermissionManager {
     // shape of call (`Bash(git push*)`) keeps asking. The card never offers to
     // persist the call — the person asked to be asked.
     const askedByRule = this.askVerdict(context);
+    // 整工具的 ask（`permissions.ask: ["Write"]`）压得住下面的记忆放行 —— CC 的
+    // 1b 就排在工具自己的权限判定（1c）之前，这里同序；路径级的 `Edit(<path>)`
+    // 排在那之后（写工具自己的第 2 步），压不住。
+    if (askedByRule && askedByRule.toolLevel && !sandboxAutoAllows) {
+      return this.askByRule(context, askedByRule.verdict);
+    }
+
+    // 1.45 写自动记忆目录不需要人（见 {@link memoryWriteVerdict}）。
+    const memoryWrite = this.memoryWriteVerdict(context);
+    if (memoryWrite) return memoryWrite;
+
     if (askedByRule && !(askedByRule.toolLevel && sandboxAutoAllows)) {
-      logger?.info("Permission must be confirmed by rule", {
-        toolName: context.toolName,
-        rule: askedByRule.verdict.reason,
-      });
-      context.hidePersistentOption = true;
-      return askedByRule.verdict;
+      return this.askByRule(context, askedByRule.verdict);
     }
     // Sandboxed Bash skips the prompt: the OS boundary is the control, so the
     // person no longer has to be the control. Two conditions keep this honest —
@@ -1445,6 +1452,76 @@ export class PermissionManager {
     context.hidePersistentOption = true;
     context.warning = message;
     return { decision: "ask", reason: "dangerous-removal", source: "config" };
+  }
+
+  /**
+   * `permissions.ask` 命中的那一档：记一条日志、标上「这次不许持久化」，再把 ask
+   * 原样交回。两条命中路径（整工具、路径级）共用，免得两处口径写歪。
+   */
+  private askByRule(
+    context: ToolPermissionContext,
+    verdict: HostVerdict,
+  ): HostVerdict {
+    logger?.info("Permission must be confirmed by rule", {
+      toolName: context.toolName,
+      rule: verdict.reason,
+    });
+    context.hidePersistentOption = true;
+    return verdict;
+  }
+
+  /**
+   * 写自动记忆目录不需要人。对齐 Claude Code 的「内部可写路径」
+   * （`permissions/filesystem.ts` 的 `checkEditableInternalPath` → `isAutoMemPath`
+   * 那一支）：结论是 allow，位置在 deny 规则之后、路径级 ask 与所有模式判定之前。
+   *
+   * 为什么必须有这么一条：记忆提示词让模型直接存、不问人，这几笔写就不能依赖「有人
+   * 能答」。`lewis -p`（以及任何没配 `canUseTool` 的宿主）没有权限回调，提问只能落成
+   * `Tool 'Write' requires permission approval. No permission callback configured.`
+   * —— 主对话自己存记忆就撞在这上面，而后台的自动提取 fork 因为自带工具放行规则
+   * （`autoMemoryService.ts` 的 `isAllowedForkTool`）照样写得进去，于是表现成
+   * 「fork 写得、主对话写不得」。文本类工具只有 Write/Edit 带路径，放行也只覆盖它们；
+   * 往记忆目录里 `cp` / 重定向仍走 shell 的判定。
+   *
+   * 自动记忆关掉时这条不放行：那时目录已经从安全区撤销（`core/agent-config.md`
+   * 场景 6），功能关了就不该留着这项写权限。
+   */
+  private memoryWriteVerdict(
+    context: ToolPermissionContext,
+  ): HostVerdict | null {
+    if (
+      context.toolName !== WRITE_TOOL_NAME &&
+      context.toolName !== EDIT_TOOL_NAME
+    ) {
+      return null;
+    }
+    const targetPath = context.toolInput?.file_path;
+    if (typeof targetPath !== "string" || targetPath === "") return null;
+    const memoryDir = this.resolveAutoMemoryDirectory();
+    if (!memoryDir) return null;
+    const { resolvedPath } = this.isInsideSafeZone(
+      targetPath,
+      context.toolInput?.workdir as string | undefined,
+    );
+    if (!isPathInside(resolvedPath, toWindowsPath(memoryDir))) return null;
+    return { decision: "allow", reason: "auto-memory", source: "config" };
+  }
+
+  /**
+   * 本会话的自动记忆目录，关掉自动记忆（或容器里没有那两个服务）时是 undefined。
+   * 与 `ToolManager.resolveAutoMemoryDir` 同一套解析 —— 读的放行与这里的写的放行
+   * 必须指的是同一个目录。
+   */
+  private resolveAutoMemoryDirectory(): string | undefined {
+    const workdir = this.workdir;
+    if (!workdir) return undefined;
+    const configurationService = this.container.get<ConfigurationService>(
+      "ConfigurationService",
+    );
+    if (!configurationService?.resolveAutoMemoryEnabled?.()) return undefined;
+    return this.container
+      .get<MemoryService>("MemoryService")
+      ?.getAutoMemoryDirectory?.(workdir);
   }
 
   /**
