@@ -6,8 +6,11 @@
  *   (safe to do while the app is running).
  * - Windows: package win-unpacked and copy it over the detected install
  *   directory (%LOCALAPPDATA%\Programs\Lewis — the NSIS default — falling
- *   back to the registry InstallLocation, or LEWIS_INSTALL_DIR). Windows locks
- *   a running exe, so quit Lewis first if the copy fails.
+ *   back to the registry InstallLocation, or LEWIS_INSTALL_DIR). On a machine
+ *   that never installed Lewis, the default directory is created on the fly
+ *   (NSIS-only extras like the Start menu shortcut and uninstall entry are
+ *   not created). Windows locks a running exe, so quit Lewis first if the
+ *   copy fails.
  *
  * A full desktop build (`pnpm build:desktop`: CLI build, webview compile,
  * desktop compile/sync:webview) runs first so electron-builder packages fresh
@@ -111,10 +114,13 @@ function findInstallDir() {
   if (fs.existsSync(def)) return def;
   const fromRegistry = queryRegistryInstallLocation();
   if (fromRegistry) return fromRegistry;
-  console.error(
-    "Could not locate an existing Lewis installation. Install once with the NSIS installer (`pnpm --filter @lewis617/lewis-desktop dist`), or set LEWIS_INSTALL_DIR to the install folder.",
+  // Fresh machine: install to the same per-user default the NSIS installer
+  // uses. Step 3 creates the directory before copying; no uninstall entry or
+  // Start menu shortcut exists in this mode (those are NSIS-only).
+  console.log(
+    `[desktop:install] No existing installation found — installing fresh to ${def}`,
   );
-  process.exit(1);
+  return def;
 }
 
 // 1. Full desktop build (CLI bundle → webview compile → desktop compile).
@@ -233,6 +239,9 @@ if (isWin) {
   // running exe, so a locked Lewis.exe fails here — tell the user to quit.
   try {
     fs.rmSync(dest, { recursive: true, force: true });
+    // Fresh install: the default directory (or an explicit LEWIS_INSTALL_DIR)
+    // may not exist yet; create it and any missing parents before copying.
+    fs.mkdirSync(dest, { recursive: true });
   } catch (err) {
     console.error(
       `Failed to clear ${dest}: ${err.message}\n` +

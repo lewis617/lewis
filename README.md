@@ -49,7 +49,9 @@ on macOS it rsyncs `packages/desktop/release/mac-arm64/Lewis.app` to
 `/Applications/Lewis.app` (safe while Lewis is running); on Windows it copies
 `packages/desktop/release/win-unpacked` over `%LOCALAPPDATA%\Programs\Lewis`
 (or `LEWIS_INSTALL_DIR`, or the NSIS InstallLocation from the registry) — quit
-Lewis first on Windows.
+Lewis first on Windows. On a clean machine with no existing install it creates
+the default directory; the NSIS installer is only needed for the Start menu
+shortcut and uninstall entry.
 
 `run` is only for temporary debugging:
 
