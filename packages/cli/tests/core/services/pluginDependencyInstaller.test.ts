@@ -55,6 +55,11 @@ let configRegistryOutput = "https://registry.npmjs.org/\n";
 let execFailure: unknown;
 let createNodeModules = true;
 
+function isConfigLookupCall(args: readonly string[]): boolean {
+  const joined = args.join(" ");
+  return joined.includes("config") && joined.includes("registry");
+}
+
 function installExecStub(): void {
   hoisted.execFileAsyncHidden.mockImplementation(
     async (
@@ -68,7 +73,7 @@ function installExecStub(): void {
         options: options ?? {},
       };
       calls.push(call);
-      if (args.includes("config") && args.includes("get")) {
+      if (isConfigLookupCall(args)) {
         return { stdout: configRegistryOutput, stderr: "" };
       }
       const cwd = options?.cwd;
@@ -95,9 +100,7 @@ function installExecStub(): void {
 }
 
 function installCalls(): ExecCall[] {
-  return calls.filter(
-    (call) => !(call.args.includes("config") && call.args.includes("get")),
-  );
+  return calls.filter((call) => !isConfigLookupCall(call.args));
 }
 
 async function writeJson(filePath: string, value: unknown): Promise<void> {
@@ -346,7 +349,13 @@ describe("lockfile selection and versions", () => {
     expect(result.packageCount).toBe(1);
     const run = installCalls();
     expect(run).toHaveLength(1);
-    expect(run[0].file).toMatch(/bun/);
+    const expectedInvocation = buildPackageManagerInvocation("bun", [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+    ]);
+    expect(run[0].file).toBe(expectedInvocation.file);
+    expect(run[0].args).toEqual(expectedInvocation.args);
     expect(existsSync(path.join(root, "node_modules", "installed.txt"))).toBe(
       true,
     );
@@ -640,7 +649,7 @@ describe("isolated temp directory and package manager invocation", () => {
     );
     expect(call.file).toBe(expectedInvocation.file);
     expect(call.args).toEqual(expectedInvocation.args);
-    expect(call.args).toContain("--ignore-scripts");
+    expect(call.args.join(" ")).toContain("--ignore-scripts");
     expect(call.options.timeout).toBe(60_000);
     expect(call.options.maxBuffer).toBe(8 * 1024 * 1024);
     expect(call.options.env?.npm_config_ignore_scripts).toBe("true");
@@ -670,7 +679,7 @@ describe("isolated temp directory and package manager invocation", () => {
     ]);
     expect(call.file).toBe(expectedInvocation.file);
     expect(call.args).toEqual(expectedInvocation.args);
-    expect(call.args).toContain("--ignore-scripts");
+    expect(call.args.join(" ")).toContain("--ignore-scripts");
     expect(call.options.env?.npm_config_ignore_scripts).toBe("true");
     expect(call.options.env?.BUN_INSTALL_CACHE_DIR).toBe(
       path.join(tempDir, "bun-cache"),
