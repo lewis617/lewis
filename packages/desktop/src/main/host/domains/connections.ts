@@ -527,8 +527,9 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
    *
    * - `startupStage`（spec ui/stdio-transport.md）：工具依赖下载与「正在启动
    *   会话…」；宿主管不了 CLI 报什么，只负责按主机归属到分屏。
-   * - `hostNotice`：进程级提示（settings 解析失败等）。桌面端按文案去重一次，
-   *   文案取 CLI 给的原文、不自造，也不按 kind 挑。
+   * - `hostNotice`：进程级提示（settings 解析失败、插件后台补装等）。桌面端按文案
+   *   去重一次，文案取 CLI 给的原文、不自造；按 kind 决定提示级别（插件补装为
+   *   info，其余为 error）。
    */
   registerHostGlobalHandlers(
     this: DesktopHost,
@@ -546,7 +547,11 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
       if (!message) return;
       if (this.lastHostNoticeToast === message) return;
       this.lastHostNoticeToast = message;
-      this.showToast({ message, type: "error" });
+      // 插件后台补装的进度/完成提示是信息性的；其余（如配置解析失败）保持错误色。
+      const informational =
+        p?.kind === "pluginAutoInstalling" ||
+        p?.kind === "pluginAutoInstalled";
+      this.showToast({ message, type: informational ? "info" : "error" });
     });
   }
 

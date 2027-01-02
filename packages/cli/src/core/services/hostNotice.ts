@@ -14,7 +14,12 @@
  * `message` is given by the SDK, never composed by the host. Hosts render it as-is.
  */
 
-export type HostNoticeKind = "configParseError";
+export type HostNoticeKind =
+  | "configParseError"
+  /** A missing enabled plugin was moved to a background install. */
+  | "pluginAutoInstalling"
+  /** A background-installed plugin was reloaded into the session. */
+  | "pluginAutoInstalled";
 
 export interface HostNotice {
   kind: HostNoticeKind;
