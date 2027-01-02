@@ -108,11 +108,8 @@ describe("/branch 派生之后当前会话怎么办", () => {
     });
 
     expect(created).not.toBeNull();
-    // 清待发队列、不续跑：那些消息属于原对话，不能带进派生会话。
-    expect(abort).toHaveBeenCalledWith({
-      clearQueue: true,
-      resumeQueue: false,
-    });
+    // 清待发队列：那些消息属于原对话，不能带进派生会话。
+    expect(abort).toHaveBeenCalledWith({ clearQueue: true });
     expect(branchSessionTranscript).toHaveBeenCalledTimes(1);
     expect(restore).toHaveBeenCalledTimes(1);
   });

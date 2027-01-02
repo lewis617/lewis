@@ -885,6 +885,27 @@ export class MessageManager {
   }
 
   /**
+   * Append the visible user rows of a committed mid-turn fold (one per folded
+   * queue entry, built by `buildMidTurnQueuedRow`). The text the model sees is
+   * wrapped later, in request conversion, from the row's `queueMessageId`
+   * marker — the row itself holds the user's own prompt. Hosts are told about
+   * the visible row once per batch: the rows are appended in a single
+   * `setMessages`, so the bridge announces whatever the last user message is.
+   */
+  public addMidTurnFoldRows(rows: readonly Message[]): void {
+    if (rows.length === 0) return;
+    this.setMessages([...this.messages, ...rows]);
+    const visible = [...rows]
+      .reverse()
+      .find((message) => message.role === "user" && message.isMeta !== true);
+    if (!visible) return;
+    const text = visible.blocks.find((block) => block.type === "text");
+    this.callbacks.onUserMessageAdded?.({
+      content: text && text.type === "text" ? text.content : "",
+    });
+  }
+
+  /**
    * Update an existing user message by its ID.
    */
   public updateUserMessage(

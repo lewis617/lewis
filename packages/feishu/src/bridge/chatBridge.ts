@@ -171,9 +171,23 @@ interface ChatState {
   attached: boolean;
   loading: boolean;
   activeTurn?: Turn;
-  pendingMessage: IncomingUserMessage | null;
+  /** Messages from this chat not yet handed to the daemon, in arrival order. */
+  inbox: IncomingUserMessage[];
   draining: boolean;
-  needForce: boolean;
+}
+
+/**
+ * A turn still taking output: not ended, not aborted, and not winding down.
+ *
+ * `finishing` matters now that a queued message opens the next turn right
+ * after the current one: `endTurn` awaits the outgoing send chain, and the
+ * daemon's next turn can announce its assistant message during that await. A
+ * finishing turn must not swallow that output — it has already produced its
+ * own — so it stops counting as the turn output belongs to, and the next
+ * notification opens the new turn instead.
+ */
+function turnIsLive(turn: Turn | undefined): turn is Turn {
+  return Boolean(turn && !turn.finished && !turn.aborted && !turn.finishing);
 }
 
 /**
@@ -237,7 +251,6 @@ function composeTurnText(message: IncomingUserMessage): string {
 
 function buildSendParams(
   message: IncomingUserMessage,
-  force: boolean,
 ): Record<string, unknown> {
   const params: Record<string, unknown> = { text: composeTurnText(message) };
   const images = (message.images ?? []).map((image) => ({
@@ -245,7 +258,6 @@ function buildSendParams(
     mimeType: image.mimeType,
   }));
   if (images.length > 0) params.images = images;
-  if (force) params.force = true;
   return params;
 }
 
@@ -260,8 +272,9 @@ function previewIncoming(message: IncomingUserMessage): string {
 /**
  * Platform-agnostic chat bridge: maps chats to daemon sessions, runs one turn
  * at a time per chat, streams rendered output back to the channel from daemon
- * notifications, and implements latest-wins interruption by aborting the
- * running turn and sending the newer message with `force: true`.
+ * notifications, and queues every message that arrives mid-turn — in arrival
+ * order, never aborting the running turn: the daemon folds a plain prompt into
+ * the running turn and starts the next turn for anything else.
  */
 export class ChatBridge {
   private readonly options: ChatBridgeOptions;
@@ -331,7 +344,11 @@ export class ChatBridge {
   isBusy(chatId: string): boolean {
     const state = this.chats.get(chatId);
     if (!state) return false;
-    return Boolean(state.draining || (state.activeTurn && !state.activeTurn.finished));
+    return Boolean(
+      state.draining ||
+        state.inbox.length > 0 ||
+        (state.activeTurn && !state.activeTurn.finished),
+    );
   }
 
   /** Backwards-compatible text-only intake; delegates to handleIncomingMessage. */
@@ -340,9 +357,10 @@ export class ChatBridge {
   }
 
   /**
-   * Latest-wins intake: the newest message (text and attachments) overwrites
-   * any not-yet-started message. Attachments travel with the text so a
-   * replacement turn never inherits the previous pending turn's files/images.
+   * Queued intake: every message is kept, in arrival order, attachments
+   * included, and handed to the daemon in that order. A message arriving while
+   * the session is busy never replaces another one and never aborts the
+   * running turn.
    */
   handleIncomingMessage(
     chatId: string,
@@ -352,7 +370,7 @@ export class ChatBridge {
     const normalized = normalizeIncomingMessage(message);
     if (!normalized) return;
     const state = this.getChat(chatId);
-    state.pendingMessage = normalized;
+    state.inbox.push(normalized);
     this.log("incoming", chatId, previewIncoming(normalized));
     if (!state.draining) void this.drainPending(state);
   }
@@ -361,7 +379,7 @@ export class ChatBridge {
   stop(): void {
     this.stopped = true;
     for (const state of this.chats.values()) {
-      state.pendingMessage = null;
+      state.inbox = [];
       const turn = state.activeTurn;
       if (turn) this.abortTurn(turn);
       state.activeTurn = undefined;
@@ -375,9 +393,8 @@ export class ChatBridge {
         chatId,
         attached: false,
         loading: false,
-        pendingMessage: null,
+        inbox: [],
         draining: false,
-        needForce: false,
       };
       this.chats.set(chatId, state);
     }
@@ -388,48 +405,85 @@ export class ChatBridge {
     if (state.draining) return;
     state.draining = true;
     try {
-      while (state.pendingMessage !== null) {
-        const message = state.pendingMessage;
-        state.pendingMessage = null;
+      while (state.inbox.length > 0) {
+        const message = state.inbox.shift();
         if (!message) continue;
-        const active = state.activeTurn;
-        if (active && !active.finished) {
-          this.abortTurn(active);
-          state.activeTurn = undefined;
-          state.needForce = true;
-        }
         let sessionId: string;
         try {
           sessionId = await this.ensureSession(state);
         } catch (error) {
           this.log("session attach failed", state.chatId, errorMessage(error));
-          state.needForce = false;
           await this.sendSafe(state.chatId, `无法连接 lewis：${errorMessage(error)}`);
           continue;
         }
-        if (state.pendingMessage !== null) {
-          // A newer message arrived while attaching; restart the loop so the
-          // latest message (with its attachments) wins and no stale turn starts.
+        // Nothing is aborted and nothing is merged: a message that arrives
+        // while a turn is running is handed to the daemon's queue in order. A
+        // plain prompt folds into the running turn (its output renders inside
+        // that turn); a slash/bang command waits for the turn to end, and the
+        // turn the daemon opens for it afterwards is rendered by the
+        // loadingChange path like any other run.
+        if (this.sessionBusy(state)) {
+          this.sendQueuedMessage(state, sessionId, message);
           continue;
         }
-        const spawned = state.activeTurn;
-        if (spawned && !spawned.finished && !spawned.aborted) {
-          // An auto turn started while we were attaching; the user's message
-          // wins and interrupts it, as with any other latest-wins preemption.
-          this.abortTurn(spawned);
-          state.activeTurn = undefined;
-          state.needForce = true;
-        }
-        const force = state.needForce || state.loading;
-        state.needForce = false;
-        this.startTurn(state, message, sessionId, force);
+        this.startTurn(state, message, sessionId);
       }
     } finally {
       state.draining = false;
-      if (state.pendingMessage !== null && !this.stopped) {
+      if (state.inbox.length > 0 && !this.stopped) {
         void this.drainPending(state);
       }
     }
+  }
+
+  /** Whether the daemon is running a turn on this chat (or about to). */
+  private sessionBusy(state: ChatState): boolean {
+    if (state.loading) return true;
+    const turn = state.activeTurn;
+    return Boolean(turn && !turn.finished && !turn.aborted);
+  }
+
+  /**
+   * Hand a message to a busy session's daemon queue. No Turn is opened for it:
+   * the output belongs to the running turn (a folded prompt renders inside it)
+   * or to the turn the daemon opens after that one ends, which
+   * `outputTurnForSession` / `onLoadingChange` pick up as an auto turn.
+   */
+  private sendQueuedMessage(
+    state: ChatState,
+    sessionId: string,
+    message: IncomingUserMessage,
+    retries = 0,
+  ): void {
+    this.options.daemon
+      .request("sendMessage", buildSendParams(message), sessionId)
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          if (this.stopped) return;
+          const failureMessage = errorMessage(error);
+          if (retries === 0 && /Session not found/i.test(failureMessage)) {
+            state.attached = false;
+            void (async () => {
+              try {
+                const newSessionId = await this.ensureSession(state);
+                this.sendQueuedMessage(state, newSessionId, message, retries + 1);
+              } catch (retryError) {
+                await this.sendSafe(
+                  state.chatId,
+                  `lewis 发送失败：${errorMessage(retryError)}`,
+                );
+              }
+            })();
+            return;
+          }
+          this.log("queued send failed", state.chatId, failureMessage);
+          void this.sendSafe(
+            state.chatId,
+            `lewis 发送失败：${failureMessage}`,
+          );
+        },
+      );
   }
 
   private async ensureSession(state: ChatState): Promise<string> {
@@ -532,7 +586,7 @@ export class ChatBridge {
   private beginTurn(
     state: ChatState,
     sessionId: string,
-    options: { auto: boolean; force?: boolean },
+    options: { auto: boolean },
   ): Turn {
     this.turnCounter += 1;
     const turn: Turn = {
@@ -562,7 +616,7 @@ export class ChatBridge {
       "turn start",
       state.chatId,
       `session=${sessionId}`,
-      options.auto ? "auto=true" : `force=${Boolean(options.force)}`,
+      options.auto ? "auto=true" : "user",
     );
     if (this.turnTimeoutMs > 0) {
       turn.timeoutTimer = setTimeout(() => {
@@ -577,10 +631,9 @@ export class ChatBridge {
     state: ChatState,
     message: IncomingUserMessage,
     sessionId: string,
-    force: boolean,
   ): void {
-    const turn = this.beginTurn(state, sessionId, { auto: false, force });
-    this.sendTurnRequest(state, turn, message, force, 0);
+    const turn = this.beginTurn(state, sessionId, { auto: false });
+    this.sendTurnRequest(state, turn, message, 0);
   }
 
   /**
@@ -596,10 +649,9 @@ export class ChatBridge {
     state: ChatState,
     turn: Turn,
     message: IncomingUserMessage,
-    force: boolean,
     retries: number,
   ): void {
-    const params = buildSendParams(message, force);
+    const params = buildSendParams(message);
     this.options.daemon.request("sendMessage", params, turn.sessionId).then(
       () => {
         if (turn.finished || turn.aborted || this.stopped) return;
@@ -616,7 +668,7 @@ export class ChatBridge {
             try {
               const newSessionId = await this.ensureSession(state);
               turn.sessionId = newSessionId;
-              this.sendTurnRequest(state, turn, message, true, retries + 1);
+              this.sendTurnRequest(state, turn, message, retries + 1);
             } catch (retryError) {
               await this.endTurn(turn, {
                 errorText: `lewis 发送失败：${errorMessage(retryError)}`,
@@ -730,12 +782,9 @@ export class ChatBridge {
       dropPartial: true,
     });
     void this.options.daemon
-      .request(
-        "abortMessage",
-        { resumeQueue: false },
-        turn.sessionId,
-        { timeoutMs: this.livenessProbeTimeoutMs },
-      )
+      .request("abortMessage", undefined, turn.sessionId, {
+        timeoutMs: this.livenessProbeTimeoutMs,
+      })
       .catch((error: unknown) => {
         this.log("abortMessage after liveness failure failed", errorMessage(error));
       });
@@ -780,8 +829,10 @@ export class ChatBridge {
       errorText: `lewis 超时（${seconds} 秒），已中断`,
       dropPartial: true,
     });
+    // Plain abort (queue resumes): a message queued behind this turn is a real
+    // message the user sent, so it is delivered once the turn is gone.
     void this.options.daemon
-      .request("abortMessage", { resumeQueue: false }, turn.sessionId)
+      .request("abortMessage", undefined, turn.sessionId)
       .catch((error: unknown) => {
         this.log("abortMessage after timeout failed", errorMessage(error));
       });
@@ -805,7 +856,7 @@ export class ChatBridge {
     const state = this.chatForSession(sessionId);
     if (!state) return undefined;
     const turn = state.activeTurn;
-    if (turn && !turn.finished && !turn.aborted) return turn;
+    if (turnIsLive(turn)) return turn;
     // Mid-attach (e.g. the replay of a still-loading restored session) must not
     // spawn an auto turn: the chat's own message is about to start its turn.
     if (!state.loading || state.draining) return undefined;
@@ -817,7 +868,7 @@ export class ChatBridge {
     if (this.stopped) return;
     const state = this.chatForSession(sessionId);
     const turn = state?.activeTurn;
-    if (!state || !turn || turn.finished || turn.aborted) return;
+    if (!state || !turnIsLive(turn)) return;
     const message = (params as { message?: Message } | undefined)?.message;
     if (!message || message.role !== "user" || message.isMeta) return;
     if (turn.userMessageId) return;
@@ -925,7 +976,7 @@ export class ChatBridge {
     const state = this.chatForSession(sessionId);
     if (!state) return;
     const turn = state.activeTurn;
-    if (turn && !turn.finished && !turn.aborted) {
+    if (turnIsLive(turn)) {
       const outgoing = turn.renderer.onNoticeAdded(notice);
       if (outgoing.length > 0) {
         // Notices are real-time user-facing events: an abort must not suppress
@@ -936,8 +987,8 @@ export class ChatBridge {
     }
     // Late notice for an ended or aborted turn (e.g. the daemon's abort notice
     // arriving after the bridge already ended the turn on timeout/liveness
-    // failure, or after a latest-wins abort cleared the active turn). With no
-    // turn buffering text there is nothing to flush; format and send directly.
+    // failure). With no turn buffering text there is nothing to flush; format
+    // and send directly.
     const text = formatNotice(notice.level, notice.content);
     if (text) void this.sendSafe(state.chatId, text);
   }
@@ -970,7 +1021,7 @@ export class ChatBridge {
     const loading = Boolean((params as { loading?: unknown } | undefined)?.loading);
     state.loading = loading;
     const turn = state.activeTurn;
-    const active = Boolean(turn && !turn.finished && !turn.aborted);
+    const active = turnIsLive(turn);
     if (loading) {
       // The daemon started a run on its own (e.g. a background task woke the
       // session): open an auto turn so its output is not dropped.

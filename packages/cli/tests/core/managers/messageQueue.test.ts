@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { MessageQueue } from "@core/managers/messageQueue.js";
+import {
+  MessageQueue,
+  isMidTurnFoldable,
+} from "@core/managers/messageQueue.js";
 
 describe("MessageQueue", () => {
   describe("removeAt", () => {
@@ -555,6 +558,182 @@ describe("MessageQueue", () => {
       expect(queued.length).toBeLessThan(xml.length);
       expect(queued).toContain("</task-notification>");
       expect(queued).toMatch(/\[truncated \d+ characters\]/);
+    });
+  });
+
+  describe("mid-turn fold", () => {
+    describe("isMidTurnFoldable", () => {
+      it("folds a plain user message", () => {
+        expect(isMidTurnFoldable({ content: "also update the docs" })).toBe(
+          true,
+        );
+        expect(isMidTurnFoldable({ content: "x", type: "message" })).toBe(true);
+      });
+
+      it("folds a lone slash — it is a prompt, not a command", () => {
+        expect(isMidTurnFoldable({ content: "/" })).toBe(true);
+        expect(isMidTurnFoldable({ content: " / " })).toBe(true);
+      });
+
+      it("does not fold a slash or skill command", () => {
+        expect(isMidTurnFoldable({ content: "/compact" })).toBe(false);
+        expect(isMidTurnFoldable({ content: "/clear" })).toBe(false);
+        expect(isMidTurnFoldable({ content: "/my-skill arg" })).toBe(false);
+        expect(isMidTurnFoldable({ content: "  /help" })).toBe(false);
+      });
+
+      it("does not fold a bang command", () => {
+        expect(isMidTurnFoldable({ content: "!ls", type: "bang" })).toBe(false);
+        expect(isMidTurnFoldable({ content: "ls", type: "bang" })).toBe(false);
+      });
+
+      it("does not fold a notification", () => {
+        expect(
+          isMidTurnFoldable({
+            content: "<task-notification></task-notification>",
+            type: "notification",
+          }),
+        ).toBe(false);
+      });
+    });
+
+    describe("takeFoldable", () => {
+      it("takes every foldable entry in insertion order in one go, with no cap", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "one" });
+        queue.enqueue({ content: "two" });
+        queue.enqueue({ content: "three" });
+
+        const taken = queue.takeFoldable();
+
+        expect(taken.map((m) => m.content)).toEqual(["one", "two", "three"]);
+        expect(taken.map((m) => m.id)).toEqual(["mq-0", "mq-1", "mq-2"]);
+        expect(queue.getQueue()).toHaveLength(0);
+      });
+
+      it("leaves slash, bang and notification entries in place in their original order", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "first" });
+        queue.enqueue({ content: "/compact" });
+        queue.enqueue({ content: "!ls", type: "bang" });
+        queue.enqueue({ content: "second" });
+        queue.enqueueNotification("<task-notification></task-notification>");
+
+        const taken = queue.takeFoldable();
+
+        expect(taken.map((m) => m.content)).toEqual(["first", "second"]);
+        const remaining = queue.getQueue();
+        expect(remaining.map((m) => m.content)).toEqual([
+          "/compact",
+          "!ls",
+          "<task-notification></task-notification>",
+        ]);
+        expect(remaining.map((m) => m.type ?? "message")).toEqual([
+          "message",
+          "bang",
+          "notification",
+        ]);
+      });
+
+      it("keeps editable/prompt metadata on the taken entries (images, longTextMap)", () => {
+        const queue = new MessageQueue();
+        const images = [{ path: "/tmp/a.png", mimeType: "image/png" }];
+        queue.enqueue({ content: "look", images });
+
+        const [taken] = queue.takeFoldable();
+
+        expect(taken.images).toEqual(images);
+      });
+
+      it("returns an empty array when nothing is foldable and does not fire onQueueChanged", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "/compact" });
+        queue.enqueueNotification("<task-notification></task-notification>");
+        const changed = vi.fn();
+        queue.onQueueChanged = changed;
+
+        expect(queue.takeFoldable()).toEqual([]);
+        expect(changed).not.toHaveBeenCalled();
+        expect(queue.getQueue()).toHaveLength(2);
+      });
+
+      it("fires onQueueChanged when entries leave the queue, so hosts mirror the removal", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "a" });
+        const changed = vi.fn();
+        queue.onQueueChanged = changed;
+
+        queue.takeFoldable();
+
+        expect(changed).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not fire onMessageEnqueued — the fold is not an enqueue-side event", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "a" });
+        const enqueued = vi.fn();
+        queue.onMessageEnqueued = enqueued;
+
+        queue.takeFoldable();
+
+        expect(enqueued).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("requeueFront", () => {
+      it("puts a batch that was never consumed back at the head in its original order", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ id: "a", content: "a" });
+        queue.enqueue({ id: "b", content: "b" });
+        const taken = queue.takeFoldable();
+        // Something else queued while the batch was in flight.
+        queue.enqueue({ id: "c", content: "c" });
+
+        queue.requeueFront(taken);
+
+        expect(queue.getQueue().map((m) => m.id)).toEqual(["a", "b", "c"]);
+      });
+
+      it("keeps the non-foldable entries behind the restored batch", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "a" });
+        queue.enqueue({ content: "/compact" });
+        queue.enqueue({ content: "b" });
+        const taken = queue.takeFoldable();
+        expect(queue.getQueue().map((m) => m.content)).toEqual(["/compact"]);
+
+        queue.requeueFront(taken);
+
+        expect(queue.getQueue().map((m) => m.content)).toEqual([
+          "a",
+          "b",
+          "/compact",
+        ]);
+      });
+
+      it("does nothing for an empty batch and does not fire onQueueChanged", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "a" });
+        const changed = vi.fn();
+        queue.onQueueChanged = changed;
+
+        queue.requeueFront([]);
+
+        expect(queue.getQueue().map((m) => m.content)).toEqual(["a"]);
+        expect(changed).not.toHaveBeenCalled();
+      });
+
+      it("fires onQueueChanged so hosts mirror the restored queue", () => {
+        const queue = new MessageQueue();
+        queue.enqueue({ content: "a" });
+        const taken = queue.takeFoldable();
+        const changed = vi.fn();
+        queue.onQueueChanged = changed;
+
+        queue.requeueFront(taken);
+
+        expect(changed).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

@@ -336,6 +336,14 @@ export class Agent {
     // unified through a single dispatch path (tryDispatch).
     this.messageQueue.onMessageEnqueued = () => this.tryDispatch();
 
+    // Entries leaving or re-entering the queue without going through one of
+    // the per-call emitters above — a mid-turn fold taking a batch out, or
+    // putting it back when the turn was aborted first — still have to reach
+    // the hosts' queued list.
+    this.messageQueue.onQueueChanged = () => {
+      this.options.callbacks?.onQueuedMessagesChange?.(this.queuedMessages);
+    };
+
     // Wire up AI loading changes to process queue when AI becomes idle
     this.aiManager.onLoadingChange = (loading: boolean) => {
       if (!loading) this.tryDispatch();
@@ -1100,7 +1108,7 @@ export class Agent {
       }
       // `"interrupt"`：宿主只有一条会话槽位，Fork 只能先把这一轮收掉。待发队列
       // 一并清掉、不续跑——那些消息属于原对话，不该被带进派生会话。
-      this.abortMessage({ clearQueue: true, resumeQueue: false });
+      this.abortMessage({ clearQueue: true });
       // 让中断信号先走完它的收尾（流式块 finalize、会话保存）再复制、再换会话，
       // 否则那些收尾会落到刚恢复出来的新会话上。与回合内让路同一个写法。
       await new Promise((resolve) => setImmediate(resolve));
@@ -1330,17 +1338,9 @@ export class Agent {
    * caller that is replacing the conversation itself (a restore that loads a
    * different transcript) — a plain Stop never sets it, because those items were
    * typed into a conversation that still exists.
-   * @param options.resumeQueue - Whether to keep going with the queue right
-   * after the interrupt (default `true`). "Send now" passes `false`: it sends
-   * the picked message itself, and a resume here would let the *next* queued
-   * item start a turn first, pushing the picked one to the tail.
    */
-  public abortMessage(options?: {
-    clearQueue?: boolean;
-    resumeQueue?: boolean;
-  }): void {
+  public abortMessage(options?: { clearQueue?: boolean }): void {
     const clearQueue = options?.clearQueue ?? false;
-    const resumeQueue = options?.resumeQueue ?? true;
     // Guard: prevent tryDispatch (triggered by abortAIMessage → setIsLoading(false))
     // from dispatching the queue in the middle of the interrupt.
     this.isAborting = true;
@@ -1369,7 +1369,7 @@ export class Agent {
     // Keep going with the queue, but only for user input: an interrupt must not
     // turn a pending background-task notification into a fresh AI turn of its
     // own — a notification waits for the next real input.
-    if (resumeQueue && this.hasPendingUserInput()) {
+    if (this.hasPendingUserInput()) {
       this.tryDispatch();
     }
   }
@@ -1464,6 +1464,7 @@ export class Agent {
     // Clear message queue callback first to prevent any late triggers from
     // starting async work during teardown
     this.messageQueue.onMessageEnqueued = undefined;
+    this.messageQueue.onQueueChanged = undefined;
 
     // Await any pending dispatch to prevent race conditions
     // with test teardown (e.g., V8 coverage stream cleanup)

@@ -1,11 +1,6 @@
 import React, { useRef, useState, useEffect } from "react";
 import { Tooltip } from "./Tooltip";
-import {
-  QueueChevronIcon,
-  QueueEditIcon,
-  QueueSendIcon,
-  QueueTrashIcon,
-} from "./HeaderIcons";
+import { QueueChevronIcon, QueueEditIcon, QueueTrashIcon } from "./HeaderIcons";
 import type { QueuedMessageListProps } from "../types";
 import { isDesktopHost } from "../utils/platform";
 import "../styles/QueuedMessageList.css";
@@ -15,7 +10,6 @@ export const QueuedMessageList: React.FC<QueuedMessageListProps> = ({
   isCollapsed,
   onToggleCollapse,
   onEdit,
-  onSend,
   onDelete,
   editingQueuedId,
 }) => {
@@ -132,9 +126,8 @@ export const QueuedMessageList: React.FC<QueuedMessageListProps> = ({
               >
                 {fullText}
               </span>
-              {/* 队列的三个动作（编辑 / 立即发送 / 删除）都可用。宿主侧各有方法 ——
-                  编辑 `updateQueuedMessage`、删除 `deleteQueuedMessageById`、立即发送是
-                  `sendMessage{force}` + 删这条两步（没有专门的方法）。三个动作都只作用
+              {/* 队列的两个动作（编辑 / 删除）。宿主侧各有方法 —— 编辑
+                  `updateQueuedMessage`、删除 `deleteQueuedMessageById`。两个动作都只作用
                   于这条还没发出去的消息，不额外加确认。 */}
               <div
                 className="queued-item-actions"
@@ -157,20 +150,6 @@ export const QueuedMessageList: React.FC<QueuedMessageListProps> = ({
                     data-testid={`queued-edit-${id}`}
                   >
                     <QueueEditIcon />
-                  </button>,
-                )}
-                {withActionTooltip(
-                  "立即发送",
-                  <button
-                    className="queued-action-button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (qm.id != null) onSend(qm.id);
-                    }}
-                    aria-label="立即发送"
-                    data-testid={`queued-send-${id}`}
-                  >
-                    <QueueSendIcon />
                   </button>,
                 )}
                 {withActionTooltip(

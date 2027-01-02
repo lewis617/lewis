@@ -636,81 +636,6 @@ describe("Agent - Abort Handling", () => {
       ]);
     });
 
-    it("should keep queue when interrupting on behalf of send-now (resumeQueue: false)", async () => {
-      const mockCallbacks = {
-        onLoadingChange: vi.fn(),
-        onQueuedMessagesChange: vi.fn(),
-      };
-
-      const testAgent = await Agent.create({
-        apiKey: "test-key",
-        workdir: "/tmp/test-abort-queue-keep",
-        callbacks: mockCallbacks,
-      });
-
-      activeTestAgent = testAgent;
-      const container = (testAgent as unknown as { container: Container })
-        .container;
-      container.register("ToolManager", mockToolManagerInstance);
-      container.register("McpManager", {
-        isMcpTool: vi.fn().mockReturnValue(false),
-        getMcpToolPlugins: vi.fn().mockReturnValue([]),
-        getMcpToolsConfig: vi.fn().mockReturnValue([]),
-      });
-      container.register("SubagentManager", {
-        getConfigurations: vi.fn().mockReturnValue([]),
-        initialize: vi.fn().mockResolvedValue(undefined),
-      });
-      container.register("SkillManager", {
-        getAvailableSkills: vi.fn().mockReturnValue([]),
-        initialize: vi.fn().mockResolvedValue(undefined),
-      });
-      container.register("ConfigurationService", {
-        resolveGatewayConfig: () => testAgent.getGatewayConfig(),
-        resolveModelConfig: () => testAgent.getModelConfig(),
-        resolveContextWindow: () => testAgent.getContextWindow(),
-        resolveAutoMemoryEnabled: () => true,
-        resolveLanguage: () => testAgent.getLanguage(),
-        getEnvironmentVars: () =>
-          (
-            testAgent as unknown as {
-              configurationService: {
-                getEnvironmentVars: () => Record<string, string>;
-              };
-            }
-          ).configurationService.getEnvironmentVars(),
-      });
-
-      // Disconnect onMessageEnqueued to prevent auto-dequeue during test setup
-      const messageQueue = (
-        testAgent as unknown as {
-          messageQueue: import("@core/managers/messageQueue.js").MessageQueue;
-        }
-      ).messageQueue;
-      messageQueue.onMessageEnqueued = undefined;
-
-      messageQueue.enqueue({ content: "queued msg 1" });
-      messageQueue.enqueue({ content: "queued msg 2" });
-      messageQueue.enqueueNotification("<task_notification/>");
-
-      const aiManager = (testAgent as unknown as { aiManager: AIManager })
-        .aiManager;
-      aiManager.setIsLoading(true);
-
-      // "Send now" for one item: the interrupt must not touch the queue, and
-      // must not resume it either — the caller sends the picked message itself,
-      // so a resume here would let the *next* item start a turn first.
-      testAgent.abortMessage({ resumeQueue: false });
-
-      // Everything the user did not pick is still queued, in order
-      expect(messageQueue.getQueue().map((m) => m.content)).toEqual([
-        "queued msg 1",
-        "queued msg 2",
-        "<task_notification/>",
-      ]);
-      expect(mockCallbacks.onQueuedMessagesChange).not.toHaveBeenCalledWith([]);
-    });
-
     it("should drop queued user input when the caller replaces the conversation (clearQueue)", async () => {
       const mockCallbacks = {
         onLoadingChange: vi.fn(),
@@ -776,7 +701,7 @@ describe("Agent - Abort Handling", () => {
 
       // Clear chat / restore session / config rebuild: the conversation these
       // items were typed into is gone, so they must not run in the new one.
-      testAgent.abortMessage({ clearQueue: true, resumeQueue: false });
+      testAgent.abortMessage({ clearQueue: true });
 
       expect(messageQueue.getQueue()).toHaveLength(0);
       expect(mockCallbacks.onQueuedMessagesChange).toHaveBeenCalledWith([]);
@@ -1622,7 +1547,7 @@ describe("Agent - Abort Handling", () => {
     }
   });
 
-  describe("force-send with a pending background notification (issue repro)", () => {
+  describe("abort + immediate send with a pending background notification (issue repro)", () => {
     function createGate(): { release: () => void; promise: Promise<void> } {
       let release!: () => void;
       const promise = new Promise<void>((resolve) => {
@@ -1719,7 +1644,7 @@ describe("Agent - Abort Handling", () => {
           "<task-notification><task-id>bg-1</task-id><task-type>shell</task-type><status>completed</status><summary>Done</summary></task-notification>",
         );
 
-        // Force-send — mirrors agentBridge.sendMessage(force=true):
+        // Abort-then-send — the abort lands first, then a send follows:
         // abortMessage() → async gap (PromptHistoryManager.addEntry) → sendMessage().
         agent.abortMessage();
         // The bridge gap: wait until loop #0's async unwinding reaches its
@@ -1743,7 +1668,7 @@ describe("Agent - Abort Handling", () => {
       }
     });
 
-    it("force-send with a pending notification runs a single interruptible loop", async () => {
+    it("abort + immediate send with a pending notification runs a single interruptible loop", async () => {
       wireLoadingChange();
       const { gates, callStarted, callAborted } = installGatedCallAgent();
       const agentInternal = agent as unknown as {
@@ -1759,23 +1684,23 @@ describe("Agent - Abort Handling", () => {
         messageQueue.enqueue({ content: "queued msg 0" });
         await awaitUntil(() => callStarted[0] === true);
 
-        // While busy, the queued message the user will force-send, plus a
+        // While busy, the queued message the caller will send, plus a
         // background-task notification.
         messageQueue.enqueue({ content: "queued msg 1" });
         messageQueue.enqueueNotification(
           "<task-notification><task-id>bg-1</task-id><task-type>shell</task-type><status>completed</status><summary>Done</summary></task-notification>",
         );
-        // Send-now picks one queued item: the host removes it from the queue
-        // (`deleteQueuedMessageById`) and then sends it itself, so the queue no
-        // longer holds a duplicate of what is about to be sent.
+        // The host picks one queued item (removes it from the queue) and then
+        // sends it itself, so the queue no longer holds a duplicate of what is
+        // about to be sent.
         expect(messageQueue.removeAt(0)).toBe(true);
 
-        // Force-send, no gap: abortMessage() then immediately sendMessage().
-        // The message goes direct (abort reset loading to false), so loop B
-        // (call 1) starts while loop #0 is still unwinding. `resumeQueue:
-        // false` mirrors agentBridge: this abort's caller is the sender, so it
-        // must not let the queue's next item start a turn ahead of it.
-        agent.abortMessage({ resumeQueue: false });
+        // Abort-then-send, no gap: abortMessage() then immediately
+        // sendMessage(). The message goes direct (abort reset loading to
+        // false), so loop B (call 1) starts while loop #0 is still unwinding.
+        // Only a notification is left queued, so the abort does not resume a
+        // turn of its own ahead of the send.
+        agent.abortMessage();
         sendPromise = agent.sendMessage("queued msg 1");
         await awaitUntil(() => callStarted[1] === true);
 
@@ -1790,7 +1715,7 @@ describe("Agent - Abort Handling", () => {
         );
 
         // Correct behavior: exactly one live loop (call 0 was aborted by the
-        // force-send; loop B is the only running turn — no call 2).
+        // send; loop B is the only running turn — no call 2).
         expect(callStarted[2]).toBeUndefined();
 
         // User interrupts the running loop — it must actually die. (Abort

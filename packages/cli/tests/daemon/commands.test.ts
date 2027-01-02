@@ -2224,7 +2224,7 @@ test("send: default async also returns immediately when the session is busy (mes
   expect(exitSpy).toHaveBeenCalledWith(0);
 });
 
-test("send --now asks the daemon to interrupt (force: true) and hands the send to the SDK", async () => {
+test("send to a busy session is queued with no force field — the CLI never interrupts", async () => {
   const agent = createMockAgent({ isLoading: true });
   agent.sendMessage = vi.fn(async () => {});
   vi.mocked(Agent.create).mockResolvedValue(agent);
@@ -2238,7 +2238,6 @@ test("send --now asks the daemon to interrupt (force: true) and hands the send t
     await expect(
       daemonSendCommand(socketPath, "test-session-id", "改个方向", {
         wait: 0,
-        now: true,
       }),
     ).rejects.toThrow("exit(0)");
 
@@ -2246,17 +2245,16 @@ test("send --now asks the daemon to interrupt (force: true) and hands the send t
       ([method]) => method === "sendMessage",
     );
     expect(sent).toHaveLength(1);
-    // Everything else is the daemon's: `force` is the existing protocol flag
-    // whose handler already does "abort the running turn, then send" with
-    // nothing awaited in between (agentBridge `sendMessage`). The CLI only has
-    // to ask for it.
-    expect(sent[0][1]).toEqual({ text: "改个方向", force: true });
+    // There is no "send now" any more: a message sent to a busy session is
+    // queued by the daemon (a plain prompt folds into the running turn), so
+    // the CLI sends the text alone and never interrupts the turn.
+    expect(sent[0][1]).toEqual({ text: "改个方向" });
   } finally {
     requestSpy.mockRestore();
   }
 });
 
-test("send without --now sends no force field — the default path never interrupts", async () => {
+test("send to a busy session carries only the text — no force flag reaches the daemon", async () => {
   const agent = createMockAgent({ isLoading: true });
   agent.sendMessage = vi.fn(async () => {});
   vi.mocked(Agent.create).mockResolvedValue(agent);
@@ -2275,15 +2273,15 @@ test("send without --now sends no force field — the default path never interru
       ([method]) => method === "sendMessage",
     );
     expect(sent).toHaveLength(1);
-    // Absent, not `false`: a default send must stay a pure enqueue, so the flag
-    // that would interrupt the running turn never reaches the daemon.
+    // The key is absent, not `false`: every send is a pure enqueue, so nothing
+    // that would interrupt the running turn reaches the daemon.
     expect(Object.keys(sent[0][1] as object)).toEqual(["text"]);
   } finally {
     requestSpy.mockRestore();
   }
 });
 
-test("send --now --wait prints the reply to THIS message", async () => {
+test("send --wait on a busy session prints the reply to THIS message", async () => {
   let callbacks!: AgentCallbacks;
   vi.mocked(Agent.create).mockImplementation(async (options) => {
     callbacks = options.callbacks!;
@@ -2305,7 +2303,6 @@ test("send --now --wait prints the reply to THIS message", async () => {
   await expect(
     daemonSendCommand(socketPath, "test-session-id", "改个方向", {
       wait: 5,
-      now: true,
     }),
   ).rejects.toThrow("exit(0)");
   expect(stdoutLines()).toEqual(["好，改成 B 方案。"]);

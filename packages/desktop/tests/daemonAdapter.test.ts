@@ -581,13 +581,11 @@ describe("StdioAgent session mapping onto daemon sessions", () => {
     const agent = new StdioAgent(client, router as never, {});
     agent.sessionId = "session-42";
 
-    await agent.sendMessage(
-      "hello",
-      [{ path: "/tmp/a.png", mimeType: "image/png" }],
-      true,
-    );
+    await agent.sendMessage("hello", [
+      { path: "/tmp/a.png", mimeType: "image/png" },
+    ]);
     await agent.bang("ls");
-    await agent.abortMessage({ clearQueue: true, resumeQueue: false });
+    await agent.abortMessage({ clearQueue: true });
     await agent.setPermissionMode("plan");
     await agent.setModel("test-model");
     await agent.compact("keep it short");
@@ -601,7 +599,6 @@ describe("StdioAgent session mapping onto daemon sessions", () => {
       {
         text: "hello",
         images: [{ path: "/tmp/a.png", mimeType: "image/png" }],
-        force: true,
       },
       "session-42",
     );
@@ -614,7 +611,7 @@ describe("StdioAgent session mapping onto daemon sessions", () => {
     expect(request).toHaveBeenNthCalledWith(
       3,
       "abortMessage",
-      { clearQueue: true, resumeQueue: false },
+      { clearQueue: true },
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(

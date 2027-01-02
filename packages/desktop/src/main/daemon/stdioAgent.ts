@@ -298,16 +298,8 @@ export class StdioAgent {
 
   // ── Messages ──────────────────────────────────────────────────
 
-  async sendMessage(
-    text: string,
-    images?: UserImage[],
-    force?: boolean,
-  ): Promise<void> {
-    await this.client.request(
-      "sendMessage",
-      { text, images, force },
-      this.sessionId,
-    );
+  async sendMessage(text: string, images?: UserImage[]): Promise<void> {
+    await this.client.request("sendMessage", { text, images }, this.sessionId);
   }
 
   async bang(command: string): Promise<void> {
@@ -316,14 +308,11 @@ export class StdioAgent {
 
   /**
    * Interrupt the running turn. Queued input survives unless the caller asks
-   * for it to be dropped too — hosts use `{ clearQueue: true, resumeQueue:
-   * false }` for "this conversation is being replaced" paths (clear chat,
-   * restore session, config rebuild), not for a plain Stop.
+   * for it to be dropped too — hosts use `{ clearQueue: true }` for "this
+   * conversation is being replaced" paths (clear chat, restore session,
+   * config rebuild), not for a plain Stop.
    */
-  async abortMessage(options?: {
-    clearQueue?: boolean;
-    resumeQueue?: boolean;
-  }): Promise<void> {
+  async abortMessage(options?: { clearQueue?: boolean }): Promise<void> {
     await this.client.request("abortMessage", options, this.sessionId);
   }
 

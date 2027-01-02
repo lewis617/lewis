@@ -254,7 +254,7 @@ describe("ChatBridge", () => {
     expect(sessions.get("chat-1")?.sessionId).toBe("sess-1");
   });
 
-  it("uses force:true when the restored session is still loading", async () => {
+  it("queues behind a restored session that is still loading — no force", async () => {
     const { bridge, daemon, sessionsPath } = setup();
     fs.writeFileSync(
       sessionsPath,
@@ -265,55 +265,54 @@ describe("ChatBridge", () => {
     daemon.sessions.set("busy-session", { messages: [], loading: true });
 
     bridge.handleIncomingText("chat-1", "hello");
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(1),
+    );
     const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
-    expect(sendRequest?.params).toEqual({ text: "hello", force: true });
+    expect(sendRequest?.params).toEqual({ text: "hello" });
     expect(sendRequest?.sessionId).toBe("busy-session");
+    // The running turn is left alone: the message sits in the daemon queue and
+    // no turn of its own is opened for it yet.
+    expect(daemon.sends).toHaveLength(0);
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
   });
 
-  it("latest-wins: interrupts the active turn and drops its leftover output", async () => {
+  it("queues a mid-turn message instead of interrupting the running turn", async () => {
     const { bridge, daemon, messagesOf } = setup();
 
     bridge.handleIncomingText("chat-1", "first");
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
-    const oldAssistantId = daemon.sends[0].assistantMessageId;
     daemon.streamText("sess-1", "partial answer");
     await delay(20);
 
     bridge.handleIncomingText("chat-1", "second");
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
-
-    const sendRequests = daemon.requests.filter((r) => r.method === "sendMessage");
-    expect(sendRequests).toHaveLength(2);
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
+    const sendRequests = daemon.requests.filter(
+      (r) => r.method === "sendMessage",
+    );
     expect(sendRequests[0]?.params).toEqual({ text: "first" });
-    expect(sendRequests[1]?.params).toEqual({ text: "second", force: true });
+    expect(sendRequests[1]?.params).toEqual({ text: "second" });
+    // Nothing is interrupted: the running turn keeps its output.
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
 
-    // Late notifications for the aborted turn's assistant message must not leak
-    // into the replacement turn.
-    daemon.emit(
-      "assistantContentUpdated",
-      { messageId: oldAssistantId, chunk: " keeps streaming", stage: "streaming" },
-      "sess-1",
-    );
-    daemon.emit(
-      "toolBlockUpdated",
-      {
-        id: "stale-tool",
-        messageId: oldAssistantId,
-        name: "Bash",
-        parameters: JSON.stringify({ description: "stale" }),
-        stage: "end",
-      },
-      "sess-1",
-    );
-    daemon.streamText("sess-1", "answer two");
+    daemon.streamText("sess-1", " finished");
     daemon.completeTurn("sess-1");
     await waitForSends(messagesOf(), 1);
-    await delay(30);
+    expect(messagesOf()).toEqual(["partial answer finished"]);
 
-    expect(messagesOf()).toEqual(["answer two"]);
-    expect(messagesOf().join("")).not.toContain("partial");
-    expect(messagesOf().join("")).not.toContain("stale");
+    // The queued message opens the next turn and renders its own answer.
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1]?.text).toBe("second");
+    daemon.streamText("sess-1", "answer two");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 2);
+    expect(messagesOf()).toEqual(["partial answer finished", "answer two"]);
   });
 
   it("discards a half-streamed message and renders only the fallback answer", async () => {
@@ -442,13 +441,17 @@ describe("ChatBridge", () => {
     ]);
   });
 
-  it("delivers abort notices after a latest-wins abort without suppressing them", async () => {
+  it("delivers a notice pushed mid-turn, then both turns' answers in order", async () => {
     const { bridge, daemon, messagesOf } = setup();
 
     bridge.handleIncomingText("chat-1", "first");
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
     bridge.handleIncomingText("chat-1", "second");
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
 
     daemon.pushNotice("sess-1", {
       level: "error",
@@ -457,19 +460,30 @@ describe("ChatBridge", () => {
     await waitForSends(messagesOf(), 1);
     expect(messagesOf()).toEqual(["Error: Operation cancelled by user"]);
 
-    daemon.streamText("sess-1", "answer two");
+    daemon.streamText("sess-1", "answer one");
     daemon.completeTurn("sess-1");
     await waitForSends(messagesOf(), 2);
     expect(messagesOf()).toEqual([
       "Error: Operation cancelled by user",
+      "answer one",
+    ]);
+
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    daemon.streamText("sess-1", "answer two");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 3);
+    expect(messagesOf()).toEqual([
+      "Error: Operation cancelled by user",
+      "answer one",
       "answer two",
     ]);
   });
 
-  it("does not suppress a queued notice when the turn is aborted", async () => {
+  it("does not suppress a queued notice when the turn ends on timeout", async () => {
     const gates: Array<() => void> = [];
     const delivered: string[] = [];
     const { bridge, daemon } = setup({
+      turnTimeoutMs: 60,
       send: async (_chatId, text) => {
         await new Promise<void>((resolve) => gates.push(resolve));
         delivered.push(text);
@@ -482,13 +496,12 @@ describe("ChatBridge", () => {
       level: "error",
       content: "Operation cancelled by user",
     });
-    // Abort (latest-wins) before the queued notice send resolves.
-    bridge.handleIncomingText("chat-1", "next");
+    // The notice send is still in flight when the turn times out and ends.
     await vi.waitFor(() => expect(gates).toHaveLength(1));
-    expect(gates).toHaveLength(1);
-    gates[0]?.();
+    await delay(120);
+    gates.forEach((release) => release());
     await waitForSends(delivered, 1);
-    expect(delivered).toEqual(["Error: Operation cancelled by user"]);
+    expect(delivered[0]).toBe("Error: Operation cancelled by user");
   });
 
   it("forwards compaction state changes as simple chat messages", async () => {
@@ -681,7 +694,7 @@ describe("ChatBridge", () => {
     expect(daemon.sends).toHaveLength(1);
   });
 
-  it("lets a new user message preempt a running wake-up turn", async () => {
+  it("queues a user message sent during a wake-up turn instead of preempting it", async () => {
     const { bridge, daemon, messagesOf } = setup();
 
     bridge.handleIncomingText("chat-1", "hello");
@@ -695,17 +708,27 @@ describe("ChatBridge", () => {
     daemon.streamText("sess-1", "half of report");
 
     bridge.handleIncomingText("chat-1", "进度");
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
-    expect(daemon.sends[1]).toMatchObject({ text: "进度", force: true });
-    expect(daemon.sends[1].sessionId).toBe("sess-1");
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
+    const queued = daemon.requests.filter((r) => r.method === "sendMessage")[1];
+    expect(queued?.params).toEqual({ text: "进度" });
+    expect(queued?.sessionId).toBe("sess-1");
 
-    daemon.streamText("sess-1", "answer");
+    daemon.streamText("sess-1", " and done");
     daemon.completeTurn("sess-1");
     await waitForSends(messagesOf(), 2);
-    await delay(30);
+    expect(messagesOf()).toEqual(["hi", "half of report and done"]);
 
-    // The preempted wake-up turn's partial text never lands.
-    expect(messagesOf()).toEqual(["hi", "answer"]);
+    // The queued message then opens its own turn.
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1]?.text).toBe("进度");
+    daemon.streamText("sess-1", "answer");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 3);
+    expect(messagesOf()).toEqual(["hi", "half of report and done", "answer"]);
   });
 
   it("honors an explicit opt-in hard timeout when configured", async () => {
@@ -717,7 +740,9 @@ describe("ChatBridge", () => {
 
     expect(messagesOf()[0]).toContain("超时");
     const abortRequest = daemon.requests.find((r) => r.method === "abortMessage");
-    expect(abortRequest?.params).toEqual({ resumeQueue: false });
+    // A plain abort: the daemon's queue resumes, so a message the user sent
+    // while this turn ran is still delivered afterwards.
+    expect(abortRequest?.params).toBeUndefined();
     expect(abortRequest?.sessionId).toBe("sess-1");
   });
 
@@ -790,7 +815,9 @@ describe("ChatBridge", () => {
       true,
     );
     const abortRequest = daemon.requests.find((r) => r.method === "abortMessage");
-    expect(abortRequest?.params).toEqual({ resumeQueue: false });
+    // A plain abort: the daemon's queue resumes, so a message the user sent
+    // while this turn ran is still delivered afterwards.
+    expect(abortRequest?.params).toBeUndefined();
     expect(abortRequest?.sessionId).toBe("sess-1");
     expect(bridge.isBusy("chat-1")).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -856,7 +883,7 @@ describe("ChatBridge", () => {
     });
   });
 
-  it("latest-wins replaces pending text and attachments while attaching", async () => {
+  it("keeps every message queued while attaching, in order, each with its own attachments", async () => {
     const { bridge, daemon } = setup();
     daemon.override("initialize", async () => {
       await delay(40);
@@ -873,18 +900,36 @@ describe("ChatBridge", () => {
       text: "new text",
       files: [{ path: "/tmp/new.txt", name: "new.txt" }],
     });
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
-    await delay(20);
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
 
-    expect(daemon.sends).toHaveLength(1);
-    const sendRequest = daemon.requests.find((r) => r.method === "sendMessage");
-    expect(sendRequest?.params).toEqual({
+    const sendRequests = daemon.requests.filter(
+      (r) => r.method === "sendMessage",
+    );
+    expect(sendRequests[0]?.params).toEqual({
+      text: "old text",
+      images: [oldImage],
+    });
+    expect(sendRequests[1]?.params).toEqual({
       text: "new text\n\n附件: /tmp/new.txt",
     });
+
+    // Nothing was replaced or dropped: the first message runs, the second waits
+    // in the daemon queue and opens its own turn once the first ends.
+    expect(daemon.sends).toHaveLength(1);
+    expect(daemon.pendingSends("sess-1")).toEqual([
+      { text: "new text\n\n附件: /tmp/new.txt" },
+    ]);
+    daemon.completeTurn("sess-1");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1]?.text).toBe("new text\n\n附件: /tmp/new.txt");
   });
 
-  it("latest-wins interrupts an active turn and replaces its attachments", async () => {
-    const { bridge, daemon } = setup();
+  it("queues a mid-turn message with its own attachments without interrupting", async () => {
+    const { bridge, daemon, messagesOf } = setup();
     const firstImage = { path: "/tmp/first.png", mimeType: "image/png" };
 
     bridge.handleIncomingMessage("chat-1", {
@@ -892,7 +937,6 @@ describe("ChatBridge", () => {
       images: [firstImage],
     });
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
-    const oldAssistantId = daemon.sends[0].assistantMessageId;
     daemon.streamText("sess-1", "partial answer");
     await delay(20);
 
@@ -900,9 +944,15 @@ describe("ChatBridge", () => {
       text: "second",
       files: [{ path: "/tmp/second.txt", name: "second.txt" }],
     });
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
 
-    const sendRequests = daemon.requests.filter((r) => r.method === "sendMessage");
+    const sendRequests = daemon.requests.filter(
+      (r) => r.method === "sendMessage",
+    );
     expect(sendRequests).toHaveLength(2);
     expect(sendRequests[0]?.params).toEqual({
       text: "first",
@@ -910,17 +960,83 @@ describe("ChatBridge", () => {
     });
     expect(sendRequests[1]?.params).toEqual({
       text: "second\n\n附件: /tmp/second.txt",
-      force: true,
+    });
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
+
+    daemon.streamText("sess-1", " done");
+    daemon.completeTurn("sess-1");
+    await waitForSends(messagesOf(), 1);
+    expect(messagesOf()).toEqual(["partial answer done"]);
+
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
+    expect(daemon.sends[1]?.text).toBe("second\n\n附件: /tmp/second.txt");
+  });
+
+  it("hands every message queued while busy to the daemon in arrival order", async () => {
+    const { bridge, daemon } = setup();
+
+    bridge.handleIncomingText("chat-1", "first");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    bridge.handleIncomingText("chat-1", "second");
+    bridge.handleIncomingText("chat-1", "third");
+    bridge.handleIncomingText("chat-1", "fourth");
+    await vi.waitFor(() =>
+      expect(
+        daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(4),
+    );
+
+    const sendRequests = daemon.requests.filter(
+      (r) => r.method === "sendMessage",
+    );
+    expect(
+      sendRequests.map((r) => (r.params as { text: string }).text),
+    ).toEqual(["first", "second", "third", "fourth"]);
+    // Nothing was merged into one message and nothing replaced another: all
+    // three wait in the daemon queue, in the order they were written.
+    expect(daemon.sends).toHaveLength(1);
+    expect(daemon.pendingSends("sess-1").map((p) => p.text)).toEqual([
+      "second",
+      "third",
+      "fourth",
+    ]);
+    expect(daemon.requests.some((r) => r.method === "abortMessage")).toBe(false);
+  });
+
+  it("retries a queued send whose session vanished — and the retry carries no force", async () => {
+    const { bridge, daemon } = setup();
+
+    bridge.handleIncomingText("chat-1", "first");
+    await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
+
+    let attempts = 0;
+    daemon.override("sendMessage", (params, sessionId) => {
+      const p = params as { text: string };
+      attempts += 1;
+      if (attempts === 1) {
+        return Promise.reject(new Error("Session not found: sess-1"));
+      }
+      const session = daemon.sessionOf(sessionId ?? "");
+      session.pending = session.pending ?? [];
+      session.pending.push({ text: p.text });
+      return Promise.resolve(null);
     });
 
-    daemon.emit(
-      "assistantContentUpdated",
-      { messageId: oldAssistantId, chunk: " stale", stage: "streaming" },
-      "sess-1",
+    bridge.handleIncomingText("chat-1", "second");
+    await vi.waitFor(() => expect(attempts).toBe(2));
+
+    const sendRequests = daemon.requests.filter(
+      (r) => r.method === "sendMessage",
     );
-    daemon.streamText("sess-1", "answer two");
-    daemon.completeTurn("sess-1");
-    await delay(30);
+    expect(sendRequests).toHaveLength(3);
+    expect(sendRequests[2]?.params).toEqual({ text: "second" });
+    expect(sendRequests[2]?.sessionId).toBe("sess-1");
+    expect(daemon.pendingSends("sess-1").map((p) => p.text)).toEqual(["second"]);
+    // The vanished session was re-attached before the retry.
+    expect(
+      daemon.requests.filter((r) => r.method === "initialize"),
+    ).toHaveLength(2);
   });
 
   it("keeps chats on independent sessions and sends output to the right chat", async () => {
@@ -1035,7 +1151,11 @@ describe("ChatBridge per-chat MCP servers", () => {
     bridges.push(restarted);
 
     restarted.handleIncomingText("chat-1", "again");
-    await vi.waitFor(() => expect(first.daemon.sends).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(
+        first.daemon.requests.filter((r) => r.method === "sendMessage"),
+      ).toHaveLength(2),
+    );
 
     const initRequests = first.daemon.requests.filter((r) => r.method === "initialize");
     const reattach = initRequests.at(-1);
@@ -1043,8 +1163,13 @@ describe("ChatBridge per-chat MCP servers", () => {
       restoreSessionId: "sess-1",
       mcpServers: { feishu: { url: "http://127.0.0.1:41891/mcp/chat-1" } },
     });
-    // The same session id is used for the follow-up turn: no rebuild.
-    expect(first.daemon.sends.at(-1)?.sessionId).toBe("sess-1");
+    // The same session id is used for the message: no rebuild, and since the
+    // restored session is still running a turn the message is queued on it.
+    const queuedSend = first.daemon.requests.filter(
+      (r) => r.method === "sendMessage",
+    )[1];
+    expect(queuedSend?.sessionId).toBe("sess-1");
+    expect(queuedSend?.params).toEqual({ text: "again" });
   });
 
   it("binds each chat's initialize to its own MCP URL and omits mcpServers when unset", async () => {
@@ -1394,8 +1519,8 @@ describe("ChatBridge process cards", () => {
     expect(messages[2]).toBe("Done.");
   });
 
-  it("closes an open card when the turn is interrupted", async () => {
-    const { bridge, daemon, cardCalls } = setup({ cards: true });
+  it("closes an open card when the turn ends on timeout", async () => {
+    const { bridge, daemon, cardCalls } = setup({ cards: true, turnTimeoutMs: 300 });
 
     bridge.handleIncomingText("chat-1", "first");
     await vi.waitFor(() => expect(daemon.sends).toHaveLength(1));
@@ -1404,16 +1529,13 @@ describe("ChatBridge process cards", () => {
       expect(cardCalls.some((call) => call.text.startsWith("**list files**"))).toBe(true),
     );
 
-    bridge.handleIncomingText("chat-1", "second");
-    await vi.waitFor(() => expect(daemon.sends).toHaveLength(2));
-
     await vi.waitFor(() =>
       expect(
         cardCalls.some(
           (call) =>
             call.kind === "patch" &&
             call.messageId === "om_card_1" &&
-            /^已中断 · 1 次工具调用 · 用时 \d+s$/.test(call.text),
+            /1 次工具调用 · 用时 \d+s/.test(call.text),
         ),
       ).toBe(true),
     );

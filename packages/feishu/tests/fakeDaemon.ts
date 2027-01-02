@@ -13,17 +13,24 @@ export interface RecordedCall {
   sessionId?: string;
 }
 
-interface FakeSession {
-  messages: Message[];
-  loading: boolean;
-}
-
 interface FakeSend {
   sessionId: string;
   text: string;
-  force: boolean;
+  images?: unknown;
   userMessageId: string;
   assistantMessageId: string;
+}
+
+interface FakeQueuedSend {
+  text: string;
+  images?: unknown;
+}
+
+interface FakeSession {
+  messages: Message[];
+  loading: boolean;
+  /** Messages handed to a busy session: they wait for the running turn. */
+  pending?: FakeQueuedSend[];
 }
 
 type NotificationHandler = (params: unknown, sessionId?: string) => void;
@@ -239,9 +246,22 @@ export class FakeDaemon implements BridgeDaemon {
     this.emit("loadingChange", { loading }, sessionId);
   }
 
+  /**
+   * Ends the running turn. If messages were queued while it ran, the daemon
+   * opens the next turn for the first of them right away — exactly what the
+   * real daemon does when its queue dispatches after a turn ends.
+   */
   completeTurn(sessionId: string): void {
     this.setLoading(sessionId, false);
     this.resolvePendingSends(sessionId);
+    const session = this.sessionOf(sessionId);
+    const next = session.pending?.shift();
+    if (next) this.startFakeTurn(sessionId, next);
+  }
+
+  /** Whether the session has messages waiting behind the running turn. */
+  pendingSends(sessionId: string): FakeQueuedSend[] {
+    return this.sessionOf(sessionId).pending ?? [];
   }
 
   sessionOf(sessionId: string): FakeSession {
@@ -263,15 +283,23 @@ export class FakeDaemon implements BridgeDaemon {
 
   private async defaultSendMessage(params: unknown, sessionId?: string): Promise<null> {
     const sid = sessionId ?? "";
-    const p = (params ?? {}) as { text: string; force?: boolean };
+    const p = (params ?? {}) as { text: string; images?: unknown };
     const session = this.sessionOf(sid);
     if (session.loading) {
-      if (p.force) {
-        // force: true aborts the running turn in place before sending.
-        this.resolvePendingSends(sid);
-        this.setLoading(sid, false);
-      }
+      // A busy session queues the message: the running turn is left alone and
+      // the message waits in order for its own turn. The RPC resolves at once.
+      session.pending = session.pending ?? [];
+      session.pending.push({
+        text: p.text,
+        ...(p.images !== undefined ? { images: p.images } : {}),
+      });
+      return null;
     }
+    return await this.startFakeTurn(sid, p);
+  }
+
+  /** Opens a turn on an idle session and stays unresolved until it ends. */
+  private startFakeTurn(sid: string, p: FakeQueuedSend): Promise<null> {
     const userMessage = this.addUserMessage(sid, p.text);
     this.emit("userMessageAdded", { message: userMessage }, sid);
     this.setLoading(sid, true);
@@ -282,11 +310,11 @@ export class FakeDaemon implements BridgeDaemon {
     this.sends.push({
       sessionId: sid,
       text: p.text,
-      force: Boolean(p.force),
+      ...(p.images !== undefined ? { images: p.images } : {}),
       userMessageId: userMessage.id,
       assistantMessageId: assistantMessage.id,
     });
-    return await new Promise<null>((resolve) => {
+    return new Promise<null>((resolve) => {
       const resolvers = this.sendResolvers.get(sid) ?? [];
       resolvers.push(() => resolve(null));
       this.sendResolvers.set(sid, resolvers);

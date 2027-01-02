@@ -407,19 +407,21 @@ test("sendMessage saves the prompt and hands the text to the agent", async () =>
   expect(agent.sendMessage).toHaveBeenCalledWith("hello", undefined);
 });
 
-test("sendMessage with force interrupts the running turn first", async () => {
+test("sendMessage queues behind a running turn — it never aborts it, even for a legacy force flag", async () => {
   const { bridge } = createBridge();
   const agent = createMockAgent();
   vi.mocked(Agent.create).mockResolvedValue(agent);
   await bridge.handleRequest("initialize", { workdir: "/test/workdir" });
 
+  // A stale client may still send the old `force` key; it is ignored — there
+  // is no send-now path left, so the message is queued like any other.
   await bridge.handleRequest(
     "sendMessage",
     { text: "now", force: true },
     "test-session-id",
   );
 
-  expect(agent.abortMessage).toHaveBeenCalledWith({ resumeQueue: false });
+  expect(agent.abortMessage).not.toHaveBeenCalled();
   expect(agent.sendMessage).toHaveBeenCalledWith("now", undefined);
 });
 

@@ -215,7 +215,6 @@ async handleSendMessage(
     this: DesktopHost,
     text: string,
     images?: Array<{ data: string; mediaType: string }>,
-    force?: boolean,
     paneId?: string,
   ): Promise<void> {
     const pid = paneId ?? this.focusedPaneId;
@@ -236,7 +235,7 @@ async handleSendMessage(
       if (text.startsWith("!")) {
         await agent.bang(text.slice(1));
       } else {
-        await agent.sendMessage(text, processedImages, force ?? false);
+        await agent.sendMessage(text, processedImages);
       }
     } catch (error) {
       console.error("[DesktopHost] 发送消息失败:", error);
@@ -387,7 +386,7 @@ async handleSendMessage(
       const agent = pane.agent;
       if (agent && agent.queuedMessages.length > 0) {
         try {
-          await agent.abortMessage({ clearQueue: true, resumeQueue: false });
+          await agent.abortMessage({ clearQueue: true });
         } catch (error) {
           // The pane's session may be gone (recreate failed above) — one dead
           // session must not fail the rest of the queue drain.
