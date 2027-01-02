@@ -17,7 +17,7 @@
  * | how the CLI was installed | where the dependencies come from | what this does |
  * | --- | --- | --- |
  * | `npm i -g @lewis617/lewis`, project install | plain npm dependencies (npm picks the matching platform package; sharp's libvips arrives through the platform package's own optionalDependencies) | step 1 short-circuits, nothing is downloaded |
- * | desktop app (the host copies the CLI into `~/.lewis/cli/desktop/`) | nothing ships them — the copy is three files (entry, package.json, bundle) | downloads into the shared `~/.lewis/cli/node_modules` |
+ * | desktop app (the host publishes the CLI into `~/.lewis/cli/`) | nothing ships them — the copy is three files (entry, package.json, bundle) | downloads into the shared `~/.lewis/cli/node_modules` |
  * | in-repo dev (`pnpm lewis`) | the repo's node_modules | step 1 short-circuits |
  *
  * It is deliberately CLI-side rather than per-host: the platform key is computed

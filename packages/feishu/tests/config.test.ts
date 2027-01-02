@@ -10,66 +10,100 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultLewisBin, defaultWorkdir, loadConfig } from "../src/config.js";
+import { resolveDaemonSocket } from "@lewis617/lewis/host";
+
+import { defaultCliSourceDir, defaultWorkdir, loadConfig } from "../src/config.js";
+
+const packageRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+
+const hostState = vi.hoisted(() => ({
+  resolveCalls: [] as Array<Record<string, unknown>>,
+  resolved: "/shared/lewis/cli/bin/lewis.js" as string | undefined,
+}));
+
+// loadConfig must not publish a copy into the real ~/.lewis/cli under test;
+// only resolveCliEntry is replaced, resolveDaemonSocket stays real.
+vi.mock("@lewis617/lewis/host", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@lewis617/lewis/host")>();
+  return {
+    ...actual,
+    resolveCliEntry: (options: Record<string, unknown>): string | undefined => {
+      hostState.resolveCalls.push(options);
+      return hostState.resolved;
+    },
+  };
+});
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  hostState.resolveCalls = [];
+  hostState.resolved = "/shared/lewis/cli/bin/lewis.js";
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function tempWorkspace(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "lewis-feishu-config-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function writeCliPackage(packageDir: string): void {
+  mkdirSync(path.join(packageDir, "bin"), { recursive: true });
+  writeFileSync(path.join(packageDir, "package.json"), JSON.stringify({ version: "1.2.3" }));
+  writeFileSync(path.join(packageDir, "bin", "lewis.js"), "#!/usr/bin/env node\n");
+}
 
 describe("loadConfig", () => {
-  it("defaults lewisBin to packages/cli/bin/lewis.js and workdir to ~/.lewis/workspace", () => {
+  it("publishes the sibling CLI package into the shared copy and defaults workdir to ~/.lewis/workspace", () => {
     const config = loadConfig({}, undefined);
+    const cliDir = path.resolve(packageRoot, "..", "cli");
 
-    expect(config.lewisBin).toBe(
-      path.resolve(
-        path.dirname(fileURLToPath(import.meta.url)),
-        "..",
-        "..",
-        "cli",
-        "bin",
-        "lewis.js",
-      ),
+    expect(config.lewisBin).toBe("/shared/lewis/cli/bin/lewis.js");
+    expect(hostState.resolveCalls).toHaveLength(1);
+    expect(hostState.resolveCalls[0]).toMatchObject({
+      bundledDir: cliDir,
+      envOverrides: ["LEWIS_BIN"],
+      env: {},
+    });
+    const missingSourceError = hostState.resolveCalls[0].missingSourceError as (
+      entry: string,
+    ) => string;
+    expect(missingSourceError(path.join(cliDir, "bin", "lewis.js"))).toContain(
+      "pnpm run build",
     );
-    expect(existsSync(config.lewisBin)).toBe(true);
+
     const expectedWorkdir = path.join(os.homedir(), ".lewis", "workspace");
     expect(defaultWorkdir()).toBe(expectedWorkdir);
     expect(config.workdir).toBe(expectedWorkdir);
-    expect(loadConfig({ LEWIS_BIN: "/custom/lewis.js" }, undefined).lewisBin).toBe(
-      "/custom/lewis.js",
+    expect(config.daemonSocket).toBe(
+      resolveDaemonSocket(
+        process.platform,
+        path.join(os.homedir(), ".lewis", "daemon.sock"),
+      ),
     );
   });
 
-  it("keeps defaultLewisBin working from the bundled dist location", () => {
-    const packageRoot = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-    );
-    const expected = path.resolve(packageRoot, "..", "cli", "bin", "lewis.js");
-
-    // Source layout (src/config.ts) and bundled layout (dist/index.js) both
-    // live one directory under the package root.
-    expect(defaultLewisBin()).toBe(expected);
-    expect(defaultLewisBin(path.join(packageRoot, "dist"))).toBe(expected);
+  it("keeps LEWIS_BIN as an explicit override", () => {
+    hostState.resolved = "/custom/lewis.js";
+    const env = { LEWIS_BIN: "/custom/lewis.js" };
+    expect(loadConfig(env, undefined).lewisBin).toBe("/custom/lewis.js");
+    expect(hostState.resolveCalls[0]).toMatchObject({
+      envOverrides: ["LEWIS_BIN"],
+      env,
+    });
   });
 
-  it("finds the sibling CLI in either packages/cli or packages/lewis layout", () => {
-    const workspace = mkdtempSync(path.join(os.tmpdir(), "lewis-feishu-config-"));
-    try {
-      const moduleDir = path.join(workspace, "packages", "feishu", "dist");
-      const cliBin = path.join(workspace, "packages", "cli", "bin", "lewis.js");
-      mkdirSync(moduleDir, { recursive: true });
-      mkdirSync(path.dirname(cliBin), { recursive: true });
-      writeFileSync(cliBin, "#!/usr/bin/env node\n");
-      expect(defaultLewisBin(moduleDir)).toBe(cliBin);
-
-      const lewisBin = path.join(workspace, "packages", "lewis", "bin", "lewis.js");
-      mkdirSync(path.dirname(lewisBin), { recursive: true });
-      writeFileSync(lewisBin, "#!/usr/bin/env node\n");
-      expect(defaultLewisBin(moduleDir)).toBe(cliBin);
-
-      rmSync(path.dirname(cliBin), { recursive: true, force: true });
-      expect(defaultLewisBin(moduleDir)).toBe(lewisBin);
-    } finally {
-      rmSync(workspace, { recursive: true, force: true });
-    }
+  it("throws when no CLI entry can be resolved", () => {
+    hostState.resolved = undefined;
+    expect(() => loadConfig({}, undefined)).toThrow("LEWIS_BIN");
   });
 
   it("resolves workdir as env > credentials file > ~/.lewis/workspace", () => {
@@ -112,15 +146,48 @@ describe("loadConfig", () => {
   });
 });
 
+describe("defaultCliSourceDir", () => {
+  it("finds the sibling CLI package in either packages/cli or packages/lewis layout", () => {
+    const workspace = tempWorkspace();
+    const moduleDir = path.join(workspace, "packages", "feishu", "dist");
+    const cliDir = path.join(workspace, "packages", "cli");
+    const lewisDir = path.join(workspace, "packages", "lewis");
+    mkdirSync(moduleDir, { recursive: true });
+    writeCliPackage(cliDir);
+    expect(defaultCliSourceDir(moduleDir)).toBe(cliDir);
+
+    writeCliPackage(lewisDir);
+    expect(defaultCliSourceDir(moduleDir)).toBe(cliDir);
+
+    rmSync(cliDir, { recursive: true, force: true });
+    expect(defaultCliSourceDir(moduleDir)).toBe(lewisDir);
+  });
+
+  it("resolves the repo sibling CLI from source and bundled layouts", () => {
+    const expected = path.resolve(packageRoot, "..", "cli");
+    expect(defaultCliSourceDir()).toBe(expected);
+    expect(defaultCliSourceDir(path.join(packageRoot, "dist"))).toBe(expected);
+    expect(existsSync(path.join(expected, "bin", "lewis.js"))).toBe(true);
+  });
+
+  it("throws when no sibling CLI package exists", () => {
+    const workspace = tempWorkspace();
+    const moduleDir = path.join(workspace, "packages", "feishu", "dist");
+    mkdirSync(moduleDir, { recursive: true });
+    expect(() => defaultCliSourceDir(moduleDir)).toThrow(
+      "Cannot find the lewis CLI package",
+    );
+  });
+});
+
 describe("portability", () => {
   it("has no hardcoded personal home paths in src or README", () => {
-    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-    const srcDir = path.join(root, "src");
+    const srcDir = path.join(packageRoot, "src");
     const srcFiles = readdirSync(srcDir, { recursive: true })
       .map((entry) => entry.toString())
       .filter((entry) => /\.(ts|tsx|md|json)$/.test(entry))
       .map((entry) => path.join(srcDir, entry));
-    const files = [...srcFiles, path.join(root, "README.md")];
+    const files = [...srcFiles, path.join(packageRoot, "README.md")];
     expect(files.length).toBeGreaterThan(0);
 
     // Any /home/<user> or /Users/<user> absolute path is machine-specific.

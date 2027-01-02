@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DaemonClientError } from "@lewis617/lewis/host";
+
 import { ChatBridge, type ChatBridgeOptions } from "../src/bridge/chatBridge.js";
 import { SessionStore } from "../src/bridge/sessions.js";
 import { FakeDaemon, delay, waitForSends } from "./fakeDaemon.js";
@@ -752,9 +754,7 @@ describe("ChatBridge", () => {
       livenessProbeMaxFailures: 2,
     });
     daemon.override("listPendingPermissions", () => {
-      const error = new Error("Method not found: listPendingPermissions");
-      error.name = "DaemonRpcError";
-      throw error;
+      throw new DaemonClientError("Method not found: listPendingPermissions", -32601);
     });
 
     bridge.handleIncomingText("chat-1", "old daemon");

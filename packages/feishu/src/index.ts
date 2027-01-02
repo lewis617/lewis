@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 import { ChatBridge } from "./bridge/chatBridge.js";
-import { DaemonRpcClient } from "./bridge/daemonClient.js";
+import { createBridgeDaemon } from "./bridge/bridgeDaemon.js";
 import { SessionStore } from "./bridge/sessions.js";
 import { loadConfig } from "./config.js";
 import { FeishuAdapter } from "./feishu/adapter.js";
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
     log(`created workdir=${config.workdir}`);
   }
 
-  const daemon = new DaemonRpcClient({
+  const daemon = createBridgeDaemon({
     socketPath: config.daemonSocket,
     lewisBin: config.lewisBin,
     log,

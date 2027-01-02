@@ -405,8 +405,10 @@ pushWorkdirState(this: DesktopHost, host: string, recentWorkdirs: string[]): voi
 
     this.initPromise = (async () => {
       // Connect to the shared lewis daemon over its unix socket / named pipe.
-      // LewisDaemonClient auto-starts `lewis --daemon` when no daemon is up;
-      // the CLI itself is never copied into app resources.
+      // LewisDaemonClient auto-starts `lewis --daemon` when no daemon is up, on
+      // the managed Node.js runtime, running the shared CLI copy at
+      // `~/.lewis/cli` that DaemonTransport publishes from the app's bundled
+      // `resources/cli` — the same copy the CLI and the Feishu bridge use.
       await primeLoginShellEnv();
 
       const client = new DaemonTransport();

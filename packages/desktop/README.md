@@ -67,10 +67,12 @@ xvfb-run -a pnpm --filter @lewis617/lewis-desktop run smoke:crash:headless  # Li
 - Daemon socket: `~/.lewis/daemon.sock` on POSIX; on Windows a
   `\\.\pipe\lewis-daemon-<digest>` named pipe derived from that default path.
 - CLI entry: `LEWIS_CLI_PATH` if set; otherwise the CLI bundled inside the app
-  (`<resources>/cli` as an extraResource, copied into `~/.lewis/cli/desktop` on
-  first use — refreshed whenever the bundle bytes drift from the app's);
-  otherwise, in dev, repo-layout candidates relative to the main bundle / cwd
-  (`packages/cli/bin/lewis.js`).
+  (`<resources>/cli` as an extraResource — in dev `packages/desktop/resources/cli`,
+  rebuilt by `pnpm --filter @lewis617/lewis-desktop compile`) published into the
+  shared copy `~/.lewis/cli/bin/lewis.js` (the same copy the CLI and the Feishu
+  bridge use; refreshed whenever the bundle or package.json bytes drift). The
+  daemon is then checked against that copy (version + bundle hash) and silently
+  restarted once when it runs a different build.
 - CLI runtime dependencies: the CLI installs what it needs on demand (sharp,
   `@vscode/ripgrep`, the embedded search tools, and
   `@anthropic-ai/sandbox-runtime` once the sandbox is enabled) into the shared

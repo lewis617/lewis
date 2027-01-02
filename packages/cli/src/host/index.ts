@@ -11,12 +11,16 @@ export * from "../core/constants/index.js";
 export * from "../core/types/messageWindow.js";
 export * from "../core/types/transcriptOutline.js";
 export * from "../core/types/transcriptExport.js";
+export * from "../core/utils/authoritativeCli.js";
 export * from "../core/utils/errorUtils.js";
 export * from "../core/utils/execFileHidden.js";
 export * from "../core/utils/managedNode.js";
 export * from "../core/utils/messageWindow.js";
+export * from "../daemon/runtime.js";
+export * from "../daemon/socketPath.js";
 export * from "../stdio/protocol.js";
 export * from "./client/daemonClient.js";
+export * from "./client/daemonIdentity.js";
 
 // 宿主协议用到的纯类型。全部是 `export type`：编译后从宿主 JS bundle
 // 中完全擦除，不会把 core 运行时（builtin / UI / agent runtime）带进来。

@@ -47,7 +47,14 @@ import {
   type ToolPermissionContext,
 } from "../core/index.js";
 import { SocketClient } from "./socketClient.js";
-import { resolveDaemonRuntime } from "./runtime.js";
+import { resolveDaemonRuntime, type DaemonRuntime } from "./runtime.js";
+import {
+  parseDaemonInfo,
+  verifyDaemonIdentity,
+  type DaemonIdentityControl,
+} from "../host/client/daemonIdentity.js";
+import { resolveCliEntry } from "../core/utils/authoritativeCli.js";
+import type { DaemonInfo } from "../core/types/stdioProtocol.js";
 import {
   openDaemonLogForChild,
   readDaemonLogTail,
@@ -116,34 +123,52 @@ interface LaunchedDaemon {
   log: DaemonLogHandle | undefined;
   /** Exit code observed since spawn — undefined while the child is alive. */
   exitCode: () => number | null | undefined;
+  /** Spawn error (missing runtime binary, …) — undefined while none fired. */
+  spawnError: () => string | undefined;
 }
 
 /**
+ * Test seam: the runtime resolver the daemon is launched with. Tests swap in a
+ * rejecting stub to exercise the failed-install path without touching
+ * ~/.lewis/runtime.
+ */
+export const daemonRuntime = { resolve: resolveDaemonRuntime };
+
+/**
  * Start a lewis daemon on demand, detached — the local equivalent of the remote
- * nohup launcher `nohup <lewis> --daemon <socket> </dev/null >/dev/null 2>&1 &`. Re-execs the current lewis CLI (`node
- * <this script> --daemon <socket>`) with no stdio and unrefs the child so the
- * client exits without waiting; the daemon cleans stale socket files itself on
- * start.
+ * nohup launcher `nohup <lewis> --daemon <socket> </dev/null >/dev/null 2>&1 &`. Launches the
+ * shared CLI copy (`~/.lewis/cli/bin/lewis.js --daemon <socket>`, see
+ * core/utils/authoritativeCli.ts) on the managed node runtime with no stdio and
+ * unrefs the child so the client exits without waiting; the daemon cleans stale
+ * socket files itself on start.
  *
  * stderr goes to `~/.lewis/logs/daemon.log` rather than to a pipe: the daemon is
  * resident and outlives this client, and a write to a closed pipe (EPIPE) could
  * take it down. The file is what makes a failed start diagnosable — the real
  * cause lives in the dead child's stderr.
  */
-async function startDaemon(socketPath: string): Promise<LaunchedDaemon> {
-  const entry = process.argv[1];
-  if (!entry) {
-    fail("Cannot start the lewis daemon: unknown CLI entry path");
-  }
+async function startDaemon(
+  socketPath: string,
+  entry: string,
+): Promise<LaunchedDaemon> {
   const log = openDaemonLogForChild();
-  // Under Electron this is the managed Node.js runtime, so the resident daemon
-  // does not hold the app's own exe (and with it the install directory)
-  // locked — see ./runtime.ts.
-  const runtime = await resolveDaemonRuntime({
-    log: (message) => {
-      process.stderr.write(message + "\n");
-    },
-  });
+  // Every host launches the daemon on the managed Node.js runtime (or the
+  // LEWIS_NODE override): the daemon is resident and shared, so its runtime
+  // must not be tied to whichever client happened to spawn it — see ./runtime.ts.
+  let runtime: DaemonRuntime;
+  try {
+    runtime = await daemonRuntime.resolve({
+      env: process.env,
+      log: (message) => {
+        process.stderr.write(message + "\n");
+      },
+    });
+  } catch (err) {
+    fail(
+      "Cannot start the lewis daemon: " +
+        (err instanceof Error ? err.message : String(err)),
+    );
+  }
   const child = spawnHidden(runtime.command, [entry, "--daemon", socketPath], {
     detached: true,
     env: runtime.env,
@@ -172,11 +197,15 @@ async function startDaemon(socketPath: string): Promise<LaunchedDaemon> {
     }
   }
   let exitCode: number | null | undefined;
+  let spawnError: string | undefined;
   child.once("exit", (code) => {
     exitCode = code;
   });
+  child.once("error", (err) => {
+    spawnError = err.message;
+  });
   child.unref();
-  return { log, exitCode: () => exitCode };
+  return { log, exitCode: () => exitCode, spawnError: () => spawnError };
 }
 
 /**
@@ -189,10 +218,12 @@ function describeStartFailure(
   socketPath: string,
   firstErrorCode: string | undefined,
   exitCode: number | null | undefined,
+  spawnError: string | undefined,
   logTail: string,
 ): string {
-  const reason =
-    exitCode === undefined
+  const reason = spawnError
+    ? `the daemon process could not be started (${spawnError})`
+    : exitCode === undefined
       ? `started a daemon but it did not come up${
           firstErrorCode ? ` (${firstErrorCode})` : ""
         }`
@@ -210,15 +241,21 @@ function describeStartFailure(
  * its own stderr is reported. Exits (nonzero) with the spec'd error when the
  * daemon cannot be started/reached.
  */
-export async function connectDaemonOrExit(
+async function connectOrStartDaemon(
   socketPath: string,
+  entry: string,
 ): Promise<SocketClient> {
   try {
     return await connectDaemon(socketPath);
   } catch (err) {
     const firstErrorCode = (err as NodeJS.ErrnoException).code;
-    const { log, exitCode: getExitCode } = await startDaemon(socketPath);
+    const {
+      log,
+      exitCode: getExitCode,
+      spawnError: getSpawnError,
+    } = await startDaemon(socketPath, entry);
     let exitCode: number | null | undefined;
+    let spawnError: string | undefined;
     const deadline = Date.now() + daemonStartTimeout.ms;
     while (Date.now() < deadline) {
       await sleep(DAEMON_POLL_INTERVAL_MS);
@@ -228,10 +265,12 @@ export async function connectDaemonOrExit(
         // Daemon still coming up — keep polling.
       }
       exitCode = getExitCode();
-      if (exitCode !== undefined) {
-        // The process that was supposed to serve this socket is gone. Keep
-        // trying for a moment (another client's daemon may be the one coming
-        // up), then fail immediately instead of waiting out the full timeout.
+      spawnError = getSpawnError();
+      if (exitCode !== undefined || spawnError !== undefined) {
+        // The process that was supposed to serve this socket is gone (or never
+        // started at all). Keep trying for a moment (another client's daemon may
+        // be the one coming up), then fail immediately instead of waiting out
+        // the full timeout.
         const graceEnd = Date.now() + daemonExitGrace.ms;
         while (Date.now() < graceEnd) {
           try {
@@ -249,11 +288,92 @@ export async function connectDaemonOrExit(
         socketPath,
         firstErrorCode,
         exitCode,
+        spawnError,
         readDaemonLogTail(log),
       ),
     );
     process.exit(1);
   }
+}
+
+/**
+ * Ask a connected daemon for its identity. SocketClient.request has no timeout
+ * of its own, so an old daemon that never answers `getDaemonInfo` would hang the
+ * check — race it against a short unref'd timer instead.
+ */
+async function readDaemonInfoFromSocket(
+  client: SocketClient,
+  timeoutMs = 3_000,
+): Promise<DaemonInfo | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const raw = await Promise.race<unknown>([
+      client.request("getDaemonInfo").catch(() => undefined),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+    return parseDaemonInfo(raw);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Connect or start the daemon on demand and settle which build it is: every
+ * local host shares the one daemon behind the socket, so after connecting, the
+ * running daemon's identity is compared with the shared CLI copy this client
+ * just published (see core/utils/authoritativeCli.ts). A mismatch restarts the
+ * daemon once — this client brought a different build, and even a read-only
+ * command must see the daemon this code talks to. Exits (nonzero) with the
+ * spec'd error when the daemon cannot be started/reached or does not come back
+ * after the restart.
+ */
+export async function connectDaemonOrExit(
+  socketPath: string,
+): Promise<SocketClient> {
+  let resolvedEntry: string | undefined;
+  try {
+    resolvedEntry = resolveCliEntry();
+  } catch (err) {
+    fail(
+      "Cannot start the lewis daemon: " +
+        (err instanceof Error ? err.message : String(err)),
+    );
+  }
+  const entry = resolvedEntry ?? process.argv[1];
+  if (!entry) {
+    fail("Cannot start the lewis daemon: unknown CLI entry path");
+  }
+  let client = await connectOrStartDaemon(socketPath, entry);
+  // A source run (tsx) has no published copy to compare against, and must not
+  // kill a daemon it cannot replace.
+  if (!resolvedEntry) return client;
+  const control: DaemonIdentityControl = {
+    getDaemonInfo: (timeoutMs) => readDaemonInfoFromSocket(client, timeoutMs),
+    restartDaemon: async (options) => {
+      client.dispose();
+      await stopDaemon(socketPath, options?.knownInfo?.pid);
+      client = await connectOrStartDaemon(socketPath, entry);
+      return await readDaemonInfoFromSocket(client);
+    },
+  };
+  try {
+    await verifyDaemonIdentity({
+      client: control,
+      entry,
+      log: (...args) => {
+        process.stderr.write(args.map((a) => String(a)).join(" ") + "\n");
+      },
+    });
+  } catch (err) {
+    fail(
+      "Cannot restart the lewis daemon: " +
+        (err instanceof Error ? err.message : String(err)),
+    );
+  }
+  return client;
 }
 
 function fail(message: string): never {
@@ -2125,6 +2245,8 @@ export async function daemonRenameCommand(
 
 /** How long stop/restart wait for a running daemon to exit (mutable so tests can shorten it). */
 export const daemonStopTimeout = { ms: 10_000 };
+/** Grace after SIGTERM / SIGKILL when a daemon ignored `shutdown` (mutable for tests). */
+export const daemonSignalEscalation = { termMs: 2_000, killMs: 1_000 };
 const DAEMON_STOP_POLL_INTERVAL_MS = 200;
 
 /** Connect to the daemon socket without starting one; undefined when it is not running. */
@@ -2138,28 +2260,55 @@ export async function connectDaemonIfRunning(
   }
 }
 
-/** Poll until the daemon socket stops accepting connections (the daemon exited). */
-async function waitForDaemonExit(socketPath: string): Promise<void> {
-  const deadline = Date.now() + daemonStopTimeout.ms;
+/** Poll until the daemon socket stops accepting connections, or [timeoutMs] elapses. */
+async function waitForDaemonExitWithin(
+  socketPath: string,
+  timeoutMs: number,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const client = await connectDaemonIfRunning(socketPath);
-    if (!client) return;
+    if (!client) return true;
     client.dispose();
     await sleep(DAEMON_STOP_POLL_INTERVAL_MS);
   }
-  throw new Error(
-    `daemon did not exit within ${daemonStopTimeout.ms}ms (socket still accepting connections)`,
+  return false;
+}
+
+/**
+ * Last-resort stop for a daemon that ignored `shutdown`: signal the process
+ * (only possible when its pid is known, from `getDaemonInfo`), escalating
+ * SIGTERM to SIGKILL and waiting for the socket to disappear in between.
+ */
+async function signalDaemon(socketPath: string, pid: number): Promise<boolean> {
+  const signal = (sig: NodeJS.Signals) => {
+    try {
+      process.kill(pid, sig);
+    } catch {
+      // Already gone — the socket wait below is the source of truth.
+    }
+  };
+  signal("SIGTERM");
+  if (await waitForDaemonExitWithin(socketPath, daemonSignalEscalation.termMs)) {
+    return true;
+  }
+  signal("SIGKILL");
+  return await waitForDaemonExitWithin(
+    socketPath,
+    daemonSignalEscalation.killMs,
   );
 }
 
 /**
  * Gracefully stop a running daemon: send the `shutdown` RPC (the daemon
  * destroys every session — each agent saves its transcript — then removes its
- * socket file and exits) and wait for the socket to disappear. Never starts a
- * daemon. Returns whether one was running (false = idempotent no-op).
- * Throws when a running daemon fails to exit in time.
+ * socket file and exits) and wait for the socket to disappear. When [pid] is
+ * known and the socket is still accepting connections after that wait, escalate
+ * to SIGTERM/SIGKILL. Never starts a daemon. Returns whether one was running
+ * (false = idempotent no-op). Throws when a running daemon fails to exit in
+ * time.
  */
-async function stopDaemon(socketPath: string): Promise<boolean> {
+async function stopDaemon(socketPath: string, pid?: number): Promise<boolean> {
   const client = await connectDaemonIfRunning(socketPath);
   if (!client) return false;
   try {
@@ -2170,8 +2319,15 @@ async function stopDaemon(socketPath: string): Promise<boolean> {
   } finally {
     client.dispose();
   }
-  await waitForDaemonExit(socketPath);
-  return true;
+  if (await waitForDaemonExitWithin(socketPath, daemonStopTimeout.ms)) {
+    return true;
+  }
+  if (typeof pid === "number" && pid > 0 && pid !== process.pid) {
+    if (await signalDaemon(socketPath, pid)) return true;
+  }
+  throw new Error(
+    `daemon did not exit within ${daemonStopTimeout.ms}ms (socket still accepting connections)`,
+  );
 }
 
 /**

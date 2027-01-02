@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveDaemonSocket } from "./bridge/daemonClient.js";
+import { resolveCliEntry, resolveDaemonSocket } from "@lewis617/lewis/host";
 
 /**
  * Default workdir when neither `LEWIS_BRIDGE_WORKDIR` nor the credentials
@@ -28,29 +28,55 @@ export interface FeishuBridgeConfig {
 }
 
 /**
- * Resolve the sibling CLI entry point: `packages/cli/bin/lewis.js` in this
- * repo (also accepts the historical `packages/lewis/bin/lewis.js` layout).
- *
- * Works from source (`packages/feishu/src/config.ts` under tsx) and from the
- * bundle (`packages/feishu/dist/index.js` under plain node): walk up from the
- * module directory and return the first sibling package that has
- * `bin/lewis.js`. Falls back to the historical `../../lewis/bin/lewis.js`
- * path relative to the module when neither sibling exists.
+ * The CLI package this bridge publishes into the shared copy: the sibling
+ * `packages/cli` of the repo (also accepts the historical `packages/lewis`
+ * layout). Works from source (`packages/feishu/src/config.ts` under tsx) and
+ * from the bundle (`packages/feishu/dist/index.js` under plain node): walk up
+ * from the module directory and return the first sibling package that has
+ * `bin/lewis.js` next to its `package.json`.
  */
-export function defaultLewisBin(
+export function defaultCliSourceDir(
   moduleDir: string = path.dirname(fileURLToPath(import.meta.url)),
 ): string {
   let dir = moduleDir;
   while (true) {
     for (const packageDirName of ["cli", "lewis"]) {
-      const candidate = path.join(dir, packageDirName, "bin", "lewis.js");
-      if (fs.existsSync(candidate)) return candidate;
+      const candidate = path.join(dir, packageDirName);
+      if (
+        fs.existsSync(path.join(candidate, "package.json")) &&
+        fs.existsSync(path.join(candidate, "bin", "lewis.js"))
+      ) {
+        return candidate;
+      }
     }
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return path.resolve(moduleDir, "..", "..", "lewis", "bin", "lewis.js");
+  throw new Error(
+    "Cannot find the lewis CLI package (a sibling packages/cli with bin/lewis.js) next to the feishu bridge; run the bridge from the lewis repo or set LEWIS_BIN.",
+  );
+}
+
+/**
+ * Entry the bridge launches the daemon with: `LEWIS_BIN` when set, otherwise
+ * this package's build published into the shared copy at `~/.lewis/cli`
+ * (the same copy the desktop app and `lewis daemon` use).
+ */
+function resolveLewisBin(env: NodeJS.ProcessEnv): string {
+  const entry = resolveCliEntry({
+    bundledDir: defaultCliSourceDir(),
+    envOverrides: ["LEWIS_BIN"],
+    env,
+    missingSourceError: (sourceEntry) =>
+      "Incomplete lewis CLI package next to the feishu bridge (" +
+      sourceEntry +
+      " has no dist/bundle/lewis.mjs); run `pnpm run build` first.",
+  });
+  if (!entry) {
+    throw new Error("Cannot resolve the lewis CLI entry; set LEWIS_BIN.");
+  }
+  return entry;
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {
@@ -76,7 +102,7 @@ export function loadConfig(
     sessionsPath:
       env.LEWIS_FEISHU_SESSIONS || path.join(lewisDir, "feishu-sessions.json"),
     daemonSocket,
-    lewisBin: env.LEWIS_BIN || defaultLewisBin(),
+    lewisBin: resolveLewisBin(env),
     workdir,
     permissionMode: env.LEWIS_BRIDGE_PERMISSION_MODE || "bypassPermissions",
     // Optional hard wall-clock cap on a turn; disabled by default so long

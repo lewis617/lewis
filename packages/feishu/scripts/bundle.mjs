@@ -7,8 +7,9 @@
 //   and its deps) call require() at runtime, and ws lazily requires optional
 //   native addons (bufferutil / utf-8-validate) inside try/catch.
 // - Keep the output at dist/index.js (one level under the package root, same
-//   depth as src/config.ts); defaultLewisBin() walks up to find the sibling
-//   packages/{cli,lewis}/bin/lewis.js in both dev and bundled layouts.
+//   depth as src/config.ts); defaultCliSourceDir() walks up to find the sibling
+//   packages/{cli,lewis} package in both dev and bundled layouts, and its build
+//   is published into the shared copy at ~/.lewis/cli before the daemon starts.
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";

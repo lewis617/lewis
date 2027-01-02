@@ -1,15 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import net from "node:net";
 import readline from "node:readline";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import {
   DaemonClientError,
   DaemonTimeoutError,
   LewisDaemonClient,
+  verifyDaemonIdentity,
 } from "../../src/host/index.js";
 import { windowsPipeNameFor } from "../../src/daemon/socketPath.js";
+
+// Auto-starting clients launch the daemon on the managed node runtime; pin it to
+// the test runner so no test downloads a runtime (or needs ~/.lewis/runtime).
+const DAEMON_ENV = { ...process.env, LEWIS_NODE: process.execPath };
+
+function sha256Hex(content: string): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+/** A CLI package whose identity is [version] + sha256([bundle]). */
+function writeCliPackage(dir: string, version: string, bundle: string): string {
+  mkdirSync(path.join(dir, "bin"), { recursive: true });
+  mkdirSync(path.join(dir, "dist", "bundle"), { recursive: true });
+  writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version }));
+  writeFileSync(path.join(dir, "bin", "lewis.js"), "#!/usr/bin/env node\n");
+  writeFileSync(path.join(dir, "dist", "bundle", "lewis.mjs"), bundle);
+  return path.join(dir, "bin", "lewis.js");
+}
 
 interface FakeServer {
   socketPath: string;
@@ -336,6 +362,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
     });
     cleanup.push(() => client.dispose());
 
@@ -364,6 +391,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
     });
     cleanup.push(() => client.dispose());
 
@@ -404,6 +432,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
       log,
     });
     cleanup.push(() => client.dispose());
@@ -454,6 +483,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
     });
     cleanup.push(() => client.dispose());
 
@@ -489,6 +519,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
       log,
     });
     cleanup.push(() => client.dispose());
@@ -522,6 +553,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(dir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
     });
     cleanup.push(() => client.dispose());
 
@@ -540,5 +572,63 @@ server.listen(socketPath);
     expect(readDaemonPids(dir)).toHaveLength(2);
     expect(first).toEqual(second);
     expect(first?.pid).toBe(readDaemonPids(dir)[1]);
+  });
+
+  it("verifyDaemonIdentity accepts a daemon that runs the same CLI build", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-verify-match-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    const bundle = "bundle-v2";
+    writeDaemonIdentity(dir, { version: "1.2.3", buildId: sha256Hex(bundle) });
+    const entry = writeCliPackage(path.join(dir, "cli"), "1.2.3", bundle);
+    const client = new LewisDaemonClient({
+      socketPath: socketPathFor(dir),
+      lewisBin: writeLifecycleDaemon(dir),
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
+    });
+    cleanup.push(() => client.dispose());
+
+    await client.connect();
+    const log = vi.fn();
+    await expect(
+      verifyDaemonIdentity({ client, entry, log }),
+    ).resolves.toBe("matched");
+    expect(readDaemonPids(dir)).toHaveLength(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("verifyDaemonIdentity restarts a stale daemon once and then gives up", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lewis-host-client-verify-stale-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    cleanup.push(() => stopLifecycleDaemons(dir));
+    // The fake daemon keeps reporting this identity even after a restart.
+    writeDaemonIdentity(dir, { version: "1.0.0", buildId: "stale" });
+    const entry = writeCliPackage(path.join(dir, "cli"), "1.2.3", "bundle-v2");
+    const client = new LewisDaemonClient({
+      socketPath: socketPathFor(dir),
+      lewisBin: writeLifecycleDaemon(dir),
+      daemonLogPath: path.join(dir, "daemon.log"),
+      connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
+    });
+    cleanup.push(() => client.dispose());
+
+    await client.connect();
+    const log = vi.fn();
+    await expect(
+      verifyDaemonIdentity({ client, entry, log }),
+    ).resolves.toBe("still-mismatched");
+    // Exactly one restart: the new daemon is rejoined, not spawned forever.
+    expect(readDaemonPids(dir)).toHaveLength(2);
+    expect(String(log.mock.calls[0][0])).toContain(
+      "identity mismatch (daemon: 1.0.0/stale, expected: 1.2.3/" +
+        sha256Hex("bundle-v2") +
+        "); restarting once",
+    );
+    expect(String(log.mock.calls[1][0])).toContain(
+      "still mismatched after restart (got 1.0.0/stale",
+    );
   });
 });
