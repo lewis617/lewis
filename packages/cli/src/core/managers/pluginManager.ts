@@ -221,7 +221,21 @@ export class PluginManager {
         }
         if (loaded.has(pluginId)) continue;
         loaded.add(pluginId);
-        await this.ensurePluginDependencies(marketplaceService, p.cachePath);
+        // Fire-and-forget: a missing node_modules must not hold up startup.
+        // The plugin loads immediately; the install (or its recorded failure)
+        // settles in the background. ensurePluginDependencies already catches
+        // and logs every failure, and the trailing catch guarantees a rejected
+        // promise can never surface as an unhandled rejection.
+        void this.ensurePluginDependencies(
+          marketplaceService,
+          p.cachePath,
+        ).catch((error) => {
+          logger?.warn(
+            `Background plugin dependency install failed for ${p.cachePath}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        });
         await this.loadSinglePlugin(p.cachePath);
       }
     } catch (error) {
@@ -230,9 +244,10 @@ export class PluginManager {
   }
 
   /**
-   * Session-startup dependency check for an already-cached, enabled plugin.
-   * Failures are warnings only: the plugin still loads, with hooks/MCP parts
-   * possibly unavailable and a recorded dependencyStatus.
+   * Background dependency check for an already-cached, enabled plugin started
+   * at session startup without being awaited. Failures are warnings only: the
+   * plugin still loads, with hooks/MCP parts possibly unavailable and a
+   * recorded dependencyStatus.
    */
   private async ensurePluginDependencies(
     marketplaceService: MarketplaceService,
