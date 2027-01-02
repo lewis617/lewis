@@ -19,7 +19,6 @@ import {
   lastMeaningfulLine,
   localDaemonEndpointPath,
   parseRemoteFileOutput,
-  remoteCliDir,
   remoteCliRootDir,
   remoteCliShimPath,
   remoteDaemonSocketPath,
@@ -39,12 +38,9 @@ describe("remoteHosts", () => {
 
   it("builds remote POSIX paths under ~/.lewis", () => {
     expect(remoteCliRootDir("/home/u")).toBe("/home/u/.lewis/cli");
-    expect(remoteCliDir("/home/u")).toBe("/home/u/.lewis/cli/desktop");
-    expect(remoteCliShimPath("/home/u")).toBe(
-      "/home/u/.lewis/cli/desktop/bin/lewis.js",
-    );
+    expect(remoteCliShimPath("/home/u")).toBe("/home/u/.lewis/cli/bin/lewis.js");
     expect(remoteDaemonSocketPath("/home/u")).toBe(
-      "/home/u/.lewis/daemon-desktop.sock",
+      "/home/u/.lewis/daemon.sock",
     );
     expect(remoteRuntimeDir("/home/u")).toBe("/home/u/.lewis/runtime/node");
     expect(remoteRuntimeNodePath("/home/u")).toBe(
@@ -83,21 +79,28 @@ describe("remoteHosts", () => {
 
   it("builds bundle probe, push, daemon and file commands", () => {
     const runtime = "/home/u/.lewis/runtime/node/bin/node";
-    const probe = buildBundleShaProbeScript("/home/u/.lewis/cli/desktop");
+    const probe = buildBundleShaProbeScript("/home/u/.lewis/cli");
     expect(probe).toContain("node -e");
     expect(probe).toContain("dist/bundle/lewis.mjs");
-    expect(probe).toContain("'/home/u/.lewis/cli/desktop'");
+    expect(probe).toContain("'/home/u/.lewis/cli'");
     const managedProbe = buildBundleShaProbeScript(
-      "/home/u/.lewis/cli/desktop",
+      "/home/u/.lewis/cli",
       runtime,
     );
     expect(managedProbe).toBe(
       "'" + runtime + "' -e " + probe.slice("node -e ".length),
     );
-    const push = buildPushReceiveCommand("/home/u/.lewis/cli/desktop");
-    expect(push).toContain("tar -xf - -C '/home/u/.lewis/cli/desktop.new'");
-    expect(push).toContain("chmod +x '/home/u/.lewis/cli/desktop.new/bin/lewis.js'");
-    expect(push).toContain("mv '/home/u/.lewis/cli/desktop' '/home/u/.lewis/cli/desktop.old'");
+    const push = buildPushReceiveCommand("/home/u/.lewis/cli");
+    expect(push).toContain("tar -xf - -C '/home/u/.lewis/cli.new'");
+    expect(push).toContain("chmod +x '/home/u/.lewis/cli.new/bin/lewis.js'");
+    expect(push).toContain("rm -rf '/home/u/.lewis/cli/dist'");
+    expect(push).toContain("mv '/home/u/.lewis/cli.new/dist' '/home/u/.lewis/cli/dist'");
+    expect(push).toContain(
+      "mv -f '/home/u/.lewis/cli.new/bin/lewis.js' '/home/u/.lewis/cli/bin/lewis.js'",
+    );
+    expect(push).toContain(
+      "mv -f '/home/u/.lewis/cli.new/package.json' '/home/u/.lewis/cli/package.json'",
+    );
     const start = buildDaemonStartCommand("/h/bin/lewis.js", "/h/.lewis/d.sock");
     expect(start).toBe(
       "nohup node '/h/bin/lewis.js' --daemon '/h/.lewis/d.sock' </dev/null >/dev/null 2>&1 &",
@@ -126,6 +129,17 @@ describe("remoteHosts", () => {
     expect(read).toContain(String(REMOTE_FILE_MAX_LINES));
     expect(read).toContain("exit 3");
     expect(read).toContain("exit 4");
+  });
+
+  it("replaces the remote CLI entry by entry so node_modules survives", () => {
+    const push = buildPushReceiveCommand("/home/u/.lewis/cli");
+    // No whole-directory swap: the remote CLI's own node_modules/ lives in the
+    // same dir and must never be moved or deleted.
+    expect(push).not.toContain(".old");
+    expect(push).not.toContain("node_modules");
+    expect(push).not.toContain("mv '/home/u/.lewis/cli'");
+    expect(push).toContain("mkdir -p '/home/u/.lewis/cli.new' '/home/u/.lewis/cli/bin'");
+    expect(push.endsWith("rm -rf '/home/u/.lewis/cli.new'")).toBe(true);
   });
 
   it("parses text, truncated, image and binary file payloads", () => {

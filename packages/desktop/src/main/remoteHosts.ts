@@ -4,10 +4,11 @@
  *
  * Unlike the upstream wave desktop (which talks to the remote CLI through a
  * --stdio child), lewis' CLI has no stdio mode: the desktop always speaks
- * JSON-RPC to a lewis daemon over a socket. So every remote host gets its own
- * daemon:
+ * JSON-RPC to a lewis daemon over a socket. Every remote host therefore runs
+ * the same singleton daemon a local machine does — one socket per user,
+ * shared by the desktop bridge and by any CLI / Feishu bridge on that host:
  *
- *   ssh host  -> node ~/.lewis/cli/desktop/bin/lewis.js --daemon ~/.lewis/daemon-desktop.sock
+ *   ssh host  -> node ~/.lewis/cli/bin/lewis.js --daemon ~/.lewis/daemon.sock
  *   wsl distro-> same command inside the distro, through wsl.exe
  *
  * The CLI itself (the 4 MB single-file bundle) is pushed over the transport:
@@ -150,27 +151,23 @@ function hostLabel(host: string): string {
 
 // ── Paths ────────────────────────────────────────────────────────
 
+/** Remote CLI copy root — the flat ~/.lewis/cli layout used locally too. */
 export function remoteCliRootDir(homeDir: string): string {
   return path.posix.join(homeDir, ".lewis", "cli");
 }
 
-/** Remote CLI install dir (same layout as local packages/cli). */
-export function remoteCliDir(homeDir: string): string {
-  return path.posix.join(remoteCliRootDir(homeDir), "desktop");
-}
-
-/** Remote CLI entry script, run through the host's node. */
+/** Remote CLI entry script, run through the host's managed node. */
 export function remoteCliShimPath(homeDir: string): string {
-  return path.posix.join(remoteCliDir(homeDir), "bin", "lewis.js");
+  return path.posix.join(remoteCliRootDir(homeDir), "bin", "lewis.js");
 }
 
 /**
- * The desktop's own daemon socket on a remote host. Deliberately NOT the CLI's
- * default ~/.lewis/daemon.sock: that belongs to a user's own CLI daemon; one
- * socket per end keeps desktop and CLI sessions separate.
+ * Remote daemon socket: the CLI default ~/.lewis/daemon.sock, same name as on
+ * the local machine — the host has one daemon per user, shared by the desktop
+ * bridge, a CLI running on that host and a Feishu bridge there.
  */
 export function remoteDaemonSocketPath(homeDir: string): string {
-  return path.posix.join(homeDir, ".lewis", "daemon-desktop.sock");
+  return path.posix.join(homeDir, ".lewis", "daemon.sock");
 }
 
 /**
@@ -197,8 +194,9 @@ export interface LocalCliSource {
 
 /**
  * Locate the local CLI files to push: derived from resolveLewisBin() (env
- * override LEWIS_CLI_PATH or the repo layout), then verified — the same files
- * are tarred and shipped to the remote host.
+ * override LEWIS_CLI_PATH, or the app's bundled CLI published into the shared
+ * copy at ~/.lewis/cli), then verified — the same files are tarred and shipped
+ * to the remote host.
  */
 export function resolveLocalCliSource(): LocalCliSource {
   const bin = resolveLewisBin();
@@ -209,10 +207,6 @@ export function resolveLocalCliSource(): LocalCliSource {
   } else if (base === "lewis.mjs") {
     candidates.push(path.resolve(path.dirname(bin), "..", ".."));
   }
-  candidates.push(
-    path.resolve(process.cwd(), "packages/cli"),
-    path.resolve(process.cwd(), "../cli"),
-  );
   for (const dir of candidates) {
     const shimPath = path.join(dir, "bin", "lewis.js");
     const bundlePath = path.join(dir, "dist", "bundle", "lewis.mjs");
@@ -264,22 +258,30 @@ export function buildBundleShaProbeScript(
 
 /**
  * Remote shell script that receives the tar stream on stdin into a sibling
- * ".new" dir and atomically swaps it into place. A failed push never touches
- * the live dir, so a running old daemon is unaffected.
+ * ".new" dir, then replaces the CLI payload (dist/, bin/lewis.js, package.json)
+ * entry by entry. A failed push never touches the live files, so a running old
+ * daemon is unaffected, and the remote node_modules/ (runtime dependencies the
+ * CLI installed for itself) is never moved or deleted — the same rule as the
+ * local shared copy.
  */
 export function buildPushReceiveCommand(cliDir: string): string {
-  const rootDir = path.posix.dirname(cliDir);
   const staging = cliDir + ".new";
-  const backup = cliDir + ".old";
+  const binDir = path.posix.join(cliDir, "bin");
+  const distDir = path.posix.join(cliDir, "dist");
   return (
     "rm -rf " + shellQuote(staging) + "; " +
-    "mkdir -p " + shellQuote(rootDir) + " " + shellQuote(staging) + "; " +
+    "mkdir -p " + shellQuote(staging) + " " + shellQuote(binDir) + "; " +
     "tar -xf - -C " + shellQuote(staging) +
     " && chmod +x " + shellQuote(path.posix.join(staging, "bin", "lewis.js")) +
     " || exit 3; " +
-    "mv " + shellQuote(cliDir) + " " + shellQuote(backup) + " 2>/dev/null || true; " +
-    "mv " + shellQuote(staging) + " " + shellQuote(cliDir) + " || exit 4; " +
-    "rm -rf " + shellQuote(backup)
+    "rm -rf " + shellQuote(distDir) + "; " +
+    "mv " + shellQuote(path.posix.join(staging, "dist")) + " " + shellQuote(distDir) +
+    " || exit 4; " +
+    "mv -f " + shellQuote(path.posix.join(staging, "bin", "lewis.js")) +
+    " " + shellQuote(path.posix.join(binDir, "lewis.js")) + " || exit 4; " +
+    "mv -f " + shellQuote(path.posix.join(staging, "package.json")) +
+    " " + shellQuote(path.posix.join(cliDir, "package.json")) + " || exit 4; " +
+    "rm -rf " + shellQuote(staging)
   );
 }
 
@@ -666,7 +668,7 @@ async function probeRemoteBundleSha256(
   try {
     const { stdout } = await execOnHost(
       host,
-      buildBundleShaProbeScript(remoteCliDir(homeDir), runtimePath),
+      buildBundleShaProbeScript(remoteCliRootDir(homeDir), runtimePath),
       { timeout: PROBE_TIMEOUT_MS },
     );
     const hex = lastMeaningfulLine(stdout);
@@ -690,7 +692,7 @@ async function pushRemoteCliBundle(
       );
     }
   }
-  const receive = buildPushReceiveCommand(remoteCliDir(homeDir));
+  const receive = buildPushReceiveCommand(remoteCliRootDir(homeDir));
   // tar's Pack stream is structurally a Readable (pipe/on/destroy).
   const archive = createTarStream(
     { cwd: source.dir, gzip: false, portable: true },
@@ -716,7 +718,7 @@ function notifyStage(
 }
 
 /**
- * Ensure the remote CLI at ~/.lewis/cli/desktop has the same bundle bytes as
+ * Ensure the remote CLI copy at ~/.lewis/cli has the same bundle bytes as
  * the local build (content hash, not version string). Returns whether the
  * bundle was replaced (the still-running daemon then executes old code and
  * must be restarted).
@@ -857,7 +859,8 @@ export async function ensureRemoteDaemon(
 
   if (upgraded) {
     // The running daemon executes pre-sync code — restart it so the sync takes
-    // effect. Only this desktop socket's daemon is touched.
+    // effect. That is the host's shared daemon (same socket its CLI/Feishu use),
+    // exactly like a local restart.
     try {
       await execOnHost(host, buildKillDaemonCommand(socketPath), {
         timeout: PROBE_TIMEOUT_MS,

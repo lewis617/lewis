@@ -17,6 +17,8 @@ import path from "node:path";
 import readline from "node:readline";
 
 import { resolveDaemonRuntime } from "../../daemon/runtime.js";
+import { defaultDaemonLogPath } from "../../core/utils/authoritativeCli.js";
+import { parseDaemonInfo } from "./daemonIdentity.js";
 import {
   DEFAULT_DAEMON_SOCKET_FILE,
   resolveDaemonSocket,
@@ -61,7 +63,7 @@ export interface DaemonClientOptions {
   autoStart?: boolean;
   /** How long to wait for an on-demand daemon to accept connections. */
   connectTimeoutMs?: number;
-  /** Explicit daemon log path (defaults to `~/.lewis/logs/daemon.log`). */
+  /** Explicit daemon log path (defaults to the shared `~/.lewis/logs/daemon.log`). */
   daemonLogPath?: string;
   /**
    * When provided, `ensureConnected()` performs the `initialize` handshake
@@ -209,21 +211,7 @@ export class LewisDaemonClient {
       const raw = await this.request("getDaemonInfo", undefined, "", {
         timeoutMs,
       });
-      if (!raw || typeof raw !== "object") return undefined;
-      const info = raw as {
-        version?: unknown;
-        buildId?: unknown;
-        pid?: unknown;
-      };
-      if (typeof info.version !== "string" || !info.version) return undefined;
-      return {
-        version: info.version,
-        buildId: typeof info.buildId === "string" ? info.buildId : undefined,
-        pid:
-          typeof info.pid === "number" && Number.isFinite(info.pid)
-            ? info.pid
-            : undefined,
-      };
+      return parseDaemonInfo(raw);
     } catch {
       return undefined;
     }
@@ -632,9 +620,7 @@ export class LewisDaemonClient {
       throw new Error("lewisBin is required to auto-start the lewis daemon");
     }
     let logFd: number | undefined;
-    const logPath =
-      this.options.daemonLogPath ??
-      path.join(os.homedir(), ".lewis", "logs", "daemon.log");
+    const logPath = this.options.daemonLogPath ?? defaultDaemonLogPath();
     try {
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       logFd = fs.openSync(logPath, "a");
@@ -647,11 +633,10 @@ export class LewisDaemonClient {
         ? ["ignore", "ignore", "ignore"]
         : ["ignore", logFd, logFd];
     try {
-      // Which exe hosts the daemon matters: when the host is Electron (desktop
-      // main process) the default would be the installed app binary, and a
-      // resident daemon keeps it — and with it the install directory — locked.
-      // Under Electron the managed Node.js runtime hosts it instead; see
-      // ../../daemon/runtime.ts.
+      // The daemon is resident and shared, so it always runs on the managed
+      // Node.js runtime rather than the spawning host's own executable (under
+      // Electron that would be the installed app binary, locked for as long as
+      // the daemon lives); see ../../daemon/runtime.ts.
       const runtime = await resolveDaemonRuntime({
         env: this.options.env,
         log: this.log,

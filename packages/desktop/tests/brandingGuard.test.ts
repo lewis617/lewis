@@ -354,10 +354,13 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(hostLog).toContain("LEWIS_LOGS_DIR");
     const transport = readFile("src/main/daemon/transport.ts");
     expect(transport).toContain("LEWIS_CLI_PATH");
-    expect(transport).toContain(
-      'path.join(os.homedir(), ".lewis", "logs", "daemon.log")',
-    );
-    expect(transport).toContain("packages/cli/bin/lewis.js");
+    // CLI entry and daemon log path come from the shared ~/.lewis layout
+    // (resolveCliEntry publishes into ~/.lewis/cli; defaultDaemonLogPath is
+    // ~/.lewis/logs/daemon.log).
+    expect(transport).toContain("bundledCliDir");
+    expect(transport).toContain("resolveCliEntry");
+    expect(transport).toContain("defaultDaemonLogPath");
+    expect(transport).toContain("内置 CLI 缺失");
   });
 
   it("source and scripts contain no CodeChat, mods, auto-update, or legacy wave traces", () => {

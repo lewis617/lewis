@@ -58,17 +58,37 @@ const hoisted = vi.hoisted(() => {
       for (const handler of [...this.closeHandlers]) handler();
     }
   }
-  return { FakeLewisDaemonClient };
+  return {
+    FakeLewisDaemonClient,
+    resolvedEntry: "/definitely/missing/lewis.js",
+    resolveCalls: [] as Array<Record<string, unknown>>,
+  };
 });
 
-vi.mock("@lewis617/lewis/host", () => ({
-  LewisDaemonClient: hoisted.FakeLewisDaemonClient,
-  errorReplacer: (_key: string, value: unknown) => value,
-}));
+vi.mock("@lewis617/lewis/host", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@lewis617/lewis/host")>();
+  return {
+    ...actual,
+    LewisDaemonClient: hoisted.FakeLewisDaemonClient,
+    // Mirrors the real precedence (env override first) without publishing
+    // anything into the real ~/.lewis/cli.
+    resolveCliEntry: (options: {
+      envOverrides?: readonly string[];
+      env?: NodeJS.ProcessEnv;
+    }): string | undefined => {
+      hoisted.resolveCalls.push(options as Record<string, unknown>);
+      for (const name of options.envOverrides ?? []) {
+        const value = options.env?.[name]?.trim();
+        if (value) return value;
+      }
+      return hoisted.resolvedEntry;
+    },
+  };
+});
 
 import {
   DaemonTransport,
-  defaultDaemonLogPath,
+  bundledCliDir,
   resolveLewisBin,
   type RpcClient,
 } from "../src/main/daemon/transport";
@@ -83,6 +103,8 @@ describe("DaemonTransport adapter (lewis daemon client)", () => {
   beforeEach(() => {
     process.env = { ...originalEnv };
     FakeClient.instances.length = 0;
+    hoisted.resolvedEntry = "/definitely/missing/lewis.js";
+    hoisted.resolveCalls = [];
   });
 
   afterEach(() => {
@@ -92,12 +114,6 @@ describe("DaemonTransport adapter (lewis daemon client)", () => {
   it("resolves the CLI entry from LEWIS_CLI_PATH env override", () => {
     process.env.LEWIS_CLI_PATH = " /custom/lewis.js ";
     expect(resolveLewisBin()).toBe("/custom/lewis.js");
-  });
-
-  it("defaults the daemon log to ~/.lewis/logs/daemon.log", () => {
-    expect(defaultDaemonLogPath()).toBe(
-      path.join(os.homedir(), ".lewis", "logs", "daemon.log"),
-    );
   });
 
   it("constructs LewisDaemonClient with auto-start, pending-approval replay and lewisBin", () => {
@@ -173,13 +189,41 @@ describe("DaemonTransport adapter (lewis daemon client)", () => {
     );
     fs.mkdirSync(path.join(dir, "dist", "bundle"), { recursive: true });
     fs.writeFileSync(path.join(dir, "dist", "bundle", "lewis.mjs"), bundle);
+    const bin = path.join(dir, "bin", "lewis.js");
+    // connect() re-resolves the shared CLI copy; point it at this package.
+    hoisted.resolvedEntry = bin;
     return {
-      bin: path.join(dir, "bin", "lewis.js"),
+      bin,
       dir,
       version,
       buildId: createHash("sha256").update(bundle).digest("hex"),
     };
   }
+
+  it("re-publishes the bundled CLI and verifies the daemon on every connect", async () => {
+    const cli = makeFakeCli();
+    try {
+      const transport = new DaemonTransport({ lewisBin: cli.bin });
+      const client = FakeClient.instances[0];
+      client.daemonInfo = {
+        version: cli.version,
+        buildId: cli.buildId,
+        pid: 42,
+      };
+      await transport.connect();
+      await transport.connect();
+
+      expect(hoisted.resolveCalls).toHaveLength(2);
+      expect(hoisted.resolveCalls[0]).toMatchObject({
+        bundledDir: bundledCliDir(),
+        envOverrides: ["LEWIS_CLI_PATH"],
+      });
+      expect(client.getDaemonInfoCalls).toBe(2);
+      expect(client.restartCalls).toHaveLength(0);
+    } finally {
+      fs.rmSync(cli.dir, { recursive: true, force: true });
+    }
+  });
 
   it("skips identity checks when no launchable CLI can be resolved", async () => {
     const transport = new DaemonTransport({

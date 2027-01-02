@@ -1,3 +1,4 @@
+import { DaemonClientError } from "@lewis617/lewis/host";
 import { TurnRenderer, formatNotice } from "./turnRenderer.js";
 import { BRIDGE_DISALLOWED_TOOLS } from "./toolPolicy.js";
 import {
@@ -26,8 +27,9 @@ import type {
 export type Logger = (...args: unknown[]) => void;
 
 /**
- * Transport surface the bridge needs. Implemented by `DaemonRpcClient` and by
- * in-memory fakes in tests; carries no Feishu SDK knowledge.
+ * Transport surface the bridge needs. Implemented by `createBridgeDaemon`
+ * (`bridgeDaemon.ts`, wrapping the shared `LewisDaemonClient`) and by in-memory
+ * fakes in tests; carries no Feishu SDK knowledge.
  */
 export interface BridgeDaemon {
   ensureConnected(): Promise<void>;
@@ -692,7 +694,7 @@ export class ChatBridge {
       );
       turn.livenessFailures = 0;
     } catch (error) {
-      if (error instanceof Error && error.name === "DaemonRpcError") {
+      if (error instanceof DaemonClientError) {
         // The daemon answered with a JSON-RPC error; it is alive.
         turn.livenessFailures = 0;
         return;

@@ -12,8 +12,8 @@
  * `~/.lewis/cli/node_modules` (see `runtimeDeps.ts` in packages/cli).
  *
  * electron-builder ships the directory as an extraResource (package.json
- * build.extraResources); `resolveLewisBin()` copies it into
- * `~/.lewis/cli/desktop` at runtime.
+ * build.extraResources); `resolveLewisBin()` publishes it into the shared copy
+ * at `~/.lewis/cli` at runtime.
  */
 import fs from "node:fs";
 import path from "node:path";

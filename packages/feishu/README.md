@@ -18,7 +18,7 @@ pnpm run build        # 生成 packages/cli/dist/bundle/lewis.mjs 和 packages/f
 ```
 
 `packages/cli/bin/lewis.js` 依赖前者，`pnpm --filter @lewis617/feishu-bridge start`
-依赖后者。
+依赖后者（桥通过 `@lewis617/lewis/host` 复用 CLI 的 daemon 客户端，也要求 CLI 已构建）。
 
 ## 准备凭据
 
@@ -76,15 +76,18 @@ cd packages/feishu && pnpm dev   # tsx src/index.ts
 如果该文件里已有 chat 对应的 sessionId（例如旧版 spike 桥写下的），会优先按这个
 sessionId 恢复已有上下文；恢复失败才新开会话。删除对应条目即可重开会话。
 
-daemon 无需手动启动：第一次需要会话时，桥会用 `node packages/cli/bin/lewis.js --daemon <socket>`
+daemon 无需手动启动：第一次需要会话时，桥先把自身 CLI 构建发布到共享副本
+`~/.lewis/cli`（桌面端与 `lewis daemon` 用的是同一份），再用托管 Node 运行时
+（`~/.lewis/runtime/node-v22.14.0-<platform>`）执行 `~/.lewis/cli/bin/lewis.js --daemon <socket>`
 后台拉起 daemon（日志追加到 `~/.lewis/logs/daemon.log`），并复用已有 daemon。
+连上后按 daemon 自报的 `version` + `buildId` 校验，不匹配则静默重启一次。
 
 ## 环境变量
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `LEWIS_DAEMON_SOCKET` | `~/.lewis/daemon.sock`（Windows 自动映射为用户级命名管道） | daemon socket 地址 |
-| `LEWIS_BIN` | 仓库内 `packages/cli/bin/lewis.js`（向上查找同级的 `packages/cli` / `packages/lewis` 布局，当前仓库为 `packages/cli`） | 自动拉起 daemon 时执行的脚本 |
+| `LEWIS_BIN` | 共享副本 `~/.lewis/cli/bin/lewis.js`（由仓库内 `packages/cli` 发布；向上查找同级的 `packages/cli` / `packages/lewis` 布局） | 自动拉起 daemon 时执行的脚本，设置后跳过共享副本 |
 | `LEWIS_BRIDGE_WORKDIR` | `~/.lewis/workspace`（不存在时自动创建） | 会话工作目录 |
 | `LEWIS_BRIDGE_PERMISSION_MODE` | `bypassPermissions` | daemon 会话权限模式 |
 | `LEWIS_BRIDGE_TIMEOUT_MS` | `0` | 可选的单回合墙钟硬上限（毫秒，默认 0 关闭）；设为非 0 才启用，超时会中断回合并发「lewis 超时（N 秒），已中断」 |
@@ -220,7 +223,8 @@ pnpm test
 
 测试覆盖平台无关层（`src/bridge/`）与飞书 adapter：渲染/分片/会话映射/打断/权限拒绝/
 存活性探测（长回合不误杀、连续探活失败判失联、断连报错、定时器清理）/可选硬超时/
-daemon 客户端（假 socket 服务、自动拉起与请求超时），注入 fake 客户端后的图片/文件
+daemon 封装（构造共享客户端、一次身份校验/断连后重验、并发去重、显式 session 透传、
+真实 socket 集成：匹配不重启 / 过期重启一次），注入 fake 客户端后的图片/文件
 下载与失败分支，出站 `sendImage`/`sendFile`（上传调用、`msg_type` 与 content JSON、
 `file_type` 映射、大小/路径/飞书错误码失败分支、图片回退为文件），初始化携带
 `mcpServers`（新建与 restore 路径），以及 `sendFile` MCP 工具（单/多路径、按 chat

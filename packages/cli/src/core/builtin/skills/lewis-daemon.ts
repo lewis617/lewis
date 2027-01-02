@@ -228,9 +228,9 @@ Whose session is it? Only tear down sessions you created with \`lewis daemon cre
  *
  * 把 CLI 打包进安装包、用自带运行时执行的宿主（例如 Electron 应用）里，客户机的
  * PATH 上没有 `lewis`——正文里那几十条 `lewis daemon …` 全是 command not found。
- * 命令本身不用变：客户端连接失败时拉起 daemon 走的是重执行自己
- * （`process.execPath` + `process.argv[1]`），所以只要把前缀告诉模型，socket、
- * 协议与输出口径全都不动。
+ * 命令本身不用变：客户端连接失败时拉起 daemon 走的是托管 node 跑共享 CLI 副本
+ * （`~/.lewis/cli/bin/lewis.js`，见 core/utils/authoritativeCli.ts），所以只要
+ * 把前缀告诉模型，socket、协议与输出口径全都不动。
  *
  * 反过来，入口是 PATH 上的 shim 时**不**注入：npm 全局安装的 `lewis` 就是 bin
  * 软链本身（`/usr/local/bin/lewis`，node 不 realpath），正文里的 `lewis …` 直接

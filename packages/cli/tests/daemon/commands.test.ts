@@ -11,6 +11,7 @@
  */
 
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { createInterface } from "readline";
 import { PassThrough } from "stream";
@@ -119,6 +120,23 @@ vi.mock("../../src/utils/worktree.js", async (importOriginal) => {
   };
 });
 
+// The daemon is launched from the shared CLI copy: `resolveCliEntry()` names
+// the entry to spawn. Point it at a fake path that is not a CLI package, so the
+// shared identity check has nothing to compare and skips (the copy/identity
+// behavior itself is covered by core/utils/authoritativeCli.test.ts and
+// host/daemonIdentity.test.ts). The spawn assertions below then name this entry
+// instead of wherever the test runner happens to live.
+const cliEntryState = vi.hoisted(() => ({
+  entry: undefined as string | undefined,
+}));
+vi.mock("../../src/core/utils/authoritativeCli.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../src/core/utils/authoritativeCli.js")
+    >();
+  return { ...actual, resolveCliEntry: vi.fn(() => cliEntryState.entry) };
+});
+
 // Commands report diagnostics through console.error and a few raw stderr writes.
 // `silent: "passed-only"` mutes the console path only (a raw write bypasses the
 // reporter), so both are captured here; `stdoutLines` / `stderrText` read them
@@ -157,10 +175,15 @@ import {
   daemonRenameCommand,
   daemonStopCommand,
   daemonRestartCommand,
+  connectDaemonOrExit,
+  daemonRuntime,
   daemonStartTimeout,
   daemonExitGrace,
+  daemonStopTimeout,
+  daemonSignalEscalation,
   waitPollInterval,
 } from "../../src/daemon/commands.js";
+import { resolveDaemonRuntime } from "../../src/daemon/runtime.js";
 import { createWorktree, removeWorktree } from "../../src/utils/worktree.js";
 import { daemonLogFile } from "../../src/daemon/daemonLog.js";
 import { JsonRpcClient } from "../../src/daemon/jsonRpcClient.js";
@@ -168,13 +191,97 @@ import { isWindowsPipeName } from "../../src/daemon/socketPath.js";
 /** Where the on-demand daemon's stderr log lands (LEWIS_LOGS_DIR override). */
 const logsDir = path.join(os.tmpdir(), `lewis-daemon-logs-${process.pid}`);
 
+/** The fake entry `resolveCliEntry()` resolves to (outside any CLI package, so
+ * identity verification skips it). */
+const fakeEntry = path.join(
+  os.tmpdir(),
+  "lewis-commands-entry",
+  "bin",
+  "lewis.js",
+);
+
+/** A CLI package whose identity is [version] + sha256 of [bundle]. */
+function writeFakeCliPackage(
+  dir: string,
+  version: string,
+  bundle: string,
+): string {
+  fs.mkdirSync(path.join(dir, "bin"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "dist", "bundle"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version }));
+  fs.writeFileSync(path.join(dir, "bin", "lewis.js"), "#!/usr/bin/env node\n");
+  fs.writeFileSync(path.join(dir, "dist", "bundle", "lewis.mjs"), bundle);
+  return path.join(dir, "bin", "lewis.js");
+}
+
+function sha256Hex(content: string): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+/** A bare JSON-RPC daemon for the identity checks: one fixed `getDaemonInfo`
+ * identity, exits on `shutdown`, answers everything else with null. */
+interface ScriptedDaemonIdentity {
+  version: string;
+  buildId: string;
+  /** Advertised in getDaemonInfo — a pid arms the SIGTERM/SIGKILL fallback. */
+  pid?: number;
+  /** Answer `shutdown` without exiting (a daemon that ignores it). */
+  ignoreShutdown?: boolean;
+}
+
+async function startScriptedDaemon(
+  at: string,
+  identity: ScriptedDaemonIdentity,
+): Promise<{ close: () => Promise<void> }> {
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    const rl = createInterface({ input: socket });
+    rl.on("line", (line) => {
+      const message = JSON.parse(line) as { id?: number; method?: string };
+      if (message.id === undefined) return;
+      const reply = (payload: Record<string, unknown>) => {
+        if (!socket.destroyed) socket.write(JSON.stringify(payload) + "\n");
+      };
+      if (message.method === "getDaemonInfo") {
+        reply({ id: message.id, result: identity });
+      } else if (message.method === "shutdown") {
+        reply({ id: message.id, result: null });
+        if (identity.ignoreShutdown) return;
+        for (const s of sockets) s.destroy();
+        server.close();
+      } else {
+        reply({ id: message.id, result: null });
+      }
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(at, resolve);
+  });
+  return {
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const s of sockets) s.destroy();
+        server.close(() => resolve());
+      }),
+  };
+}
+
 /** When set, the spawn mock starts a real daemon here so the retry succeeds. */
 let autoStartSocket: string | undefined;
 let autoStartServer: DaemonServer | undefined;
 /** What the fake `lewis --daemon` child does once spawned: write to its stderr —
  * the log file the parent handed it — and exit with a code. That pair is what
  * the failure diagnostics report. Unset means "stays alive, says nothing". */
-let fakeDaemonChild: { exitsWith: number; stderr?: string } | undefined;
+let fakeDaemonChild:
+  | { exitsWith?: number; stderr?: string; spawnError?: string }
+  | undefined;
+/** Identities the spawn mock starts, one per spawned child (identity tests). */
+const scriptedDaemons: ScriptedDaemonIdentity[] = [];
+/** Open scripted daemons, closed after each test. */
+const scriptedOpen: Array<() => Promise<void>> = [];
 
 // Simulate the detached `lewis --daemon` child the commands spawn: start a real
 // DaemonServer at autoStartSocket (success path); without one the daemon never
@@ -182,7 +289,13 @@ let fakeDaemonChild: { exitsWith: number; stderr?: string } | undefined;
 // `exit` listener — the trigger for fast-failing instead of waiting out the
 // whole start timeout — sees a real event.
 vi.mocked(spawn).mockImplementation(() => {
-  if (autoStartSocket) {
+  const scripted = scriptedDaemons.shift();
+  if (scripted && autoStartSocket) {
+    const at = autoStartSocket;
+    void startScriptedDaemon(at, scripted).then((daemon) => {
+      scriptedOpen.push(daemon.close);
+    });
+  } else if (autoStartSocket) {
     const s = new DaemonServer({
       socketPath: autoStartSocket,
       createWorker: createInProcessWorkers().factory,
@@ -198,7 +311,13 @@ vi.mocked(spawn).mockImplementation(() => {
     // A real child inherits the log fd and writes through it; in-process that fd
     // is already closed by the parent, so append to the same file by path.
     if (behavior.stderr) fs.appendFileSync(daemonLogFile(), behavior.stderr);
-    queueMicrotask(() => child.emit("exit", behavior.exitsWith, null));
+    if (behavior.spawnError !== undefined) {
+      const message = behavior.spawnError;
+      queueMicrotask(() => child.emit("error", new Error(message)));
+    } else if (behavior.exitsWith !== undefined) {
+      const code = behavior.exitsWith;
+      queueMicrotask(() => child.emit("exit", code, null));
+    }
   }
   return child;
 });
@@ -462,6 +581,9 @@ async function createPendingRequest(
 
 const stdoutLines = () => logSpy.mock.calls.map((c) => c.join(" "));
 const stderrText = () => errorSpy.mock.calls.map((c) => c.join(" ")).join("");
+/** The raw `process.stderr.write` lines (identity verification logs there). */
+const rawStderrText = () =>
+  stderrWriteSpy.mock.calls.map((c) => c.join("")).join("");
 
 /** stdout of ONE command run (the log spy is cumulative across a test). Every
  * command terminates via process.exit, so the ExitSignal rejection is the
@@ -489,6 +611,11 @@ beforeEach(async () => {
   // of the real ~/.lewis/logs and per-test clean.
   process.env.LEWIS_LOGS_DIR = logsDir;
   fs.rmSync(logsDir, { recursive: true, force: true });
+  // The daemon is launched on the managed node runtime; pin it to the test
+  // runner so no test downloads a runtime or needs ~/.lewis/runtime.
+  process.env.LEWIS_NODE = process.execPath;
+  daemonRuntime.resolve = resolveDaemonRuntime;
+  cliEntryState.entry = fakeEntry;
   socketPath = daemonTestSocketPath("server");
   server = new DaemonServer({
     socketPath,
@@ -498,7 +625,16 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  stderrWriteSpy.mockRestore();
+  while (scriptedOpen.length > 0) {
+    const close = scriptedOpen.pop();
+    await close?.();
+  }
+  scriptedDaemons.length = 0;
+  delete process.env.LEWIS_NODE;
+  daemonRuntime.resolve = resolveDaemonRuntime;
+  daemonStopTimeout.ms = 10_000;
+  daemonSignalEscalation.termMs = 2_000;
+  daemonSignalEscalation.killMs = 1_000;
   daemonStartTimeout.ms = 10_000;
   daemonExitGrace.ms = 1_500;
   waitPollInterval.ms = 2_000;
@@ -567,7 +703,7 @@ test("list: auto-starts a daemon on demand and retries when the socket is missin
   await expect(daemonListCommand(missing)).rejects.toThrow("exit(0)");
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", missing],
+    [fakeEntry, "--daemon", missing],
     expect.objectContaining({ detached: true, cwd: os.homedir() }),
   );
   // The on-demand daemon is now live — an empty registry is not an error.
@@ -575,47 +711,22 @@ test("list: auto-starts a daemon on demand and retries when the socket is missin
   expect(exitSpy).toHaveBeenCalledWith(0);
 });
 
-test("auto-start: under Electron the daemon is hosted by the managed node, not the app exe", async () => {
-  // `process.execPath` under Electron is the installed app binary; a resident
-  // daemon spawned through it would hold the install directory locked. The
-  // managed node hosts it instead — never Electron with ELECTRON_RUN_AS_NODE.
-  // LEWIS_NODE pins that node here so the test downloads nothing.
-  const missing = daemonTestSocketPath("autostart-electron");
+test("auto-start: LEWIS_NODE overrides the managed node runtime", async () => {
+  // Every host launches the daemon on the managed Node.js runtime; LEWIS_NODE is
+  // the escape hatch for a machine where that runtime cannot be installed.
+  const missing = daemonTestSocketPath("autostart-node-override");
   autoStartSocket = missing;
-  const electronDescriptor = Object.getOwnPropertyDescriptor(
-    process.versions,
-    "electron",
-  );
-  const savedFlag = process.env.ELECTRON_RUN_AS_NODE;
+  const override = path.join(os.tmpdir(), "custom-node", "node.exe");
   const savedNode = process.env.LEWIS_NODE;
-  const managedNode = process.execPath;
-  Object.defineProperty(process.versions, "electron", {
-    value: "37.0.0",
-    configurable: true,
-    writable: true,
-  });
-  delete process.env.ELECTRON_RUN_AS_NODE;
-  process.env.LEWIS_NODE = managedNode;
+  process.env.LEWIS_NODE = override;
   try {
     await expect(daemonListCommand(missing)).rejects.toThrow("exit(0)");
     expect(spawn).toHaveBeenCalledWith(
-      managedNode,
-      [process.argv[1], "--daemon", missing],
-      expect.objectContaining({
-        env: expect.not.objectContaining({ ELECTRON_RUN_AS_NODE: "1" }),
-      }),
+      override,
+      [fakeEntry, "--daemon", missing],
+      expect.objectContaining({ detached: true }),
     );
   } finally {
-    if (electronDescriptor) {
-      Object.defineProperty(process.versions, "electron", electronDescriptor);
-    } else {
-      delete (process.versions as { electron?: string }).electron;
-    }
-    if (savedFlag === undefined) {
-      delete process.env.ELECTRON_RUN_AS_NODE;
-    } else {
-      process.env.ELECTRON_RUN_AS_NODE = savedFlag;
-    }
     if (savedNode === undefined) {
       delete process.env.LEWIS_NODE;
     } else {
@@ -640,7 +751,7 @@ test("list: daemon that never comes up after auto-start exits 1 with the spec'd 
   await expect(daemonListCommand(missing)).rejects.toThrow("exit(1)");
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", missing],
+    [fakeEntry, "--daemon", missing],
     expect.objectContaining({ detached: true }),
   );
   expect(stderrText()).toContain(`Cannot connect to daemon socket ${missing}`);
@@ -667,7 +778,7 @@ test("list: a daemon child that dies fast-fails with its exit code and stderr ta
   // into after this client is gone), and the tail is quoted back to the user.
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", missing],
+    [fakeEntry, "--daemon", missing],
     expect.objectContaining({
       detached: true,
       stdio: ["ignore", "ignore", expect.any(Number)],
@@ -708,11 +819,138 @@ test("list: an unwritable log directory degrades instead of blocking the start",
   await expect(daemonListCommand(missing)).rejects.toThrow("exit(1)");
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", missing],
+    [fakeEntry, "--daemon", missing],
     expect.objectContaining({ stdio: ["ignore", "ignore", "ignore"] }),
   );
   expect(stderrText()).toContain("started a daemon but it did not come up");
   expect(exitSpy).toHaveBeenCalledWith(1);
+});
+
+test("list: a child that cannot be spawned fails fast with the spawn error", async () => {
+  const missing = daemonTestSocketPath("spawn-error");
+  daemonExitGrace.ms = 200;
+  fakeDaemonChild = { spawnError: "spawn ENOENT" };
+
+  const startedAt = Date.now();
+  await expect(daemonListCommand(missing)).rejects.toThrow("exit(1)");
+  // The child never started — no point waiting out the full start timeout.
+  expect(Date.now() - startedAt).toBeLessThan(5_000);
+  expect(stderrText()).toContain(
+    "the daemon process could not be started (spawn ENOENT)",
+  );
+  expect(exitSpy).toHaveBeenCalledWith(1);
+});
+
+test("list: a failed managed-node install reports its reason and exits 1 without spawning", async () => {
+  const missing = daemonTestSocketPath("runtime-install-failed");
+  daemonRuntime.resolve = async () => {
+    throw new Error(
+      "cannot download the managed node runtime; set LEWIS_NODE_MIRROR to a reachable mirror",
+    );
+  };
+  await expect(daemonListCommand(missing)).rejects.toThrow("exit(1)");
+  expect(spawn).not.toHaveBeenCalled();
+  expect(stderrText()).toContain(
+    "Cannot start the lewis daemon: cannot download the managed node runtime",
+  );
+  expect(stderrText()).toContain("LEWIS_NODE_MIRROR");
+  expect(exitSpy).toHaveBeenCalledWith(1);
+});
+
+test("identity: a mismatch restarts the daemon once and rejoins the new build", async () => {
+  const bundle = "bundle-new";
+  const entry = writeFakeCliPackage(path.join(logsDir, "cli"), "9.9.9", bundle);
+  cliEntryState.entry = entry;
+  const at = daemonTestSocketPath("identity-restart");
+  autoStartSocket = at;
+  const first = await startScriptedDaemon(at, {
+    version: "9.9.8",
+    buildId: "old",
+  });
+  scriptedOpen.push(first.close);
+  scriptedDaemons.push({ version: "9.9.9", buildId: sha256Hex(bundle) });
+
+  const client = await connectDaemonOrExit(at);
+  client.dispose();
+
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(spawn).toHaveBeenCalledWith(
+    process.execPath,
+    [entry, "--daemon", at],
+    expect.objectContaining({ detached: true }),
+  );
+  expect(rawStderrText()).toContain(
+    "local lewis daemon identity mismatch (daemon: 9.9.8/old, expected: 9.9.9/" +
+      sha256Hex(bundle) +
+      "); restarting once — any active local sessions on the old daemon will be interrupted",
+  );
+  expect(rawStderrText()).toContain(
+    "local lewis daemon restarted 9.9.9 " + sha256Hex(bundle),
+  );
+  expect(exitSpy).not.toHaveBeenCalled();
+});
+
+test("identity: a mismatch on a daemon that ignores shutdown escalates by pid and fails", async () => {
+  const bundle = "bundle-new";
+  const entry = writeFakeCliPackage(path.join(logsDir, "cli"), "9.9.9", bundle);
+  cliEntryState.entry = entry;
+  const at = daemonTestSocketPath("identity-stubborn");
+  autoStartSocket = at;
+  daemonStopTimeout.ms = 100;
+  daemonSignalEscalation.termMs = 50;
+  daemonSignalEscalation.killMs = 50;
+  const first = await startScriptedDaemon(at, {
+    version: "9.9.8",
+    buildId: "old",
+    pid: 424242,
+    ignoreShutdown: true,
+  });
+  scriptedOpen.push(first.close);
+  // The advertised pid is signalled, but never really: the process is stonewalled
+  // here so the test cannot touch a real pid.
+  const killSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+  try {
+    await expect(connectDaemonOrExit(at)).rejects.toThrow("exit(1)");
+    expect(killSpy).toHaveBeenCalledWith(424242, "SIGTERM");
+    expect(killSpy).toHaveBeenCalledWith(424242, "SIGKILL");
+    expect(rawStderrText()).toContain(
+      "automatic local lewis daemon restart failed; giving up",
+    );
+    expect(stderrText()).toContain(
+      "Cannot restart the lewis daemon: daemon did not exit within 100ms",
+    );
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    // No respawn: the daemon never went away.
+    expect(spawn).not.toHaveBeenCalled();
+  } finally {
+    killSpy.mockRestore();
+  }
+});
+
+test("identity: a daemon still stale after the restart is left alone", async () => {
+  const bundle = "bundle-new";
+  const entry = writeFakeCliPackage(path.join(logsDir, "cli"), "9.9.9", bundle);
+  cliEntryState.entry = entry;
+  const at = daemonTestSocketPath("identity-stale");
+  autoStartSocket = at;
+  const first = await startScriptedDaemon(at, {
+    version: "9.9.8",
+    buildId: "old",
+  });
+  scriptedOpen.push(first.close);
+  // The respawned daemon reports the same stale identity: the check must give up
+  // after one restart instead of looping.
+  scriptedDaemons.push({ version: "9.9.8", buildId: "old" });
+
+  const client = await connectDaemonOrExit(at);
+  client.dispose();
+
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(rawStderrText()).toContain(
+    "still mismatched after restart (got 9.9.8/old",
+  );
+  expect(rawStderrText()).toContain("giving up without retrying");
+  expect(exitSpy).not.toHaveBeenCalled();
 });
 
 // ── create ─────────────────────────────────────────────────────
@@ -3090,7 +3328,7 @@ test("restart: gracefully stops the running daemon and starts a fresh one", asyn
   // A fresh detached daemon was spawned at the same socket.
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", socketPath],
+    [fakeEntry, "--daemon", socketPath],
     expect.objectContaining({ detached: true }),
   );
   // The fresh daemon is up with an empty registry (old in-memory sessions are
@@ -3114,7 +3352,7 @@ test("restart: starts a fresh daemon when none is running", async () => {
   await expect(daemonRestartCommand(missing)).rejects.toThrow("exit(0)");
   expect(spawn).toHaveBeenCalledWith(
     process.execPath,
-    [process.argv[1], "--daemon", missing],
+    [fakeEntry, "--daemon", missing],
     expect.objectContaining({ detached: true }),
   );
   expect(stdoutLines()).toEqual(["Daemon started"]);

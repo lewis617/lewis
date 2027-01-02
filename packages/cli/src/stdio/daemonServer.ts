@@ -1462,6 +1462,9 @@ export function spawnSessionWorkerProcess(
   if (!entry) {
     throw new Error("Cannot start session worker: unknown CLI entry path");
   }
+  // The daemon always runs on the managed Node.js runtime (see
+  // daemon/runtime.ts), so re-executing `process.execPath` with its own entry
+  // keeps the worker on that same node and CLI copy.
   const child = spawnHidden(process.execPath, [entry, "--session-worker"], {
     detached: process.platform !== "win32",
     env: {
