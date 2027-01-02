@@ -9,6 +9,12 @@ export async function updatePluginCommand(argv: { plugin: string }) {
       `Successfully updated plugin: ${updated.name} v${updated.version} from ${updated.marketplace}`,
     );
     console.log(`Cache path: ${updated.cachePath}`);
+    const dependencyStatus = updated.dependencyStatus;
+    if (dependencyStatus && dependencyStatus.status !== "installed") {
+      console.log(
+        `Dependencies not installed: ${dependencyStatus.reason ?? dependencyStatus.status}`,
+      );
+    }
 
     process.exit(0);
   } catch (error) {

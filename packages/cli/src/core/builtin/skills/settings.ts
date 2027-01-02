@@ -1253,6 +1253,34 @@ Install a plugin using the format \`plugin-name@marketplace-name\`:
 
 Lewis clones the marketplace repo, reads the manifest, and copies the plugin to its cache directory.
 
+### Plugin Dependencies
+
+A marketplace plugin can ship Node.js dependencies for its hooks and MCP servers. When Lewis copies a plugin into its cache version directory (on install, on update to a new version, and at session startup when an enabled plugin is cached but missing \`node_modules\`), it checks the plugin root for \`package.json\` and a supported lockfile, then installs production dependencies into the cache directory's \`node_modules\`:
+
+| Lockfile | Package manager | Notes |
+|----------|-----------------|-------|
+| \`bun.lock\` | \`bun\` | Priority 1; \`lockfileVersion\` 0–2 |
+| \`npm-shrinkwrap.json\` | \`npm\` | Priority 2; \`lockfileVersion\` 2 or 3 |
+| \`package-lock.json\` | \`npm\` | Priority 3; \`lockfileVersion\` 2 or 3 |
+
+Rules and limits:
+
+- Only **registry packages** that are exactly pinned by the lockfile are installed. Git/GitHub/folder/workspace/link dependencies are rejected, and \`package.json\` must list the same dependency sets as the lockfile root (optional dependencies are normalized away where npm/bun fold them into \`dependencies\`).
+- Download links must be HTTPS (or HTTP only when they match the installer's own default npm registry). GitHub, GitLab, Bitbucket and SourceHut URLs are rejected because npm may fetch them as git repositories and run setup scripts.
+- \`yarn.lock\`, \`pnpm-lock.yaml\`, and binary \`bun.lockb\` are not supported and the install is skipped (they cannot guarantee \`--ignore-scripts\`-safe resolution). Unsupported \`lockfileVersion\` values are skipped too.
+- npm \`overrides\` and bun \`patchedDependencies\` are not applied; a plugin that declares them is skipped.
+- The install runs in an isolated temporary directory next to the plugin cache directory that contains only sanitized copies of \`package.json\` and the lockfile. The plugin's own \`.npmrc\`, \`.env\`, and \`bunfig.toml\` are never read, and lifecycle scripts are disabled (\`--ignore-scripts\` and \`npm_config_ignore_scripts=true\`).
+- Installs time out after 60 seconds. Dependency installation is automatic and cannot be disabled by configuration.
+- Local plugin directories passed with \`--plugin-dir\` (or \`Agent.create({ plugins })\`) are loaded in place and are **never** modified. Only the marketplace cache copy gets \`node_modules\`; a directory marketplace's source plugin directory is left untouched.
+
+If installation fails or is skipped, the plugin still loads — hooks or MCP servers that need the packages may not work. The outcome is recorded in \`installed_plugins.json\` (\`dependencyStatus\`) and shown by \`lewis plugin list\` / \`/plugin\` as \`[dependencies not installed]\` with the reason. Common troubleshooting:
+
+- **"no supported lockfile"**: add \`package-lock.json\` (npm 7+), \`npm-shrinkwrap.json\`, or \`bun.lock\`, or remove the dependency declarations if the plugin has no Node.js parts.
+- **"list different dependencies"**: regenerate the lockfile after editing \`package.json\`.
+- **"not a registry package"** / **Git-hosted link**: replace the non-registry dependency with a published registry version and regenerate the lockfile.
+- **"unsupported lockfileVersion"** / yarn or pnpm lockfile: regenerate with npm 7+ or Bun's text lockfile.
+- **"timed out"** or network errors: reinstall the plugin when the registry is reachable; the plugin remains loaded with its dependency error recorded.
+
 ### Creating a Plugin Marketplace
 
 1. Create a git repository

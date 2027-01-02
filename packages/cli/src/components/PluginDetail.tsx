@@ -122,6 +122,16 @@ export const PluginDetail: React.FC = () => {
           </Text>
         </Box>
       )}
+      {"dependencyStatus" in plugin &&
+        plugin.dependencyStatus &&
+        plugin.dependencyStatus.status !== "installed" && (
+          <Box marginBottom={1}>
+            <Text color="yellow">
+              Dependencies not installed:{" "}
+              {plugin.dependencyStatus.reason ?? plugin.dependencyStatus.status}
+            </Text>
+          </Box>
+        )}
       {state.isLoading && (
         <Box marginBottom={1}>
           <Text color="yellow">⌛ Processing operation...</Text>

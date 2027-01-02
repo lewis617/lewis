@@ -413,6 +413,7 @@ server.listen(socketPath);
       initialize: { workdir: "/repo" },
       daemonLogPath: path.join(legacyDir, "daemon.log"),
       connectTimeoutMs: 5000,
+      env: DAEMON_ENV,
     });
     cleanup.push(() => legacy.dispose());
 

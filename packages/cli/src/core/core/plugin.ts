@@ -169,6 +169,9 @@ export class PluginCore {
             cachePath: installed?.cachePath,
             projectPath: installed?.projectPath,
             scope: installed ? scope : undefined,
+            ...(installed?.dependencyStatus
+              ? { dependencyStatus: installed.dependencyStatus }
+              : {}),
           });
         }
       } catch (error) {

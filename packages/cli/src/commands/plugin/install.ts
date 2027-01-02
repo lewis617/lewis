@@ -18,6 +18,12 @@ export async function installPluginCommand(argv: {
     console.log(
       `Plugin ${installed.name}@${installed.marketplace} enabled in ${scope} scope`,
     );
+    const dependencyStatus = installed.dependencyStatus;
+    if (dependencyStatus && dependencyStatus.status !== "installed") {
+      console.log(
+        `Dependencies not installed: ${dependencyStatus.reason ?? dependencyStatus.status}`,
+      );
+    }
 
     process.exit(0);
   } catch (error) {

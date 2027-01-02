@@ -27,6 +27,20 @@ export interface MarketplacePluginEntry {
   description: string;
 }
 
+export type PluginDependencyStatusState = "installed" | "skipped" | "failed";
+
+/**
+ * Outcome of the automatic plugin dependency install (package.json + lockfile).
+ * Persisted on the install record so plugin list / UI can explain why a
+ * plugin's hooks or MCP servers may be missing modules. Never blocks loading.
+ */
+export interface PluginDependencyStatus {
+  status: PluginDependencyStatusState;
+  packageManager?: "npm" | "bun";
+  lockfile?: string;
+  reason?: string;
+}
+
 export interface MarketplacePluginStatus extends MarketplacePluginEntry {
   marketplace: string;
   installed: boolean;
@@ -41,6 +55,7 @@ export interface MarketplacePluginStatus extends MarketplacePluginEntry {
   cachePath?: string;
   projectPath?: string;
   scope?: Scope;
+  dependencyStatus?: PluginDependencyStatus;
 }
 
 export interface MarketplaceManifest {
@@ -95,6 +110,8 @@ export interface InstalledPlugin {
   scope?: Scope;
   /** 项目作用域与本地作用域所属仓库的路径；用户作用域不带。 */
   projectPath?: string;
+  /** package.json + 锁文件自动依赖安装的结果；无依赖或尚未执行时缺省。 */
+  dependencyStatus?: PluginDependencyStatus;
 }
 
 export interface InstalledPluginsRegistry {

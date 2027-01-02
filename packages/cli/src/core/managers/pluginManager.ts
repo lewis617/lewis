@@ -221,10 +221,41 @@ export class PluginManager {
         }
         if (loaded.has(pluginId)) continue;
         loaded.add(pluginId);
+        await this.ensurePluginDependencies(marketplaceService, p.cachePath);
         await this.loadSinglePlugin(p.cachePath);
       }
     } catch (error) {
       logger?.error("Failed to load installed plugins:", error);
+    }
+  }
+
+  /**
+   * Session-startup dependency check for an already-cached, enabled plugin.
+   * Failures are warnings only: the plugin still loads, with hooks/MCP parts
+   * possibly unavailable and a recorded dependencyStatus.
+   */
+  private async ensurePluginDependencies(
+    marketplaceService: MarketplaceService,
+    cachePath: string,
+  ): Promise<void> {
+    if (typeof marketplaceService.ensurePluginDependencies !== "function") {
+      return;
+    }
+    try {
+      const status = await marketplaceService.ensurePluginDependencies(
+        cachePath,
+      );
+      if (status && status.status !== "installed") {
+        logger?.warn(
+          `Plugin dependencies not installed for ${cachePath}: ${status.reason ?? status.status}`,
+        );
+      }
+    } catch (error) {
+      logger?.warn(
+        `Failed to ensure plugin dependencies for ${cachePath}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
     }
   }
 
