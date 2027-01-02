@@ -11,6 +11,7 @@ import {
   MarketplaceManifest,
   MarketplaceSource,
   PluginInstallLocation,
+  PluginDependencyStatus,
 } from "../types/marketplace.js";
 import { GitService } from "./GitService.js";
 import {
@@ -22,6 +23,27 @@ import { ConfigurationService } from "./configurationService.js";
 import type { MarketplaceConfig, Scope } from "../types/configuration.js";
 import { logger, logError, logWarn } from "../utils/globalLogger.js";
 import { isGitMissingError } from "../utils/gitInstallHint.js";
+import {
+  installPluginDependencies,
+  toPluginDependencyStatus,
+  type PluginDependencyInstallResult,
+} from "./pluginDependencyInstaller.js";
+
+function sameDependencyStatus(
+  a?: PluginDependencyStatus,
+  b?: PluginDependencyStatus,
+): boolean {
+  return (
+    a?.status === b?.status &&
+    a?.packageManager === b?.packageManager &&
+    a?.lockfile === b?.lockfile &&
+    a?.reason === b?.reason
+  );
+}
+
+function describeDependencyStatus(status: PluginDependencyStatus): string {
+  return status.reason ?? status.status;
+}
 
 /**
  * Marketplace Service
@@ -1033,6 +1055,9 @@ export class MarketplaceService {
           await fs.mkdir(path.dirname(cachePath), { recursive: true });
           await fs.rename(tmpPluginDir, cachePath);
 
+          const dependencyStatus =
+            await this.installDependenciesForCache(cachePath, pluginAtMarketplace);
+
           const installedRegistry = await this.getInstalledPlugins();
           const existingIndex = installedRegistry.plugins.findIndex(
             (p) =>
@@ -1048,6 +1073,7 @@ export class MarketplaceService {
             cachePath,
             scope: location?.scope,
             projectPath: location?.projectPath,
+            ...(dependencyStatus ? { dependencyStatus } : {}),
           };
 
           if (existingIndex >= 0) {
@@ -1076,6 +1102,96 @@ export class MarketplaceService {
           `Failed to install plugin ${pluginName}: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
+    });
+  }
+
+  /**
+   * Installs a plugin's Node.js dependencies (if any) and records the outcome.
+   * Failures never fail the plugin install — the plugin still loads, with a
+   * recorded status shown by plugin list / UI.
+   */
+  private async installDependenciesForCache(
+    cachePath: string,
+    pluginAtMarketplace: string,
+  ): Promise<PluginDependencyStatus | undefined> {
+    try {
+      const result = await installPluginDependencies(cachePath);
+      const status = toPluginDependencyStatus(result);
+      if (result.status === "failed") {
+        logWarn(
+          `Plugin dependency install failed for ${pluginAtMarketplace}: ${describeDependencyStatus(status ?? { status: "failed", reason: result.reason })}`,
+        );
+      } else if (result.status === "skipped") {
+        logWarn(
+          `Plugin dependencies skipped for ${pluginAtMarketplace}: ${describeDependencyStatus(status ?? { status: "skipped", reason: result.reason })}`,
+        );
+      } else if (result.status === "installed") {
+        logger.debug(
+          `Installed plugin dependencies for ${pluginAtMarketplace} (${result.packageManager ?? "unknown"})`,
+        );
+      }
+      return status;
+    } catch (error) {
+      const reason = `Plugin dependency install failed: ${
+        error instanceof Error ? error.message : String(error)
+      }`.slice(0, 500);
+      logWarn(
+        `Plugin dependency install failed for ${pluginAtMarketplace}: ${reason}`,
+      );
+      return { status: "failed", reason };
+    }
+  }
+
+  /**
+   * Session-startup hook: ensure an already-cached, enabled plugin has its
+   * declared dependencies installed and refresh its recorded status.
+   */
+  async ensurePluginDependencies(
+    cachePath: string,
+  ): Promise<PluginDependencyStatus | undefined> {
+    return this.withLock(async () => {
+      let result: PluginDependencyInstallResult;
+      try {
+        result = await installPluginDependencies(cachePath);
+      } catch (error) {
+        const reason = `Plugin dependency install failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`.slice(0, 500);
+        result = { status: "failed" as const, reason };
+      }
+      const status = toPluginDependencyStatus(result);
+      if (!status) return undefined;
+      try {
+        const registry = await this.getInstalledPlugins();
+        let changed = false;
+        for (const record of registry.plugins) {
+          if (record.cachePath !== cachePath) continue;
+          if (sameDependencyStatus(record.dependencyStatus, status)) continue;
+          record.dependencyStatus = status;
+          changed = true;
+        }
+        if (changed) await this.saveInstalledPlugins(registry);
+      } catch (error) {
+        logWarn(
+          `Failed to record plugin dependency status for ${cachePath}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+      if (result.status === "failed") {
+        logWarn(
+          `Plugin dependency install failed for ${cachePath}: ${status.reason ?? status.status}`,
+        );
+      } else if (result.status === "skipped") {
+        logWarn(
+          `Plugin dependencies skipped for ${cachePath}: ${status.reason ?? status.status}`,
+        );
+      } else if (result.status === "installed") {
+        logger.debug(
+          `Plugin dependencies ready for ${cachePath} (${result.packageManager ?? "unknown"})`,
+        );
+      }
+      return status;
     });
   }
 
@@ -1163,6 +1279,9 @@ export class MarketplaceService {
             cachePath: installed.cachePath,
             scope: location.scope,
             projectPath: location.projectPath,
+            ...(installed.dependencyStatus
+              ? { dependencyStatus: installed.dependencyStatus }
+              : {}),
           });
         }
         await this.saveInstalledPlugins(restored);

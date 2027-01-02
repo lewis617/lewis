@@ -3316,6 +3316,9 @@ export class AgentBridge {
           // 开、实际没装载」。
           enabled: mergedEnabled[pluginId] === true,
           scope: p.scope,
+          ...(p.dependencyStatus
+            ? { dependencyStatus: p.dependencyStatus }
+            : {}),
         };
       }),
     };

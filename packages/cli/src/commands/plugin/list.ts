@@ -23,7 +23,19 @@ export async function listPluginsCommand() {
           : "not installed";
         const versionStr = p.version ? ` v${p.version}` : "";
         const scopeStr = p.scope ? ` (${p.scope})` : "";
-        console.log(`- ${pluginId}${versionStr}${scopeStr} [${status}]`);
+        const dependencyStatus = p.installed ? p.dependencyStatus : undefined;
+        const dependencyHint =
+          dependencyStatus && dependencyStatus.status !== "installed"
+            ? " [dependencies not installed]"
+            : "";
+        console.log(
+          `- ${pluginId}${versionStr}${scopeStr} [${status}]${dependencyHint}`,
+        );
+        if (dependencyHint && dependencyStatus) {
+          console.log(
+            `  ${dependencyStatus.reason ?? "Plugin dependencies were not installed."}`,
+          );
+        }
       });
     }
     process.exit(0);

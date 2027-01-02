@@ -85,6 +85,17 @@ export const InstalledView: React.FC = () => {
                 {plugin.scope && <Text color="gray"> ({plugin.scope})</Text>}
               </Text>
             </Box>
+            {plugin.dependencyStatus &&
+              plugin.dependencyStatus.status !== "installed" && (
+                <Box marginLeft={4}>
+                  <Text color="yellow">
+                    Dependencies not installed
+                    {plugin.dependencyStatus.reason
+                      ? `: ${plugin.dependencyStatus.reason}`
+                      : ""}
+                  </Text>
+                </Box>
+              )}
             {isSelected && (
               <Box marginLeft={4}>
                 <Text dimColor>Press Enter for actions</Text>
