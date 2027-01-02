@@ -16,7 +16,9 @@ import { LspManager } from "./lspManager.js";
 import { McpManager } from "./mcpManager.js";
 import { SubagentManager } from "./subagentManager.js";
 import { MarketplaceService } from "../services/MarketplaceService.js";
+import { emitHostNotice } from "../services/hostNotice.js";
 import { ConfigurationService } from "../services/configurationService.js";
+import type { SlashCommandManager } from "./slashCommandManager.js";
 import { Container } from "../utils/container.js";
 import { DEFAULT_PLUGIN_VERSION } from "../constants/plugins.js";
 import { WorkflowRegistry } from "../workflow/workflowRegistry.js";
@@ -24,6 +26,15 @@ import { WorkflowRegistry } from "../workflow/workflowRegistry.js";
 export interface PluginManagerOptions {
   workdir: string;
   enabledPlugins?: Record<string, boolean>;
+}
+
+/** A missing enabled plugin deferred to a background install. */
+interface PendingAutoInstall {
+  pluginId: string;
+  marketplaceName: string;
+  /** The marketplace checkout could not be read locally — refresh it first. */
+  needsMarketplaceRefresh: boolean;
+  marketplaceService: MarketplaceService;
 }
 
 export class PluginManager {
@@ -40,6 +51,18 @@ export class PluginManager {
    * running; interleaving them would leave half-unloaded capability registries.
    */
   private loadChain: Promise<unknown> = Promise.resolve();
+  /** Missing enabled plugins deferred to a background install, keyed by pluginId. */
+  private pendingAutoInstalls = new Map<string, PendingAutoInstall>();
+  /** The single background install loop draining [pendingAutoInstalls]. */
+  private autoInstallRunning: Promise<void> | null = null;
+  /**
+   * Set while the reload triggered by a background install runs: that reload's
+   * own scan must not re-enqueue the plugins that just failed, or a failing
+   * install would retry itself forever.
+   */
+  private suppressAutoInstallScheduling = false;
+  /** Teardown guard: a background install settling after dispose must not reload. */
+  private disposed = false;
 
   private serialize<T>(task: () => Promise<T>): Promise<T> {
     const result = this.loadChain.then(task, task);
@@ -95,6 +118,16 @@ export class PluginManager {
   }
 
   /**
+   * Stop background auto-installs from reloading the plugin registries or
+   * notifying after the owning agent has been torn down. An in-flight git
+   * child process is left to settle (or die with the process).
+   */
+  dispose(): void {
+    this.disposed = true;
+    this.pendingAutoInstalls.clear();
+  }
+
+  /**
    * Load plugins installed via marketplace
    */
   private async loadInstalledPlugins(): Promise<void> {
@@ -111,10 +144,15 @@ export class PluginManager {
         this.configurationService,
       );
 
-      let installedRegistry = await marketplaceService.getInstalledPlugins();
+      const installedRegistry = await marketplaceService.getInstalledPlugins();
       const knownMarketplaces = await marketplaceService.listMarketplaces();
 
-      // Identify missing enabled plugins and auto-install them if marketplace is known
+      // Identify missing enabled plugins. Auto-install no longer runs inline:
+      // startup must not await marketplace git (clone/pull can hang for the
+      // whole git timeout). Only the local manifest pre-check stays here, so a
+      // stale enabled entry is still dropped without touching the network;
+      // everything else is deferred to a background install.
+      const missingPlugins: PendingAutoInstall[] = [];
       for (const pluginId of Object.keys(this.enabledPlugins)) {
         if (this.enabledPlugins[pluginId] !== true) continue;
 
@@ -126,85 +164,54 @@ export class PluginManager {
         const isInstalled = installedRegistry.plugins.some(
           (p) => p.name === name && p.marketplace === marketplaceName,
         );
+        if (isInstalled) continue;
 
-        if (!isInstalled) {
-          const isMarketplaceKnown = knownMarketplaces.some(
-            (m) => m.name === marketplaceName,
+        const marketplace = knownMarketplaces.find(
+          (m) => m.name === marketplaceName,
+        );
+        if (!marketplace) {
+          logger?.warn(
+            `Plugin ${pluginId} is enabled but marketplace ${marketplaceName} is unknown. Skipping auto-install.`,
           );
-
-          if (isMarketplaceKnown) {
-            // Pre-check: verify the plugin still exists in the marketplace manifest
-            // before acquiring the lock in installPlugin (which can block ~8s during a marketplace refresh)
-            const marketplace = knownMarketplaces.find(
-              (m) => m.name === marketplaceName,
-            );
-            if (!marketplace) continue;
-            try {
-              const marketplacePath = marketplaceService.getMarketplacePath(
-                marketplace.source,
-              );
-              const manifest =
-                await marketplaceService.loadMarketplaceManifest(
-                  marketplacePath,
-                );
-              const pluginExists = manifest.plugins.some(
-                (p) => p.name === name,
-              );
-              if (!pluginExists) {
-                logger?.warn(
-                  `Plugin ${pluginId} is enabled but no longer exists in marketplace ${marketplaceName}. Removing from enabledPlugins.`,
-                );
-                await this.configurationService?.removeEnabledPlugin(
-                  this.workdir,
-                  "user",
-                  pluginId,
-                );
-                continue;
-              }
-            } catch {
-              // Manifest read failed — marketplace may not be cloned yet, try to clone/update it
-              try {
-                await marketplaceService.updateMarketplace(marketplaceName);
-              } catch (updateError) {
-                logger?.warn(
-                  `Failed to clone/update marketplace ${marketplaceName}: ${updateError instanceof Error ? updateError.message : String(updateError)}`,
-                );
-              }
-            }
-
-            logger?.info(`Auto-installing missing plugin: ${pluginId}`);
-            try {
-              await marketplaceService.installPlugin(pluginId);
-            } catch (installError) {
-              if (
-                installError instanceof Error &&
-                installError.message.includes("not found in marketplace")
-              ) {
-                logger?.warn(
-                  `Plugin ${pluginId} no longer found in marketplace. Removing from enabledPlugins.`,
-                );
-                await this.configurationService?.removeEnabledPlugin(
-                  this.workdir,
-                  "user",
-                  pluginId,
-                );
-              } else {
-                logger?.error(
-                  `Failed to auto-install plugin ${pluginId}:`,
-                  installError,
-                );
-              }
-            }
-          } else {
-            logger?.warn(
-              `Plugin ${pluginId} is enabled but marketplace ${marketplaceName} is unknown. Skipping auto-install.`,
-            );
-          }
+          continue;
         }
+
+        let needsMarketplaceRefresh = false;
+        try {
+          const marketplacePath = marketplaceService.getMarketplacePath(
+            marketplace.source,
+          );
+          const manifest =
+            await marketplaceService.loadMarketplaceManifest(marketplacePath);
+          const pluginExists = manifest.plugins.some((p) => p.name === name);
+          if (!pluginExists) {
+            logger?.warn(
+              `Plugin ${pluginId} is enabled but no longer exists in marketplace ${marketplaceName}. Removing from enabledPlugins.`,
+            );
+            await this.configurationService?.removeEnabledPlugin(
+              this.workdir,
+              "user",
+              pluginId,
+            );
+            continue;
+          }
+        } catch {
+          // Manifest read failed — marketplace may not be cloned yet; the
+          // background install refreshes the marketplace before installing.
+          needsMarketplaceRefresh = true;
+        }
+
+        missingPlugins.push({
+          pluginId,
+          marketplaceName,
+          needsMarketplaceRefresh,
+          marketplaceService,
+        });
       }
 
-      // Refresh registry after potential auto-installs
-      installedRegistry = await marketplaceService.getInstalledPlugins();
+      if (!this.suppressAutoInstallScheduling && missingPlugins.length > 0) {
+        this.scheduleMissingPluginInstalls(missingPlugins);
+      }
 
       // 同一插件在本机可能有多条安装记录（各作用域/各项目各一条）；按插件去重，否则同一个 cachePath 会被加载多次。
       const loaded = new Set<string>();
@@ -236,6 +243,199 @@ export class PluginManager {
     } catch (error) {
       logger?.error("Failed to load installed plugins:", error);
     }
+  }
+
+  /**
+   * Queue missing enabled plugins for a background install. Startup returns
+   * immediately; the queue is drained one plugin at a time and, once any
+   * plugin lands, the plugin registries are reloaded in place and a host
+   * notice is sent.
+   */
+  private scheduleMissingPluginInstalls(entries: PendingAutoInstall[]): void {
+    if (this.disposed) return;
+    const queued = entries.filter(
+      (entry) => !this.pendingAutoInstalls.has(entry.pluginId),
+    );
+    if (queued.length === 0) return;
+
+    for (const entry of queued) {
+      this.pendingAutoInstalls.set(entry.pluginId, entry);
+    }
+
+    emitHostNotice({
+      kind: "pluginAutoInstalling",
+      message: `正在后台安装插件：${queued.map((entry) => entry.pluginId).join("、")}…`,
+    });
+
+    this.ensureAutoInstallRunning();
+  }
+
+  private ensureAutoInstallRunning(): void {
+    if (
+      this.disposed ||
+      this.autoInstallRunning ||
+      this.pendingAutoInstalls.size === 0
+    ) {
+      return;
+    }
+    this.autoInstallRunning = this.runPendingAutoInstalls()
+      .catch((error) => {
+        logger?.warn(
+          `Background plugin auto-install failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      })
+      .finally(() => {
+        this.autoInstallRunning = null;
+        // An entry queued as the loop was finishing up needs a fresh run.
+        this.ensureAutoInstallRunning();
+      });
+  }
+
+  private async runPendingAutoInstalls(): Promise<void> {
+    const installed: string[] = [];
+    while (!this.disposed && this.pendingAutoInstalls.size > 0) {
+      const next = this.pendingAutoInstalls.entries().next();
+      if (next.done) break;
+      const [pluginId, entry] = next.value;
+      this.pendingAutoInstalls.delete(pluginId);
+      const ok = await this.autoInstallMissingPlugin(entry);
+      if (ok) installed.push(pluginId);
+    }
+    if (this.disposed || installed.length === 0) return;
+    await this.reloadAfterBackgroundInstall(installed);
+  }
+
+  /**
+   * Refresh the marketplace checkout (when it could not be read locally) and
+   * install one missing enabled plugin. Runs off the startup path; failures
+   * are logged and never propagate.
+   */
+  private async autoInstallMissingPlugin(
+    entry: PendingAutoInstall,
+  ): Promise<boolean> {
+    const { pluginId, marketplaceName, marketplaceService } = entry;
+    const [pluginName] = pluginId.split("@");
+    try {
+      // Another session/process may have installed it while this task waited
+      // on the queue or the marketplace lock.
+      const registry = await marketplaceService.getInstalledPlugins();
+      if (
+        pluginName &&
+        registry.plugins.some(
+          (p) => p.name === pluginName && p.marketplace === marketplaceName,
+        )
+      ) {
+        logger?.info(
+          `Missing plugin ${pluginId} is already installed; picking it up.`,
+        );
+        return true;
+      }
+
+      if (entry.needsMarketplaceRefresh) {
+        try {
+          await marketplaceService.updateMarketplace(marketplaceName);
+        } catch (updateError) {
+          logger?.warn(
+            `Failed to clone/update marketplace ${marketplaceName}: ${
+              updateError instanceof Error
+                ? updateError.message
+                : String(updateError)
+            }`,
+          );
+        }
+      }
+
+      // The agent may have been disposed while the marketplace refresh ran.
+      if (this.disposed) return false;
+
+      logger?.info(`Auto-installing missing plugin: ${pluginId}`);
+      await marketplaceService.installPlugin(pluginId);
+      return true;
+    } catch (installError) {
+      if (this.disposed) return false;
+      if (
+        installError instanceof Error &&
+        installError.message.includes("not found in marketplace")
+      ) {
+        logger?.warn(
+          `Plugin ${pluginId} no longer found in marketplace. Removing from enabledPlugins.`,
+        );
+        try {
+          await this.configurationService?.removeEnabledPlugin(
+            this.workdir,
+            "user",
+            pluginId,
+          );
+        } catch (removeError) {
+          logger?.warn(
+            `Failed to remove stale enabled plugin ${pluginId}: ${
+              removeError instanceof Error
+                ? removeError.message
+                : String(removeError)
+            }`,
+          );
+        }
+      } else {
+        logger?.error(
+          `Failed to auto-install plugin ${pluginId}:`,
+          installError,
+        );
+      }
+      return false;
+    }
+  }
+
+  /**
+   * In-place reload after a background install landed, reusing the same
+   * reloadAllPlugins path as /reload-plugins, then tell the UI/host.
+   */
+  private async reloadAfterBackgroundInstall(
+    installed: string[],
+  ): Promise<void> {
+    if (this.disposed) return;
+    let reloaded = false;
+    try {
+      this.suppressAutoInstallScheduling = true;
+      await this.reloadAllPlugins();
+      if (this.disposed) return;
+      // Plugin skills arrive after SlashCommandManager.initialize(), so their
+      // slash commands have to be re-derived (same as Agent.reloadPlugins()).
+      const slashCommandManager =
+        this.container.get<SlashCommandManager>("SlashCommandManager");
+      if (slashCommandManager) {
+        slashCommandManager.registerSkillCommands(
+          this.skillManager?.getAvailableSkills() ?? [],
+        );
+      }
+      reloaded = true;
+    } catch (error) {
+      logger?.warn(
+        `Failed to reload plugins after background auto-install: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    } finally {
+      this.suppressAutoInstallScheduling = false;
+    }
+
+    const installedNames = installed.map((id) => id.split("@")[0] ?? id);
+    const notLoaded = reloaded
+      ? installedNames.filter((name) => !this.plugins.has(name))
+      : installedNames;
+    if (notLoaded.length > 0) {
+      logger?.warn(
+        `Plugin(s) installed in the background did not load: ${installed.join("、")}`,
+      );
+    }
+    emitHostNotice({
+      kind: "pluginAutoInstalled",
+      message:
+        notLoaded.length === 0
+          ? `已在后台安装并加载插件：${installed.join("、")}。`
+          : `已在后台安装插件：${installed.join("、")}，但未加载成功。运行 /reload-plugins 重试。`,
+    });
   }
 
   /**
@@ -440,10 +640,19 @@ export class PluginManager {
    */
   async reloadAllPlugins(): Promise<PluginReloadResult> {
     return this.serialize(async () => {
+      if (this.disposed) {
+        return { plugins: Array.from(this.plugins.keys()), failures: [] };
+      }
       for (const name of Array.from(this.plugins.keys())) {
         await this.unloadPlugin(name);
+        if (this.disposed) {
+          return { plugins: Array.from(this.plugins.keys()), failures: [] };
+        }
       }
 
+      if (this.disposed) {
+        return { plugins: Array.from(this.plugins.keys()), failures: [] };
+      }
       this.enabledPlugins = this.refreshEnabledPlugins();
       const failures = await this.doLoadPlugins(this.lastLoadConfigs);
 

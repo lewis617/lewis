@@ -1400,6 +1400,11 @@ export class Agent {
     // is terminal, no dispatch should ever start afterwards.
     this.isDestroyed = true;
 
+    // Stop background plugin auto-installs before any teardown await: an install
+    // settling during destroy must not reload plugin registries into a
+    // half-torn-down agent.
+    this.pluginManager.dispose();
+
     // The agent's REPL context dies with it: its variables, its timers and any
     // script still running in the background. This is also the path a subagent's
     // context takes, which is what the "a subagent gets its own context, released

@@ -176,6 +176,7 @@ describe("ChatProvider", () => {
     mockAgent.messages = [];
     mockAgent.displayStream = undefined;
     mockAgent.sessionId = "test-session";
+    mockAgent.getSlashCommands = vi.fn(() => []);
     vi.mocked(Agent.create).mockResolvedValue(mockAgent as unknown as Agent);
   });
 
@@ -242,6 +243,35 @@ describe("ChatProvider", () => {
     });
 
     // 一次性：数秒后自行消失，不留常驻标识。
+    await vi.advanceTimersByTimeAsync(8000);
+    await vi.waitFor(() => {
+      expect(lastValue?.hint).toBeNull();
+    });
+  });
+
+  it("refreshes plugin-derived lists when a background plugin install completes", async () => {
+    let lastValue: ChatContextType | undefined;
+    renderWithProvider((val) => {
+      lastValue = val;
+    });
+    await vi.waitFor(() => {
+      expect(lastValue?.sessionId).toBe("test-session");
+      expect(hostNotice.subscribers).toHaveLength(1);
+    });
+    mockAgent.getSlashCommands.mockClear();
+
+    hostNotice.subscribers.forEach((notify) =>
+      notify({
+        kind: "pluginAutoInstalled",
+        message: "已在后台安装并加载插件：p@m。",
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(lastValue?.hint).toBe("已在后台安装并加载插件：p@m。");
+      expect(mockAgent.getSlashCommands).toHaveBeenCalled();
+    });
+
     await vi.advanceTimersByTimeAsync(8000);
     await vi.waitFor(() => {
       expect(lastValue?.hint).toBeNull();
@@ -406,6 +436,87 @@ describe("ChatProvider", () => {
     callbacks.onSessionIdChange!("another-session");
     await vi.waitFor(() => {
       expect(lastValue?.focusView).toBe(true);
+    });
+  });
+
+  it("holds a message submitted before the agent exists and sends it once ready", async () => {
+    let lastValue: ChatContextType | undefined;
+    let resolveAgent!: (agent: Agent) => void;
+    vi.mocked(Agent.create).mockImplementation(
+      () =>
+        new Promise<Agent>((resolve) => {
+          resolveAgent = resolve;
+        }),
+    );
+
+    renderWithProvider((val) => {
+      lastValue = val;
+    });
+
+    await vi.waitFor(() => {
+      expect(lastValue).toBeDefined();
+    });
+
+    await lastValue?.sendMessage("hello while initializing");
+
+    expect(mockAgent.sendMessage).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(lastValue?.hint).toBe("会话初始化中，消息将在就绪后发送。");
+    });
+
+    resolveAgent(mockAgent as unknown as Agent);
+    await vi.waitFor(() => {
+      expect(mockAgent.sendMessage).toHaveBeenCalledWith(
+        "hello while initializing",
+        undefined,
+      );
+    });
+  });
+
+  it("keeps queued initialization messages in submission order", async () => {
+    let lastValue: ChatContextType | undefined;
+    let resolveAgent!: (agent: Agent) => void;
+    let resolveFirstSend!: () => void;
+    const firstSend = new Promise<void>((resolve) => {
+      resolveFirstSend = resolve;
+    });
+    mockAgent.sendMessage = vi
+      .fn()
+      .mockImplementationOnce(() => firstSend)
+      .mockResolvedValue(undefined);
+    vi.mocked(Agent.create).mockImplementation(
+      () =>
+        new Promise<Agent>((resolve) => {
+          resolveAgent = resolve;
+        }),
+    );
+
+    renderWithProvider((val) => {
+      lastValue = val;
+    });
+    await vi.waitFor(() => {
+      expect(lastValue).toBeDefined();
+    });
+
+    await lastValue?.sendMessage("first");
+    await lastValue?.sendMessage("third");
+    resolveAgent(mockAgent as unknown as Agent);
+
+    await vi.waitFor(() => {
+      expect(mockAgent.sendMessage).toHaveBeenCalledWith("first", undefined);
+    });
+    // Arrives while the first queued turn is still running and "third" is
+    // already waiting in the queue: it must line up behind "third".
+    await lastValue?.sendMessage("second");
+    expect(mockAgent.sendMessage).toHaveBeenCalledTimes(1);
+
+    resolveFirstSend();
+    await vi.waitFor(() => {
+      expect(mockAgent.sendMessage.mock.calls).toEqual([
+        ["first", undefined],
+        ["third", undefined],
+        ["second", undefined],
+      ]);
     });
   });
 

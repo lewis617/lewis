@@ -766,6 +766,17 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const [workspaceRoot, setWorkspaceRoot] = useState("");
 
   const agentRef = useRef<Agent | null>(null);
+  /**
+   * Messages submitted while Agent.create() is still running. The input box
+   * clears on submit, so a silent no-op would lose the text; they are held
+   * here and sent as soon as the agent exists.
+   */
+  const pendingInitialMessagesRef = useRef<
+    Array<{
+      content: string;
+      images?: Array<{ path: string; mimeType: string }>;
+    }>
+  >([]);
 
   // Full-list refresh — used only for structural changes (compact/clear/rewind/
   // collapse/init). Streaming updates flow through the incremental callbacks in
@@ -1142,6 +1153,19 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           project: projectHooks,
           plugin: pluginHooks,
         });
+
+        // Flush messages submitted before this agent existed (see sendMessage).
+        // Shift one at a time so messages appended while an earlier queued
+        // turn runs stay behind it instead of overtaking or being dropped.
+        while (pendingInitialMessagesRef.current.length > 0) {
+          const pending = pendingInitialMessagesRef.current.shift();
+          if (!pending) break;
+          try {
+            await agent.sendMessage(pending.content, pending.images);
+          } catch (error) {
+            console.error("Failed to send queued message:", error);
+          }
+        }
       } catch (error) {
         console.error("Failed to initialize AI manager:", error);
       }
@@ -1214,11 +1238,29 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     showHint(PLUGIN_CHANGE_PENDING_MESSAGE);
   }, [showHint]);
 
-  // 进程级提示（如配置文件解析失败）早于或独立于任何会话，由 SDK 去重后回调。
-  // 文案是 SDK 给的原文，这里不加工、不拼第二句。
+  // 换装后本进程各会话的能力已变，UI 侧的命令 / 子代理 / 技能列表同步重读。
+  const refreshAgentPluginLists = useCallback(
+    async (agent: Agent | null = agentRef.current) => {
+      if (!agent) return;
+      setSlashCommands((await agent.getSlashCommands?.()) || []);
+      setAgentDefinitions(agent.getSubagentConfigurations?.() || []);
+      setSkills(agent.getSkillMetadata?.() || []);
+    },
+    [],
+  );
+
+  // 进程级提示（如配置文件解析失败、后台补装插件）早于或独立于任何会话，由
+  // SDK 去重后回调。文案是 SDK 给的原文，这里不加工、不拼第二句。
   useEffect(
-    () => onHostNotice((notice) => showHint(notice.message)),
-    [showHint],
+    () =>
+      onHostNotice((notice) => {
+        showHint(notice.message);
+        if (notice.kind === "pluginAutoInstalled") {
+          // 后台补装完成后 SDK 已在原会话里重载插件；UI 侧列表同步重读。
+          void refreshAgentPluginLists();
+        }
+      }),
+    [showHint, refreshAgentPluginLists],
   );
 
   const reloadPlugins = useCallback(async () => {
@@ -1226,10 +1268,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
     if (!agent) return;
     try {
       const result = await agent.reloadPlugins();
-      // 换装后本进程各会话的能力已变，UI 侧的命令 / 子代理 / 技能列表同步重读。
-      setSlashCommands((await agent.getSlashCommands?.()) || []);
-      setAgentDefinitions(agent.getSubagentConfigurations?.() || []);
-      setSkills(agent.getSkillMetadata?.() || []);
+      await refreshAgentPluginLists(agent);
       if (result.failures.length > 0) {
         // 失败不回滚：如实提示，会话继续可用。
         showHint(
@@ -1245,7 +1284,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         `插件重载失败：${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  }, [showHint]);
+  }, [showHint, refreshAgentPluginLists]);
 
   // Run initial agent creation
   useEffect(() => {
@@ -1295,8 +1334,22 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           ? expandLongTextPlaceholders(content, longTextMap)
           : content;
 
+        const agent = agentRef.current;
+        // Agent.create() 还没返回，或前面的初始化消息仍在队列里：入队保持顺序，
+        // 由 initializeAgent 的 flush 循环发送，不静默丢弃。
+        if (!agent || pendingInitialMessagesRef.current.length > 0) {
+          pendingInitialMessagesRef.current.push({
+            content: expandedContent,
+            images,
+          });
+          if (!agent) {
+            showHint("会话初始化中，消息将在就绪后发送。");
+          }
+          return;
+        }
+
         try {
-          await agentRef.current?.sendMessage(expandedContent, images);
+          await agent.sendMessage(expandedContent, images);
         } catch (error) {
           console.error("Failed to send message:", error);
         }
@@ -1304,7 +1357,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         console.error("Failed to send message:", error);
       }
     },
-    [],
+    [showHint],
   );
 
   const askBtw = useCallback(
