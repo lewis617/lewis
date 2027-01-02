@@ -7,9 +7,9 @@ name: CI
 # desktop artifacts in dependency order, and runs the test suites of the
 # desktop-side packages (webview, desktop, feishu) — all platform-agnostic, so
 # once outside the sharded matrix. Folding those into the existing required
-# `check-extras` job is deliberate: the branch ruleset pins five required
-# contexts (`check (1)`, `check (2)`, `check-extras`, `check-windows (1)`,
-# `check-windows (2)`), so a brand-new job would not gate merges.
+# `check-extras` job is deliberate: the branch ruleset pins the required
+# contexts (`check (1)`, `check (2)`, `check-extras`, `check-windows (1..4)`),
+# so a brand-new job would not gate merges.
 #
 # Windows gets its own workflow (ci-windows.yml): the suite spawns real `git`,
 # shells and daemon sockets, and that is the part that can differ per platform.

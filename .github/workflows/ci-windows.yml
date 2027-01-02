@@ -39,16 +39,21 @@ concurrency:
 jobs:
   check-windows:
     runs-on: windows-latest
-    # Two shards: the suite is ~10300 tests, and every leg pays the same
-    # checkout + node + install + build fixed cost, so sharding is what keeps
-    # the Windows wall clock near the Linux one.
+    # Four shards: the suite is ~9100 tests across 671 files, and every leg
+    # pays the same checkout + node + install + build fixed cost (~50-70s), so
+    # sharding is what keeps the Windows wall clock near the Linux one. Four is
+    # the sweet spot: with 2 shards the slowest leg runs ~120s of tests, at 4
+    # it drops to ~60-70s, close to the fixed cost, so a fifth leg would mostly
+    # buy another copy of the fixed cost.
     #
+    # Changing the shard count renames the check runs (check-windows (1..N)).
+    # Sync the "pr protection" ruleset's required checks in the same change.
     # fail-fast: false — one red shard must not throw away the other's result;
     # the page should say which shard failed, all at once.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -133,8 +138,8 @@ jobs:
       # only purpose of this workflow is whether the tests themselves pass
       # cross-platform.
       #
-      # Shards are split by file, so 1/2 + 2/2 together are the same suite as one
-      # leg at half the wall clock.
-      - name: Tests (shard ${{ matrix.shard }}/2)
+      # Shards are split by file, so 1/4 + 2/4 + 3/4 + 4/4 together are the same
+      # suite as one leg at a quarter of the wall clock.
+      - name: Tests (shard ${{ matrix.shard }}/4)
         if: steps.filter.outputs.win == 'true'
-        run: pnpm test --shard=${{ matrix.shard }}/2
+        run: pnpm test --shard=${{ matrix.shard }}/4
