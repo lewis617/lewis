@@ -13,6 +13,10 @@
 
 import { logger } from "./globalLogger.js";
 import { serializeError } from "./errorUtils.js";
+import {
+  clearApiKeyHelperCache,
+  getApiKeyFromApiKeyHelper,
+} from "./apiKeyHelper.js";
 
 const MAX_RETRIES = 10;
 const BASE_DELAY_MS = 500;
@@ -21,6 +25,8 @@ const MAX_DELAY_MS = 32000;
 /** The subset of `GatewayConfig` the transport reads. */
 export interface TransportConfig {
   apiKey?: string;
+  /** Command whose stdout is the API key, resolved per request (settings `apiKeyHelper`). */
+  apiKeyHelper?: string;
   baseURL?: string;
   defaultHeaders?: Record<string, string>;
   fetchOptions?: unknown;
@@ -107,6 +113,56 @@ export function toAPIPromise<T>(
 }
 
 /**
+ * Build the request headers for one attempt.
+ *
+ * Static-auth ordering is unchanged from before the helper existed:
+ * Content-Type, Bearer (when an apiKey is present), session id, then
+ * `defaultHeaders` and per-call `options.headers` (last wins).
+ *
+ * When the token came from `apiKeyHelper`, the auth headers are applied after
+ * the static merge so a stale statically-configured `Authorization` /
+ * `x-api-key` cannot mask the fresh token. The Messages endpoint gets the
+ * token in `x-api-key` as well as `Authorization: Bearer`; chat/responses
+ * only use Bearer.
+ */
+function buildHeaders(input: {
+  staticApiKey?: string;
+  helperToken?: string;
+  sessionId?: string;
+  defaultHeaders?: Record<string, string>;
+  optionsHeaders?: Record<string, string>;
+  isMessagesPath: boolean;
+}): Record<string, string> {
+  const {
+    staticApiKey,
+    helperToken,
+    sessionId,
+    defaultHeaders,
+    optionsHeaders,
+    isMessagesPath,
+  } = input;
+
+  if (helperToken !== undefined) {
+    return {
+      "Content-Type": "application/json",
+      ...(sessionId ? { "x-session-id": sessionId } : {}),
+      ...defaultHeaders,
+      ...optionsHeaders,
+      Authorization: `Bearer ${helperToken}`,
+      ...(isMessagesPath ? { "x-api-key": helperToken } : {}),
+    };
+  }
+
+  return {
+    "Content-Type": "application/json",
+    ...(staticApiKey ? { Authorization: `Bearer ${staticApiKey}` } : {}),
+    ...(sessionId ? { "x-session-id": sessionId } : {}),
+    ...defaultHeaders,
+    ...optionsHeaders,
+  };
+}
+
+/**
  * POST a model request, retrying 429/5xx and network failures with exponential
  * backoff (honouring `retry-after`). Only the phase before response headers
  * arrive is retried — a body that dies mid-stream is the caller's problem, and
@@ -121,6 +177,7 @@ export async function postModelEndpoint(
   const {
     baseURL,
     apiKey,
+    apiKeyHelper,
     sessionId,
     defaultHeaders,
     fetchOptions,
@@ -128,23 +185,51 @@ export async function postModelEndpoint(
   } = config;
   const logLabel = options.logLabel ?? "OpenAI API";
   const url = `${baseURL}${path}`;
-  const headers = {
-    "Content-Type": "application/json",
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...(sessionId ? { "x-session-id": sessionId } : {}),
-    ...defaultHeaders,
-    ...options.headers,
-  };
+  const helperCommand = apiKeyHelper?.trim() || undefined;
 
   const fetchFn = (customFetch as typeof fetch) || fetch;
   let lastError: (Error & { status?: number; body?: unknown }) | undefined;
   let lastRetryAfter: string | null = null;
+  // A 401 on a request that used a helper-minted token may refresh **once** —
+  // a flag so a permanently rejected token cannot spin the retry loop.
+  let authRefreshAttempted = false;
+  let pendingImmediateRetry = false;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) {
-      const delay = getRetryDelay(attempt, lastRetryAfter);
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (pendingImmediateRetry) {
+        pendingImmediateRetry = false;
+      } else {
+        const delay = getRetryDelay(attempt, lastRetryAfter);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
+
+    // Resolve auth per attempt: with an apiKeyHelper configured the token may
+    // have rotated since the previous attempt (or was just invalidated by a
+    // 401), and the headers must carry the fresh token rather than a value
+    // captured before the loop.
+    let helperToken: string | undefined;
+    if (apiKey === undefined && helperCommand) {
+      try {
+        helperToken =
+          (await getApiKeyFromApiKeyHelper(helperCommand)) ?? undefined;
+      } catch (error) {
+        logger.error(`${logLabel} apiKeyHelper failed:`, {
+          model: params.model,
+          error: serializeError(error),
+        });
+        throw error;
+      }
+    }
+    const headers = buildHeaders({
+      staticApiKey: apiKey,
+      helperToken,
+      sessionId,
+      defaultHeaders,
+      optionsHeaders: options.headers,
+      isMessagesPath: path === "/messages" || path.endsWith("/messages"),
+    });
 
     let response: Response;
     try {
@@ -200,6 +285,29 @@ export async function postModelEndpoint(
     error.status = response.status;
     error.body = responseText;
     error.headers = response.headers;
+
+    // Only a request that actually used the helper token can be fixed by
+    // refreshing it: a 401 may simply mean that token expired. Drop the cache
+    // and retry immediately once with a freshly minted token. Without a helper
+    // token (no helper configured, or an explicit apiKey suppressed it) the
+    // 401 keeps its existing non-retryable behaviour.
+    if (
+      response.status === 401 &&
+      helperToken !== undefined &&
+      !authRefreshAttempted &&
+      attempt < MAX_RETRIES
+    ) {
+      authRefreshAttempted = true;
+      clearApiKeyHelperCache();
+      logger.warn(`${logLabel} 401, refreshing API key via helper...`, {
+        model: params.model,
+        attempt: attempt + 1,
+      });
+      lastError = error;
+      lastRetryAfter = null;
+      pendingImmediateRetry = true;
+      continue;
+    }
 
     const retryableStatus =
       response.status === 429 ||

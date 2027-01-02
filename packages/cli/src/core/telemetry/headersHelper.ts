@@ -18,13 +18,12 @@
  * object (for callers and tests) but is deliberately not logged either.
  */
 
-import { type ChildProcess } from "node:child_process";
-import { spawnHidden } from "../utils/execFileHidden.js";
 import type { HeadersProvider } from "../types/telemetry.js";
 import { logger } from "../utils/globalLogger.js";
-import { resolveSessionShell } from "../utils/shell/shellToolGate.js";
-import { POWERSHELL_SPAWN_FLAGS } from "../utils/shell/powershellProvider.js";
-import { toPosixCommand } from "../utils/windowsPaths.js";
+import {
+  runShellHelperCommand,
+  type HelperRunResult,
+} from "../utils/helperCommand.js";
 
 /** How long a single helper run may take before it is killed. */
 export const HEADERS_HELPER_TIMEOUT_MS = 30_000;
@@ -100,14 +99,6 @@ export interface HeadersHelperOptions {
   onFailure?: (error: HeadersHelperError) => void;
 }
 
-interface HelperRunResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number | null;
-  timedOut: boolean;
-  spawnError?: Error;
-}
-
 /** Read the refresh interval, letting the env var override the default. */
 function resolveRefreshMs(override?: number): number {
   if (override !== undefined) return override;
@@ -121,100 +112,6 @@ function resolveRefreshMs(override?: number): number {
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   }
   return HEADERS_HELPER_REFRESH_MS;
-}
-
-/**
- * Run the helper command through a shell.
- *
- * The shell is the session's own, the same decision that runs hooks
- * (`utils/shell/shellToolGate.ts`): Git Bash with POSIX path conversion when the
- * session has bash, PowerShell otherwise. There is no `cmd.exe` downgrade any
- * more — a machine with neither shell reports it as a spawn error instead of
- * silently running the command with different parsing (issue #1773).
- */
-function runHelperCommand(
-  command: string,
-  options: { cwd?: string; env?: Record<string, string>; timeoutMs: number },
-): Promise<HelperRunResult> {
-  return new Promise((resolve) => {
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-
-    const sessionShell = resolveSessionShell(options.cwd);
-    let child: ChildProcess;
-    try {
-      if ("problem" in sessionShell) {
-        throw new Error(sessionShell.problem);
-      }
-      const spawnArgs =
-        sessionShell.kind === "bash"
-          ? ["-c", toPosixCommand(command)]
-          : // No path conversion and no verdict wrapper: PowerShell reads
-            // `C:\...` natively, and this command's exit code only decides
-            // "headers or no headers", which any non-zero value already says.
-            [...POWERSHELL_SPAWN_FLAGS, command];
-      child = spawnHidden(sessionShell.shellPath, spawnArgs, {
-        stdio: ["ignore", "pipe", "pipe"],
-        cwd: options.cwd ?? process.cwd(),
-        env: { ...process.env, ...options.env },
-      });
-    } catch (error) {
-      resolve({
-        stdout: "",
-        stderr: "",
-        exitCode: null,
-        timedOut: false,
-        spawnError: error as Error,
-      });
-      return;
-    }
-
-    let forceKillHandle: NodeJS.Timeout | undefined;
-    const timeoutHandle = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGTERM");
-      forceKillHandle = setTimeout(() => {
-        if (!child.killed) child.kill("SIGKILL");
-      }, 2_000);
-    }, options.timeoutMs);
-
-    const settle = (result: HelperRunResult) => {
-      clearTimeout(timeoutHandle);
-      if (forceKillHandle) clearTimeout(forceKillHandle);
-      resolve(result);
-    };
-
-    child.stdout?.on("data", (data: Buffer) => {
-      stdout += data.toString();
-    });
-    child.stdout?.on("error", () => {});
-    child.stderr?.on("data", (data: Buffer) => {
-      stderr += data.toString();
-    });
-    child.stderr?.on("error", () => {});
-
-    child.on("error", (error: Error) => {
-      settle({
-        stdout: stdout.trim(),
-        stderr: stderr.trim(),
-        exitCode: null,
-        timedOut,
-        spawnError: error,
-      });
-    });
-
-    child.on("close", (code: number | null) => {
-      // A child killed by a signal (including our own timeout kill) reports a
-      // null exit code; `timedOut` tells the two apart.
-      settle({
-        stdout: stdout.trim(),
-        stderr: stderr.trim(),
-        exitCode: code,
-        timedOut,
-      });
-    });
-  });
 }
 
 /** Turn a helper run into a header object, or throw {@link HeadersHelperError}. */
@@ -341,7 +238,7 @@ export function createHeadersHelperProvider(
 
     inflight = (async () => {
       try {
-        const result = await runHelperCommand(options.command, {
+        const result = await runShellHelperCommand(options.command, {
           cwd: options.cwd,
           env: options.env,
           timeoutMs,

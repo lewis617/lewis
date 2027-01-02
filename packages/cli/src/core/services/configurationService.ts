@@ -48,6 +48,7 @@ import { parseCustomHeaders } from "../utils/stringUtils.js";
 import { ensureLewisRuntimeFilesExcluded } from "../utils/gitUtils.js";
 import { atomicWriteFile } from "../utils/atomicWrite.js";
 import { supportsVision } from "../utils/modelCapabilities.js";
+import { clearApiKeyHelperCache } from "../utils/apiKeyHelper.js";
 import type { TelemetryInitSettings } from "../telemetry/instrumentation.js";
 
 /**
@@ -273,6 +274,17 @@ export function validateConfigurationObject(
     );
   }
 
+  // Same discipline for `apiKeyHelper`: a malformed value only warns, and the
+  // helper is ignored so the session falls back to the ordinary API key chain.
+  if (
+    config.apiKeyHelper !== undefined &&
+    typeof config.apiKeyHelper !== "string"
+  ) {
+    result.warnings.push(
+      "apiKeyHelper must be a command string; ignoring it",
+    );
+  }
+
   // Validate worktree if present
   if (config.worktree !== undefined) {
     if (typeof config.worktree !== "object" || config.worktree === null) {
@@ -426,6 +438,10 @@ export class ConfigurationService {
 
       // Success case
       this.currentConfiguration = finalConfig;
+      // Settings (re)loaded: a stale apiKeyHelper token from the previous
+      // configuration must not survive into the new one (aligned with Claude
+      // Code clearing the apiKeyHelper cache whenever settings change).
+      clearApiKeyHelperCache();
 
       // Set environment variables from merged config and inject system variables
       const env = {
@@ -545,14 +561,24 @@ export class ConfigurationService {
     fetchOptions?: ClientOptions["fetchOptions"],
     fetch?: ClientOptions["fetch"],
   ): GatewayConfig {
-    // Resolve API key: override > options > env (settings.json) > process.env
-    // Note: Explicitly provided empty strings should be treated as invalid, not fall back to env
+    // Dynamic API key helper (settings `apiKeyHelper`, user layer only). The
+    // command is carried through to the transport, which resolves the token per
+    // request; it only applies when no explicit key was supplied below.
+    const resolvedApiKeyHelper =
+      this.liveConfiguration?.apiKeyHelper?.trim() || undefined;
+
+    // Resolve API key: override > options > (apiKeyHelper) > env (settings.json)
+    // > process.env.
+    // Note: Explicitly provided empty strings should be treated as invalid, not
+    // fall back to env. When an apiKeyHelper is configured, the environment key
+    // is deliberately NOT baked into `apiKey`: the transport must resolve the
+    // helper token per request, and a stale LEWIS_API_KEY must not mask it.
     let resolvedApiKey: string | undefined;
     if (apiKey !== undefined) {
       resolvedApiKey = apiKey;
     } else if (this.options.apiKey !== undefined) {
       resolvedApiKey = this.options.apiKey;
-    } else {
+    } else if (!resolvedApiKeyHelper) {
       resolvedApiKey =
         this.liveEnvSnapshot.LEWIS_API_KEY ?? process.env.LEWIS_API_KEY;
     }
@@ -570,7 +596,7 @@ export class ConfigurationService {
     }
 
     // Fallback to process.env if still not resolved (for dynamic updates in tests)
-    if (resolvedApiKey === undefined) {
+    if (resolvedApiKey === undefined && !resolvedApiKeyHelper) {
       resolvedApiKey =
         this.liveEnvSnapshot.LEWIS_API_KEY ?? process.env.LEWIS_API_KEY;
     }
@@ -603,11 +629,12 @@ export class ConfigurationService {
     // leaves the request unauthenticated — mirror the same 401 the server
     // gives for a bad token, so the log has to tell the two apart.
     logger.info(
-      `[Gateway] mode=direct baseURL=${resolvedBaseURL ?? "(unset)"} hasApiKey=${Boolean(resolvedApiKey)}`,
+      `[Gateway] mode=direct baseURL=${resolvedBaseURL ?? "(unset)"} hasApiKey=${Boolean(resolvedApiKey)} hasApiKeyHelper=${Boolean(resolvedApiKeyHelper)}`,
     );
 
     return {
       apiKey: resolvedApiKey,
+      apiKeyHelper: resolvedApiKeyHelper,
       baseURL: resolvedBaseURL,
       defaultHeaders:
         Object.keys(resolvedHeaders).length > 0 ? resolvedHeaders : undefined,
@@ -1602,6 +1629,10 @@ export function loadLewisConfigFromFile(
       models: config.models || undefined,
       marketplaces: config.marketplaces || undefined,
       otelHeadersHelper: config.otelHeadersHelper || undefined,
+      // Keep the raw value here so the merge/validation layer can warn about a
+      // non-string instead of silently dropping it.
+      apiKeyHelper:
+        config.apiKeyHelper !== undefined ? config.apiKeyHelper : undefined,
       worktree: config.worktree || undefined,
       enableRepl:
         config.enableRepl !== undefined ? config.enableRepl : undefined,
@@ -1834,6 +1865,22 @@ export function loadMergedLewisConfig(
       }
     }
 
+    // `apiKeyHelper` is the same kind of knob: its stdout is the API key, and
+    // it runs a command on this machine. Only the user's own file may set it,
+    // and a non-string value is ignored with a warning (the static key chain
+    // still applies).
+    if (config.apiKeyHelper !== undefined) {
+      if (fromRepo) {
+        logger.warn(
+          "Ignoring apiKeyHelper from a project settings file: the API key helper runs a command on this machine, so only ~/.lewis/settings.json may set it",
+        );
+      } else if (typeof config.apiKeyHelper !== "string") {
+        logger.warn("apiKeyHelper must be a command string; ignoring it");
+      } else {
+        mergedConfig.apiKeyHelper = config.apiKeyHelper;
+      }
+    }
+
     // Merge worktree (last one wins)
     if (config.worktree !== undefined) {
       mergedConfig.worktree = config.worktree;
@@ -1960,6 +2007,7 @@ export function loadMergedLewisConfig(
         ? mergedConfig.models
         : undefined,
     otelHeadersHelper: mergedConfig.otelHeadersHelper,
+    apiKeyHelper: mergedConfig.apiKeyHelper,
     worktree: mergedConfig.worktree,
     enableRepl: mergedConfig.enableRepl,
     enableReplCoreTools: mergedConfig.enableReplCoreTools,

@@ -347,6 +347,7 @@ export async function callAgent(
     // Create OpenAI client with injected configuration
     const openai = new OpenAIClient({
       apiKey: gatewayConfig.apiKey,
+      apiKeyHelper: gatewayConfig.apiKeyHelper,
       baseURL: gatewayConfig.baseURL,
       defaultHeaders: gatewayConfig.defaultHeaders,
       fetchOptions: gatewayConfig.fetchOptions,
@@ -470,6 +471,7 @@ export async function callAgent(
     if (apiType === "messages") {
       const anthropic = new AnthropicMessagesClient({
         apiKey: gatewayConfig.apiKey,
+        apiKeyHelper: gatewayConfig.apiKeyHelper,
         baseURL: gatewayConfig.baseURL,
         defaultHeaders: gatewayConfig.defaultHeaders,
         fetchOptions: gatewayConfig.fetchOptions,
@@ -1225,6 +1227,7 @@ export async function processWebContent(
   // Create OpenAI client with injected configuration
   const openai = new OpenAIClient({
     apiKey: gatewayConfig.apiKey,
+    apiKeyHelper: gatewayConfig.apiKeyHelper,
     baseURL: gatewayConfig.baseURL,
     defaultHeaders: gatewayConfig.defaultHeaders,
     fetchOptions: gatewayConfig.fetchOptions,
@@ -1285,6 +1288,7 @@ export async function processWebContent(
         {
           client: new AnthropicMessagesClient({
             apiKey: gatewayConfig.apiKey,
+            apiKeyHelper: gatewayConfig.apiKeyHelper,
             baseURL: gatewayConfig.baseURL,
             defaultHeaders: gatewayConfig.defaultHeaders,
             fetchOptions: gatewayConfig.fetchOptions,
