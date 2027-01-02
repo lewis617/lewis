@@ -8,6 +8,12 @@ import { PermissionMode } from "./permissions.js";
 
 export interface GatewayConfig {
   apiKey?: string;
+  /**
+   * Command whose stdout is the API key (settings `apiKeyHelper`). When set
+   * (and no explicit `apiKey` was supplied) the transport resolves the token
+   * per request through `utils/apiKeyHelper.ts` instead of using a static key.
+   */
+  apiKeyHelper?: string;
   baseURL?: string;
   defaultHeaders?: Record<string, string>;
   fetchOptions?: OpenAI["fetchOptions"];

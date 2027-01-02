@@ -22,9 +22,10 @@ Lewis uses several environment variables to control its core functionality. Vari
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
-| \`LEWIS_API_KEY\` | API key for the model API. | - |
+| \`LEWIS_API_KEY\` | API key for the model API. A configured top-level \`apiKeyHelper\` takes precedence over it (see below). | - |
 | \`LEWIS_BASE_URL\` | Base URL for the model API. | - |
 | \`LEWIS_CUSTOM_HEADERS\` | Custom HTTP headers for the model API. Newline-separated \`Key: Value\` pairs (e.g., \`"X-Foo: bar\\nAuthorization: Bearer xxx"\`). | - |
+| \`LEWIS_API_KEY_HELPER_TTL_MS\` | How long a token from \`apiKeyHelper\` stays cached, in milliseconds (a non-negative integer; invalid values are ignored). | \`300000\` (5 min) |
 | \`LEWIS_MODEL\` | The primary AI model to use for the agent. The top-level \`model\` scalar wins over it. | - (no built-in default: the session's model comes from the \`model\` key, the model picker or configuration) |
 | \`LEWIS_FAST_MODEL\` | The fast AI model to use for quick tasks (subagent summaries, WebFetch content processing). The top-level \`fastModel\` scalar wins over it. | - (no built-in default; the first model call fails with \`MISSING_FAST_MODEL\` when nothing provides one) |
 | \`LEWIS_VISION_MODEL\` | Vision-capable model used by the built-in \`vision\` subagent for image recognition. The built-in \`vision\` subagent is available only when this is set **and** the main model declares \`models[<model>].capabilities.vision: false\`; otherwise it is not registered (and cannot be spawned by name). Useful when the main model is fast but non-vision (e.g. DeepSeek). | - (not registered) |
@@ -76,6 +77,23 @@ Example:
   }
 }
 \`\`\`
+
+## Dynamic API Key (\`apiKeyHelper\`)
+
+If your gateway issues tokens with a lifetime, use the top-level \`apiKeyHelper\` key instead of a static \`LEWIS_API_KEY\`: its stdout (trimmed) is the token, re-run on a TTL so nothing has to be written into config or restarted:
+
+\`\`\`json
+{
+  "apiKeyHelper": "/path/to/print-api-key.sh"
+}
+\`\`\`
+
+- The token is sent as \`Authorization: Bearer <token>\` (and \`x-api-key\` for the Messages protocol).
+- Cached for 5 minutes by default; \`LEWIS_API_KEY_HELPER_TTL_MS\` overrides the TTL in milliseconds. When stale, the old token is still used while one background refresh runs; a failed refresh keeps the old token and waits a full TTL before retrying.
+- A 401 response clears the cache and retries the request once with a freshly minted token.
+- A non-zero exit, timeout (30s), empty stdout or spawn failure is reported as an error; the token is never written to logs or error messages.
+- Priority: an explicit \`apiKey\` (constructor option) > \`apiKeyHelper\` > \`LEWIS_API_KEY\`.
+- Accepted only from the user layer (\`~/.lewis/settings.json\`): a checked-out repository must not be able to name a command that runs on your machine. Reloading settings invalidates the cache.
 
 ## Telemetry
 
@@ -1423,6 +1441,7 @@ For detailed guidance on creating plugins and marketplaces, see [PLUGINS.md](\${
 - \`terminalTitleFromRename\`: Whether the terminal tab / window title follows the session title set with \`/rename\` (default \`true\`; same key name as Claude Code's setting). Set \`false\` to ignore session custom titles and show the conversation topic (first user message) instead. The interactive TUI writes OSC 0 as \`<mark> <title>\`: a static \`✳\`, or \`◐\` / \`◑\` alternating every 960 ms while a turn runs (paused in tmux / screen / zellij, during confirmations, \`/btw\`, and when \`prefersReducedMotion\` is on); no title is written when stdout is not a TTY, in \`-p\` / \`--print\` / \`--daemon\` runs, or when \`LEWIS_DISABLE_TERMINAL_TITLE\` is truthy. Read from the user layer (\`~/.lewis/settings.json\`) like \`prefersReducedMotion\`.
 - \`cleanupPeriodDays\`: Retention in days for **both** session transcripts and stale temporary worktrees (default \`30\`; \`0\` disables cleanup). Read once per process at startup, so it is the one key here that live reload does not revisit. Auto-memory directories are never deleted, and if the settings file has validation errors while this key is set, cleanup is skipped entirely rather than guessed from a half-read config. On the worktree side only the throwaway ones lewis creates for a subagent's \`isolation: worktree\` are eligible (name prefix \`sa-\`, which user-chosen names may not use) — a worktree you asked for by name, or one with uncommitted/unpushed work, is never touched.
 - \`nonDeferrableBuiltins\`: Built-in tool names that must stay declared instead of being loaded on demand (the "do not defer" override).
+- \`apiKeyHelper\`: Command whose stdout is the model API key / bearer token, for gateways that issue short-lived tokens. Refreshed on a TTL (default 5 minutes, \`LEWIS_API_KEY_HELPER_TTL_MS\` overrides), invalidated once on a 401, and accepted only from \`~/.lewis/settings.json\`. An explicit \`apiKey\` wins over the helper, which wins over \`LEWIS_API_KEY\`. See the Dynamic API Key section of [ENV.md](\${LEWIS_SKILL_DIR}/ENV.md).
 
 \`\`\`json
 {

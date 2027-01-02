@@ -29,6 +29,28 @@ lewis
 Settings live in `~/.lewis/settings.json` (global) and
 `<workdir>/.lewis/settings.local.json` (project-local).
 
+### Dynamic API key (`apiKeyHelper`)
+
+If your gateway issues short-lived tokens, let a command mint them instead of
+writing a static key into the environment:
+
+```json
+{
+  "apiKeyHelper": "/path/to/print-api-key.sh"
+}
+```
+
+The command's stdout (trimmed) is used as the token, sent as
+`Authorization: Bearer <token>` — and `x-api-key` as well for the Messages
+protocol. Lewis runs it through the session shell with a 30-second timeout and
+caches the result for 5 minutes; `LEWIS_API_KEY_HELPER_TTL_MS` overrides the
+TTL in milliseconds. When the TTL expires the stale token is still returned
+while one background refresh runs; a 401 clears the cache and retries the
+request once. An explicitly passed `apiKey` wins over the helper, which wins
+over `LEWIS_API_KEY`. Like `otelHeadersHelper`, the key is read **only** from
+the user layer (`~/.lewis/settings.json`) — a project's settings file cannot
+name a command that runs on this machine.
+
 ### Terminal notifications
 
 The interactive TUI notifies you when a turn finishes, when a permission

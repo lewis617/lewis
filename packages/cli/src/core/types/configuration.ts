@@ -174,6 +174,19 @@ export interface LewisConfiguration {
    * able to name a command that runs here (see `loadMergedLewisConfig`).
    */
   otelHeadersHelper?: string;
+  /**
+   * Command whose stdout is an API key / bearer token, re-run on a TTL so a
+   * rotating credential never has to be written into config or shipped in a
+   * build (aligned with Claude Code's `apiKeyHelper` — same name, same
+   * top-level position). The token is sent as `Authorization: Bearer <token>`
+   * (and `x-api-key` for the Messages protocol), refreshed in the background
+   * when the TTL expires, and re-fetched once on a 401.
+   *
+   * Like `otelHeadersHelper`, this names a command that runs on this machine,
+   * so only the user layer (`~/.lewis/settings.json`) may set it — a
+   * checked-out repository must not be able to point it at something.
+   */
+  apiKeyHelper?: string;
   /** Worktree configuration */
   worktree?: {
     /** Base ref for new worktrees: "fresh" (origin/<default-branch>, default) | "head" (local HEAD) */
