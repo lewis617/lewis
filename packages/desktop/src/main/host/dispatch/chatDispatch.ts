@@ -42,7 +42,6 @@ export class ChatDispatchDomain {
         await this.handleSendMessage(
           msg.text as string,
           msg.images as Array<{ data: string; mediaType: string }> | undefined,
-          msg.force as boolean | undefined,
           pid,
         );
         break;

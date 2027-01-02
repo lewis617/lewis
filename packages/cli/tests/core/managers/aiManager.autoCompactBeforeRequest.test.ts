@@ -132,6 +132,8 @@ function makeContainer(
   c.register("MessageQueue", {
     hasNotifications: vi.fn().mockReturnValue(false),
     drainNotifications: vi.fn().mockReturnValue([]),
+    takeFoldable: vi.fn().mockReturnValue([]),
+    requeueFront: vi.fn(),
   });
   c.register("ReversionManager", null);
   c.register("HookManager", null);

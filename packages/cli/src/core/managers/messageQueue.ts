@@ -13,11 +13,33 @@ export interface QueuedMessage {
   editable?: boolean; // default true
 }
 
+/**
+ * Whether a queued entry may be folded into the running turn at the next
+ * tool-result boundary.
+ *
+ * Only plain user prompts fold: a slash/skill command is parsed and executed
+ * after it leaves the queue (`InteractionService.sendMessage`), so it cannot
+ * ride a request and has to wait for the turn to end; `!` bang commands run
+ * outside the model loop, and notifications have their own drain points.
+ * A lone `/` is a user prompt, matching the judge in `Agent.sendMessage`.
+ */
+export function isMidTurnFoldable(message: QueuedMessage): boolean {
+  if ((message.type ?? "message") !== "message") return false;
+  const trimmed = message.content.trim();
+  return !(trimmed.startsWith("/") && trimmed !== "/");
+}
+
 export class MessageQueue {
   private queue: QueuedMessage[] = [];
   private nextId = 0;
   private _state: QueueState = "idle";
   onMessageEnqueued?: () => void;
+  /**
+   * Fired when items leave the queue for a reason the hosts must mirror — the
+   * mid-turn fold taking a batch out, or putting it back on abort. The
+   * per-call emitters in `Agent` (enqueue / remove / dequeue) stay as they are.
+   */
+  onQueueChanged?: () => void;
 
   get state(): QueueState {
     return this._state;
@@ -46,6 +68,39 @@ export class MessageQueue {
 
   dequeue(): QueuedMessage | null {
     return this.queue.shift() ?? null;
+  }
+
+  /**
+   * Take every mid-turn-foldable entry out of the queue, in insertion order,
+   * in one go (no cap). Slash commands, bang commands and notifications stay
+   * where they are, and their relative order is unchanged.
+   */
+  takeFoldable(): QueuedMessage[] {
+    const taken: QueuedMessage[] = [];
+    const remaining: QueuedMessage[] = [];
+    for (const msg of this.queue) {
+      if (isMidTurnFoldable(msg)) {
+        taken.push(msg);
+      } else {
+        remaining.push(msg);
+      }
+    }
+    if (taken.length === 0) return taken;
+    this.queue = remaining;
+    this.onQueueChanged?.();
+    return taken;
+  }
+
+  /**
+   * Put a fold batch that was never consumed back at the head of the queue, in
+   * its original order. An abort landing between the take and the request
+   * going out is the only caller, so the items belong in front of anything
+   * queued while the batch was in flight.
+   */
+  requeueFront(items: readonly QueuedMessage[]): void {
+    if (items.length === 0) return;
+    this.queue = [...items, ...this.queue];
+    this.onQueueChanged?.();
   }
 
   /**

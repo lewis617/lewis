@@ -106,23 +106,23 @@ describe("DesktopHost S1 core message dispatch", () => {
     expect(message.blocks?.[0]?.content).toContain("请先选择工作目录");
   });
 
-  it("sendMessage forwards text, images and force to the bound agent, and routes bang", async () => {
+  it("sendMessage forwards text and images to the bound agent, and routes bang", async () => {
     const host = makeHost();
     const agent = fakeAgent();
     host.panes[0].agent = agent as never;
     host.agentHosts.set(agent as never, LOCAL_HOST);
 
+    // A stale webview may still carry `force`; the host drops it — every
+    // message is queued, so the agent gets text and images only.
     await host.handleWebviewMessage({
       command: "sendMessage",
       text: "hello",
       images: [{ data: "/tmp/shot.png", mediaType: "image/png" }],
       force: true,
     });
-    expect(agent.sendMessage).toHaveBeenCalledWith(
-      "hello",
-      [{ path: "/tmp/shot.png", mimeType: "image/png" }],
-      true,
-    );
+    expect(agent.sendMessage).toHaveBeenCalledWith("hello", [
+      { path: "/tmp/shot.png", mimeType: "image/png" },
+    ]);
 
     await host.handleWebviewMessage({
       command: "sendMessage",

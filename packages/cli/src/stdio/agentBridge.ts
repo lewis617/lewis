@@ -476,7 +476,6 @@ export class AgentBridge {
           p as unknown as {
             text: string;
             images?: UserImage[];
-            force?: boolean;
           },
           sessionId,
         );
@@ -494,10 +493,7 @@ export class AgentBridge {
         return this.closeBtw(p.segmentId as string, sessionId);
       case "abortMessage":
         return this.abortMessage(
-          {
-            clearQueue: p.clearQueue as boolean | undefined,
-            resumeQueue: p.resumeQueue as boolean | undefined,
-          },
+          { clearQueue: p.clearQueue as boolean | undefined },
           sessionId,
         );
       case "clearMessages":
@@ -2187,7 +2183,6 @@ export class AgentBridge {
     params: {
       text: string;
       images?: UserImage[];
-      force?: boolean;
     },
     sessionId?: string,
   ): Promise<null> {
@@ -2202,21 +2197,6 @@ export class AgentBridge {
       );
     } catch {
       // Best-effort; don't block message sending on history save failure
-    }
-    if (params.force) {
-      // "Send now" for one queued item: interrupt the running turn but keep the
-      // rest of the queue — the host removes the picked item separately, and
-      // everything it did not touch must still be delivered afterwards.
-      //
-      // `resumeQueue: false` because this call is itself the sender of the next
-      // message: resuming the queue inside the abort would start the *next*
-      // queued item's turn first and push the picked one to the tail. The abort
-      // must be immediately followed by `sendMessage` with nothing awaited in
-      // between — the abort resets the loading flag, which is the gate a queued
-      // item waits behind (realhost smoke: with a history write between the
-      // abort and the send, a `deleteQueuedMessageById` landing in that gap
-      // started the remaining message immediately).
-      entry.agent.abortMessage({ resumeQueue: false });
     }
     await entry.agent.sendMessage(
       params.text,
@@ -2316,7 +2296,7 @@ export class AgentBridge {
   }
 
   private async abortMessage(
-    params: { clearQueue?: boolean; resumeQueue?: boolean } | undefined,
+    params: { clearQueue?: boolean } | undefined,
     sessionId?: string,
   ): Promise<null> {
     const entry = this.requireSession(sessionId);

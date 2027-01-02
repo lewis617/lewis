@@ -1646,13 +1646,6 @@ export interface SendOptions {
   /** Seconds to wait for the reply; 0 (default) = async dispatch: inject the
    * message and exit immediately without waiting (fire-and-forget). */
   wait: number;
-  /**
-   * `--now`: interrupt the turn that is running right now (its unfinished
-   * output is discarded) and dispatch this message instead of queueing it
-   * behind that turn. Queued messages that are not this one are kept and go
-   * out afterwards (the daemon's `sendMessage {force}` path).
-   */
-  now?: boolean;
 }
 
 /**
@@ -1663,13 +1656,6 @@ export interface SendOptions {
  * message is delivered (the message lands in history on an idle session, or is
  * enqueued when the session is busy) — the sender never blocks on the reply,
  * progress is tracked via `status`.
- *
- * `--now` changes *where the message lands*, not how the command waits: the
- * running turn is interrupted (its unfinished output is discarded), the rest of
- * the queue is kept, and this message starts immediately. That is the daemon's
- * `force` path, rather than "abort, then send" from the shell, which would let
- * the abort resume the queue
- * and push this message to the tail.
  *
  * Completion detection (wait mode): `sendMessage` on an idle session resolves
  * only after the whole turn finishes (InteractionService awaits
@@ -1762,15 +1748,11 @@ export async function daemonSendCommand(
     fail(`lewis daemon send failed: ${(err as Error).message}`);
   }
 
-  // `--now` is the only thing that ever sets `force`: the daemon's `force`
-  // handler already does the whole "interrupt the running turn (without
-  // resuming the queue), then send this message" sequence in one go
-  // (agentBridge `sendMessage`), so the CLI has nothing to re-implement. Without the flag the key is absent,
-  // so the default path stays byte-identical to before — a default send must
-  // never quietly start interrupting turns.
-  const sendParams = options.now
-    ? { text: message, force: true }
-    : { text: message };
+  // Every send goes through the queue: on an idle session the message starts a
+  // turn, on a busy one the daemon queues it — a plain prompt folds into the
+  // running turn at the next tool-result boundary, and anything else
+  // (slash commands, bang) waits for the turn to end.
+  const sendParams = { text: message };
 
   if (options.wait <= 0) {
     // Async dispatch mode (default, --wait 0): exit as soon as the message is

@@ -76,7 +76,7 @@ lewis daemon send <sessionId> <message>                # async dispatch (the def
 lewis daemon send <sessionId> <message> --wait 600     # wait up to 600s and print the reply
 \`\`\`
 
-- The default is fire-and-forget: the command exits 0 (printing \`Sent message to session: <sessionId>\`) as soon as the message is **delivered**. On an idle session it lands in history and the turn starts; on a busy session it is queued and takes effect when the current turn finishes.
+- The default is fire-and-forget: the command exits 0 (printing \`Sent message to session: <sessionId>\`) as soon as the message is **delivered**. On an idle session it lands in history and the turn starts; on a busy session it is queued — a plain prompt is folded into the running turn at the next tool-result boundary, while a slash command or \`!\` command waits for the current turn to finish.
 - \`--wait <seconds>\` blocks until the reply to *that* message arrives and prints only the assistant's final reply text. On timeout it exits non-zero; if the session is stuck on a pending approval it says so and points at \`respond\`.
 - A \`send --wait\` failure of \`Message aborted before producing a reply\` means the turn was interrupted mid-generation — the message was delivered, it just never produced text.
 
@@ -84,18 +84,16 @@ lewis daemon send <sessionId> <message> --wait 600     # wait up to 600s and pri
 
 To block on the work instead of checking it, follow the send with \`lewis daemon wait <sessionId> --from-busy\` — the flag covers the moment right after an async send where the session still reports idle (§5).
 
-## 4. Changing your mind: send --now
+## 4. Correcting a running turn
 
-A \`send\` to a *generating* session is queued, not applied immediately — the current turn runs to completion first. To correct a task or change its scope mid-flight, send it with \`--now\`:
+There is no \`send now\`: every \`send\` goes through the queue. A plain message sent to a *generating* session folds into the running turn at the next tool-result boundary, so the agent acts on your correction without the turn being interrupted; queued items keep their arrival order and nothing is dropped. A slash command or \`!\` command sent mid-turn waits for the current turn to finish first.
 
 \`\`\`bash
-lewis daemon send <sessionId> <corrected task> --now                      # interrupt the current turn, start this
-lewis daemon send <sessionId> <corrected task> --now --wait 600           # ...and wait for its reply
+lewis daemon send <sessionId> <corrected task>              # queued: folds into the running turn
+lewis daemon send <sessionId> <corrected task> --wait 600   # ...and wait for a reply
 \`\`\`
 
-\`--now\` interrupts the running turn (its unfinished output is discarded), **keeps** the rest of the queue, and starts this message immediately. Use it for a changed requirement, a narrower scope, or a wrong direction.
-
-Do **not** reproduce it as \`abort\` + \`send\`: a plain \`abort\` lets the queue resume on its own, so a message already waiting can start a turn ahead of your correction. Reach for \`lewis daemon abort <sessionId>\` only when you want the session **stopped** — no next turn — e.g. to look at the state by hand first. \`abort\` is idempotent and a no-op on an idle session; neither command clears completed history or touches the permission mode.
+To **stop** the session instead — no next turn — use \`lewis daemon abort <sessionId>\`. Queued user input is kept across an abort and resumes right after it. \`abort\` is idempotent and a no-op on an idle session; no command clears completed history or touches the permission mode.
 
 ## 5. Monitoring
 

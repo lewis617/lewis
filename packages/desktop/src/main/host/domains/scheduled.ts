@@ -207,7 +207,7 @@ postScheduledTasks(this: DesktopHost): void {
             console.warn("[DesktopHost] 定时任务设置模型失败:", error),
           );
       }
-      await agent.sendMessage(task.prompt, undefined, false);
+      await agent.sendMessage(task.prompt);
     } catch (error) {
       return {
         sessionId,

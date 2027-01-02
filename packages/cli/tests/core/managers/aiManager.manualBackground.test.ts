@@ -128,6 +128,8 @@ describe("AIManager 手动转后台后是否继续本轮", () => {
     container.register("MessageQueue", {
       hasNotifications: vi.fn().mockReturnValue(false),
       drainNotifications: vi.fn().mockReturnValue([]),
+    takeFoldable: vi.fn().mockReturnValue([]),
+    requeueFront: vi.fn(),
     });
     return container;
   }

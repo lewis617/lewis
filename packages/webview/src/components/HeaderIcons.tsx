@@ -125,12 +125,6 @@ export const QueueEditIcon: React.FC<IconProps> = ({
   <i className={iconClass("edit", className)} aria-hidden="true" />
 );
 
-export const QueueSendIcon: React.FC<IconProps> = ({
-  className = "header-icon",
-}) => (
-  <i className={iconClass("arrow-up", className)} aria-hidden="true" />
-);
-
 export const PermModeAskIcon: React.FC<IconProps> = ({
   className = "header-icon",
 }) => (

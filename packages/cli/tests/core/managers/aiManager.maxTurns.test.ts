@@ -114,6 +114,8 @@ describe("AIManager maxTurns", () => {
     container.register("MessageQueue", {
       hasNotifications: vi.fn().mockReturnValue(false),
       drainNotifications: vi.fn().mockReturnValue([]),
+    takeFoldable: vi.fn().mockReturnValue([]),
+    requeueFront: vi.fn(),
     });
     return container;
   }

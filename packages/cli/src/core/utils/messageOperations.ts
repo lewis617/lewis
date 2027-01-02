@@ -21,6 +21,13 @@ export interface UserMessageParams {
   isMeta?: boolean;
   /** 见 `Message.startsTurn`：这一行开启新的一段。 */
   startsTurn?: boolean;
+  /**
+   * Provenance metadata stored on the row (`Message.additionalFields`). Never
+   * rendered into the request for a user row — `convertMessagesForAPI` spreads
+   * it on assistant rows only. A mid-turn folded message carries its queue
+   * entry id here (`queueMessageId`).
+   */
+  additionalFields?: Record<string, unknown>;
 }
 
 // Parameter interfaces for message operations
@@ -166,6 +173,7 @@ export const addUserMessageToMessages = ({
   id,
   isMeta,
   startsTurn,
+  additionalFields,
 }: AddUserMessageParams): Message[] => {
   const blocks: Message["blocks"] = [];
 
@@ -202,6 +210,7 @@ export const addUserMessageToMessages = ({
     timestamp: new Date().toISOString(),
     ...(isMeta !== undefined && { isMeta }),
     ...(startsTurn !== undefined && { startsTurn }),
+    ...(additionalFields !== undefined && { additionalFields }),
   };
   return [...messages, userMessage];
 };

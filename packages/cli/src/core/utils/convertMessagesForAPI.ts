@@ -12,6 +12,10 @@ import {
 } from "openai/resources.js";
 import { logger } from "./globalLogger.js";
 import { renderAttachment } from "./attachmentRenderers.js";
+import {
+  isMidTurnQueuedMessage,
+  renderMidTurnQueuedCommand,
+} from "./midTurnQueuedCommand.js";
 
 /** What an image becomes when a request sends no image bytes at all. */
 const STRIPPED_IMAGE_NOTE = "[image]";
@@ -394,6 +398,12 @@ export async function convertMessagesForAPI(
     } else if (message.role === "user") {
       // User messages converted to standard format
       const contentParts: ChatCompletionContentPart[] = [];
+      // A row folded in from the queue mid-turn carries the marker the fold
+      // wrote (`queueMessageId`). Only the request wraps its text with the
+      // packing Claude Code gives the model; the row itself (transcript,
+      // display, rewind, resume) keeps the user's own text. Images below stay
+      // unwrapped.
+      const midTurnQueued = isMidTurnQueuedMessage(message);
 
       for (const block of message.blocks) {
         // Add text content - only if it has meaningful content
@@ -402,7 +412,10 @@ export async function convertMessagesForAPI(
           block.content &&
           block.content.trim().length > 0
         ) {
-          const textForApi = block.customCommandContent ?? block.content;
+          const rawTextForApi = block.customCommandContent ?? block.content;
+          const textForApi = midTurnQueued
+            ? renderMidTurnQueuedCommand(rawTextForApi)
+            : rawTextForApi;
           contentParts.push({
             type: "text",
             text: textForApi,

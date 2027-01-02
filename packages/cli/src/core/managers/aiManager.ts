@@ -130,6 +130,10 @@ import { recoverTruncatedJson } from "../utils/stringUtils.js";
 import { ConfigurationService } from "../services/configurationService.js";
 import { isLeanPromptEnabled } from "../services/leanPrompt.js";
 import type { MessageQueue } from "./messageQueue.js";
+import {
+  buildMidTurnFoldBatch,
+  type MidTurnFoldBatch,
+} from "../utils/midTurnQueuedCommand.js";
 import { logger } from "../utils/globalLogger.js";
 import {
   logOTelEvent,
@@ -2786,6 +2790,12 @@ ${question}`;
       // matching Claude Code's maxOutputTokensRecoveryCount semantics.
       let maxOutputTokensRecoveryCount = 0;
 
+      // Queued user messages taken for the request about to be sent. The rows
+      // are only projected into that request until the request actually goes
+      // out; anything still pending when the iteration ends (abort, error) is
+      // put back at the front of the queue in its original order.
+      let pendingFold: MidTurnFoldBatch | null = null;
+
       inner: while (true) {
         try {
           // Save session in each iteration to ensure message persistence
@@ -2930,11 +2940,28 @@ ${question}`;
             if (pendingNotifications.length > 0) {
               await this.injectTaskNotifications(pendingNotifications);
             }
+
+            // Plain user messages typed while this turn was running fold into
+            // the same turn here, at the same boundary — after notifications,
+            // in insertion order, all of them at once. Slash commands, bang
+            // entries and notifications never fold (they keep their place for
+            // the turn end). The rows are only projected into the request
+            // below until the request is really about to be sent, so a turn
+            // aborted before then consumes nothing.
+            const foldable = this.getMessageQueue()?.takeFoldable() ?? [];
+            if (foldable.length > 0) {
+              pendingFold = buildMidTurnFoldBatch(foldable);
+            }
           }
 
           // Refresh messages in case compaction replaced the history.
           const refreshedMessages = await convertMessagesForAPI(
-            this.messageManager.getMessages(),
+            pendingFold
+              ? [
+                  ...this.messageManager.getMessages(),
+                  ...pendingFold.rows.map((row) => row.user),
+                ]
+              : this.messageManager.getMessages(),
             {
               supportsVision: supportsVision(currentModelConfig.capabilities),
               reasoningSignatures:
@@ -3055,6 +3082,27 @@ ${question}`;
             },
             this.telemetryContext,
           ).catch(() => {}); // Non-blocking
+
+          // Commit the fold at the point the request actually goes out, which
+          // is what "consumed" means here: before this line the rows lived
+          // only in the outgoing request, so an abort that landed first puts
+          // the entries back at the front of the queue instead of losing
+          // them. Once committed the rows stay in the history — an abort
+          // after this point leaves them for the next request rather than
+          // folding or sending them twice.
+          if (pendingFold) {
+            if (
+              abortController.signal.aborted ||
+              toolAbortController.signal.aborted
+            ) {
+              this.getMessageQueue()?.requeueFront(pendingFold.entries);
+            } else {
+              this.messageManager.addMidTurnFoldRows(
+                pendingFold.rows.map((row) => row.user),
+              );
+            }
+            pendingFold = null;
+          }
 
           const result = await trackCliOperation(
             "llm",
@@ -3332,6 +3380,13 @@ ${question}`;
           // No tool calls (or stop conditions) → inner loop done
           break inner;
         } catch (error) {
+          // A fold that was taken but never committed is not consumed: put the
+          // entries back at the front of the queue so nothing typed is lost.
+          if (pendingFold) {
+            this.getMessageQueue()?.requeueFront(pendingFold.entries);
+            pendingFold = null;
+          }
+
           // 用户取消不是故障：中断不记 error 事件，否则每按一次 Esc 都往监控里灌一条
           // ERROR，告警曲线直接失去意义。判据取中断信号本身 —— aiService 会把
           // AbortError 换成普通 Error，按文案判断会随文案改动失效（与上面取子任务
@@ -3469,8 +3524,8 @@ ${question}`;
         // aligned with Claude Code which fires Stop hooks unconditionally).
         // Skip injection when this turn was aborted: folding a pending
         // notification in would restart the loop and resurrect the aborted
-        // turn — if a concurrent sendMessage is already running (e.g. the
-        // queue's "send now" button), it would spawn a second, orphaned,
+        // turn — if a concurrent sendMessage is already running (a queued
+        // message starting the next turn), it would spawn a second, orphaned,
         // uninterruptible agent loop. The notification stays queued for the
         // next turn.
         if (

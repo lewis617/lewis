@@ -217,6 +217,8 @@ describe("AIManager", () => {
     container.register("MessageQueue", {
       hasNotifications: vi.fn().mockReturnValue(false),
       drainNotifications: vi.fn().mockReturnValue([]),
+      takeFoldable: vi.fn().mockReturnValue([]),
+      requeueFront: vi.fn(),
     });
 
     // Create AIManager instance
@@ -311,6 +313,8 @@ describe("AIManager", () => {
     fastContainer.register("MessageQueue", {
       hasNotifications: vi.fn().mockReturnValue(false),
       drainNotifications: vi.fn().mockReturnValue([]),
+      takeFoldable: vi.fn().mockReturnValue([]),
+      requeueFront: vi.fn(),
     });
 
     const fastSubagent = new AIManager(fastContainer, {
@@ -362,6 +366,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithLanguage = new AIManager(container, {
@@ -428,6 +434,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const freshInstallManager = new AIManager(container, {
@@ -525,6 +533,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithLanguage = new AIManager(container, {
@@ -907,6 +917,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithPermissions = new AIManager(container, {
@@ -975,6 +987,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithPermissions = new AIManager(container, {
@@ -1041,6 +1055,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithPermissions = new AIManager(container, {
@@ -1098,6 +1114,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerWithAutoMemory = new AIManager(container, {
@@ -1148,6 +1166,8 @@ describe("AIManager", () => {
       container.register("MessageQueue", {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       });
 
       const aiManagerDisabledAutoMemory = new AIManager(container, {
@@ -1706,6 +1726,8 @@ describe("AIManager", () => {
       const mockMessageQueue = {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       };
 
       const mockHookManager = {
@@ -1861,6 +1883,8 @@ describe("AIManager", () => {
       const mockMessageQueue = {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       };
 
       const mockHookManager = {
@@ -1941,6 +1965,8 @@ describe("AIManager", () => {
       const mockMessageQueue = {
         hasNotifications: vi.fn().mockReturnValue(false),
         drainNotifications: vi.fn().mockReturnValue([]),
+        takeFoldable: vi.fn().mockReturnValue([]),
+        requeueFront: vi.fn(),
       };
 
       const mockHookManager = {
