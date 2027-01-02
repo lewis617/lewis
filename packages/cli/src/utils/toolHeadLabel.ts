@@ -2,7 +2,6 @@ import type { ToolBlock } from "../core/index.js";
 import {
   AGENT_TOOL_NAME,
   BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   REPL_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,
   TASK_UPDATE_TOOL_NAME,
@@ -20,7 +19,9 @@ import { toOneLine } from "./oneLine.js";
  */
 const DESCRIPTION_AS_HEAD_TOOLS: ReadonlySet<string> = new Set([
   BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
+  // Legacy name only: old transcripts still carry `PowerShell` blocks even
+  // though the tool no longer exists, and their head label must keep rendering.
+  "PowerShell",
   REPL_TOOL_NAME,
   AGENT_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,

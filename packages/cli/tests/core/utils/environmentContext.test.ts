@@ -17,7 +17,6 @@ import {
 import { createAttachmentBlock } from "@core/utils/attachmentBlocks.js";
 import { isGitRepository } from "@core/utils/gitUtils.js";
 import { resolveShellKind } from "@core/utils/shell/shellToolGate.js";
-import { getPowerShellEdition } from "@core/utils/shell/powershellDetection.js";
 import type { Message } from "@core/types/messaging.js";
 import type { WorktreeSession } from "@core/utils/worktreeSession.js";
 
@@ -28,9 +27,6 @@ vi.mock("@core/utils/gitUtils.js", () => ({
 vi.mock("@core/utils/shell/shellToolGate.js", () => ({
   collectShellToolGateInput: vi.fn(),
   resolveShellKind: vi.fn(),
-}));
-vi.mock("@core/utils/shell/powershellDetection.js", () => ({
-  getPowerShellEdition: vi.fn(),
 }));
 
 const worktreeSessionActive: WorktreeSession = {
@@ -178,12 +174,16 @@ describe("environmentContext", () => {
       );
     });
 
-    it("reports the PowerShell shell when the session switched to it", () => {
-      vi.mocked(resolveShellKind).mockReturnValue("powershell");
-      vi.mocked(getPowerShellEdition).mockReturnValue("core");
+    it("reports the no-shell state when Git Bash is missing", () => {
+      vi.mocked(resolveShellKind).mockReturnValue("none");
 
       const snapshot = readEnvironmentSnapshot({ workdir: "/some/path" })!;
-      expect(renderEnvironmentBlock(snapshot)).toContain("Shell: PowerShell 7");
+      expect(renderEnvironmentBlock(snapshot)).toContain(
+        "Shell: none available",
+      );
+      expect(renderEnvironmentBlock(snapshot)).toContain(
+        "LEWIS_GIT_BASH_PATH",
+      );
     });
 
     it("returns null when there is no working directory", () => {
@@ -309,14 +309,13 @@ describe("environmentContext", () => {
       const first = buildEnvironmentContextAnnouncement(null, options)!;
       const state = collectEnvironmentContextState([metaMessage(first)]);
 
-      vi.mocked(resolveShellKind).mockReturnValue("powershell");
-      vi.mocked(getPowerShellEdition).mockReturnValue("core");
+      vi.mocked(resolveShellKind).mockReturnValue("none");
 
       const next = buildEnvironmentContextAnnouncement(state, options)!;
       const [heading, line, ...rest] = bodyLines(next);
 
       expect(heading).toBe(ENVIRONMENT_UPDATE_HEADING);
-      expect(line).toMatch(/^Shell: PowerShell 7 .* \(was zsh\)$/);
+      expect(line).toMatch(/^Shell: none available .* \(was zsh\)$/);
       expect(rest).toEqual([]);
     });
 
@@ -418,21 +417,20 @@ describe("environmentContext", () => {
       ]);
 
       // Third change: only the new fact, not a running recap of both changes.
-      vi.mocked(resolveShellKind).mockReturnValue("powershell");
-      vi.mocked(getPowerShellEdition).mockReturnValue("core");
+      vi.mocked(resolveShellKind).mockReturnValue("none");
       const third = buildEnvironmentContextAnnouncement(
         collectEnvironmentContextState([metaMessage(second)]),
         options,
       )!;
       expect(bodyLines(third)).toEqual([
         ENVIRONMENT_UPDATE_HEADING,
-        "Shell: PowerShell 7 (pwsh — `&&` and `||` are available) (was zsh)",
+        "Shell: none available (Git Bash was not found — install Git for Windows or set LEWIS_GIT_BASH_PATH; shell commands cannot run, use the file tools instead) (was zsh)",
       ]);
       // Every payload holds the complete snapshot, so the chain never loses
       // earlier facts.
       expect(snapshotOf(third)).toMatchObject({
         isGitRepo: false,
-        shell: "PowerShell 7 (pwsh — `&&` and `||` are available)",
+        shell: "none available (Git Bash was not found — install Git for Windows or set LEWIS_GIT_BASH_PATH; shell commands cannot run, use the file tools instead)",
       });
 
       // Going back to the first value is a change relative to the newest

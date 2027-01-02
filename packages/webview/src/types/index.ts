@@ -1339,7 +1339,7 @@ export interface ConfigurationData {
   /** Auto-memory extraction turn frequency, 1–100 */
   autoMemoryFrequency?: number;
   /**
-   * 是否把七个核心工具（`Read` / `Glob` / `Grep` / `Bash` / `PowerShell` /
+   * 是否把六个核心工具（`Read` / `Glob` / `Grep` / `Bash` /
    * `Write` / `Edit`）收进 REPL（Code Mode）的脚本（settings.json 顶层
    * `enableReplCoreTools`，缺省为**开**）。总开关 `enableRepl` 不进设置页
    * （spec core/repl-tool.md 边界说明「设置页只露二级开关」）。

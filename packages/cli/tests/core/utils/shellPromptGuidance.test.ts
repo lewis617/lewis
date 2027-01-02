@@ -10,8 +10,8 @@
 import { describe, expect, it } from "vitest";
 import { subagents } from "@core/builtin/subagents.js";
 import {
+  BASH_TOOL_NAME,
   GREP_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   READ_TOOL_NAME,
   REPL_TOOL_NAME,
 } from "@core/constants/tools.js";
@@ -43,17 +43,17 @@ describe("renderShellGuidance", () => {
   it("keeps a line token's indentation on every line it expands to", () => {
     const rendered = renderShellGuidance(
       "Section:\n   {{LEWIS_SHELL_RESTRICTIONS}}\n",
-      "powershell",
+      "bash",
     );
 
-    expect(rendered.split("\n")[1]).toMatch(/^ {3}- Use PowerShell ONLY/);
-    expect(rendered.split("\n")[2]).toMatch(/^ {3}- NEVER use PowerShell for:/);
+    expect(rendered.split("\n")[1]).toMatch(/^ {3}- Use Bash ONLY/);
+    expect(rendered.split("\n")[2]).toMatch(/^ {3}- NEVER use Bash for:/);
   });
 
   it("replaces an inline token inside a sentence", () => {
     const rendered = renderShellGuidance(
       "using {{LEWIS_SHELL_SEARCH_INLINE}} to look around",
-      "powershell",
+      "none",
     );
 
     expect(rendered).toBe("using Glob / Grep and Read to look around");
@@ -80,8 +80,8 @@ describe("Explore / general-purpose prompt, with the core tools pooled", () => {
   });
 
   it("still names the shell, in the form a script can run it", () => {
-    expect(renderShellGuidance(explore, "powershell", true)).toContain(
-      scriptCall(POWERSHELL_TOOL_NAME, '{ command: "..." }'),
+    expect(renderShellGuidance(explore, "bash", true)).toContain(
+      scriptCall(BASH_TOOL_NAME, '{ command: "..." }'),
     );
   });
 
@@ -96,7 +96,7 @@ describe("Explore / general-purpose prompt, with the core tools pooled", () => {
   });
 
   it("leaves no placeholder behind in either mode", () => {
-    for (const kind of ["bash", "powershell", "none"] as const) {
+    for (const kind of ["bash", "none"] as const) {
       for (const pooled of [false, true]) {
         for (const text of [explore, plan, generalPurpose, vision]) {
           expect(renderShellGuidance(text, kind, pooled)).not.toMatch(
@@ -126,49 +126,29 @@ describe("Explore / Plan prompt, by session shell", () => {
     expect(rendered).toContain(
       "- NEVER use Bash for: mkdir, touch, rm, cp, mv, git add, git commit, npm install, pip install, or any file creation/modification",
     );
-    expect(rendered).not.toContain("PowerShell");
-  });
-
-  it("names PowerShell and its own verbs when there is no Git Bash", () => {
-    const rendered = renderShellGuidance(explore, "powershell");
-
-    expect(rendered).toContain("- Use Glob for broad file pattern matching");
-    expect(rendered).toContain(
-      "- Use Grep for searching file contents with regex",
-    );
-    expect(rendered).toContain(
-      "- Use PowerShell ONLY for read-only operations (Get-ChildItem, git status, git log, git diff, Get-Content, Select-Object -First/-Last)",
-    );
-    expect(rendered).toContain(
-      "- NEVER use PowerShell for: New-Item, Remove-Item, Copy-Item, Move-Item, git add, git commit, npm install, pip install, or any file creation/modification",
-    );
-    // The bash-only verbs must be gone, not merely renamed: neither `find` /
-    // `grep` nor the bash removal commands exist in PowerShell.
-    expect(rendered).not.toContain("mkdir, touch");
-    expect(rendered).not.toContain("in Bash for file-name");
   });
 
   it("says there is no shell at all when the session has neither", () => {
     const rendered = renderShellGuidance(explore, "none");
 
     expect(rendered).toContain(
-      "- This session has no shell tool (Git Bash was not found and the PowerShell tool is off), so shell commands cannot run — use the file and search tools instead",
+      "- This session has no shell tool (Git Bash was not found), so shell commands cannot run — use the file and search tools instead",
     );
     expect(rendered).not.toContain("ONLY for read-only operations");
     expect(rendered).not.toContain("NEVER use");
   });
 
-  it("renders Plan's inline search line for both shells", () => {
+  it("renders Plan's inline search line for bash and for no shell", () => {
     expect(renderShellGuidance(plan, "bash")).toContain(
       "Find existing patterns and conventions using `find` / `grep` in Bash and Read",
     );
-    expect(renderShellGuidance(plan, "powershell")).toContain(
+    expect(renderShellGuidance(plan, "none")).toContain(
       "Find existing patterns and conventions using Glob / Grep and Read",
     );
   });
 
   it("leaves no placeholder behind in any state", () => {
-    for (const kind of ["bash", "powershell", "none"] as const) {
+    for (const kind of ["bash", "none"] as const) {
       for (const text of [explore, plan]) {
         expect(renderShellGuidance(text, kind)).not.toMatch(/\{\{LEWIS_/);
       }

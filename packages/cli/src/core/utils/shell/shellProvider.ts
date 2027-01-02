@@ -1,15 +1,10 @@
 /**
- * The seam between a shell tool and the shell that actually runs a command.
+ * The seam between the Bash tool and the shell that actually runs a command.
  *
- * Today there is exactly one implementation (bash, `bashProvider.ts`); the
- * PowerShell tool lands on the same interface so the tool body stops caring
- * which shell it drives. What differs per shell is only *how the command
- * string is built and how the process is spawned* — permissions, output
- * decoding and CWD callbacks stay in the tool.
+ * There is exactly one implementation (bash, `bashProvider.ts`). What it
+ * encapsulates is *how the command string is built and how the process is
+ * spawned* — permissions, output decoding and CWD callbacks stay in the tool.
  */
-
-/** The shells lewis can drive. */
-export type ShellType = "bash" | "powershell";
 
 export interface ShellExecOptions {
   /**
@@ -41,7 +36,6 @@ export interface ShellExecCommand {
 }
 
 export interface ShellProvider {
-  type: ShellType;
   /** Absolute path of the shell binary. */
   shellPath: string;
   /** true when the shell must run in its own process group. */
@@ -57,8 +51,7 @@ export interface ShellProvider {
   buildExecCommand(command: string, opts: ShellExecOptions): ShellExecCommand;
   /**
    * Leading argv for the shell binary. Empty means "let the `shell` option of
-   * spawn invoke it" (bash today); a PowerShell provider returns
-   * `["-Command", …]`-style args and the caller spawns without a shell.
+   * spawn invoke it".
    */
   getSpawnArgs(commandString: string): string[];
   /** Env the shell itself needs, merged over the session env. */

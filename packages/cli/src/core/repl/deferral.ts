@@ -9,7 +9,7 @@
  * did not give up" — a permission-escalation shape — becomes possible.
  *
  * Modelled on Claude Code's `isDeferredToolByEngine`. The order is the contract:
- *   0. the core pool — `Read` / `Glob` / `Grep` / `Bash` / `PowerShell` / `Write`
+ *   0. the core pool — `Read` / `Glob` / `Grep` / `Bash` / `Write`
  *      / `Edit` once `enableReplCoreTools` is on. Behind `alwaysLoad`, because a
  *      per-tool escape hatch has to win over a bulk switch, and ahead of the
  *      non-deferrable list, because that list exists to pull tools *out* of the
@@ -36,7 +36,6 @@ import {
   REPL_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   POLL_TOOL_NAME,
   READ_TOOL_NAME,
   WRITE_TOOL_NAME,
@@ -60,7 +59,6 @@ export const CORE_POOL_TOOLS: readonly string[] = [
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
   BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   WRITE_TOOL_NAME,
   EDIT_TOOL_NAME,
 ];

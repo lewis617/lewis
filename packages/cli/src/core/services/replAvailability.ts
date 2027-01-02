@@ -79,7 +79,7 @@ export function isReplEnabled(workdir?: string): boolean {
 }
 
 /**
- * Whether the core tools (`Read` / `Glob` / `Grep` / `Bash` / `PowerShell` /
+ * Whether the core tools (`Read` / `Glob` / `Grep` / `Bash` /
  * `Write` / `Edit`) are pooled into the REPL instead of declared flat.
  *
  * Resolution order: local merged `enableReplCoreTools` → code default (`true`).

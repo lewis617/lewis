@@ -1,41 +1,15 @@
 /**
- * Which permission namespace an injected command is judged in.
- *
- * Rules live per tool (`Bash(cmd:*)` vs `PowerShell(cmd:*)`), so a gate that
- * always says `Bash` would judge a PowerShell session's command against rules
- * written for another shell — deny it for the wrong reason, or let a `Bash(...)`
- * allow rule vouch for a command the PowerShell tool then parses differently.
+ * Injected commands are judged in the `Bash` permission namespace — the only
+ * shell tool left — through the same PermissionManager instance the shell tool
+ * uses.
  */
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Container } from "@core/utils/container.js";
 import { PermissionManager } from "@core/managers/permissionManager.js";
 import type { PermissionCallback } from "@core/types/permissions.js";
 import { createBashCommandGate } from "@core/utils/bashCommandGate.js";
-import {
-  BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
-} from "@core/constants/tools.js";
-
-// Only the gate inputs are stubbed — the wiring under test picks the tool name.
-const gateInput = vi.hoisted(() => ({
-  current: {
-    platform: "win32" as NodeJS.Platform,
-    envValue: undefined as string | undefined,
-    hasGitBash: true,
-  },
-}));
-
-vi.mock("@core/utils/shell/shellToolGate.js", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@core/utils/shell/shellToolGate.js")
-    >();
-  return {
-    ...actual,
-    collectShellToolGateInput: () => gateInput.current,
-  };
-});
+import { BASH_TOOL_NAME } from "@core/constants/tools.js";
 
 const createPermissionManager = () => ({
   getCurrentEffectiveMode: () => "default",
@@ -63,15 +37,7 @@ const createContainer = (
   }) as unknown as Container;
 
 describe("createBashCommandGate", () => {
-  beforeEach(() => {
-    gateInput.current = {
-      platform: "win32",
-      envValue: undefined,
-      hasGitBash: true,
-    };
-  });
-
-  it("judges with the Bash tool name when the session runs bash", async () => {
+  it("judges with the Bash tool name", async () => {
     const permissionManager = createPermissionManager();
     permissionManager.checkPermission.mockResolvedValue({ behavior: "allow" });
     const gate = createBashCommandGate(createContainer(permissionManager));
@@ -83,22 +49,6 @@ describe("createBashCommandGate", () => {
       "default",
       undefined,
       { command: "gh pr view", workdir: "/work" },
-    );
-  });
-
-  it("judges with the PowerShell tool name when the session runs PowerShell", async () => {
-    gateInput.current = { platform: "win32", envValue: "1", hasGitBash: true };
-    const permissionManager = createPermissionManager();
-    permissionManager.checkPermission.mockResolvedValue({ behavior: "allow" });
-    const gate = createBashCommandGate(createContainer(permissionManager));
-
-    await gate!.check("Get-ChildItem", "/work");
-
-    expect(permissionManager.createContext).toHaveBeenCalledWith(
-      POWERSHELL_TOOL_NAME,
-      "default",
-      undefined,
-      { command: "Get-ChildItem", workdir: "/work" },
     );
   });
 

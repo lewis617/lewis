@@ -31,7 +31,7 @@ export interface SkillPromptContext {
    * npm 安装时入口在包内 `bin/lewis.js`，由 `process.execPath` 执行；`PATH`
    * 上没有全局 `lewis` 时，技能正文里写死的 `lewis …` 会 command not found。
    * 这两项只能从本进程取：模型看不到 `argv`，`ps -o args= -p $PPID` 这类反推
-   * 在 PowerShell 会话里也不成立。
+   * 换了 shell 也不成立。
    *
    * 与 `gitRemoteUrl` 同一条规矩：这里给的是**事实**，「这份入口能不能照着
    * 重执行」（例如 tsx 直跑的 `.ts` 源文件）由消费侧判断。

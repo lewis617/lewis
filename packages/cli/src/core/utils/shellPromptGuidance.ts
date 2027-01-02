@@ -12,20 +12,18 @@
  * process into a content-hashed cache directory (`utils/builtinEmbed.ts`), so
  * they cannot be built per session at that layer. The shell-dependent lines are
  * therefore placeholder lines, resolved by `subagentParser` when a session loads
- * its subagents — through `resolveShellKind`, the same three-state decision that
- * registered the shell tool, so a prompt can never name a tool the session does
- * not have.
+ * its subagents — through `resolveShellKind`, the same decision that registered
+ * the shell tool, so a prompt can never name a tool the session does not have.
  *
- * A session with neither shell is a third state Claude Code does not have (its
- * startup refuses to run at all); lewis allows it and registers `Glob` / `Grep`,
- * so the prompt gets no shell guidance and says why.
+ * A session without a shell is a state Claude Code does not have (its startup
+ * refuses to run at all); lewis allows it and registers `Glob` / `Grep`, so the
+ * prompt gets no shell guidance and says why.
  */
 
 import {
   BASH_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   READ_TOOL_NAME,
   REPL_TOOL_NAME,
 } from "../constants/tools.js";
@@ -47,13 +45,10 @@ export const READ_GUIDE_TOKEN = "{{LEWIS_READ_GUIDE}}";
 /** Inline fragment for the same thing inside a sentence (`${READ_TOOL_NAME}`). */
 export const READ_INLINE_TOKEN = "{{LEWIS_READ_INLINE}}";
 
-/** Claude Code's bash read-only list, and the PowerShell equivalent it uses. */
+/** Claude Code's bash read-only list. */
 const BASH_READ_ONLY =
   "ls, git status, git log, git diff, find, cat, head, tail";
-const POWERSHELL_READ_ONLY =
-  "Get-ChildItem, git status, git log, git diff, Get-Content, Select-Object -First/-Last";
 const BASH_FORBIDDEN = "mkdir, touch, rm, cp, mv";
-const POWERSHELL_FORBIDDEN = "New-Item, Remove-Item, Copy-Item, Move-Item";
 const SHARED_FORBIDDEN =
   "git add, git commit, npm install, pip install, or any file creation/modification";
 
@@ -69,10 +64,9 @@ function searchBullets(kind: ShellKindChoice, pooled: boolean): string[] {
     const bullets = [
       `- ${READ_TOOL_NAME}, ${GREP_TOOL_NAME}, ${GLOB_TOOL_NAME} and ${BASH_TOOL_NAME} are pooled in ${REPL_TOOL_NAME}: call them from a script — \`await ${toolExpression(GREP_TOOL_NAME)}({ pattern, path })\`, \`await ${toolExpression(GLOB_TOOL_NAME)}({ pattern })\`, \`await ${toolExpression(READ_TOOL_NAME)}({ file_path })\`. A flat call is refused.`,
     ];
-    if (kind !== "none") {
-      const shellTool = kind === "bash" ? BASH_TOOL_NAME : POWERSHELL_TOOL_NAME;
+    if (kind === "bash") {
       bullets.push(
-        `- For file contents and names a script can run the shell too: \`await ${toolExpression(shellTool)}({ command: "..." })\``,
+        `- For file contents and names a script can run the shell too: \`await ${toolExpression(BASH_TOOL_NAME)}({ command: "..." })\``,
       );
     }
     return bullets;
@@ -124,16 +118,10 @@ function restrictions(kind: ShellKindChoice): string[] {
       `- NEVER use ${BASH_TOOL_NAME} for: ${BASH_FORBIDDEN}, ${SHARED_FORBIDDEN}`,
     ];
   }
-  if (kind === "powershell") {
-    return [
-      `- Use ${POWERSHELL_TOOL_NAME} ONLY for read-only operations (${POWERSHELL_READ_ONLY})`,
-      `- NEVER use ${POWERSHELL_TOOL_NAME} for: ${POWERSHELL_FORBIDDEN}, ${SHARED_FORBIDDEN}`,
-    ];
-  }
   // Lewis-only state (Claude Code exits at startup instead): say that there is
   // no shell rather than naming one that is not registered.
   return [
-    "- This session has no shell tool (Git Bash was not found and the PowerShell tool is off), so shell commands cannot run — use the file and search tools instead",
+    "- This session has no shell tool (Git Bash was not found), so shell commands cannot run — use the file and search tools instead",
   ];
 }
 

@@ -26,8 +26,7 @@ import {
  * full text lives in the detail view's `Command:` line, which the terminal wraps.
  *
  * The row used to show `description` only, and shell tasks carry `command`
- * rather than `description` — so `/tasks` showed no command line at all, in a
- * bash session just as in a PowerShell one.
+ * rather than `description` — so `/tasks` showed no command line at all.
  */
 const COMMAND_ROW_MAX_CHARS = 60;
 const foldCommand = (command: string): string =>

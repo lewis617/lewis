@@ -108,7 +108,6 @@ describe("Hook Services", () => {
     // Default: a POSIX session with bash. The shell-selection cases below
     // override this; every other test only cares that *some* shell ran.
     vi.mocked(resolveSessionShell).mockReturnValue({
-      kind: "bash",
       shellPath: "/bin/sh",
     });
   });
@@ -540,7 +539,6 @@ describe("Hook Services", () => {
       const originalPlatform = process.platform;
       Object.defineProperty(process, "platform", { value: "win32" });
       vi.mocked(resolveSessionShell).mockReturnValue({
-        kind: "bash",
         shellPath: "C:\\Program Files\\Git\\bin\\bash.exe",
       });
 
@@ -574,7 +572,6 @@ describe("Hook Services", () => {
 
     it("prepends bash for .sh hook commands", async () => {
       vi.mocked(resolveSessionShell).mockReturnValue({
-        kind: "bash",
         shellPath: "C:\\Program Files\\Git\\bin\\bash.exe",
       });
 
@@ -605,81 +602,17 @@ describe("Hook Services", () => {
       ]);
     });
 
-    it("runs a PowerShell session's hook through pwsh with the verdict wrapper", async () => {
-      vi.mocked(resolveSessionShell).mockReturnValue({
-        kind: "powershell",
-        shellPath: "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-      });
-
-      const mockProcess = new MockChildProcess();
-      mockProcess.stdin = new MockStdin();
-      let spawnArgs: Parameters<typeof spawn> | undefined;
-
-      mockSpawn.mockImplementation((...args) => {
-        spawnArgs = args as Parameters<typeof spawn>;
-        return mockProcess;
-      });
-
-      // A Windows path, deliberately: the PowerShell branch must NOT rewrite it
-      // to `/c/temp` the way the bash branch does.
-      const resultPromise = executeCommand(
-        "Get-ChildItem C:\\temp",
-        mockContext,
-      );
-
-      setImmediate(() => {
-        mockProcess.emit("close", 0);
-      });
-
-      await resultPromise;
-
-      expect(spawnArgs).toBeDefined();
-      expect(spawnArgs![0]).toBe("C:\\Program Files\\PowerShell\\7\\pwsh.exe");
-      // The wrapper is what carries a hook's `exit 2` verdict out of PowerShell:
-      // `powershell -Command 'cmd /c exit 2'` exits 1 on its own (5.1, measured),
-      // which the protocol reads as "failed", not "block".
-      expect(spawnArgs![1]).toEqual([
-        "-NoProfile",
-        "-NonInteractive",
-        "-NoLogo",
-        "-Command",
-        "Get-ChildItem C:\\temp\n; if (-not $?) { if ($LASTEXITCODE -eq 2) { exit 2 } }",
-      ]);
-    });
-
-    it("asks the shell decision about the session root, not the drifting cwd", async () => {
-      vi.mocked(resolveSessionShell).mockReturnValue({
-        kind: "bash",
-        shellPath: "/bin/sh",
-      });
-
-      const mockProcess = new MockChildProcess();
-      mockProcess.stdin = new MockStdin();
-      mockSpawn.mockReturnValue(mockProcess);
-
-      const resultPromise = executeCommand("echo test", {
-        ...mockContext,
-        projectDir: "/test/project/sub",
-        sessionRoot: "/test/project",
-      });
-
-      setImmediate(() => {
-        mockProcess.emit("close", 0);
-      });
-
-      await resultPromise;
-
-      expect(resolveSessionShell).toHaveBeenCalledWith("/test/project");
-    });
-
     it("refuses to run when the session has no shell at all", async () => {
       vi.mocked(resolveSessionShell).mockReturnValue({
         problem:
-          "No shell is available to run this command: Git Bash was not found and the PowerShell tool is off.",
+          "No shell is available to run this command: Git Bash was not found. Install Git for Windows (https://git-scm.com/downloads/win), or set LEWIS_GIT_BASH_PATH to its bash.exe.",
       });
 
       await expect(executeCommand("echo test", mockContext)).rejects.toThrow(
         "No shell is available",
+      );
+      await expect(executeCommand("echo test", mockContext)).rejects.toThrow(
+        "LEWIS_GIT_BASH_PATH",
       );
       expect(mockSpawn).not.toHaveBeenCalled();
     });

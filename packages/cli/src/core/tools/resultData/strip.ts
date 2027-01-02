@@ -25,8 +25,7 @@
  * - `Read` 的 `type: "image"` → `file.base64 = ""`（`type` 是 mime、`dimensions`、
  *   `originalSize` 留着）；`pdf` / `binary` / 超 token 这几档本来没有大字段，原样
  *   返回；
- * - `Bash` / `PowerShell` → `stdout` / `stderr` 清成空串（两个 shell 工具的
- *   `data` 同源，见 `resultData/powershell.ts`；`exitCode`、后台任务三态、
+ * - `Bash` → `stdout` / `stderr` 清成空串（`exitCode`、后台任务三态、
  *   `tempDir`、`diskPressure`、`persistedOutputPath` 这些都留着）；
  * - 表外工具（MCP 及其它插件工具）按形状判：`content` 数组里的
  *   `{ type: "image", data: "<base64>", mimeType }` 项删掉 `data` 键。
@@ -47,11 +46,7 @@
  *    都在 strip 之前从原件取（`aiManager.executeToolCall`）；压缩恢复走 `result`
  *    —— 转录里的 `ToolBlock.result` 是全文，`data` 只是剥过的骨架。
  */
-import {
-  BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
-  READ_TOOL_NAME,
-} from "../../constants/tools.js";
+import { BASH_TOOL_NAME, READ_TOOL_NAME } from "../../constants/tools.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -121,7 +116,6 @@ export function stripToolResultDataForStorage(
     case READ_TOOL_NAME:
       return stripRead(data);
     case BASH_TOOL_NAME:
-    case POWERSHELL_TOOL_NAME:
       return stripBash(data);
     default:
       return stripImageBlocks(data);

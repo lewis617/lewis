@@ -82,7 +82,7 @@ describe("snapshotShellKind", () => {
 
   it("leaves every other shell unclassified", () => {
     expect(
-      snapshotShellKind("C:\\Program Files\\PowerShell\\powershell.exe"),
+      snapshotShellKind("C:\\Windows\\System32\\cmd.exe"),
     ).toBe(undefined);
     expect(snapshotShellKind("/bin/sh")).toBe(undefined);
     expect(snapshotShellKind("/bin/dash")).toBe(undefined);

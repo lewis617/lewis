@@ -66,24 +66,13 @@ export class BackgroundTaskManager {
   /**
    * Stop handler shared by `startShell` and `adoptProcess`.
    *
-   * Terminates the task's whole process tree rather than just the shell. The two
-   * shells reach that by different means, and the difference starts in
-   * `startShell` below — the `options.shell` branch (`:195-199`, taken by
-   * PowerShell, whose own argv it must use) passes the provider's flag through,
-   * while the default bash branch (`:200-204`) hardcodes `detached: true`. The
-   * providers decide those flags (`utils/shell/bashProvider.ts:50` true;
-   * `utils/shell/powershellProvider.ts:114` false on purpose — a detached Windows
-   * PowerShell 5.1 child never runs its `-Command` at all):
+   * Terminates the task's whole process tree rather than just the shell. Bash
+   * children are detached (`utils/shell/bashProvider.ts`), so on POSIX the
+   * child leads its own process group and the group can be signalled as a unit;
+   * `adoptProcess` (a foreground command moved to the background) takes over a
+   * child spawned the same way.
    *
-   * - bash: the child leads its own process group on POSIX, so the group can be
-   *   signalled as a unit.
-   * - PowerShell: `detached: false`, so there is no group to signal and the tree
-   *   is walked through the parent/child relation instead.
-   * - `adoptProcess` (a foreground command moved to the background) adds no
-   *   third case: it takes over a child one of these two providers spawned, so
-   *   the same two shapes apply.
-   *
-   * On Windows the tree is walked either way: `taskkill /T` follows parent/child
+   * On Windows the tree is walked: `taskkill /T` follows parent/child
    * (issue #2742 — killing only bash.exe left `npm → node` grandchildren running
    * as orphans). Graceful first, forced after 1s; on Windows both phases are the
    * same force kill and the retry reports "not-found".
@@ -166,20 +155,10 @@ export class BackgroundTaskManager {
       /**
        * What the task reports as its command when the string that runs is not
        * what the model wrote — the bash prologue (code page, shell snapshot,
-       * search shadows) or PowerShell's encoding statement. The shell still
-       * gets `command`; this only decides what the task list, the stop message
-       * and the model are shown.
+       * search shadows). The shell still gets `command`; this only decides what
+       * the task list, the stop message and the model are shown.
        */
       displayCommand?: string;
-      /**
-       * How to start the shell, when the default — `shell: <bash path>` — is
-       * not what this shell needs. PowerShell has to be started with its own
-       * argv (`-NoProfile -NonInteractive -NoLogo -Command <command>`): handing
-       * its binary to spawn's `shell` option gives it cmd.exe's `/d /s /c`
-       * instead, which Windows PowerShell 5.1 answers with no output and exit
-       * code 0.
-       */
-      shell?: { file: string; args: string[]; detached: boolean };
     },
   ): { id: string; child: ChildProcess; detach: () => void } {
     const id = this.generateId();
@@ -189,11 +168,6 @@ export class BackgroundTaskManager {
     // would otherwise sit there forever holding a pipe nobody writes to.
     const spawnOptions: SpawnOptions = {
       stdio: ["ignore", "pipe", "pipe"],
-      // `spawnHidden` forces `windowsHide: true`. In combination with a
-      // detached child that key is a no-op on Windows — CREATE_NO_WINDOW is
-      // ignored whenever DETACHED_PROCESS is set — so it only ever matters for
-      // the non-detached PowerShell branch, which is exactly where it is
-      // needed.
       cwd: cwd ?? this.workdir,
       env: {
         ...process.env,
@@ -201,20 +175,12 @@ export class BackgroundTaskManager {
         ...options?.env,
       },
     };
-    // Whether this shell leads its own process group. Only then is its pid
-    // usable as a pgid — the PowerShell branch shares ours, and recording that
-    // id would make the reaper signal the host.
-    const detached = options?.shell ? options.shell.detached : true;
-    const child = options?.shell
-      ? spawnHidden(options.shell.file, options.shell.args, {
-          ...spawnOptions,
-          detached,
-        })
-      : spawnHidden(command, {
-          ...spawnOptions,
-          shell: resolveShellPath() ?? true,
-          detached,
-        });
+    // Bash leads its own process group, so its pid is usable as a pgid.
+    const child = spawnHidden(command, {
+      ...spawnOptions,
+      shell: resolveShellPath() ?? true,
+      detached: true,
+    });
 
     if (options?.onExit) {
       const onExit = options.onExit;
@@ -309,7 +275,7 @@ export class BackgroundTaskManager {
           >("ShellProcessReaper")
           ?.noteExitedShell({
             pgid: child.pid,
-            detached,
+            detached: true,
             originId: id,
             command,
           });

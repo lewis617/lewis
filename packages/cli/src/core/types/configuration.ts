@@ -199,8 +199,8 @@ export interface LewisConfiguration {
    */
   enableRepl?: boolean;
   /**
-   * Whether the seven core tools (`Read` / `Glob` / `Grep` / `Bash` /
-   * `PowerShell` / `Write` / `Edit`) are pooled into the REPL as well, instead of
+   * Whether the six core tools (`Read` / `Glob` / `Grep` / `Bash` /
+   * `Write` / `Edit`) are pooled into the REPL as well, instead of
    * being declared directly. Unset follows the code default constant
    * (REPL_CORE_TOOLS_DEFAULT_ENABLED = on), and it has no effect while
    * `enableRepl` is off — the master switch decides whether a pool exists at all.

@@ -1,23 +1,14 @@
 /**
- * P2 guardrail: permissions dispatch on the shell *kind* carried by the
- * context, not on the tool name.
- *
- * The PowerShell tool does not exist yet, so every real context is bash. These
- * cases pin what happens to a context that says otherwise: it must fall through
- * to the generic ask, never be split with bash syntax and never be authorized
- * by a `Bash(…)` rule.
+ * Permission rules are dispatched on the shell tool name, and Bash is the only
+ * shell tool left. These cases pin the remaining dispatch contract and what
+ * happens to a stale `PowerShell(...)` rule left in an older settings file:
+ * stored verbatim, never matched against a Bash call, no crash.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PermissionManager } from "@core/managers/permissionManager.js";
 import { Container } from "@core/utils/container.js";
-import type { ToolPermissionContext } from "@core/types/permissions.js";
 import type { ConfigurationService } from "@core/services/configurationService.js";
-import {
-  BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
-} from "@core/constants/tools.js";
-import { parsePowerShellCommand } from "@core/utils/powershellStructure/psParser.js";
-import type { ParsedPowerShellCommand } from "@core/utils/powershellStructure/types.js";
+import { BASH_TOOL_NAME } from "@core/constants/tools.js";
 
 vi.mock("@core/utils/globalLogger.js", () => ({
   logger: {
@@ -27,35 +18,6 @@ vi.mock("@core/utils/globalLogger.js", () => ({
     error: vi.fn(),
   },
 }));
-
-/**
- * The real parser spawns `pwsh`, so a unit test must not depend on whether the
- * runner has one. The default is a failed parse — the engine's fail-closed
- * "ask", which is how a fake PowerShell context is judged anyway — and the
- * persistence cases below install the parse they need.
- */
-vi.mock(
-  "@core/utils/powershellStructure/psParser.js",
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import("@core/utils/powershellStructure/psParser.js")
-      >();
-    return {
-      ...actual,
-      parsePowerShellCommand: vi.fn(
-        async (command: string): Promise<ParsedPowerShellCommand> => ({
-          valid: false,
-          errors: [{ errorId: "NoPowerShell", message: "stubbed in tests" }],
-          statements: [],
-          variables: [],
-          hasStopParsing: false,
-          originalCommand: command,
-        }),
-      ),
-    };
-  },
-);
 
 const WORKDIR = "/fake/project";
 
@@ -77,26 +39,7 @@ function createManager(): {
   };
 }
 
-/**
- * A restricted context that claims to be driven by PowerShell.
- *
- * `toolName` stays `Bash` because the PowerShell tool is not registered (and so
- * not restricted) until it exists; the kind is what is under test.
- */
-function powershellContext(
-  manager: PermissionManager,
-  command: string,
-): ToolPermissionContext {
-  return {
-    ...manager.createContext(BASH_TOOL_NAME, "default", undefined, {
-      command,
-      workdir: WORKDIR,
-    }),
-    shellKind: "powershell",
-  };
-}
-
-describe("PermissionManager - shell kind dispatch", () => {
+describe("PermissionManager - shell dispatch", () => {
   let manager: PermissionManager;
 
   beforeEach(() => {
@@ -104,46 +47,13 @@ describe("PermissionManager - shell kind dispatch", () => {
     manager = createManager().manager;
   });
 
-  describe("createContext", () => {
-    it("derives the shell kind from the tool name", () => {
-      expect(manager.createContext(BASH_TOOL_NAME, "default").shellKind).toBe(
-        "bash",
-      );
-      expect(
-        manager.createContext(POWERSHELL_TOOL_NAME, "default").shellKind,
-      ).toBe("powershell");
-    });
-
-    it("leaves the kind unset for tools that are not shell tools", () => {
-      expect(
-        manager.createContext("Edit", "default").shellKind,
-      ).toBeUndefined();
-    });
-
-    it("ignores a shell kind smuggled in through tool input", () => {
-      // Tool input comes from the model; letting it pick the shell would let it
-      // pick the rule set that judges the call.
-      const context = manager.createContext(
-        BASH_TOOL_NAME,
-        "default",
-        undefined,
-        { command: "ls", shellKind: "powershell" },
-      );
-
-      expect(context.shellKind).toBe("bash");
-    });
-  });
-
-  describe("a bash-kind context keeps the existing behaviour", () => {
+  describe("a Bash context keeps the existing behaviour", () => {
     it("auto-allows a read-only command", async () => {
       const context = manager.createContext(
         BASH_TOOL_NAME,
         "default",
         undefined,
-        {
-          command: "ls",
-          workdir: WORKDIR,
-        },
+        { command: "ls", workdir: WORKDIR },
       );
 
       expect(await manager.checkPermission(context)).toEqual({
@@ -156,49 +66,13 @@ describe("PermissionManager - shell kind dispatch", () => {
         BASH_TOOL_NAME,
         "default",
         undefined,
-        {
-          command: "npm test",
-          workdir: WORKDIR,
-        },
+        { command: "npm test", workdir: WORKDIR },
       );
 
       expect(context.suggestedPrefix).toBe("npm test");
     });
-  });
 
-  describe("a powershell-kind context is never judged as bash", () => {
-    it("is not auto-allowed by the built-in read-only rules", async () => {
-      const result = await manager.checkPermission(
-        powershellContext(manager, "ls"),
-      );
-
-      expect(result.behavior).toBe("deny");
-      expect(result.message).toContain("requires permission approval");
-    });
-
-    it("is not authorized by an explicit Bash rule", async () => {
-      manager.updateAllowedRules(["Bash(ls*)"]);
-
-      const result = await manager.checkPermission(
-        powershellContext(manager, "ls"),
-      );
-
-      expect(result.behavior).toBe("deny");
-    });
-
-    it("gets no bash prefix suggestion and no bash persistence heuristics", () => {
-      const context = manager.createContext(
-        POWERSHELL_TOOL_NAME,
-        "default",
-        undefined,
-        { command: "rm -rf /", workdir: WORKDIR },
-      );
-
-      expect(context.suggestedPrefix).toBeUndefined();
-      expect(context.hidePersistentOption).toBeUndefined();
-    });
-
-    it("still hides persistence for the equivalent bash command", () => {
+    it("hides persistence for a destructive command", () => {
       const context = manager.createContext(
         BASH_TOOL_NAME,
         "default",
@@ -210,8 +84,8 @@ describe("PermissionManager - shell kind dispatch", () => {
     });
   });
 
-  describe("persisted rules expand per shell", () => {
-    it("expands a Bash rule with bash syntax (unchanged)", async () => {
+  describe("persisted rules", () => {
+    it("expands a Bash rule with bash syntax", async () => {
       const { manager: fresh, configurationService } = createManager();
 
       await fresh.addPermissionRule("Bash(npm test)");
@@ -222,48 +96,24 @@ describe("PermissionManager - shell kind dispatch", () => {
       );
     });
 
-    it("expands a PowerShell rule through its own parser, not bash", async () => {
-      // Bash would derive the wildcard `Bash(Get-ChildItem*)` from this text.
-      // PowerShell has no prefix rule: the leaf text *is* the rule, and a
-      // pipeline yields one rule per leaf (a rule carrying `|` matches no leaf,
-      // see `permissionManager.powershell.test.ts`).
-      vi.mocked(parsePowerShellCommand).mockResolvedValueOnce({
-        valid: true,
-        errors: [],
-        statements: [
-          {
-            statementType: "PipelineAst",
-            commands: [
-              {
-                name: "Get-ChildItem",
-                nameType: "cmdlet",
-                elementType: "CommandAst",
-                args: ["-Recurse", "."],
-                text: "Get-ChildItem -Recurse .",
-                elementTypes: [
-                  "StringConstant",
-                  "StringConstant",
-                  "StringConstant",
-                ],
-              },
-            ],
-            redirections: [],
-            text: "Get-ChildItem -Recurse .",
-          },
-        ],
-        variables: [],
-        hasStopParsing: false,
-        originalCommand: "Get-ChildItem -Recurse .",
-      });
+    it("stores a stale PowerShell rule verbatim and never matches it against Bash", async () => {
       const { manager: fresh, configurationService } = createManager();
 
-      await fresh.addPermissionRule("PowerShell(Get-ChildItem -Recurse .)");
-
-      expect(configurationService.addAllowedRule).toHaveBeenCalledTimes(1);
+      await fresh.addPermissionRule("PowerShell(npm test)");
       expect(configurationService.addAllowedRule).toHaveBeenCalledWith(
         WORKDIR,
-        "PowerShell(Get-ChildItem -Recurse .)",
+        "PowerShell(npm test)",
       );
+
+      fresh.updateAllowedRules(["PowerShell(npm test*)"]);
+      const context = fresh.createContext(
+        BASH_TOOL_NAME,
+        "default",
+        undefined,
+        { command: "npm test", workdir: WORKDIR },
+      );
+      const result = await fresh.checkPermission(context);
+      expect(result.behavior).toBe("deny");
     });
 
     it("does not treat a non-shell rule that looks similar as a shell rule", async () => {

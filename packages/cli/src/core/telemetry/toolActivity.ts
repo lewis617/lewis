@@ -18,17 +18,11 @@
  * `git add -A && git commit`, `git -C <dir> commit` and a leading
  * `GIT_AUTHOR_NAME=…` are recognized, while `git log --grep commit` is not.
  *
- * The caller is every shell tool (`Bash`, `PowerShell`), so the input is a
- * command line from either shell. `git`/`gh`/`glab` are external binaries
- * invoked with the same argv in both, which is what makes one parser enough;
- * the one operator whose meaning really differs is `&` — in bash it chains, in
- * PowerShell it prefixes a command as the call operator (`& git commit`). The
- * splitter treats it as a chain separator either way, and both readings leave
- * the same leaf behind (`& git commit` → `git commit`), so nothing is invented.
- * What it does cost is the opposite direction: a PowerShell path invocation
- * (`& "C:\Program Files\Git\bin\git.exe" commit`) stays one leaf whose program
- * name is not `git`, so that commit is not counted — a conservative miss, in
- * line with the rest of this module never guessing.
+ * The caller is the shell tool (`Bash`), so the input is a bash command line.
+ * `git`/`gh`/`glab` are external binaries, and `&` is read as a chain
+ * separator, which is what a bash command line means; an invocation whose
+ * program name is not `git` stays uncounted — a conservative miss, in line with
+ * the rest of this module never guessing.
  */
 
 import {

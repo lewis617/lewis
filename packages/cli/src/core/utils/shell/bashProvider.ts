@@ -152,7 +152,6 @@ function wrapCommandForCwdTracking(
 /** bash, driven through Git Bash on Windows and bash/zsh elsewhere. */
 export function createBashProvider(shellPath: string): ShellProvider {
   return {
-    type: "bash",
     shellPath,
     // Git Bash and POSIX shells both get their own process group so
     // killProcessTree can take the whole tree down (issue #2742).

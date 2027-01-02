@@ -4,7 +4,6 @@ import type { ToolErrorType } from "../telemetry/toolResults.js";
 import type { StandardAttributeContext } from "../telemetry/attributes.js";
 import { validateToolInput } from "../tools/inputValidation.js";
 import { bashTool } from "../tools/bashTool.js";
-import { powershellTool } from "../tools/powershellTool/powershellTool.js";
 import { taskStopTool } from "../tools/taskStopTool.js";
 import { editTool } from "../tools/editTool.js";
 import { writeTool } from "../tools/writeTool.js";
@@ -20,10 +19,7 @@ import { replTool } from "../tools/replTool.js";
 import { reportFindingsTool } from "../tools/reportFindingsTool.js";
 import { pollTool } from "../tools/pollTool.js";
 import { isTaskToolsEnabled } from "../services/taskToolsAvailability.js";
-import {
-  collectShellToolGateInput,
-  isPowerShellToolEnabled,
-} from "../utils/shell/shellToolGate.js";
+import { collectShellToolGateInput } from "../utils/shell/shellToolGate.js";
 import {
   getNonDeferrableBuiltins,
   isReplEnabled,
@@ -176,12 +172,9 @@ function numberOrUndefined(value: unknown): number | undefined {
  * not `success`: since a non-zero exit stopped making the call a failure, `success` no longer tells created
  * from not-created.
  *
- * "A shell call", not "a Bash call": `git commit` typed into a PowerShell
- * session creates the same commit, and the command line reads the same to
- * `detectShellActivity` whichever shell ran it (both invoke git/gh/glab as
- * external binaries). Gating on the name `Bash` is how those commits used to be
- * dropped, so the gate is the shell-tool set, read from `constants/tools.ts`
- * where a future shell tool is added.
+ * The gate is the shell-tool set, read from `constants/tools.ts`, rather than
+ * a hardcoded `Bash` name, so a future shell tool is covered the day it is
+ * added.
  */
 function recordShellActivity(
   name: string,
@@ -430,15 +423,10 @@ class ToolManager {
    */
   public initializeBuiltInTools(): void {
     // One read of the gate for the whole registry: the Bash tool is listed iff
-    // its shell exists, the PowerShell tool iff the gate turns it on. Together
-    // these cover the third answer — no Git Bash and PowerShell withheld — where
-    // neither shell tool is registered, because a listed tool the model cannot
-    // run is worse than a tool it never sees.
-    const shellGateInput = collectShellToolGateInput(
-      this.container.get<string>("CurrentWorkdir"),
-    );
+    // Git Bash resolves — no shell tool at all otherwise, because a listed tool
+    // the model cannot run is worse than a tool it never sees.
+    const shellGateInput = collectShellToolGateInput();
     const hasBash = shellGateInput.hasGitBash;
-    const hasPowerShell = isPowerShellToolEnabled(shellGateInput);
 
     const builtInTools = [
       taskStopTool,
@@ -474,14 +462,6 @@ class ToolManager {
     // definition-level allow-list and still withholds an unnamed tool like any
     // other; `--allowedTools` is a permission allow-list and does not enter here.
     builtInTools.push(globTool, grepTool);
-
-    // PowerShell: present only in a session whose shell it is — no Git Bash on
-    // Windows, or `LEWIS_USE_POWERSHELL_TOOL` asked for it anyway. The registry
-    // and every command router read the same gate (`utils/shell/shellToolGate.ts`),
-    // so the tool is never listed without being runnable.
-    if (hasPowerShell) {
-      builtInTools.push(powershellTool);
-    }
 
     // The REPL is on by default; `enableRepl: false` turns it off (the retired
     // `enableExec` spelling is accepted too). Registration is decoupled from
@@ -525,8 +505,8 @@ class ToolManager {
    * Re-evaluate feature-gated built-in tools after a live configuration
    * reload. Currently gates the REPL tool on `enableRepl` (and, through the
    * deferral judgment, on `enableReplCoreTools`), the four task-list tools on
-   * `env.LEWIS_ENABLE_TASK_TOOLS`, and the two shell tools on the shell gate
-   * (`env.LEWIS_USE_POWERSHELL_TOOL` / whether Git Bash exists). Safe to call
+   * `env.LEWIS_ENABLE_TASK_TOOLS`, and the Bash tool on the shell gate
+   * (whether Git Bash resolves). Safe to call
    * multiple times: gated tools are removed from the registry first, then
    * initializeBuiltInTools() re-registers them only if still enabled (so
    * toggling a flag off actually unregisters).
@@ -548,10 +528,9 @@ class ToolManager {
   public reloadFeatureGatedTools(): void {
     this.toolsRegistry.delete(replTool.name);
     this.toolsRegistry.delete(pollTool.name);
-    // Both shell tools are gate-dependent: enabling PowerShell on a machine
-    // without Git Bash, or disabling it on one with Git Bash, changes which of
-    // the two is listed — and "neither" is a legal outcome.
-    this.toolsRegistry.delete(powershellTool.name);
+    // Bash is gate-dependent: installing Git Bash (or setting
+    // LEWIS_GIT_BASH_PATH) changes whether it is listed — and "no shell tool"
+    // is a legal outcome.
     this.toolsRegistry.delete(bashTool.name);
     for (const tool of [
       taskCreateTool,

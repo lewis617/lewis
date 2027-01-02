@@ -11,6 +11,7 @@
 
 import * as fs from "fs";
 import { LOCAL_HOST } from "./sshHosts";
+import { resolveShellPath } from "./shellResolver";
 
 export interface TerminalExitInfo {
   exitCode?: number;
@@ -53,9 +54,26 @@ async function loadPty(): Promise<PtyModule | null> {
   return ptyModule;
 }
 
-/** User default shell: $SHELL, then /bin/zsh, then /bin/bash; PowerShell on Windows. */
-function defaultShell(): { file: string; args: string[] } {
-  if (process.platform === "win32") return { file: "powershell.exe", args: [] };
+/**
+ * User default shell: $SHELL, then /bin/zsh, then /bin/bash on POSIX; Git Bash
+ * on Windows, resolved by the same shellResolver the Bash tool uses
+ * (LEWIS_GIT_BASH_PATH, then inferred from git, then the fixed install paths).
+ * No silent fallback to cmd.exe / PowerShell: a machine without Git Bash gets a
+ * clear error instead.
+ */
+function defaultShell():
+  | { file: string; args: string[] }
+  | { error: string } {
+  if (process.platform === "win32") {
+    const gitBash = resolveShellPath();
+    if (!gitBash) {
+      return {
+        error:
+          "Git Bash not found. Install Git for Windows (https://git-scm.com/downloads/win), or set LEWIS_GIT_BASH_PATH to its bash.exe.",
+      };
+    }
+    return { file: gitBash, args: ["-l"] };
+  }
   for (const candidate of [process.env.SHELL, "/bin/zsh", "/bin/bash"]) {
     if (candidate && fs.existsSync(candidate))
       return { file: candidate, args: ["-l"] };
@@ -120,6 +138,10 @@ export class TerminalManager {
       return;
     }
     const shell = defaultShell();
+    if ("error" in shell) {
+      this.callbacks.onExit(termId, { error: shell.error });
+      return;
+    }
     const env = {
       ...(process.env as Record<string, string>),
       TERM: "xterm-256color",

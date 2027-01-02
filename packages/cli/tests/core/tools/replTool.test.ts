@@ -261,10 +261,10 @@ describe("replTool description", () => {
     expect(description()).toContain("context is new");
   });
 
-  it("gives the two shell spellings", () => {
+  it("teaches the bash shell spelling", () => {
     expect(description()).toContain("heredoc");
-    expect(description()).toContain("here-string");
-    expect(description()).toMatch(/single quote/);
+    expect(description()).toContain("single-quotes");
+    expect(description()).not.toContain("here-string");
     // `$` and Bash are the two doors to a command; the sandbox has no child_process.
     expect(description()).toContain("child_process");
   });

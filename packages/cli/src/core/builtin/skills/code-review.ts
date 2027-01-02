@@ -53,8 +53,8 @@ before the commit: use \`git diff HEAD\` and treat the working tree as the scope
 If there are no changes at all, stop and tell the user.
 
 When you write a git command yourself instead of using one of the lines above,
-never use these three forms — the shells this runs under (bash and PowerShell)
-do not agree on them, and each one needs a permission prompt:
+never use these three forms — each one needs a permission prompt and is easy
+to mis-parse:
 
 - \`@{upstream}\` or \`@{u}\` next to \`..\` or \`...\`
 - commands grouped in parentheses

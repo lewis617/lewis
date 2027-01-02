@@ -34,7 +34,6 @@ import {
   GREP_TOOL_NAME,
   LSP_TOOL_NAME,
   POLL_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   READ_TOOL_NAME,
   REPORT_FINDINGS_TOOL_NAME,
   SEND_USER_FILE_TOOL_NAME,
@@ -87,10 +86,6 @@ import { renderGlobResultData, type GlobResultData } from "./glob.js";
 import { renderGrepResultData, type GrepResultData } from "./grep.js";
 import { renderLspResultData, type LspResultData } from "./lsp.js";
 import { renderPollResultData, type PollResultData } from "./poll.js";
-import {
-  renderPowerShellResultData,
-  type PowerShellResultData,
-} from "./powershell.js";
 import { renderReadResultData, type ReadResultData } from "./read.js";
 import {
   renderReportFindingsResultData,
@@ -157,8 +152,6 @@ const RENDERERS: Record<string, ToolResultRenderer> = {
   [GREP_TOOL_NAME]: (data) => renderGrepResultData(data as GrepResultData),
   [LSP_TOOL_NAME]: (data) => renderLspResultData(data as LspResultData),
   [POLL_TOOL_NAME]: (data) => renderPollResultData(data as PollResultData),
-  [POWERSHELL_TOOL_NAME]: (data) =>
-    renderPowerShellResultData(data as PowerShellResultData),
   [READ_TOOL_NAME]: (data) => renderReadResultData(data as ReadResultData),
   [REPORT_FINDINGS_TOOL_NAME]: (data) =>
     renderReportFindingsResultData(data as ReportFindingsResultData),

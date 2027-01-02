@@ -345,7 +345,6 @@ describe("data → 文本渲染器 golden", () => {
         "Grep",
         "LSP",
         "Poll",
-        "PowerShell",
         "Read",
         "REPL",
         "ReportFindings",

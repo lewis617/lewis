@@ -71,7 +71,7 @@ export const ConfirmationDetails: React.FC<ConfirmationDetailsProps> = ({
   const { columns: terminalColumns } = useTerminalSize();
   const columns = terminalColumns || 80;
 
-  // Shell commands (Bash / PowerShell) are rendered as a wrapped, scrollable
+  // Shell commands (`Bash`) are rendered as a wrapped, scrollable
   // block in the content area instead of a single truncating header line, so
   // they no longer occupy the fixed header's description row.
   const isShellCommand = isShellToolName(toolName) && !!toolInput;

@@ -91,8 +91,8 @@ function yesNo(value: boolean): "Yes" | "No" {
 }
 
 /** The shell value without its Shell: label, so deltas can add (was ...). */
-function readShellValue(workdir: string): string {
-  const line = getShellInfoLine(workdir);
+function readShellValue(): string {
+  const line = getShellInfoLine();
   const label = "Shell: ";
   return line.startsWith(label) ? line.slice(label.length) : line;
 }
@@ -114,7 +114,7 @@ export function readEnvironmentSnapshot(
       ...(options.additionalWorkingDirectories ?? []),
     ],
     platform: os.platform(),
-    shell: readShellValue(workingDirectory),
+    shell: readShellValue(),
     osVersion: getUnameSR(),
   };
 }

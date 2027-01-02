@@ -243,8 +243,8 @@ describe("BackgroundTaskManager", () => {
     await vi.waitFor(() => expect(lastFrame()).toContain("[task-running]"));
 
     const output = lastFrame()!;
-    // 组标题按能力取词（`utils/backgroundTaskGroups.ts`）：同一个 shell 组在
-    // Windows 上可能是 PowerShell 跑出来的，所以标题是 "Shell" 而不是 "Bash"。
+    // 组标题按能力取词（`utils/backgroundTaskGroups.ts`）：type 是 shell 的
+    // 任务统一归到 "Shell" 组。
     const shellGroup = output.indexOf("Shell (2)");
     const runningRow = output.indexOf("[task-running]");
     const doneRow = output.indexOf("[task-done]");
@@ -543,8 +543,8 @@ describe("BackgroundTaskManager", () => {
         // so the detail view gets an output object instead of null.
         id: "task-log",
         type: "shell" as const,
-        // A PowerShell command: the same `shell` type, the same field.
-        command: "Start-Sleep -Seconds 60",
+        // A shell command: the same `shell` type, the same field.
+        command: "sleep 60",
         status: "running" as const,
         startTime: Date.now(),
         stdout: "",
@@ -569,7 +569,7 @@ describe("BackgroundTaskManager", () => {
 
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(
-        "[task-log] shell: $ Start-Sleep -Seconds 60",
+        "[task-log] shell: $ sleep 60",
       );
     });
 
@@ -577,7 +577,7 @@ describe("BackgroundTaskManager", () => {
 
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("Background Task Details: task-log");
-      expect(lastFrame()).toContain("Command: $ Start-Sleep -Seconds 60");
+      expect(lastFrame()).toContain("Command: $ sleep 60");
     });
   });
 
@@ -586,7 +586,7 @@ describe("BackgroundTaskManager", () => {
       {
         id: "task-long",
         type: "shell" as const,
-        command: `pwsh -Command "Get-ChildItem -Recurse |\n  Select-Object Name, Length"`,
+        command: `git log --oneline --decorate --graph |\n  head -50 --format=fuller`,
         status: "running" as const,
         startTime: Date.now(),
         stdout: "",
@@ -618,8 +618,8 @@ describe("BackgroundTaskManager", () => {
     // Folded to one line and cut at the row budget, rather than wrapped: the
     // newline becomes a space, and everything past the budget is gone.
     expect(row).toContain("…");
-    expect(row).toContain("| Select-Object");
-    expect(row).not.toContain("Length");
+    expect(row).toContain("| head -50");
+    expect(row).not.toContain("format=fuller");
   });
 
   it("should stop task from detail mode", async () => {

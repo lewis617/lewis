@@ -423,13 +423,13 @@ function lastStartedToolLabel(message: Message): string | undefined {
   }
   if (!last) return undefined;
   // **进入过执行阶段就换口径**（2026-12-08 用户定案，同日口径顺延到 `end`）：
-  // 这次调用给了 `description` 时卡头**只**写参数摘要 —— 「Bash / PowerShell /
-  // Task / Repl / 任务管理」这些工具名一个字都不出现，也不拼成「Bash · 描述」
+  // 这次调用给了 `description` 时卡头**只**写参数摘要 —— 「Bash / Task / Repl /
+  // 任务管理」这些工具名一个字都不出现，也不拼成「Bash · 描述」
   // 那种形式。跑之中（`running`）与跑完之后（`end`）都是这一段，所以卡头文案
   // （以及宽度）在这一步不发生任何变化。
   //
   // 摘要优先用 `compactParams`：shell 工具的 formatter 本来就把它算成 description
-  // （`bashTool` / `powershellTool` / `replTool`），看不出差别；`Agent` 的
+  // （`bashTool` / `replTool`），看不出差别；`Agent` 的
   // formatter 会加一个 agent 类型前缀（`Explore: …`），那也是它的参数摘要，照留。
   // 这份「优先 `compactParams`、空则用 description」的兜底写在
   // `toolCallLabel` 的 `executedToolHead` 里，工具行卡头用的是同一份。

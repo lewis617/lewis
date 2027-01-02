@@ -190,8 +190,8 @@ export const REPL_DEFAULT_NATIVE_TIMEOUT_MS = 10_000;
  * in a spawn / network / virus-scan stall that has nothing to do with the timeout
  * it asked for, and the cost of cutting it is the whole command.
  *
- * Provenance: Claude Code's `vh = 30000`, added when the tool is one of `Of`
- * (`[Bash, PowerShell]`); the file tools do not get it.
+ * Provenance: Claude Code's `vh = 30000`, added when the tool is a shell
+ * (`Bash`); the file tools do not get it.
  */
 export const REPL_WATCHDOG_SHELL_BONUS_MS = 30_000;
 

@@ -28,7 +28,7 @@ import {
  * 三处文本口径的偏离（都是既有行为，改了会伤到 `REPL` 的 `` $`cmd` ``，见报告）：
  *
  * - 非零退出：照 CC 的口径分层，**不算失败**（`success` 只留给「命令根本没跑起
- *   来」）。家族内 exit 1（`grep` 无匹配之类）与 `robocopy` 的 0–7 是命令自己的答
+ *   来」）。家族内 exit 1（`grep` 无匹配之类）是命令自己的答
  *   案，解释进 `data.returnCodeInterpretation`；家族内 2 起与非家族的任何非零码，
  *   由**工具**在 `data.stdout` 末尾补一行 `Exit code N`（CC 也是工具里
  *   `be.append(\`Exit code ${code}\`)`，渲染器不参与）。判定在
@@ -45,7 +45,7 @@ import {
  * 命令什么都没打印时，工具补的那句话。
  *
  * 它是空输出时正文的全部，退出码已经在里面，所以工具不再往 `stdout` 末尾补
- * `Exit code N`。`PowerShell` 也用这一句（它没有自己的一份）。
+ * `Exit code N`。
  */
 export function emptyOutputSentence(exitCode: number): string {
   return `Command executed with exit code: ${exitCode}`;
@@ -110,7 +110,7 @@ export interface BashResultData {
    */
   exitCode?: number;
   /**
-   * CC 同名：非零退出的语义解释——家族内 exit 1 / `robocopy` 0–7 的读法，或家族外/
+   * CC 同名：非零退出的语义解释——家族内 exit 1 的读法，或家族外/
    * 码段外的兜底句 `Command failed with exit code: N`。家族内 2 起照 CC 的 `fU`
    * **没有**解释句。判定在 `tools/shellExitCode.ts`，`$` 的 `note` 直接读它（兜底句
    * 不重复进 note），不再自己解析命令名。
@@ -211,7 +211,7 @@ export function renderBashResultData(data: BashResultData): string {
 
 /**
  * `Bash` 的 `data` 形状（JSON Schema），供 REPL 把签名渲染成真实返回类型。与 {@link BashResultData} 逐字段对应，
- * 改一处必须改另一处。`PowerShell` 用的是同一份 `data`，也复用它。
+ * 改一处必须改另一处。
  *
  * 正文那三处提示（`cd` 恢复、临时目录不可写、临时卷告急）只在这里留输入，措辞由
  * 渲染器重建，所以 schema 里是输入字段而不是文案字段。

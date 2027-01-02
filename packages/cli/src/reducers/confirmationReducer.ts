@@ -122,10 +122,9 @@ export function confirmationReducer(
                 newPermissionMode: "acceptEdits",
               };
             } else {
-              // The rule namespace is the tool that will read it back: a
-              // `Bash(…)` rule is invisible to the PowerShell evaluator, whose
-              // `rulePattern()` requires the prefix to name its own tool. Same
-              // shape as the CLI's auto-confirm handling.
+              // The rule namespace is the tool that will read it back: the
+              // prefix has to name the tool itself for `matchesRule` to match.
+              // Same shape as the CLI's auto-confirm handling.
               const rule = suggestedPrefix
                 ? `${toolName}(${suggestedPrefix})`
                 : `${toolName}(${toolInput?.command})`;

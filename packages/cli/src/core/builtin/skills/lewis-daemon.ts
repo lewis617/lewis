@@ -14,10 +14,8 @@ import type { BuiltinSkillHook, SkillPromptContext } from "../skillHooks.js";
  * 前导 `*` 会把「任意解释器 + 任意路径下同名文件」一起放开，所以按**目录 + 文件名**
  * 钉住入口：随包分发的是 `…/bin/lewis.js`，dev 经 `LEWIS_CLI_PATH` 跑的是
  * `…/dist/bundle/lewis.mjs`（规则里那两条前导 `*` 是 glob，不是本注释的星号）。
- * 两种路径分隔符各写一条（glob 没有交替语法）；反斜杠
- * 那两条只在「Windows 上由 bash 类 shell 驱动」时才有机会命中——PowerShell 会话里
- * 工具名是 `PowerShell`，`Bash(…)` 规则一条都不匹配（`matchesRule` 先比工具名），
- * 那些会话照旧走确认，这是权限层的现状，不是这里能补的。
+ * 两种路径分隔符各写一条（glob 没有交替语法）；反斜杠那两条只在 Windows
+ * 上由 Git Bash 驱动时才有机会命中。
  *
  * 引号、以及可能的 `LEWIS_NODE=…` 这类前导赋值都不影响命中：叶子级规则会先剥掉
  * 前导赋值、再去掉一层引号重比一次。
@@ -149,7 +147,7 @@ while true; do
 done
 \`\`\`
 
-That loop is a pattern to re-create per session with whatever background-execution mechanism your host offers (on Windows, PowerShell's \`Start-Sleep\` in place of \`sleep\`), and one poller per session so they do not interfere. Prefer \`wait\`: one process, no poll latency, and an exit code that tells idle (0) apart from waiting-for-approval (3) and from error (1, a destroyed session included). \`waiting for approval\` is an action signal (go answer it, §6); \`idle\` means the turn settled and is worth a look.
+That loop is a pattern to re-create per session with whatever background-execution mechanism your host offers, and one poller per session so they do not interfere. Prefer \`wait\`: one process, no poll latency, and an exit code that tells idle (0) apart from waiting-for-approval (3) and from error (1, a destroyed session included). \`waiting for approval\` is an action signal (go answer it, §6); \`idle\` means the turn settled and is worth a look.
 
 Do not hand-parse the transcript jsonl (\`~/.lewis/projects/<project>/<sessionId>.jsonl\`) to recover a report — \`status <id>\` / \`wait <id>\` are the supported paths. If you ever do read the raw file: each line is one message (\`{"timestamp":…,"role":…,"blocks":[…]}\`) and text lives in \`blocks[].content\` on the \`{"type":"text"}\` block. There is no \`blocks[].text\` field, so a lookup by \`text\` silently returns nothing and looks like "the session never reported".
 

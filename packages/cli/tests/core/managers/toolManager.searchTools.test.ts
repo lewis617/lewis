@@ -1,10 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToolManager } from "@core/managers/toolManager.js";
 import { McpManager } from "@core/managers/mcpManager.js";
 import { Container } from "@core/utils/container.js";
 import { isBashAvailable } from "@core/utils/bashAvailability.js";
 import type { ToolContext } from "@core/tools/types.js";
-import { POWERSHELL_TOOL_ENV_VAR } from "@core/utils/shell/shellToolGate.js";
 
 // The tool set now depends on whether this session has a usable bash, so the
 // answer is stated per case instead of inherited from whatever the machine has
@@ -233,17 +232,9 @@ describe("ToolManager search tools fold", () => {
 describe("Bash description follows the search tools it can call flat", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // The shell gate reads this from the process env too, so a developer machine
-    // that pins it (or a shard that inherits it) would decide which tool these
-    // cases describe. Stated here instead.
-    delete process.env[POWERSHELL_TOOL_ENV_VAR];
     vi.mocked(isBashAvailable).mockReturnValue(true);
     gate.execEnabled = true;
     gate.coreToolsEnabled = false;
-  });
-
-  afterEach(() => {
-    delete process.env[POWERSHELL_TOOL_ENV_VAR];
   });
 
   const shellDescription = (toolName: string, tools?: string[]) =>
@@ -263,26 +254,6 @@ describe("Bash description follows the search tools it can call flat", () => {
     expect(description).toContain("`find` in Bash");
     expect(description).toContain("`grep -rn` in Bash");
     expect(description).not.toContain("Use Glob (NOT find or ls)");
-  });
-
-  it("flips the shell that replaces Bash to Glob/Grep guidance", () => {
-    // A session with no bash has no Bash tool, so that description cannot carry
-    // the flip: the shell tool is PowerShell (a Windows shape — on POSIX a
-    // missing bash leaves no shell tool at all), and its description is what has
-    // to name the search tools that came back.
-    const originalPlatform = process.platform;
-    Object.defineProperty(process, "platform", { value: "win32" });
-    try {
-      vi.mocked(isBashAvailable).mockReturnValue(false);
-
-      const description = shellDescription("PowerShell")!;
-
-      expect(description).toContain("Use Glob (NOT `Get-ChildItem -Recurse`)");
-      expect(description).toContain("Use Grep (NOT `Select-String`)");
-      expect(description).not.toContain("no Glob tool");
-    } finally {
-      Object.defineProperty(process, "platform", { value: originalPlatform });
-    }
   });
 
   it("points back at Glob/Grep once they are declared flat", () => {

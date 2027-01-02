@@ -27,7 +27,7 @@
  */
 import os from "node:os";
 import path from "node:path";
-import { analyzeShellCommand } from "./shellCommandAnalysis.js";
+import { parseBashStructure } from "../bashStructure/index.js";
 import { restoreWindowsPath } from "../path.js";
 import {
   isCriticalSystemDirectory,
@@ -232,7 +232,7 @@ function scanCommand(
   depth: number,
 ): DangerousRemoval | null {
   if (depth > MAX_NESTING) return null;
-  const analysis = analyzeShellCommand("bash", command);
+  const analysis = parseBashStructure(command);
   if (analysis.status !== "ok") {
     // The parser fails closed on a bare `&` (a background job), which is the
     // one construct whose reading is unambiguous for this question: `rm -rf ..`
@@ -706,7 +706,7 @@ const VERBATIM_DRIVE = /^[\\/]{2}\?\\[A-Za-z]:/;
  * Claude Code's test (`Yot`), copied whole, because the two halves are two
  * different mistakes:
  *
- * - `D:x` — a drive-*relative* path, which PowerShell and Windows APIs resolve
+ * - `D:x` — a drive-*relative* path, which Windows APIs resolve
  *   against that drive's current directory and Git Bash reads as a plain name.
  * - `D:/x/` (or `D:/a/../b`) — a drive path whose remainder is not already
  *   normalised, so the trailing separator or the `.`/`..` segment may be

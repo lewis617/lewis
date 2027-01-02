@@ -22,12 +22,6 @@ vi.mock("fs", () => ({
   constants: { X_OK: 1 },
 }));
 
-// Only `loadMergedLewisConfig` is reached (for the `LEWIS_USE_POWERSHELL_TOOL`
-// lookup); the rest of the settings stack is not this file's subject.
-vi.mock("@core/services/configurationService.js", () => ({
-  loadMergedLewisConfig: vi.fn(() => null),
-}));
-
 describe("isBashAvailable", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -103,16 +97,16 @@ describe("isBashAvailable", () => {
       expect(resolveShellPath).toHaveBeenCalledTimes(1);
     });
 
-    it("is shared by every workdir the shell gate is collected for", () => {
+    it("is shared by every collection of the shell gate", () => {
       vi.mocked(resolveShellPath).mockReturnValue("/path/bash");
       vi.mocked(accessSync).mockReturnValue(undefined);
 
-      collectShellToolGateInput("/tmp/a");
-      collectShellToolGateInput("/tmp/a");
-      collectShellToolGateInput("/tmp/b");
+      collectShellToolGateInput();
+      collectShellToolGateInput();
+      collectShellToolGateInput();
 
       expect(resolveShellPath).toHaveBeenCalledTimes(1);
-      expect(collectShellToolGateInput("/tmp/c").hasGitBash).toBe(true);
+      expect(collectShellToolGateInput().hasGitBash).toBe(true);
     });
   });
 });

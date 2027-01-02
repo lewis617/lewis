@@ -1,6 +1,5 @@
 import * as os from "node:os";
 import { ToolPlugin } from "../tools/types.js";
-import { getPowerShellEdition } from "../utils/shell/powershellDetection.js";
 import {
   collectShellToolGateInput,
   resolveShellKind,
@@ -8,13 +7,13 @@ import {
 import type { WorktreeSession } from "../utils/worktreeSession.js";
 import { buildAutoMemoryPrompt } from "./autoMemory.js";
 import {
+  BASH_TOOL_NAME,
   EDIT_TOOL_NAME,
   WRITE_TOOL_NAME,
   READ_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,
-  isShellToolName,
 } from "../constants/tools.js";
 
 export const BASE_SYSTEM_PROMPT = `Use the instructions below and the tools available to you to assist the user.`;
@@ -86,13 +85,12 @@ export function buildUsingToolsPrompt(tools: ToolPlugin[]): string {
 
   const entries: string[] = [];
 
-  // One shell tool per session (Bash or PowerShell), so the section names the
-  // one that is actually registered instead of assuming Bash.
-  const shellTool = tools.find((tool) => isShellToolName(tool.name));
-  if (shellTool) {
+  // Bash is the only shell tool left, and it is only registered when Git Bash
+  // resolves — name it only when it is actually available in this session.
+  if (has(BASH_TOOL_NAME)) {
     const names = dedicated.length > 0 ? ` (${dedicated.join(", ")})` : "";
     entries.push(
-      `Prefer dedicated tools over ${shellTool.name} when one fits${names} — reserve ${shellTool.name} for shell-only operations.`,
+      `Prefer dedicated tools over ${BASH_TOOL_NAME} when one fits${names} — reserve ${BASH_TOOL_NAME} for shell-only operations.`,
     );
   }
   if (has(TASK_CREATE_TOOL_NAME)) {
@@ -319,25 +317,14 @@ const SUBAGENT_NOTES = `Notes:
 /**
  * Shell info line, aligned with Claude Code's getShellInfoLine() but reporting
  * the shell that actually runs this session's commands rather than `$SHELL`:
- * a Windows GUI host exports no `$SHELL`, and once the executor is PowerShell
+ * a Windows GUI host exports no `$SHELL`, and once the executor is Git Bash
  * the Unix-syntax hint would point the model the wrong way.
  */
-export function getShellInfoLine(workdir?: string): string {
-  const kind = resolveShellKind(collectShellToolGateInput(workdir));
+export function getShellInfoLine(): string {
+  const kind = resolveShellKind(collectShellToolGateInput());
 
   if (kind === "none") {
-    return "Shell: none available (no Git Bash and the PowerShell tool is off — shell commands cannot run; use the file tools instead)";
-  }
-
-  if (kind === "powershell") {
-    const edition = getPowerShellEdition();
-    if (edition === "core") {
-      return "Shell: PowerShell 7 (pwsh — `&&` and `||` are available)";
-    }
-    if (edition === "desktop") {
-      return "Shell: Windows PowerShell 5.1 (no `&&` / `||` — chain with `A; if ($?) { B }`)";
-    }
-    return "Shell: PowerShell (version unknown — assume Windows PowerShell 5.1, so no `&&` / `||`)";
+    return "Shell: none available (Git Bash was not found — install Git for Windows or set LEWIS_GIT_BASH_PATH; shell commands cannot run, use the file tools instead)";
   }
 
   const shell = process.env.SHELL || "unknown";

@@ -8,7 +8,6 @@ import {
 import * as os from "node:os";
 import { isGitRepository } from "@core/utils/gitUtils.js";
 import { resolveShellKind } from "@core/utils/shell/shellToolGate.js";
-import { getPowerShellEdition } from "@core/utils/shell/powershellDetection.js";
 import type { WorktreeSession } from "@core/utils/worktreeSession.js";
 
 vi.mock("node:os");
@@ -16,9 +15,6 @@ vi.mock("@core/utils/gitUtils.js");
 vi.mock("@core/utils/shell/shellToolGate.js", () => ({
   collectShellToolGateInput: vi.fn(),
   resolveShellKind: vi.fn(),
-}));
-vi.mock("@core/utils/shell/powershellDetection.js", () => ({
-  getPowerShellEdition: vi.fn(),
 }));
 
 /** Flatten SystemPromptBlock[] into a single string for string-based assertions */
@@ -161,38 +157,12 @@ describe("prompts", () => {
     });
 
     describe("getShellInfoLine", () => {
-      it("names PowerShell 7 and says && is available", () => {
-        vi.mocked(resolveShellKind).mockReturnValue("powershell");
-        vi.mocked(getPowerShellEdition).mockReturnValue("core");
-
-        expect(getShellInfoLine("/some/path")).toBe(
-          "Shell: PowerShell 7 (pwsh — `&&` and `||` are available)",
-        );
-      });
-
-      it("warns a 5.1 session that && is not available", () => {
-        vi.mocked(resolveShellKind).mockReturnValue("powershell");
-        vi.mocked(getPowerShellEdition).mockReturnValue("desktop");
-
-        expect(getShellInfoLine("/some/path")).toBe(
-          "Shell: Windows PowerShell 5.1 (no `&&` / `||` — chain with `A; if ($?) { B }`)",
-        );
-      });
-
-      it("assumes 5.1 when the PowerShell edition could not be detected", () => {
-        vi.mocked(resolveShellKind).mockReturnValue("powershell");
-        vi.mocked(getPowerShellEdition).mockReturnValue(undefined);
-
-        expect(getShellInfoLine("/some/path")).toContain(
-          "assume Windows PowerShell 5.1",
-        );
-      });
-
-      it("reports a session that has no shell at all", () => {
+      it("reports a session that has no shell at all, naming Git for Windows", () => {
         vi.mocked(resolveShellKind).mockReturnValue("none");
 
-        const line = getShellInfoLine("/some/path");
+        const line = getShellInfoLine();
         expect(line).toContain("Shell: none available");
+        expect(line).toContain("LEWIS_GIT_BASH_PATH");
         // Nothing to teach: no syntax advice for a shell that cannot run.
         expect(line).not.toContain("Unix shell syntax");
       });
@@ -203,7 +173,7 @@ describe("prompts", () => {
         vi.mocked(os.platform).mockReturnValue("win32");
         vi.mocked(resolveShellKind).mockReturnValue("bash");
 
-        expect(getShellInfoLine("/some/path")).toContain("Unix shell syntax");
+        expect(getShellInfoLine()).toContain("Unix shell syntax");
 
         process.env.SHELL = originalShell;
       });
