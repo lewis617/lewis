@@ -1092,7 +1092,7 @@ This guide covers creating plugins, publishing plugin marketplaces, and installi
 
 ## Plugins
 
-Plugins bundle skills, hooks, MCP servers, LSP servers, and slash commands into a reusable package.
+Plugins bundle skills, hooks, MCP servers, and LSP servers into a reusable package.
 
 ### Creating a Plugin
 
@@ -1116,7 +1116,6 @@ Place resources in standard directories within the plugin:
 | Directory / File | Purpose |
 |-----------------|---------|
 | \`skills/\` | Skill directories, each containing a \`SKILL.md\` file |
-| \`commands/\` | Custom slash command definitions |
 | \`agents/\` | Subagent definitions (registered as \`pluginName:agentName\`) |
 | \`workflows/\` | Workflow scripts (\`<name>.js\`), invoked through the \`Workflow\` tool as \`pluginName:<name>\` |
 | \`hooks/hooks.json\` | Hook configuration |
@@ -1303,54 +1302,9 @@ Later scopes override earlier ones (local > project > user).
 `,
 
 
-  "skills/settings/COMMANDS.md": `# Custom Slash Commands
-
-A custom command is a single Markdown file: its body is the prompt Lewis sends when the command runs, and its frontmatter tunes that run. It is the lightweight sibling of a skill — no separate context and no tool of its own, just text (plus the arguments typed after the command) added to the conversation.
-
-## Locations
-
-| Scope | Path |
-| :--- | :--- |
-| User | \`~/.lewis/commands/*.md\` (fallback \`~/.claude/commands/*.md\`) |
-| Project | \`.lewis/commands/*.md\` (fallback \`.claude/commands/*.md\`) |
-| Plugin | \`commands/\` inside the plugin, invoked as \`pluginName:<command>\` |
-
-Files are read one level deep (a subdirectory is not scanned) and the command name is the file name without \`.md\`. A project command wins over a user command with the same name.
-
-## The Command File
-
-\`\`\`markdown
----
-description: Fix a GitHub issue end to end
-model: gemini-3-flash
-allowed-tools:
-  - Bash(gh issue view*)
-  - Read
----
-
-Fix issue $1. Start by reading it with \`gh issue view $1\`, then …
-\`\`\`
-
-- \`description\`: (Optional) Shown in the slash-command menu and given to the model; without it the menu shows a generic line.
-- \`model\`: (Optional) Run this command on a specific model.
-- \`allowed-tools\`: (Optional) Rules in the same syntax as \`permissions.allow\`, registered for this invocation only so the command's own steps do not prompt.
-- \`arguments\`: (Optional) Names for the positional arguments, in order — \`arguments: system target_stack\` or a YAML list. The body can then say \`$system\` / \`$target_stack\` instead of \`$1\` / \`$2\`.
-
-## Arguments
-
-- \`$ARGUMENTS\`: everything typed after the command, as one string.
-- \`$1\`, \`$2\`, …: individual arguments; quotes group words that contain spaces.
-- \`$system\`: the i-th argument, for the i-th name declared in \`arguments\`; an undeclared \`$name\` stays literal text, and a missing argument becomes an empty string.
-- \`\\$system\` (a shell variable in the body, say): the backslash makes it literal instead of a placeholder.
-- A body with no placeholder at all is not an error — the arguments are appended to the end of the prompt instead of being dropped.
-
-## Plugin Commands
-
-A command shipped by a plugin is namespaced (\`/my-plugin:review\`). \`\${LEWIS_PLUGIN_ROOT}\` in its body and in its \`allowed-tools\` rules is substituted at load time; a rule that cannot be resolved is dropped with a warning rather than registered as a rule that can never match. A command that does not come from a plugin has no plugin root (and no skill directory of its own either), so a placeholder left in its body is reported to the user instead of being silently kept.
-`,
   "skills/settings/SKILL.md": `---
 name: settings
-description: Use this when the user wants to view, update, or learn how to configure Lewis — settings.json, hooks, env vars, permissions, MCP servers, memory, skills, subagents, slash commands, plugins, marketplaces, sandbox, telemetry, model toggles, and other local configuration.
+description: Use this when the user wants to view, update, or learn how to configure Lewis — settings.json, hooks, env vars, permissions, MCP servers, memory, skills, subagents, plugins, marketplaces, sandbox, telemetry, model toggles, and other local configuration.
 ---
 
 # Lewis Settings Skill
@@ -1444,19 +1398,15 @@ For detailed memory configuration, see [MEMORY.md](\${LEWIS_SKILL_DIR}/MEMORY.md
 Extend Lewis's functionality by creating custom skills.
 For detailed guidance on creating skills, see [SKILLS.md](\${LEWIS_SKILL_DIR}/SKILLS.md).
 
-### 8. Custom Slash Commands
-A Markdown file whose body becomes the prompt of a slash command, optionally with \`$ARGUMENTS\` / \`$1\` / \`$name\` placeholders and an \`allowed-tools\` list for that run.
-For detailed guidance, see [COMMANDS.md](\${LEWIS_SKILL_DIR}/COMMANDS.md).
-
-### 9. Subagents
+### 8. Subagents
 Delegate tasks to specialized AI personalities.
 For detailed guidance on creating subagents, see [SUBAGENTS.md](\${LEWIS_SKILL_DIR}/SUBAGENTS.md).
 
-### 10. Plugins
+### 9. Plugins
 
-Plugins bundle skills, hooks, MCP servers, LSP servers, commands, subagents and workflows into a reusable package. You can install plugins locally or from a marketplace.
+Plugins bundle skills, hooks, MCP servers, LSP servers, subagents and workflows into a reusable package. You can install plugins locally or from a marketplace.
 For detailed guidance on creating plugins and marketplaces, see [PLUGINS.md](\${LEWIS_SKILL_DIR}/PLUGINS.md).
-### 11. Feature Toggles
+### 10. Feature Toggles
 - \`enableRepl\`: Whether the REPL tool is registered — one long-lived JavaScript context the model uses to orchestrate the tools that are not declared directly to it. Default \`true\`; setting \`false\` declares the pooled tools flat again (the old key \`enableExec\` is still accepted in settings). The user-facing name of this tool is **REPL**; 「Code Mode」 is only the concept name that the feature toggle pairs with it; the tool name itself, permission rules and \`--tools\` keep using \`REPL\`. There is no dedicated CLI toggle for it.
 - \`enableReplCoreTools\`: Whether \`Read\` / \`Glob\` / \`Grep\` / \`Bash\` / \`Write\` / \`Edit\` are pooled into REPL (the Code Mode tool) too, instead of being declared directly to the model. Default \`true\`; it has no effect when \`enableRepl\` is \`false\`.
 - \`env.LEWIS_ENABLE_TASK_TOOLS\`: The four task-list tools (\`TaskCreate\` / \`TaskGet\` / \`TaskUpdate\` / \`TaskList\`) are **not** registered by default — the definitions, their on-demand discovery and the task reminder cost context every turn. Set \`"1"\` (or \`"true"\`) in the \`env\` block to bring them back; \`"0"\`/\`"false"\` reads the same as unset. An \`env\` value wins over the process environment, and toggling it hot-reloads the tool registry. Disabling them also removes the "use the task tools" system-prompt line and the task reminder. \`TaskStop\`, the \`/tasks\` background-task panel and any tasks already on disk are unaffected.
@@ -1475,15 +1425,15 @@ For detailed guidance on creating plugins and marketplaces, see [PLUGINS.md](\${
 }
 \`\`\`
 
-### 12. Bash Sandbox
+### 11. Bash Sandbox
 
 The top-level \`sandbox\` key runs Bash commands inside an OS-level sandbox (filesystem + network). Off by default; on macOS / Linux only. See [SANDBOX.md](\${LEWIS_SKILL_DIR}/SANDBOX.md).
 
-### 13. Telemetry
+### 12. Telemetry
 
 \`DISABLE_TELEMETRY\` stops all telemetry export; \`OTEL_EXPORTER_OTLP_*\` points Lewis at your own collector; the top-level \`otelHeadersHelper\` supplies a rotating credential. See the Telemetry section of [ENV.md](\${LEWIS_SKILL_DIR}/ENV.md).
 
-### 14. Other Settings
+### 13. Other Settings
 - \`language\`: Preferred language for agent communication, injected verbatim into the system prompt. Supported values are \`zh-CN\` / \`en-US\`. Unset by default — nothing is injected, so the model answers in the user's language.
 - \`model\` / \`fastModel\`: Model scalars, each winning over its \`LEWIS_*\` environment variable.
 - \`autoMemoryEnabled\`: Enable or disable auto-memory (default: \`true\`).
@@ -1502,7 +1452,6 @@ You can ask me to:
 - "How do I extend the Safe Zone for permissions?"
 - "How do I create a custom skill?"
 - "How do I define a new subagent?"
-- "How do I create a custom slash command?"
 - "How do I set the context window (or max input tokens)?"
 - "How do I change the model?"
 - "How do I create a Lewis plugin?"

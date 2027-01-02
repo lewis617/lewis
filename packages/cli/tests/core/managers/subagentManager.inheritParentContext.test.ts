@@ -38,9 +38,6 @@ vi.mock("@core/services/aiService.js", () => ({
     usage: { totalTokens: 10 },
   }),
 }));
-vi.mock("@core/utils/customCommands.js", () => ({
-  loadCustomSlashCommands: vi.fn().mockReturnValue([]),
-}));
 
 const FORK_CONFIG: SubagentConfiguration = {
   name: "fork",
@@ -367,9 +364,7 @@ describe("SlashCommandManager - /subtask", () => {
 
     // No AIManager in the container on purpose: the parent must never take a
     // loading state, so a call to it would surface as a failure notice.
-    slashCommandManager = new SlashCommandManager(container, {
-      workdir: "/tmp/test",
-    });
+    slashCommandManager = new SlashCommandManager(container);
     slashCommandManager.initialize();
   }
 
@@ -496,8 +491,8 @@ describe("SlashCommandManager - /subtask", () => {
     );
 
     // One carrier for both readers: a user message holding a tool block that is finished on
-    // arrival — the same shape bash mode's `!cmd` and a manually started fork
-    // skill already use. No notice, no `isMeta` message.
+    // arrival — the same shape a manually started fork skill already uses. No notice,
+    // no `isMeta` message.
     expect(addUserMessage).toHaveBeenCalledTimes(1);
     expect(addUserMessage).toHaveBeenCalledWith({
       content: "/subtask 帮我改接口\n然后跑一下测试",

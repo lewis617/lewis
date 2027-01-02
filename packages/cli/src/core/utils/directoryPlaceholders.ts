@@ -1,13 +1,11 @@
 /**
- * Directory placeholders a skill or a slash command may write, and the one
- * implementation that resolves them.
+ * Directory placeholders a skill may write, and the one implementation that
+ * resolves them.
  *
- * Three carriers, all resolved against the same values:
+ * Two carriers, all resolved against the same values:
  * - a skill's **body**, rendered for the model at invocation time;
  * - a skill's frontmatter **`allowed-tools`** rules, which a skill uses to
  *   pre-authorize its own scripts (`Bash(node ${LEWIS_SKILL_DIR}/scripts/x.mjs*)`);
- * - a **plugin command's** body and `allowed-tools` rules — plugin root tokens
- *   only, because a command has no skill directory of its own.
  *
  * A rule that keeps a literal placeholder is worse than a missing one: the
  * permission system never reports anything, the rule just never matches, and the

@@ -4,7 +4,6 @@ import {
   substituteCommandParameters,
   parseSlashCommandInput,
   hasParameterPlaceholders,
-  getUsedParameterPlaceholders,
   normalizeCommandArgumentNames,
 } from "@core/utils/commandArgumentParser.js";
 
@@ -247,30 +246,6 @@ All details: 123 "user-auth" high-priority`,
 
     it("should not detect invalid placeholders", () => {
       expect(hasParameterPlaceholders("Invalid $ABC $")).toBe(false);
-    });
-  });
-
-  describe("getUsedParameterPlaceholders", () => {
-    it("should extract all unique placeholders", () => {
-      const content = "Test $1 and $2 and $ARGUMENTS and $1 again";
-      expect(getUsedParameterPlaceholders(content)).toEqual([
-        "$1",
-        "$2",
-        "$ARGUMENTS",
-      ]);
-    });
-
-    it("should return empty array for no placeholders", () => {
-      expect(getUsedParameterPlaceholders("No placeholders")).toEqual([]);
-    });
-
-    it("should handle high-numbered placeholders", () => {
-      const content = "Args: $1 $10 $100";
-      expect(getUsedParameterPlaceholders(content)).toEqual([
-        "$1",
-        "$10",
-        "$100",
-      ]);
     });
   });
 

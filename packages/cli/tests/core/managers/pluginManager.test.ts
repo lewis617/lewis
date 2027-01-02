@@ -5,7 +5,6 @@ import { PluginLoader } from "@core/services/pluginLoader.js";
 import {
   PluginConfig,
   PluginManifest,
-  CustomSlashCommand,
   Skill,
   LspConfig,
   McpConfig,
@@ -17,7 +16,6 @@ import { SkillManager } from "@core/managers/skillManager.js";
 import { HookManager } from "@core/managers/hookManager.js";
 import { LspManager } from "@core/managers/lspManager.js";
 import { McpManager } from "@core/managers/mcpManager.js";
-import { SlashCommandManager } from "@core/managers/slashCommandManager.js";
 import { MarketplaceService } from "@core/services/MarketplaceService.js";
 import { logger } from "@core/utils/globalLogger.js";
 
@@ -48,7 +46,6 @@ describe("PluginManager", () => {
   let mockHookManager: HookManager;
   let mockLspManager: LspManager;
   let mockMcpManager: McpManager;
-  let mockSlashCommandManager: SlashCommandManager;
   /** 每个用例里 PluginManager 构造的 MarketplaceService 替身（守卫「加载插件不刷市场」）。 */
   let createdMarketplaceServices: {
     getInstalledPlugins: ReturnType<typeof vi.fn>;
@@ -68,9 +65,6 @@ describe("PluginManager", () => {
     } as unknown as HookManager;
     mockLspManager = { registerServer: vi.fn() } as unknown as LspManager;
     mockMcpManager = { addServer: vi.fn() } as unknown as McpManager;
-    mockSlashCommandManager = {
-      registerPluginCommands: vi.fn(),
-    } as unknown as SlashCommandManager;
 
     const mockConfigurationService = {
       getMergedEnabledPlugins: vi.fn().mockReturnValue({}),
@@ -81,7 +75,6 @@ describe("PluginManager", () => {
     container.register("HookManager", mockHookManager);
     container.register("LspManager", mockLspManager);
     container.register("McpManager", mockMcpManager);
-    container.register("SlashCommandManager", mockSlashCommandManager);
     container.register(
       "ConfigurationService",
       mockConfigurationService as unknown as Record<string, unknown>,
@@ -119,9 +112,6 @@ describe("PluginManager", () => {
         version: "1.0.0",
         description: "A test plugin",
       };
-      const commands = [
-        { name: "test", description: "test command", run: vi.fn() },
-      ];
       const skills = [{ name: "skill1" }];
       const lspConfig = { go: { command: "gopls" } };
       const mcpConfig = { mcpServers: { test: { command: "test" } } };
@@ -129,9 +119,6 @@ describe("PluginManager", () => {
 
       vi.mocked(PluginLoader.loadManifest).mockResolvedValue(
         manifest as PluginManifest,
-      );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue(
-        commands as unknown as CustomSlashCommand[],
       );
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue(
         skills as unknown as Skill[],
@@ -153,16 +140,12 @@ describe("PluginManager", () => {
       expect(plugins[0]).toMatchObject({
         ...manifest,
         path: path.resolve(workdir, configs[0].path),
-        commands,
         skills,
         lspConfig,
         mcpConfig,
         hooksConfig,
       });
 
-      expect(
-        mockSlashCommandManager.registerPluginCommands,
-      ).toHaveBeenCalledWith("test-plugin", commands);
       expect(mockSkillManager.registerPluginSkills).toHaveBeenCalledWith(
         "test-plugin",
         skills,
@@ -195,7 +178,6 @@ describe("PluginManager", () => {
         name: "test-plugin",
         description: "A test plugin",
       } as PluginManifest);
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       const failures = await pluginManager.loadPlugins(configs);
@@ -229,7 +211,6 @@ describe("PluginManager", () => {
       vi.mocked(PluginLoader.loadManifest).mockResolvedValue(
         manifest as PluginManifest,
       );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
       vi.mocked(PluginLoader.loadMcpConfig).mockResolvedValue(
         mcpConfig as unknown as McpConfig,
@@ -280,7 +261,6 @@ describe("PluginManager", () => {
       vi.mocked(PluginLoader.loadManifest).mockResolvedValue(
         manifest as PluginManifest,
       );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins(configs);
@@ -358,7 +338,6 @@ describe("PluginManager", () => {
           } as PluginManifest;
         },
       );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins([]);
@@ -434,7 +413,6 @@ describe("PluginManager", () => {
           return marketplaceManifest as PluginManifest;
         },
       );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins(configs);
@@ -480,7 +458,6 @@ describe("PluginManager", () => {
         version: "1.0.0",
         description: "A test plugin",
       } as PluginManifest);
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       vi.mocked(MarketplaceService).mockImplementation(function () {
@@ -539,7 +516,6 @@ describe("PluginManager", () => {
           version: "1.0.0",
           description: "d2",
         } as PluginManifest);
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins(configs);
@@ -595,7 +571,6 @@ describe("PluginManager", () => {
       vi.mocked(PluginLoader.loadManifest).mockResolvedValue(
         manifest as PluginManifest,
       );
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins([]);
@@ -653,7 +628,6 @@ describe("PluginManager", () => {
         version: "1.0.0",
         description: "d",
       } as PluginManifest);
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins(configs);
@@ -697,7 +671,6 @@ describe("PluginManager", () => {
         version: "1.0.0",
         description: "d",
       } as PluginManifest);
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
       vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
       await pluginManager.loadPlugins([]);

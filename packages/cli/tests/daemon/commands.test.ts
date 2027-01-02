@@ -396,7 +396,6 @@ function createMockAgent(
     }),
     restoreSession: vi.fn(),
     sendMessage: vi.fn(),
-    bang: vi.fn(),
     abortMessage: vi.fn(() => {
       isLoading = false;
       callbacks?.onLoadingChange?.(false);
@@ -458,7 +457,6 @@ function createMockAgent(
     // The session-state family `getSessionInfo` reads (scenario 26).
     getTasks: vi.fn().mockResolvedValue([]),
     isCompacting: false,
-    isCommandRunning: false,
     queuedMessages: [],
     getBackgroundTasks: vi.fn().mockReturnValue([]),
     ...rest,

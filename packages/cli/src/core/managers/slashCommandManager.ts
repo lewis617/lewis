@@ -1,30 +1,8 @@
 import type { MessageManager } from "./messageManager.js";
 import type { AIManager } from "./aiManager.js";
-import type {
-  SlashCommand,
-  CustomSlashCommand,
-  CustomSlashCommandConfig,
-  SkillSourceTag,
-} from "../types/index.js";
-import { loadCustomSlashCommands } from "../utils/customCommands.js";
-
-import {
-  substituteCommandParameters,
-  parseSlashCommandInput,
-  hasParameterPlaceholders,
-} from "../utils/commandArgumentParser.js";
+import type { SlashCommand, SkillSourceTag } from "../types/index.js";
+import { parseSlashCommandInput } from "../utils/commandArgumentParser.js";
 import { Container } from "../utils/container.js";
-import {
-  parseBashCommands,
-  replaceBashCommandsWithOutput,
-  executeBashCommands,
-} from "../utils/markdownParser.js";
-import {
-  findUnresolvedDirectoryPlaceholders,
-  substituteDirectoryPlaceholders,
-} from "../utils/directoryPlaceholders.js";
-import { createBashCommandGate } from "../utils/bashCommandGate.js";
-import type { PermissionManager } from "./permissionManager.js";
 import {
   countToolBlocks,
   formatToolTokenSummary,
@@ -40,13 +18,8 @@ import { FORK_SUBAGENT_TYPE } from "../constants/subagents.js";
 import { AGENT_TOOL_NAME } from "../constants/tools.js";
 import { logger } from "../utils/globalLogger.js";
 
-export interface SlashCommandManagerOptions {
-  workdir: string;
-}
-
 export class SlashCommandManager {
   private commands = new Map<string, SlashCommand>();
-  private customCommands = new Map<string, CustomSlashCommand>();
   private skillCommandIds = new Set<string>();
   /**
    * Command ids that exist only as an alias of a skill's own name.
@@ -58,23 +31,11 @@ export class SlashCommandManager {
    * adding a second row.
    */
   private skillAliasCommandIds = new Set<string>();
-  /** Ids registered by plugins, so they can be dropped per-plugin and are not
-   * mistaken for disk-sourced custom commands. */
-  private pluginCommandIds = new Set<string>();
-  private workdir: string;
   private currentCommandAbortController: AbortController | null = null;
 
-  constructor(
-    private container: Container,
-    options: SlashCommandManagerOptions,
-  ) {
-    this.workdir = options.workdir;
-  }
+  constructor(private container: Container) {}
 
   public initialize(): void {
-    this.loadCustomCommands();
-    // Registered after the disk-sourced commands: a shipped command of the SDK
-    // is not something a file that happens to use the same name should shadow.
     this.registerSubtaskCommand();
 
     // Listen for skill refreshes and update skill commands
@@ -192,8 +153,8 @@ export class SlashCommandManager {
         true,
       );
 
-      // Leave a receipt behind, in the shape bash mode's `!cmd` and a manually
-      // started fork skill already use: a user message carrying a tool block
+      // Leave a receipt behind, in the shape a manually started fork skill
+      // already uses: a user message carrying a tool block
       // that is finished on arrival. One carrier, two readers — the block result
       // is what the model sees next turn (`convertMessagesForAPI` turns it into
       // `<local-command-stdout>`), and the very same text is the card the user
@@ -221,47 +182,6 @@ export class SlashCommandManager {
         `Failed to start the subtask: ${error instanceof Error ? error.message : String(error)}`,
         "error",
       );
-    }
-  }
-
-  /**
-   * Load custom commands from filesystem
-   */
-  private loadCustomCommands(): void {
-    try {
-      const customCommands = loadCustomSlashCommands(this.workdir);
-
-      for (const command of customCommands) {
-        this.customCommands.set(command.id, command);
-
-        // Generate description: prioritize custom description, otherwise use default description
-        const description =
-          command.description ||
-          `Custom command: ${command.name}${hasParameterPlaceholders(command.content, command.config?.arguments) ? " (supports parameters)" : ""}`;
-
-        // Register as a regular command with a handler that executes the custom command
-        this.registerCommand({
-          id: command.id,
-          name: command.name,
-          description,
-          ...(command.config?.argumentHint
-            ? { argumentHint: command.config.argumentHint }
-            : {}),
-          handler: async (args?: string) => {
-            const prepared = this.prepareCommand(command, args);
-            await this.executeCustomCommandInMainAgent(
-              command.name,
-              prepared.content,
-              prepared.config,
-              args,
-            );
-          },
-        });
-      }
-
-      logger?.debug(`Loaded ${customCommands.length} custom commands`);
-    } catch (error) {
-      logger?.warn("Failed to load custom commands:", error);
     }
   }
 
@@ -494,8 +414,8 @@ export class SlashCommandManager {
     // 1. A name that is already taken wins. CC drops an alias that collides
     //    with a built-in / shipped command name (`T5r` in the 2.1.325 bundle
     //    builds that reserved set from every builtin and its aliases), and our
-    //    `/` namespace is one flat space: builtin, custom, plugin commands
-    //    plus every skill. Silently taking a name away from something
+    //    `/` namespace is one flat space: builtin commands plus every skill.
+    //    Silently taking a name away from something
     //    the user already has would be worse than not having the alias.
     // 2. The alias of a skill whose name was not registered (not
     //    user-invocable) does not exist either — CC keeps `userInvocable` on the
@@ -531,94 +451,6 @@ export class SlashCommandManager {
     }
 
     logger?.debug(`Registered ${skills.length} skill commands`);
-  }
-
-  /**
-   * Register commands from a plugin with namespacing
-   */
-  public registerPluginCommands(
-    pluginName: string,
-    commands: CustomSlashCommand[],
-  ): void {
-    for (const command of commands) {
-      const namespacedId = `${pluginName}:${command.id}`;
-      const namespacedName = `${pluginName}:${command.name}`;
-
-      this.customCommands.set(namespacedId, command);
-      this.pluginCommandIds.add(namespacedId);
-
-      // Generate description: prioritize custom description, otherwise use default description
-      const description =
-        command.description ||
-        `Plugin command: ${namespacedName}${hasParameterPlaceholders(command.content, command.config?.arguments) ? " (supports parameters)" : ""}`;
-
-      this.registerCommand({
-        id: namespacedId,
-        name: namespacedName,
-        description,
-        ...(command.config?.argumentHint
-          ? { argumentHint: command.config.argumentHint }
-          : {}),
-        handler: async (args?: string) => {
-          const prepared = this.prepareCommand(command, args);
-          await this.executeCustomCommandInMainAgent(
-            namespacedName,
-            prepared.content,
-            prepared.config,
-            args,
-          );
-        },
-      });
-    }
-
-    logger?.debug(
-      `Registered ${commands.length} commands from plugin '${pluginName}'`,
-    );
-  }
-
-  /**
-   * Drop every slash command contributed by a plugin, addressed by its plugin
-   * name. Removes the registry entry and the customCommands source entry.
-   * Called by the in-place plugin reload path before re-registering.
-   * @returns the number of commands removed
-   */
-  public unregisterPluginCommands(pluginName: string): number {
-    const prefix = `${pluginName}:`;
-    let removed = 0;
-    for (const commandId of Array.from(this.pluginCommandIds)) {
-      if (!commandId.startsWith(prefix)) {
-        continue;
-      }
-      this.pluginCommandIds.delete(commandId);
-      this.customCommands.delete(commandId);
-      this.unregisterCommand(commandId);
-      removed += 1;
-    }
-    if (removed > 0) {
-      logger?.debug(
-        `Unregistered ${removed} commands from plugin '${pluginName}'`,
-      );
-    }
-    return removed;
-  }
-
-  /**
-   * Reload custom commands (useful for development)
-   */
-  public reloadCustomCommands(): void {
-    // Reload only disk-sourced custom commands. Plugin commands live in the
-    // same map but are owned by the plugin lifecycle, so re-reading the disk
-    // must not drop them.
-    for (const [commandId] of this.customCommands) {
-      if (this.pluginCommandIds.has(commandId)) {
-        continue;
-      }
-      this.unregisterCommand(commandId);
-      this.customCommands.delete(commandId);
-    }
-
-    // Reload
-    this.loadCustomCommands();
   }
 
   /**
@@ -726,174 +558,6 @@ export class SlashCommandManager {
     if (!command?.immediate) return false;
     if (typeof command.immediate === "boolean") return command.immediate;
     return command.immediate(args);
-  }
-
-  /**
-   * Get custom command details
-   */
-  public getCustomCommand(commandId: string): CustomSlashCommand | undefined {
-    return this.customCommands.get(commandId);
-  }
-
-  /**
-   * Get all custom commands
-   */
-  public getCustomCommands(): CustomSlashCommand[] {
-    return Array.from(this.customCommands.values());
-  }
-
-  /**
-   * Resolve one command invocation: parameter substitution first, then the
-   * directory placeholders.
-   *
-   * The body and the frontmatter's `allowed-tools` run through the same
-   * resolver the skill side uses — a rule left holding a literal
-   * `${LEWIS_PLUGIN_ROOT}` never matches, and its author only ever sees a
-   * confirmation prompt it cannot explain. Whatever cannot be resolved is
-   * reported in the body rather than dropped silently.
-   */
-  private prepareCommand(
-    command: CustomSlashCommand,
-    args?: string,
-  ): { content: string; config?: CustomSlashCommandConfig } {
-    const withArgs = args
-      ? substituteCommandParameters(
-          command.content,
-          args,
-          command.config?.arguments,
-        )
-      : command.content;
-    const context = { pluginRoot: command.pluginRoot };
-    const content = substituteDirectoryPlaceholders(withArgs, context);
-
-    const leftoverInBody = findUnresolvedDirectoryPlaceholders(content);
-    const leftoverInRules: string[] = [];
-    const droppedRules: string[] = [];
-    const allowedTools: string[] = [];
-    for (const rule of command.config?.allowedTools ?? []) {
-      const resolved = substituteDirectoryPlaceholders(rule, context);
-      const leftover = findUnresolvedDirectoryPlaceholders(resolved);
-      if (leftover.length > 0) {
-        droppedRules.push(rule);
-        leftoverInRules.push(...leftover);
-        continue;
-      }
-      allowedTools.push(resolved);
-    }
-
-    const config = command.config
-      ? {
-          ...command.config,
-          allowedTools: allowedTools.length > 0 ? allowedTools : undefined,
-        }
-      : undefined;
-
-    const leftover = [...new Set([...leftoverInBody, ...leftoverInRules])];
-    if (leftover.length === 0) {
-      return { content, config };
-    }
-
-    const where = [
-      leftoverInBody.length > 0
-        ? `the body keeps ${[...new Set(leftoverInBody)].join(", ")}`
-        : "",
-      droppedRules.length > 0
-        ? `allowed-tools ${droppedRules.map((rule) => `"${rule}"`).join(", ")} not registered`
-        : "",
-    ].filter(Boolean);
-    // Why a token has nowhere to point is a property of the token, not of the
-    // command: a plugin command is still skill-dirless, and a loose command has
-    // no plugin root either way.
-    const why = [
-      ...new Set(
-        leftover.map((token) =>
-          token.includes("PLUGIN")
-            ? "the command does not come from a plugin, so there is no plugin root"
-            : "a command has no skill directory of its own",
-        ),
-      ),
-    ];
-
-    return {
-      content: `> **Command warning**: ${where.join("; ")} — left as written because ${why.join("; ")}, so nothing they point at will work\n\n${content}`,
-      config,
-    };
-  }
-
-  /**
-   * Execute custom command in main agent instead of sub-agent
-   */
-  private async executeCustomCommandInMainAgent(
-    commandName: string,
-    content: string,
-    config?: { model?: string; allowedTools?: string[] },
-    args?: string,
-  ): Promise<void> {
-    try {
-      // Set loading early so UI shows feedback during bash execution
-      this.aiManager.setIsLoading(true);
-
-      // Parse bash commands from the content
-      const { commands, processedContent } = parseBashCommands(content);
-
-      // Add user message immediately so text block shows before bash execution
-      const messageId = this.messageManager.addUserMessage({
-        content: `/${commandName}${args ? ` ${args}` : ""}`,
-        customCommandContent: processedContent,
-      });
-
-      // Register the command's own `allowed-tools` BEFORE its injected commands
-      // run, so a command that declares e.g. `Bash(gh pr view*)` authorizes its
-      // own `!`gh pr view``.
-      const permissionManager = this.container.has("PermissionManager")
-        ? this.container.get<PermissionManager>("PermissionManager")
-        : undefined;
-      if (permissionManager && config?.allowedTools?.length) {
-        permissionManager.addTemporaryRules(config.allowedTools);
-      }
-
-      // Execute bash commands and update the message if any exist
-      if (commands.length > 0) {
-        const bashResults = await executeBashCommands(
-          commands,
-          this.workdir,
-          undefined,
-          createBashCommandGate(this.container),
-        );
-        const finalContent = replaceBashCommandsWithOutput(
-          processedContent,
-          bashResults,
-        );
-
-        // Update the user message with the bash-processed content
-        this.messageManager.updateUserMessage(messageId, {
-          customCommandContent: finalContent,
-        });
-      }
-
-      // Execute the AI conversation with custom configuration
-      await this.aiManager.sendAIMessage({
-        model: config?.model,
-        allowedRules: config?.allowedTools,
-      });
-    } catch (error) {
-      logger?.error(
-        `Failed to execute custom command '${commandName}':`,
-        error,
-      );
-
-      // Add error to message manager. `"turn"` and before
-      // `setIsLoading(false)`, for the same reason as the skill handler's
-      // catch: the notice must reach the host ahead of loading:false.
-      this.messageManager.addNoticeBlock(
-        `Failed to execute custom command '${commandName}': ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        "error",
-        "turn",
-      );
-      this.aiManager.setIsLoading(false);
-    }
   }
 
   /**

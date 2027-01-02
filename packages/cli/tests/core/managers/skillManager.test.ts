@@ -1292,9 +1292,7 @@ describe("SkillManager", () => {
       });
       container.register("SkillManager", manager);
 
-      const slashCommandManager = new SlashCommandManager(container, {
-        workdir: "/test/workdir",
-      });
+      const slashCommandManager = new SlashCommandManager(container);
       slashCommandManager.initialize();
 
       vi.mocked(readdir).mockResolvedValue([]);
@@ -1407,9 +1405,7 @@ describe("SkillManager", () => {
       });
       container.register("SkillManager", manager);
 
-      const slashCommandManager = new SlashCommandManager(container, {
-        workdir: "/test/workdir",
-      });
+      const slashCommandManager = new SlashCommandManager(container);
       slashCommandManager.initialize();
 
       // Initialize with no discovered skills

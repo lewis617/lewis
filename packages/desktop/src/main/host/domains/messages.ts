@@ -232,11 +232,7 @@ async handleSendMessage(
           }))
         : undefined;
 
-      if (text.startsWith("!")) {
-        await agent.bang(text.slice(1));
-      } else {
-        await agent.sendMessage(text, processedImages);
-      }
+      await agent.sendMessage(text, processedImages);
     } catch (error) {
       console.error("[DesktopHost] 发送消息失败:", error);
       this.pushSystemMessage(

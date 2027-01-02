@@ -479,7 +479,7 @@ describe("NotificationRouter (daemon sessionId demultiplexing)", () => {
     const router = new NotificationRouter(client);
     router.attach();
     router.attach();
-    expect(handlers.size).toBeGreaterThanOrEqual(28);
+    expect(handlers.size).toBeGreaterThanOrEqual(27);
     expect(handlers.has("permissionRequest")).toBe(true);
     expect(handlers.has("startupStage")).toBe(true);
     expect(handlers.has("hostNotice")).toBe(true);
@@ -584,7 +584,6 @@ describe("StdioAgent session mapping onto daemon sessions", () => {
     await agent.sendMessage("hello", [
       { path: "/tmp/a.png", mimeType: "image/png" },
     ]);
-    await agent.bang("ls");
     await agent.abortMessage({ clearQueue: true });
     await agent.setPermissionMode("plan");
     await agent.setModel("test-model");
@@ -604,42 +603,36 @@ describe("StdioAgent session mapping onto daemon sessions", () => {
     );
     expect(request).toHaveBeenNthCalledWith(
       2,
-      "bang",
-      { command: "ls" },
-      "session-42",
-    );
-    expect(request).toHaveBeenNthCalledWith(
-      3,
       "abortMessage",
       { clearQueue: true },
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(
-      4,
+      3,
       "setPermissionMode",
       { mode: "plan" },
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(
-      5,
+      4,
       "setModel",
       { model: "test-model" },
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(
-      6,
+      5,
       "compact",
       { customInstructions: "keep it short" },
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(
-      7,
+      6,
       "askBtw",
       expect.objectContaining({ question: "why?" }),
       "session-42",
     );
     expect(request).toHaveBeenNthCalledWith(
-      8,
+      7,
       "getMessages",
       { limit: 20 },
       "session-42",

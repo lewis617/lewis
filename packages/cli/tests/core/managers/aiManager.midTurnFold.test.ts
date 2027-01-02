@@ -519,7 +519,7 @@ describe("AIManager mid-turn fold of queued user messages", () => {
     expect(queue.getQueue()).toHaveLength(0);
   });
 
-  it("does not fold slash, skill or bang entries — they stay queued for the turn end", async () => {
+  it("does not fold slash or skill entries — they stay queued for the turn end", async () => {
     const { aiManager, queue, messageManager } = buildHarness();
     const requests: RequestMessages[] = [];
 
@@ -528,7 +528,6 @@ describe("AIManager mid-turn fold of queued user messages", () => {
         requests.push(options.messages);
         if (requests.length === 1) {
           queue.enqueue({ content: "/compact" });
-          queue.enqueue({ content: "!ls", type: "bang" });
           queue.enqueue({ content: "/my-skill arg" });
           return toolCallResponse();
         }
@@ -541,12 +540,10 @@ describe("AIManager mid-turn fold of queued user messages", () => {
     expect(callAgentMock).toHaveBeenCalledTimes(2);
     const second = requestText(requests[1] ?? []);
     expect(second).not.toContain("/compact");
-    expect(second).not.toContain("!ls");
     expect(second).not.toContain("/my-skill");
     expect(messageManager.addMidTurnFoldRows).not.toHaveBeenCalled();
     expect(queue.getQueue().map((m) => m.content)).toEqual([
       "/compact",
-      "!ls",
       "/my-skill arg",
     ]);
   });

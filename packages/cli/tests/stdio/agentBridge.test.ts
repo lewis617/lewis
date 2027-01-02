@@ -121,7 +121,6 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
     getAvailableToolNames: vi.fn().mockReturnValue(["Bash", "Read"]),
     getTasks: vi.fn().mockResolvedValue([]),
     isCompacting: false,
-    isCommandRunning: false,
     queuedMessages: [],
     getBackgroundTasks: vi.fn().mockReturnValue([]),
     ...overrides,
@@ -629,7 +628,6 @@ test("getSessionInfo answers the creation workdir and the session-state family",
     permissionMode: "default",
     availableTools: ["Bash", "Read"],
     isCompacting: false,
-    isCommandRunning: false,
   });
   expect(info.tasks).toEqual([{ id: "t1", status: "pending" }]);
   expect(info.queuedMessages).toEqual([{ id: "q1", content: "later" }]);

@@ -12,7 +12,7 @@
  * command (`-c -l`) pays a shell startup per command and mixes rc output into
  * the command result. Instead the host probes **once** at startup, adopts the
  * whitelisted subset into its own process environment, and every child
- * (Bash tool, background tasks, `!` commands, MCP servers, hooks, LSP servers,
+ * (Bash tool, background tasks, MCP servers, hooks, LSP servers,
  * git) inherits it. Every command still runs as a plain `-c`; this module only
  * solves process-environment injection and never sources a profile for a
  * command.

@@ -47,7 +47,6 @@ export const INPUT_PLACEHOLDER_TEXT_PREFIX = INPUT_PLACEHOLDER_TEXT.substring(
 
 export interface InputBoxProps {
   isLoading?: boolean;
-  isCommandRunning?: boolean;
   isCompacting?: boolean;
   workdir?: string;
   sendMessage?: (
@@ -90,7 +89,6 @@ export interface InputBoxProps {
 
 export const InputBox: React.FC<InputBoxProps> = ({
   isLoading,
-  isCommandRunning,
   isCompacting,
   sendMessage = () => {},
   abortMessage = () => {},
@@ -163,13 +161,12 @@ export const InputBox: React.FC<InputBoxProps> = ({
 
   // Idle means no AI work in flight. Esc double-press clear only applies when
   // idle; while busy, Esc keeps its abort semantics.
-  const isIdle = !(isLoading || isCommandRunning || isCompacting);
+  const isIdle = !(isLoading || isCompacting);
 
   const onRecallQueuedMessage = useCallback(() => {
     const msg = recallQueuedMessage();
     if (msg) {
-      const prefix = msg.type === "bang" ? "!" : "";
-      setInputTextRef.current(prefix + msg.content);
+      setInputTextRef.current(msg.content);
     }
   }, [recallQueuedMessage]);
 
@@ -352,9 +349,6 @@ export const InputBox: React.FC<InputBoxProps> = ({
       )?.argumentHint ?? null
     );
   }, [inputText, cursorPosition, slashCommands]);
-
-  const isShellCommand =
-    inputText?.startsWith("!") && !inputText.includes("\n");
 
   // handleCommandSelectorInsert is already memoized in useInputManager, no need to wrap again
 
@@ -584,10 +578,7 @@ export const InputBox: React.FC<InputBoxProps> = ({
                   </Box>
                   <Box justifyContent="space-between">
                     <Box>
-                      <StatusLine
-                        permissionMode={permissionMode}
-                        isShellCommand={isShellCommand}
-                      />
+                      <StatusLine permissionMode={permissionMode} />
                     </Box>
                     <Notifications
                       latestTotalTokens={latestTotalTokens}

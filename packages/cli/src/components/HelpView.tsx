@@ -15,12 +15,9 @@ export const HelpView: React.FC<HelpViewProps> = ({
 }) => {
   const MAX_VISIBLE_ITEMS = 10;
 
-  const tabs: ("general" | "commands" | "custom-commands")[] = [
-    "general",
-    "commands",
-  ];
+  const tabs: ("general" | "commands" | "skills")[] = ["general", "commands"];
   if (commands.length > 0) {
-    tabs.push("custom-commands");
+    tabs.push("skills");
   }
 
   const [state, dispatch] = useReducer(helpSelectorReducer, {
@@ -67,7 +64,6 @@ export const HelpView: React.FC<HelpViewProps> = ({
   const helpItems = [
     { key: "@", description: "Reference files or subagents" },
     { key: "/", description: "Commands" },
-    { key: "!", description: "Shell commands (e.g. !ls)" },
     { key: "Ctrl+R", description: "Search history" },
     { key: "Ctrl+O", description: "Expand/collapse messages" },
     { key: "Ctrl+T", description: "Toggle task list" },
@@ -127,11 +123,11 @@ export const HelpView: React.FC<HelpViewProps> = ({
         </Text>
         {commands.length > 0 && (
           <Text
-            color={activeTab === "custom-commands" ? "cyan" : "gray"}
+            color={activeTab === "skills" ? "cyan" : "gray"}
             bold
-            underline={activeTab === "custom-commands"}
+            underline={activeTab === "skills"}
           >
-            Custom Commands
+            Skills
           </Text>
         )}
       </Box>

@@ -47,8 +47,7 @@ const DESCRIPTION_AS_HEAD_TOOLS: ReadonlySet<string> = new Set([
  * 判空三种全部当「没有」：非字符串、空串、纯空白 —— 卡头写一句空话比写工具名还不如。
  *
  * 参数是模型给的**原始 JSON 参数串**（`aiManager` 在 `running` 那一帧写进块），
- * 不是结构化对象：解析失败一律当「没有」——bash 模式的 `!` 命令整串就是命令
- * 本身，没有 JSON 可言。
+ * 不是结构化对象：解析失败一律当「没有」。
  *
  * 空白归一与 shell 工具的 `formatCompactParams` 同一口径（`oneLineLabel`：连续
  * 空白压成一个空格、去首尾）：`TaskCreate` 的 description 常常是多段文本，原样

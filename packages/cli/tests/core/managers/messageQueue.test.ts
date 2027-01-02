@@ -390,16 +390,6 @@ describe("MessageQueue", () => {
       expect(queue.getQueue()[0].images).toEqual(newImages);
     });
 
-    it("should update type when patch contains type", () => {
-      const queue = new MessageQueue();
-      queue.enqueue({ content: "ls", id: "x1", type: "message" });
-
-      const result = queue.updateById("x1", { type: "bang" });
-
-      expect(result).toBe(true);
-      expect(queue.getQueue()[0].type).toBe("bang");
-    });
-
     it("should call onMessageEnqueued after a successful update", () => {
       const queue = new MessageQueue();
       queue.enqueue({ content: "a", id: "x1" });
@@ -582,11 +572,6 @@ describe("MessageQueue", () => {
         expect(isMidTurnFoldable({ content: "  /help" })).toBe(false);
       });
 
-      it("does not fold a bang command", () => {
-        expect(isMidTurnFoldable({ content: "!ls", type: "bang" })).toBe(false);
-        expect(isMidTurnFoldable({ content: "ls", type: "bang" })).toBe(false);
-      });
-
       it("does not fold a notification", () => {
         expect(
           isMidTurnFoldable({
@@ -611,11 +596,10 @@ describe("MessageQueue", () => {
         expect(queue.getQueue()).toHaveLength(0);
       });
 
-      it("leaves slash, bang and notification entries in place in their original order", () => {
+      it("leaves slash and notification entries in place in their original order", () => {
         const queue = new MessageQueue();
         queue.enqueue({ content: "first" });
         queue.enqueue({ content: "/compact" });
-        queue.enqueue({ content: "!ls", type: "bang" });
         queue.enqueue({ content: "second" });
         queue.enqueueNotification("<task-notification></task-notification>");
 
@@ -625,12 +609,10 @@ describe("MessageQueue", () => {
         const remaining = queue.getQueue();
         expect(remaining.map((m) => m.content)).toEqual([
           "/compact",
-          "!ls",
           "<task-notification></task-notification>",
         ]);
         expect(remaining.map((m) => m.type ?? "message")).toEqual([
           "message",
-          "bang",
           "notification",
         ]);
       });

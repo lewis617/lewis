@@ -92,7 +92,7 @@ export interface SlashCommand {
   name: string;
   description: string;
   /** Source of a skill-backed command（内置/用户/项目/插件）。仅技能命令由 host
-   *  下发该字段，弹窗据此渲染来源标签；系统/插件/自定义命令无此字段。 */
+   *  下发该字段，弹窗据此渲染来源标签；宿主本地指令无此字段。 */
   skillSource?: "builtin" | "user" | "project" | "plugin";
   /** 选中即执行：宿主自己处理的本地 UI 指令（打开弹窗/设置页/面板），选中后把
    *  `/名字` 发回宿主；不带则把命令名插到输入框里等用户补参数。由 host 随命令下发，
@@ -1182,7 +1182,7 @@ export interface ChatHeaderProps {
 // Matches lewis-agent-sdk's QueuedMessage type
 export interface QueuedMessage {
   id?: string;
-  type?: "message" | "bang";
+  type?: "message";
   content: string;
   images?: Array<{ path: string; mimeType: string }>;
   longTextMap?: Record<string, string>;
@@ -1224,7 +1224,6 @@ export interface ChatState {
    * 由宿主推 `loadingStage` 决定，webview 只显示、不拼装。
    */
   loadingStage: string | null;
-  isCommandRunning: boolean;
   shouldClearInput: boolean;
   sessions: SessionMetadata[];
   currentSession?: SessionMetadata;
@@ -1494,7 +1493,6 @@ export type ChatAction =
     }
   | { type: "UPDATE_SELECTION"; payload: SelectionInfo | undefined }
   | { type: "SET_PERMISSION_MODE"; payload: PermissionMode }
-  | { type: "SET_COMMAND_RUNNING"; payload: boolean }
   | { type: "SET_WORKDIR"; payload: string }
   | { type: "SET_QUEUED_MESSAGES"; payload: QueuedMessage[] }
   | { type: "SET_EDITING_QUEUED_ID"; payload: string | null }
@@ -1509,7 +1507,6 @@ export type ChatAction =
         keepMessages?: boolean;
         tasks?: Task[];
         isStreaming: boolean;
-        isCommandRunning?: boolean;
         isCompacting?: boolean;
         isRestoring?: boolean;
         isTaskListCollapsed?: boolean;

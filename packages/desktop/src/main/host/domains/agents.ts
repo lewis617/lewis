@@ -346,15 +346,6 @@ export class AgentsDomain {
         if (paneId)
           this.postMessage({ command: "contextUsage", paneId, ...usage });
       },
-      onCommandRunningChange: (running: boolean) => {
-        const paneId = paneIdOf();
-        if (paneId)
-          this.postMessage({
-            command: "updateCommandRunning",
-            paneId,
-            running,
-          });
-      },
       onQueuedMessagesChange: (messages: QueuedMessage[]) => {
         const paneId = paneIdOf();
         if (paneId)

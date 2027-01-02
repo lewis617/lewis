@@ -39,9 +39,7 @@ describe("SlashCommandManager flags", () => {
       new TaskManager(container, "test-task-list"),
     );
 
-    slashCommandManager = new SlashCommandManager(container, {
-      workdir: "/test/workdir",
-    });
+    slashCommandManager = new SlashCommandManager(container);
     slashCommandManager.initialize();
   });
 

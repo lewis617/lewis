@@ -3,15 +3,11 @@ import { SlashCommandManager } from "@core/managers/slashCommandManager.js";
 import { MessageManager } from "@core/managers/messageManager.js";
 import { TaskManager } from "@core/services/taskManager.js";
 import { AIManager } from "@core/managers/aiManager.js";
-import { CustomSlashCommand, SkillMetadata, Skill } from "@core/types/index.js";
+import { SkillMetadata, Skill } from "@core/types/index.js";
 import { Container } from "@core/utils/container.js";
-import * as markdownParser from "@core/utils/markdownParser.js";
 import type { SubagentManager } from "@core/managers/subagentManager.js";
 import type { SkillManager } from "@core/managers/skillManager.js";
-import type { TextBlock } from "@core/types/index.js";
 import type { MemoryService } from "@core/services/memory.js";
-import { BASH_TOOL_NAME } from "@core/constants/tools.js";
-import type { PermissionManager } from "@core/managers/permissionManager.js";
 // 子进程都经 utils/execFileHidden 的 wrapper 出去，所以要挂在这一层。
 //
 // 唯一真正会跑到的子进程是会话落盘时探测 git 分支（MessageManager 保存首条
@@ -26,20 +22,6 @@ vi.mock("@core/utils/execFileHidden.js", async (importOriginal) => {
   return {
     ...actual,
     execFileAsyncHidden: mockExecFileAsyncHidden,
-  };
-});
-
-vi.mock("@core/utils/markdownParser.js", async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return {
-    ...actual,
-    executeBashCommands: vi.fn().mockResolvedValue([
-      {
-        command: "echo hello",
-        output: "bash output",
-        exitCode: 0,
-      },
-    ]),
   };
 });
 
@@ -123,9 +105,7 @@ describe("SlashCommandManager", () => {
     } as unknown as MemoryService;
     container.register("MemoryService", mockMemoryService);
 
-    slashCommandManager = new SlashCommandManager(container, {
-      workdir: "/test/workdir",
-    });
+    slashCommandManager = new SlashCommandManager(container);
     slashCommandManager.initialize();
   });
 
@@ -192,89 +172,6 @@ describe("SlashCommandManager", () => {
       expect(result.isValid).toBe(false);
       expect(result.commandId).toBeUndefined();
       expect(result.args).toBeUndefined();
-    });
-  });
-
-  describe("registerPluginCommands", () => {
-    it("should register plugin commands with colon separator", () => {
-      const pluginName = "test-plugin";
-      const commands = [
-        {
-          id: "cmd1",
-          name: "cmd1",
-          description: "desc1",
-          content: "content1",
-        },
-      ];
-
-      slashCommandManager.registerPluginCommands(
-        pluginName,
-        commands as unknown as CustomSlashCommand[],
-      );
-
-      expect(slashCommandManager.hasCommand("test-plugin:cmd1")).toBe(true);
-      const cmd = slashCommandManager.getCommand("test-plugin:cmd1");
-      expect(cmd?.name).toBe("test-plugin:cmd1");
-    });
-
-    it("should append arguments to content if no placeholders are present", async () => {
-      const pluginName = "test-plugin";
-      const commands = [
-        {
-          id: "append-test",
-          name: "append-test",
-          content: "Base content",
-        },
-      ];
-
-      slashCommandManager.registerPluginCommands(
-        pluginName,
-        commands as unknown as CustomSlashCommand[],
-      );
-
-      const cmd = slashCommandManager.getCommand("test-plugin:append-test");
-      await cmd?.handler("extra arguments");
-
-      const messages = messageManager.getMessages();
-      const lastMessage = messages[messages.length - 1];
-      const textBlock = lastMessage.blocks[0] as TextBlock;
-      expect(textBlock.customCommandContent).toBe(
-        "Base content extra arguments",
-      );
-    });
-
-    // 插件变更的就地重载：命令按插件名逐条反注册。
-    it("should drop every command of one plugin on unregisterPluginCommands", () => {
-      slashCommandManager.registerPluginCommands("test-plugin", [
-        { id: "a", name: "a", content: "A" },
-        { id: "b", name: "b", content: "B" },
-      ] as unknown as CustomSlashCommand[]);
-      slashCommandManager.registerPluginCommands("other-plugin", [
-        { id: "a", name: "a", content: "A" },
-      ] as unknown as CustomSlashCommand[]);
-
-      const removed =
-        slashCommandManager.unregisterPluginCommands("test-plugin");
-
-      expect(removed).toBe(2);
-      expect(slashCommandManager.hasCommand("test-plugin:a")).toBe(false);
-      expect(slashCommandManager.hasCommand("test-plugin:b")).toBe(false);
-      expect(slashCommandManager.hasCommand("other-plugin:a")).toBe(true);
-    });
-
-    it("should report 0 when unregistering a plugin with no commands", () => {
-      expect(slashCommandManager.unregisterPluginCommands("nope")).toBe(0);
-    });
-
-    it("should keep plugin commands when reloading custom commands from disk", () => {
-      // 磁盘上的自定义命令与插件命令同在 customCommands 里，但只有前者归磁盘所有。
-      slashCommandManager.registerPluginCommands("test-plugin", [
-        { id: "a", name: "a", content: "A" },
-      ] as unknown as CustomSlashCommand[]);
-
-      slashCommandManager.reloadCustomCommands();
-
-      expect(slashCommandManager.hasCommand("test-plugin:a")).toBe(true);
     });
   });
 
@@ -449,37 +346,6 @@ describe("SlashCommandManager", () => {
       });
     });
 
-    it("should NOT substitute ${LEWIS_SKILL_DIR} in commands, and say so", async () => {
-      const pluginName = "test-plugin";
-      const commands = [
-        {
-          id: "path-test",
-          name: "path-test",
-          content: "Path is ${LEWIS_SKILL_DIR}",
-        },
-      ];
-
-      slashCommandManager.registerPluginCommands(
-        pluginName,
-        commands as unknown as CustomSlashCommand[],
-      );
-
-      const cmd = slashCommandManager.getCommand("test-plugin:path-test");
-      await cmd?.handler();
-
-      const messages = messageManager.getMessages();
-      const lastMessage = messages[messages.length - 1];
-      const textBlock = lastMessage.blocks[0] as TextBlock;
-      // A command has no skill directory, so the token stays — but not
-      // silently.
-      expect(textBlock.customCommandContent).toContain(
-        "Path is ${LEWIS_SKILL_DIR}",
-      );
-      expect(textBlock.customCommandContent).toContain(
-        "> **Command warning**:",
-      );
-    });
-
     it("registers an alias as a command that runs the same skill", async () => {
       slashCommandManager.registerSkillCommands([
         {
@@ -604,238 +470,6 @@ describe("SlashCommandManager", () => {
   });
 
   describe("Async Update Flow", () => {
-    it("should update user message after bash execution in custom command", async () => {
-      // Register a custom command with bash
-      const customCommand = {
-        id: "test-bash",
-        name: "test-bash",
-        content: "Content with !`echo hello`!",
-      };
-
-      slashCommandManager.registerPluginCommands("test", [
-        customCommand,
-      ] as CustomSlashCommand[]);
-
-      const cmd = slashCommandManager.getCommand("test:test-bash");
-
-      // Spy on messageManager methods before execution
-      const addUserMessageSpy = vi.spyOn(messageManager, "addUserMessage");
-      const updateUserMessageSpy = vi.spyOn(
-        messageManager,
-        "updateUserMessage",
-      );
-
-      await cmd?.handler();
-
-      expect(addUserMessageSpy).toHaveBeenCalled();
-      expect(updateUserMessageSpy).toHaveBeenCalled();
-
-      // Verify addUserMessage was called BEFORE executeBashCommands
-      const addUserMessageOrder = addUserMessageSpy.mock.invocationCallOrder[0];
-      const executeBashOrder = vi.mocked(markdownParser.executeBashCommands)
-        .mock.invocationCallOrder[0];
-      expect(addUserMessageOrder).toBeLessThan(executeBashOrder);
-
-      // Verify the user message contains the processed content with bash output
-      const messages = messageManager.getMessages();
-      const lastMessage = messages[messages.length - 1];
-      const textBlock = lastMessage.blocks[0] as TextBlock;
-      expect(textBlock.customCommandContent).toContain("bash output");
-
-      expect(aiManager.sendAIMessage).toHaveBeenCalled();
-
-      // Verify the order: addUserMessage -> executeBashCommands -> updateUserMessage -> sendAIMessage
-      const updateUserMessageOrder =
-        updateUserMessageSpy.mock.invocationCallOrder[0];
-      const sendAIMessageOrder = vi.mocked(aiManager.sendAIMessage).mock
-        .invocationCallOrder[0];
-
-      expect(executeBashOrder).toBeLessThan(updateUserMessageOrder);
-      expect(updateUserMessageOrder).toBeLessThan(sendAIMessageOrder);
-    });
-
-    it("reports a custom command whose bash fails as a turn-scoped error, before releasing loading", async () => {
-      // `executeBashCommands` throws on a denied permission / a broken
-      // session shell — the catch under test.
-      slashCommandManager.registerPluginCommands("test", [
-        {
-          id: "test-bash-fail",
-          name: "test-bash-fail",
-          content: "Content with !`echo hello`!",
-        },
-      ] as CustomSlashCommand[]);
-      vi.mocked(markdownParser.executeBashCommands).mockRejectedValueOnce(
-        new Error("bash exploded"),
-      );
-      const addNoticeSpy = vi.spyOn(messageManager, "addNoticeBlock");
-
-      await slashCommandManager.getCommand("test:test-bash-fail")?.handler();
-
-      // Loading went true → false without the model being called: the host
-      // saw a whole turn end in this error — hence `"turn"`, and the notice
-      // lands ahead of loading:false so the host's turn-end read sees it.
-      expect(addNoticeSpy).toHaveBeenCalledWith(
-        "Failed to execute custom command 'test:test-bash-fail': bash exploded",
-        "error",
-        "turn",
-      );
-      expect(aiManager.sendAIMessage).not.toHaveBeenCalled();
-      const loading = vi.mocked(aiManager.setIsLoading).mock;
-      const releaseOrder =
-        loading.invocationCallOrder[
-          loading.calls.findIndex(([isLoading]) => !isLoading)
-        ];
-      expect(releaseOrder).toBeDefined();
-      expect(addNoticeSpy.mock.invocationCallOrder[0]).toBeLessThan(
-        releaseOrder!,
-      );
-    });
-
-    // 注入命令执行前的权限校验
-    it("registers allowed-tools before bash and gates injected commands", async () => {
-      const checkPermission = vi.fn().mockResolvedValue({
-        behavior: "deny",
-        message: "blocked by test rule",
-      });
-      const addTemporaryRules = vi.fn();
-      const createContext = vi.fn().mockReturnValue({});
-      container.register("PermissionManager", {
-        getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
-        createContext,
-        checkPermission,
-        addTemporaryRules,
-      } as unknown as PermissionManager);
-
-      const customCommand = {
-        id: "test-gated",
-        name: "test-gated",
-        content: "PR is !`gh pr view`",
-        config: { allowedTools: ["Bash(gh pr view*)"] },
-      };
-
-      slashCommandManager.registerPluginCommands("test", [
-        customCommand,
-      ] as unknown as CustomSlashCommand[]);
-
-      await slashCommandManager.getCommand("test:test-gated")?.handler();
-
-      expect(addTemporaryRules).toHaveBeenCalledWith(["Bash(gh pr view*)"]);
-      expect(addTemporaryRules.mock.invocationCallOrder[0]).toBeLessThan(
-        vi.mocked(markdownParser.executeBashCommands).mock
-          .invocationCallOrder[0],
-      );
-
-      const gate = vi.mocked(markdownParser.executeBashCommands).mock
-        .calls[0][3];
-      await expect(gate?.check("gh pr view", "/proj")).resolves.toEqual({
-        behavior: "deny",
-        message: "blocked by test rule",
-      });
-      expect(createContext).toHaveBeenCalledWith(
-        BASH_TOOL_NAME,
-        "default",
-        undefined,
-        { command: "gh pr view", workdir: "/proj" },
-      );
-    });
-
-    it("resolves the plugin root in a plugin command's body", async () => {
-      slashCommandManager.registerPluginCommands("acme", [
-        {
-          id: "root",
-          name: "root",
-          content: "Run node ${LEWIS_PLUGIN_ROOT}/scripts/x.mjs",
-          pluginRoot: "/plugins/acme",
-        },
-      ] as unknown as CustomSlashCommand[]);
-
-      await slashCommandManager.getCommand("acme:root")?.handler();
-
-      const messages = messageManager.getMessages();
-      const block = messages[messages.length - 1].blocks[0] as TextBlock;
-      expect(block.customCommandContent).toBe(
-        "Run node /plugins/acme/scripts/x.mjs",
-      );
-    });
-
-    it("resolves the plugin root in the command's own allowed-tools rules", async () => {
-      const addTemporaryRules = vi.fn();
-      container.register("PermissionManager", {
-        getCurrentEffectiveMode: vi.fn().mockReturnValue("default"),
-        createContext: vi.fn().mockReturnValue({}),
-        checkPermission: vi.fn().mockResolvedValue({ behavior: "allow" }),
-        addTemporaryRules,
-      } as unknown as PermissionManager);
-
-      slashCommandManager.registerPluginCommands("acme", [
-        {
-          id: "rules",
-          name: "rules",
-          content: "PR is !`gh pr view`",
-          config: {
-            allowedTools: ["Bash(node ${LEWIS_PLUGIN_ROOT}/scripts/x.mjs*)"],
-          },
-          pluginRoot: "/plugins/acme",
-        },
-      ] as unknown as CustomSlashCommand[]);
-
-      await slashCommandManager.getCommand("acme:rules")?.handler();
-
-      expect(addTemporaryRules).toHaveBeenCalledWith([
-        "Bash(node /plugins/acme/scripts/x.mjs*)",
-      ]);
-    });
-
-    it("reports a plugin root token on a command that has no plugin", () => {
-      const prepared = prepareCommandForTest(slashCommandManager, {
-        id: "loose",
-        name: "loose",
-        filePath: "/home/user/.lewis/commands/loose.md",
-        content: "Run ${LEWIS_PLUGIN_ROOT}/x.mjs",
-        config: { allowedTools: ["Bash(${LEWIS_PLUGIN_ROOT}/x.mjs*)"] },
-      });
-
-      expect(prepared.content).toContain("${LEWIS_PLUGIN_ROOT}");
-      expect(prepared.content).toContain("> **Command warning**:");
-      expect(prepared.content).toContain("does not come from a plugin");
-      // A rule left holding a literal token never matches — registration would
-      // only buy its author an unexplainable confirmation prompt.
-      expect(prepared.config?.allowedTools).toBeUndefined();
-    });
-
-    it("reports a skill directory token, which no command can resolve", () => {
-      const prepared = prepareCommandForTest(slashCommandManager, {
-        id: "skilly",
-        name: "skilly",
-        filePath: "/plugins/acme/commands/skilly.md",
-        content: "Run node ${LEWIS_SKILL_DIR}/x.mjs",
-        pluginRoot: "/plugins/acme",
-      });
-
-      expect(prepared.content).toContain("${LEWIS_SKILL_DIR}");
-      expect(prepared.content).toContain("no skill directory");
-    });
-
-    it("fills frontmatter-declared names in the body", () => {
-      // `arguments`
-      // 决定 `$名字` 取第几个参数，与 `$ARGUMENTS`／`$1` 在同一次替换里。
-      const prepared = prepareCommandForTest(
-        slashCommandManager,
-        {
-          id: "modernize",
-          name: "modernize",
-          filePath: "/home/user/.lewis/commands/modernize.md",
-          content: "system=$system stack=$target_stack all=$ARGUMENTS first=$1",
-          config: { arguments: ["system", "target_stack"] },
-        },
-        "billing legacy-net",
-      );
-
-      expect(prepared.content).toBe(
-        "system=billing stack=legacy-net all=billing legacy-net first=billing",
-      );
-    });
-
     it("should update user message after bash execution in skill command", async () => {
       const skillMetadata = {
         name: "test-skill",
@@ -1163,27 +797,6 @@ describe("SlashCommandManager", () => {
       expect(mockSubagentManager.cleanupInstance).toHaveBeenCalled();
     });
 
-    it("should include args in content field for custom command execution", async () => {
-      // Register a custom command
-      const customCommand = {
-        id: "test-args",
-        name: "test-args",
-        content: "Test content",
-      };
-
-      slashCommandManager.registerPluginCommands("test", [
-        customCommand,
-      ] as CustomSlashCommand[]);
-
-      const cmd = slashCommandManager.getCommand("test:test-args");
-      await cmd?.handler("arg1 arg2");
-
-      const messages = messageManager.getMessages();
-      const lastMessage = messages[messages.length - 1];
-      const textBlock = lastMessage.blocks[0] as TextBlock;
-      expect(textBlock.content).toBe("/test:test-args arg1 arg2");
-    });
-
     it("should set isLoading to false after forked skill completes before calling sendAIMessage", async () => {
       // Forked slash commands need to reset isLoading before calling sendAIMessage
       // because sendAIMessage() has an early return guard when isLoading is true
@@ -1227,7 +840,7 @@ describe("SlashCommandManager", () => {
 
   describe("Subtask Command", () => {
     /**
-     * 派发卡与 `!cmd` / 手动 fork 技能同一种形态：user 消息挂一个到手就收尾的
+     * 派发卡与手动 fork 技能同一种形态：user 消息挂一个到手就收尾的
      * 工具块，不再是 notice + isMeta 双载体。
      */
     it("leaves a finished Agent tool block on a user message", async () => {
@@ -1321,28 +934,6 @@ describe("SlashCommandManager", () => {
       expect(addNoticeSpy).not.toHaveBeenCalled();
       expect(mockSubagentManager.executeAgent).toHaveBeenCalledTimes(2);
     });
+
   });
-
 });
-
-/**
- * `prepareCommand` is private: what these cases are about is how one command
- * invocation resolves its placeholders, not the manager's public surface.
- */
-function prepareCommandForTest(
-  manager: SlashCommandManager,
-  command: CustomSlashCommand,
-  args?: string,
-): { content: string; config?: { allowedTools?: string[] } } {
-  return (
-    manager as unknown as {
-      prepareCommand: (
-        command: CustomSlashCommand,
-        args?: string,
-      ) => {
-        content: string;
-        config?: { allowedTools?: string[] };
-      };
-    }
-  ).prepareCommand(command, args);
-}

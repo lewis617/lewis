@@ -35,7 +35,6 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
     destroy: vi.fn().mockResolvedValue(undefined),
     restoreSession: vi.fn(),
     sendMessage: vi.fn(),
-    bang: vi.fn(),
     abortMessage: vi.fn(),
     clearMessages: vi.fn(),
     truncateHistory: vi.fn(),
@@ -53,7 +52,6 @@ function createMockAgent(overrides: Record<string, unknown> = {}) {
     // The session-state family `getSessionInfo` reads (scenario 26).
     getTasks: vi.fn().mockResolvedValue([]),
     isCompacting: false,
-    isCommandRunning: false,
     queuedMessages: [],
     getBackgroundTasks: vi.fn().mockReturnValue([]),
     ...overrides,
@@ -171,7 +169,6 @@ test("multiple connections share the same AgentBridge (in-memory sessions)", asy
       sessionId: string;
       tasks: unknown[];
       isCompacting: boolean;
-      isCommandRunning: boolean;
       queuedMessages: unknown[];
     };
   };
@@ -183,7 +180,6 @@ test("multiple connections share the same AgentBridge (in-memory sessions)", asy
   // reading the session's (empty) task directory.
   expect(result.result.tasks).toEqual([]);
   expect(result.result.isCompacting).toBe(false);
-  expect(result.result.isCommandRunning).toBe(false);
   expect(result.result.queuedMessages).toEqual([]);
 
   a.close();

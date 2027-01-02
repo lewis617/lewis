@@ -230,8 +230,8 @@ export const useInputManager = (
           case "EXECUTE_COMMAND":
             if (onSendMessage && onHasSlashCommand?.(effect.command)) {
               // Agent-side commands read their arguments out of the message
-              // text, so they have to travel with it — `/subtask <task>` and
-              // plugin/custom commands are useless without them.
+              // text, so they have to travel with it — `/subtask <task>` is
+              // useless without them.
               const fullCommand =
                 effect.args === undefined || effect.args === ""
                   ? `/${effect.command}`

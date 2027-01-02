@@ -30,7 +30,6 @@ export type RequestMethod =
   | "relocateSessionTranscript"
   | "getSessionInfo"
   | "sendMessage"
-  | "bang"
   | "askBtw"
   | "closeBtw"
   | "abortMessage"
@@ -219,8 +218,6 @@ export type ServerNotificationMethod =
   | "noticeAdded"
   /** Turn/streaming state: `{ loading, latestTotalTokens? }`. */
   | "loadingChange"
-  /** Slash-command / foreground command state: `{ running }`. */
-  | "commandRunningChange"
   /** Outbound message queue changed: `{ messages }`. */
   | "queuedMessagesChange"
   /** Todo/task list changed: `{ tasks }`. */

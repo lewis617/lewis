@@ -34,7 +34,7 @@ interface CommandGroup {
 // navigation, so the highlighted item always matches its visual position.
 //
 // 分组判据只有一条：命令是否由技能注册（`skillSource` 有无）。带它就是技能命令，
-// 其余（宿主本地指令、磁盘自定义命令、插件命令）一律算系统指令。
+// 其余（宿主本地指令）一律算系统指令。
 //
 // 这里刻意**不**维护命令名名单。曾经有一份 `SYSTEM_COMMANDS` 白名单，宿主每加一条
 // 本地指令（/hooks、/plan、/resume、/reload-plugins …）都要同步过来，漏一次就让系统

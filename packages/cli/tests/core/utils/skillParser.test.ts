@@ -96,8 +96,7 @@ agent: general-purpose
     });
 
     it("should carry argument-hint into the skill metadata", () => {
-      // 技能与自定义命令
-      // 用同一个 frontmatter 键，解析出来供命令弹窗画灰字提示。
+      // 技能用同一个 frontmatter 键，解析出来供命令弹窗画灰字提示。
       mockReadFileSync.mockReturnValue(`---
 name: test-skill
 description: A test skill for validation
@@ -112,8 +111,7 @@ argument-hint: "[<target>]"
     });
 
     it("should carry arguments into the skill metadata", () => {
-      // 技能与
-      // 自定义命令同一个键，写成 YAML 列表或空格/逗号分隔的字符串都认。
+      // 技能同一个键，写成 YAML 列表或空格/逗号分隔的字符串都认。
       mockReadFileSync.mockReturnValue(`---
 name: test-skill
 description: A test skill for validation

@@ -2,7 +2,6 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import {
   PluginManifest,
-  CustomSlashCommand,
   Skill,
   LspConfig,
   McpConfig,
@@ -10,7 +9,6 @@ import {
   PartialHookConfiguration,
   PluginWorkflow,
 } from "../types/index.js";
-import { scanCommandsDirectory } from "../utils/customCommands.js";
 import { parseSkillFile } from "../utils/skillParser.js";
 import {
   parseAgentFile,
@@ -95,21 +93,6 @@ export class PluginLoader {
         }`,
       );
     }
-  }
-
-  /**
-   * Load commands from a plugin's commands directory
-   * @param pluginPath Absolute path to the plugin directory
-   */
-  static loadCommands(pluginPath: string): CustomSlashCommand[] {
-    const commandsPath = path.join(pluginPath, "commands");
-    // Stamp the root here, the way plugin skills get theirs: a command's
-    // `${LEWIS_PLUGIN_ROOT}` has no other source, and the scanner is shared with
-    // user/project command directories that must stay rootless.
-    return scanCommandsDirectory(commandsPath).map((command) => ({
-      ...command,
-      pluginRoot: pluginPath,
-    }));
   }
 
   /**

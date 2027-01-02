@@ -6,7 +6,7 @@ export type QueueState = "idle" | "dispatching" | "running";
 
 export interface QueuedMessage {
   id?: string;
-  type?: "message" | "bang" | "notification";
+  type?: "message" | "notification";
   content: string;
   images?: UserImage[];
   longTextMap?: Record<string, string>;
@@ -19,8 +19,8 @@ export interface QueuedMessage {
  *
  * Only plain user prompts fold: a slash/skill command is parsed and executed
  * after it leaves the queue (`InteractionService.sendMessage`), so it cannot
- * ride a request and has to wait for the turn to end; `!` bang commands run
- * outside the model loop, and notifications have their own drain points.
+ * ride a request and has to wait for the turn to end; notifications have their
+ * own drain points.
  * A lone `/` is a user prompt, matching the judge in `Agent.sendMessage`.
  */
 export function isMidTurnFoldable(message: QueuedMessage): boolean {
@@ -72,8 +72,8 @@ export class MessageQueue {
 
   /**
    * Take every mid-turn-foldable entry out of the queue, in insertion order,
-   * in one go (no cap). Slash commands, bang commands and notifications stay
-   * where they are, and their relative order is unchanged.
+   * in one go (no cap). Slash commands and notifications stay where they are,
+   * and their relative order is unchanged.
    */
   takeFoldable(): QueuedMessage[] {
     const taken: QueuedMessage[] = [];
@@ -104,7 +104,7 @@ export class MessageQueue {
   }
 
   /**
-   * Clear user-facing items (messages, bang commands) but preserve pending
+   * Clear user-facing items (messages) but preserve pending
    * notifications so background task results are not lost on abort.
    */
   clear(): void {
@@ -142,14 +142,12 @@ export class MessageQueue {
     patch: {
       content?: string;
       images?: UserImage[];
-      type?: "message" | "bang";
     },
   ): boolean {
     const m = this.queue.find((x) => x.id === id);
     if (!m) return false;
     if (patch.content !== undefined) m.content = patch.content;
     if (patch.images !== undefined) m.images = patch.images;
-    if (patch.type !== undefined) m.type = patch.type;
     this.onMessageEnqueued?.();
     return true;
   }
@@ -209,7 +207,7 @@ export class MessageQueue {
 
   /**
    * Drain all notification items, returning their XML content. Non-notification
-   * items (messages, bang commands) are preserved in the queue.
+   * items (messages) are preserved in the queue.
    */
   drainNotifications(): string[] {
     const notifications: string[] = [];

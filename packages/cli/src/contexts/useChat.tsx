@@ -144,7 +144,6 @@ function confirmationQueueReducer(
 export interface ChatContextType {
   messages: Message[];
   isLoading: boolean;
-  isCommandRunning: boolean;
   isCompacting: boolean;
   /** Accumulated streaming text from the compaction fork, shown as the
    * last-30-chars tail on the CLI compacting loading indicator. */
@@ -625,7 +624,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState("");
-  const [isCommandRunning, setIsCommandRunning] = useState(false);
   const [isCompacting, setIsCompacting] = useState(false);
   const [compactionStream, setCompactionStream] = useState("");
   const [currentModel, setCurrentModelState] = useState("");
@@ -1013,9 +1011,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
           }
           setIsLoading(loading);
         },
-        onCommandRunningChange: (running) => {
-          setIsCommandRunning(running);
-        },
         onWorkspaceRootChange: (root) => {
           setWorkspaceRoot(root);
         },
@@ -1108,7 +1103,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         setMessages(agent.messages.map(snapshotMessage));
         setLatestTotalTokens(extractLatestTotalTokens(agent.messages));
         setIsLoading(agent.isLoading);
-        setIsCommandRunning(agent.isCommandRunning);
         setIsCompacting(agent.isCompacting);
         setPermissionModeState(agent.getPermissionMode());
         setWorkingDirectory(agent.currentWorkdir);
@@ -1300,19 +1294,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
         const expandedContent = longTextMap
           ? expandLongTextPlaceholders(content, longTextMap)
           : content;
-
-        // Handle bash mode - check if it's a bash command (starts with ! and only one line)
-        if (
-          expandedContent.startsWith("!") &&
-          !expandedContent.includes("\n") &&
-          !hasImageAttachments
-        ) {
-          const command = expandedContent.substring(1).trim();
-          if (command) {
-            await agentRef.current?.bang(command);
-            return;
-          }
-        }
 
         try {
           await agentRef.current?.sendMessage(expandedContent, images);
@@ -1930,7 +1911,6 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
   const contextValue: ChatContextType = {
     messages,
     isLoading,
-    isCommandRunning,
     isExpanded,
     focusView,
     toggleFocusView,

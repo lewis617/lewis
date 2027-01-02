@@ -2,7 +2,7 @@ import { Key } from "ink";
 
 export interface SelectorState {
   selectedIndex: number;
-  activeTab: "general" | "commands" | "custom-commands";
+  activeTab: "general" | "commands" | "skills";
   pendingDecision: "select" | "insert" | "cancel" | "tab-switch" | null;
 }
 
@@ -33,10 +33,7 @@ export function helpSelectorReducer(
       const nextIndex = (currentIndex + 1) % action.tabs.length;
       return {
         ...state,
-        activeTab: action.tabs[nextIndex] as
-          | "general"
-          | "commands"
-          | "custom-commands",
+        activeTab: action.tabs[nextIndex] as "general" | "commands" | "skills",
         selectedIndex: 0,
       };
     }
@@ -61,7 +58,7 @@ export function helpSelectorReducer(
           activeTab: action.tabs[nextIndex] as
             | "general"
             | "commands"
-            | "custom-commands",
+            | "skills",
           selectedIndex: 0,
         };
       }

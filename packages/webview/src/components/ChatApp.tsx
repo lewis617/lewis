@@ -1405,7 +1405,7 @@ export const ChatApp: React.FC<ChatAppProps> = ({
   // 「这一轮还在跑」：全屏里的浮动对话框据此在「输入卡」与「正在工作」之间切换
   // （spec desktop-preview.md 场景 9）。生成与斜杠命令都算——用户从浮动框发出的
   // 两者都必须看得见「已经发出去了」。
-  const turnRunning = state.isStreaming || state.isCommandRunning;
+  const turnRunning = state.isStreaming;
   const chatContainerRef = useRef<HTMLDivElement | null>(null);
   /**
    * 行宽（`.chat-container` = 对话列 + 面板槽），用来按 spec
@@ -2708,10 +2708,6 @@ export const ChatApp: React.FC<ChatAppProps> = ({
         dispatch({ type: "SET_EDITING_QUEUED_ID", payload: null });
         setQueueEditWarning("编辑的队列消息已不存在！");
         break;
-      case "updateCommandRunning":
-        if (!forThisPane(message)) break;
-        dispatch({ type: "SET_COMMAND_RUNNING", payload: message.running });
-        break;
       case "rewindCheckpoints":
         if (!forThisPane(message)) break;
         setRewindCheckpoints(message.checkpoints || []);
@@ -3046,7 +3042,6 @@ export const ChatApp: React.FC<ChatAppProps> = ({
             keepMessages: message.keepMessages,
             tasks: message.tasks,
             isStreaming: message.isStreaming,
-            isCommandRunning: message.isCommandRunning,
             // Compaction state is conversation-scoped and the host replays the
             // activated session's own value (desktop: pushPaneSessionState) —
             // forward it or the reducer's `?? false` default swallows it and the
@@ -4490,13 +4485,6 @@ export const ChatApp: React.FC<ChatAppProps> = ({
     input.appendText(pendingCommentAppend);
     setPendingCommentAppend(null);
   }, [pendingCommentAppend, inputAreaMounted, state.isRestoring]);
-
-  // Re-focus input when command finishes running (e.g., after bang execution)
-  useEffect(() => {
-    if (!state.isCommandRunning && messageInputRef.current) {
-      messageInputRef.current.focus();
-    }
-  }, [state.isCommandRunning]);
 
   const handleConfirmation = useCallback(
     (confirmationId: string, decision?: ConfirmationDecision) => {

@@ -79,8 +79,7 @@ export function executedToolHead(
  * What the focus view's live row says about one call: the description alone
  * when the tool is in the allow-list and gave one, otherwise
  * "tool name + `compactParams`", and the bare name when there is neither
- * (`Bash` in bash mode, whose parameters are a bare command string rather than
- * JSON).
+ * (`Bash` from a receipt with bare-string parameters rather than JSON).
  *
  * `Poll` never reaches this: it is the REPL's async wait and names nothing, so
  * the caller skips it.

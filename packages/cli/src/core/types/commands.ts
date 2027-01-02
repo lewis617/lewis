@@ -1,5 +1,5 @@
 /**
- * Slash command and custom command types
+ * Slash command types
  * Dependencies: None
  */
 
@@ -16,7 +16,7 @@ export interface SlashCommand {
   name: string;
   description: string;
   /** Set only on commands registered from skills — GUI slash-command popup
-   * renders a source tag (内置/用户/项目/插件) from it. Plain/custom/plugin
+   * renders a source tag (内置/用户/项目/插件) from it. Host-registered
    * commands leave it undefined. */
   skillSource?: SkillSourceTag;
   /**
@@ -38,7 +38,7 @@ export interface SlashCommand {
  * wire — and a host that never registered it could not run it anyway).
  *
  * The machine composes these from two sources: the agent's own commands
- * (skills / custom / plugin, tagged with `skillSource`) and the **one** table
+ * (skills, tagged with `skillSource`) and the **one** table
  * of host-local commands it keeps per surface. Front ends render what they are given —
  * they keep no command-name list of their own.
  */
@@ -55,34 +55,4 @@ export interface SlashCommandInfo {
   runOnSelect?: boolean;
   /** 参数提示；选中命令插进输入框后由前端渲染成灰字，见 `SlashCommand.argumentHint`。 */
   argumentHint?: string;
-}
-
-export interface CustomSlashCommandConfig {
-  model?: string;
-  description?: string;
-  allowedTools?: string[];
-  /** frontmatter `argument-hint`。 */
-  argumentHint?: string;
-  /**
-   * frontmatter `arguments`：位置参数的名字，按声明顺序对应第 1、2… 个参数，
-   * 正文用 `$名字` 引用（`arguments: system target_stack` → `$system`）。与 CC
-   * 同一个键、同一套替换实现，见 `utils/commandArgumentParser.ts`。
-   */
-  arguments?: string[];
-}
-
-export interface CustomSlashCommand {
-  id: string;
-  name: string;
-  description?: string; // Add description field
-  filePath: string;
-  content: string;
-  config?: CustomSlashCommandConfig;
-  /**
-   * The enclosing plugin's root directory, when the command ships with a
-   * plugin. It is what `${LEWIS_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_ROOT}` resolve
-   * to in the command's body and `allowed-tools` rules; a user/project
-   * command has none, and its placeholders are reported instead of resolved.
-   */
-  pluginRoot?: string;
 }

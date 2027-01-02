@@ -95,7 +95,6 @@ describe("BackgroundTaskManager", () => {
     destroy: vi.fn(),
     isLoading: false,
     latestTotalTokens: 0,
-    isCommandRunning: false,
     isCompacting: false,
     userInputHistory: [],
     getModelConfig: vi.fn(() => ({

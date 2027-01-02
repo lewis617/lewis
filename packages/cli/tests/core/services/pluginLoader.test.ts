@@ -2,14 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { PluginLoader } from "@core/services/pluginLoader.js";
-import { scanCommandsDirectory } from "@core/utils/customCommands.js";
-import { CustomSlashCommand } from "@core/types/index.js";
 import { parseSkillFile } from "@core/utils/skillParser.js";
 import { parseAgentFile } from "@core/utils/subagentParser.js";
 
 vi.mock("fs/promises");
 vi.mock("path");
-vi.mock("@core/utils/customCommands.js");
 vi.mock("@core/utils/skillParser.js");
 vi.mock("@core/utils/subagentParser.js");
 
@@ -180,30 +177,6 @@ describe("PluginLoader", () => {
 
       await expect(PluginLoader.loadManifest(mockPluginPath)).rejects.toThrow(
         "Invalid plugin name: Test Plugin. Only lowercase letters, numbers, and hyphens are allowed.",
-      );
-    });
-  });
-
-  describe("loadCommands", () => {
-    it("should load commands from the commands directory", () => {
-      const mockCommands = [
-        { id: "test-cmd", name: "test-cmd", filePath: "/path/to/cmd.md" },
-      ];
-      vi.mocked(scanCommandsDirectory).mockReturnValue(
-        mockCommands as unknown as CustomSlashCommand[],
-      );
-
-      const result = PluginLoader.loadCommands(mockPluginPath);
-      // The plugin root is stamped here: it is the only source a command's
-      // `${LEWIS_PLUGIN_ROOT}` can resolve against.
-      expect(result).toEqual(
-        mockCommands.map((command) => ({
-          ...command,
-          pluginRoot: mockPluginPath,
-        })),
-      );
-      expect(scanCommandsDirectory).toHaveBeenCalledWith(
-        `${mockPluginPath}/commands`,
       );
     });
   });

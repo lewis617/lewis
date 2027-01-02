@@ -18,7 +18,6 @@ import { HookManager } from "../managers/hookManager.js";
 import { SkillManager } from "../managers/skillManager.js";
 import { SlashCommandManager } from "../managers/slashCommandManager.js";
 import { PluginManager } from "../managers/pluginManager.js";
-import { BashModeManager } from "../managers/bashModeManager.js";
 import { CronManager } from "../managers/cronManager.js";
 import { WorkflowManager } from "../managers/workflowManager.js";
 import { WorkflowRegistry } from "../workflow/workflowRegistry.js";
@@ -509,7 +508,7 @@ export function setupAgentContainer(
   });
   container.register("AIManager", aiManager);
 
-  const slashCommandManager = new SlashCommandManager(container, { workdir });
+  const slashCommandManager = new SlashCommandManager(container);
   container.register("SlashCommandManager", slashCommandManager);
   slashCommandManager.initialize();
 
@@ -520,9 +519,6 @@ export function setupAgentContainer(
 
   const pluginManager = new PluginManager(container, { workdir });
   container.register("PluginManager", pluginManager);
-
-  const bashModeManager = new BashModeManager(container, { workdir });
-  container.register("BashModeManager", bashModeManager);
 
   const cronManager = new CronManager(container, messageManager.getSessionId());
   container.register("CronManager", cronManager);

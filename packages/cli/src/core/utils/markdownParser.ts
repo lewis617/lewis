@@ -1,7 +1,6 @@
-import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import type { CustomSlashCommandConfig } from "../types/index.js";
 import {
   SKILL_BASH_MAX_OUTPUT_BYTES,
   PREVIEW_SIZE_BYTES,
@@ -10,13 +9,7 @@ import { exceedsUtf8Bytes } from "./utf8Bytes.js";
 import { logger } from "./globalLogger.js";
 import { execFileAsyncHidden } from "./execFileHidden.js";
 import { parseFrontmatterYaml, splitFrontmatter } from "./frontmatterYaml.js";
-import { normalizeCommandArgumentNames } from "./commandArgumentParser.js";
 import { resolveSessionShell } from "./shell/shellToolGate.js";
-
-interface ParsedMarkdownFile {
-  content: string;
-  config?: CustomSlashCommandConfig;
-}
 
 /**
  * Parse YAML frontmatter from markdown content.
@@ -44,72 +37,6 @@ export function parseFrontmatter(
     frontmatter: parseFrontmatterYaml(yaml, sourcePath),
     content: body,
   };
-}
-
-/**
- * Parse markdown file and extract config and content
- */
-export function parseMarkdownFile(filePath: string): ParsedMarkdownFile {
-  try {
-    const fileContent = readFileSync(filePath, "utf-8");
-    const { frontmatter, content } = parseFrontmatter(fileContent, filePath);
-
-    let config: CustomSlashCommandConfig | undefined;
-
-    if (frontmatter) {
-      config = {};
-
-      if (frontmatter.model && typeof frontmatter.model === "string") {
-        config.model = frontmatter.model;
-      }
-
-      if (
-        frontmatter.description &&
-        typeof frontmatter.description === "string"
-      ) {
-        config.description = frontmatter.description;
-      }
-
-      if (frontmatter["allowed-tools"]) {
-        if (Array.isArray(frontmatter["allowed-tools"])) {
-          config.allowedTools = frontmatter["allowed-tools"].filter(
-            (item): item is string => typeof item === "string",
-          );
-        } else if (typeof frontmatter["allowed-tools"] === "string") {
-          config.allowedTools = frontmatter["allowed-tools"]
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-        }
-      }
-
-      // `argument-hint` 是 UI 文案（`[path]`、`<file>`），原样保留：修掉首尾空白即可，
-      // 不做大小写或括号规范化，作者写什么菜单下就显示什么。
-      const argumentHint = frontmatter["argument-hint"];
-      if (typeof argumentHint === "string" && argumentHint.trim()) {
-        config.argumentHint = argumentHint.trim();
-      }
-
-      // `arguments` 给位置参数起名字（`arguments: system target_stack` → 正文
-      // `$system` / `$target_stack`）。CC 的命令与技能共用这一个键，解析口径与
-      // 替换实现同源（normalizeCommandArgumentNames）。
-      const argumentNames = normalizeCommandArgumentNames(
-        frontmatter.arguments,
-      );
-      if (argumentNames.length > 0) {
-        config.arguments = argumentNames;
-      }
-    }
-
-    return {
-      content: content.trim(),
-      config,
-    };
-  } catch (error) {
-    throw new Error(
-      `Failed to parse markdown file ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
 }
 
 /**
@@ -256,7 +183,7 @@ export function replaceBashCommandsWithOutput(
  * Deliberately a structural interface instead of an import of
  * `PermissionManager`: this module must stay free of SDK-internal imports so it
  * keeps zero import-time side effects (SDK surface rules, see AGENTS.md).
- * Callers (skill / custom-command loading) inject an implementation that
+ * Callers (`SkillManager`) inject an implementation that
  * delegates to the very same `PermissionManager` the Bash tool uses, so both
  * paths judge by one rule set.
  */

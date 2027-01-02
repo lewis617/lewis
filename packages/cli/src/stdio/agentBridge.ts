@@ -479,8 +479,6 @@ export class AgentBridge {
           },
           sessionId,
         );
-      case "bang":
-        return this.bang(p.command as string, sessionId);
       case "askBtw":
         return this.askBtw(
           p.question as string,
@@ -1955,7 +1953,6 @@ export class AgentBridge {
     availableTools: string[];
     tasks: Task[];
     isCompacting: boolean;
-    isCommandRunning: boolean;
     queuedMessages: QueuedMessage[];
     backgroundTasks: BackgroundTaskSummary[];
   }> {
@@ -1975,13 +1972,11 @@ export class AgentBridge {
       permissionMode: entry.agent.getPermissionMode(),
       availableTools: entry.agent.getAvailableToolNames(),
       // The session-state family a re-attaching host re-reads: the todo list
-      // — file-backed in the SDK, hence the await — plus compaction, command
-      // running and the outbound queue, all read off the agent itself so the
-      // reply is the current value, never a transition the host may have
-      // missed.
+      // — file-backed in the SDK, hence the await — plus compaction and the
+      // outbound queue, all read off the agent itself so the reply is the
+      // current value, never a transition the host may have missed.
       tasks: await entry.agent.getTasks(),
       isCompacting: entry.agent.isCompacting,
-      isCommandRunning: entry.agent.isCommandRunning,
       queuedMessages: entry.agent.queuedMessages,
       // Background tasks join the family for the same reason the todo list is
       // here: the host's `/tasks` view opens on whatever the machine holds, and
@@ -2237,12 +2232,6 @@ export class AgentBridge {
         return img;
       }
     });
-  }
-
-  private async bang(command: string, sessionId?: string): Promise<null> {
-    const entry = this.requireSession(sessionId);
-    await entry.agent.bang(command);
-    return null;
   }
 
   private async askBtw(
@@ -2819,7 +2808,7 @@ export class AgentBridge {
   // ── Commands ──────────────────────────────────────────────────
 
   /**
-   * The popup's rows: the agent's own commands (skills / custom / plugin) plus
+   * The popup's rows: the agent's own commands (skills) plus
    * the host-local table for the front end that asked.
    *
    * `surface` is optional on purpose: a client that predates the field asks
@@ -3613,9 +3602,6 @@ export class AgentBridge {
             ctx.registeredSessionId,
           );
         }
-      },
-      onCommandRunningChange: (running: boolean) => {
-        this.emit("commandRunningChange", { running }, ctx.registeredSessionId);
       },
       onQueuedMessagesChange: (messages: QueuedMessage[]) => {
         this.emit(

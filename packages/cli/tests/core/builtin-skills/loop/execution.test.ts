@@ -36,9 +36,7 @@ describe("/loop execution integration", () => {
     container.register("AIManager", aiManager);
     container.register("SkillManager", skillManager);
 
-    slashCommandManager = new SlashCommandManager(container, {
-      workdir: "/test/workdir",
-    });
+    slashCommandManager = new SlashCommandManager(container);
 
     // Initialize skill manager and slash command manager
     await skillManager.initialize();
@@ -57,7 +55,7 @@ describe("/loop execution integration", () => {
   });
 
   it("should carry the argument hint from SKILL.md frontmatter", () => {
-    // 内置技能与自定义命令走同一个键（CC 的 loop 写的是同一句），前端据此在
+    // 技能走同一个键（CC 的 loop 写的是同一句），前端据此在
     // `/loop ` 后面画参数形状。
     expect(slashCommandManager.getCommand("loop")?.argumentHint).toBe(
       "[interval] <prompt>",

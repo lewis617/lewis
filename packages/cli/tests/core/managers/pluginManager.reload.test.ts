@@ -5,7 +5,6 @@ import { PluginLoader } from "@core/services/pluginLoader.js";
 import {
   PluginConfig,
   PluginManifest,
-  CustomSlashCommand,
   Skill,
 } from "@core/types/index.js";
 import * as path from "path";
@@ -60,10 +59,6 @@ describe("PluginManager in-place reload", () => {
     addServer: ReturnType<typeof vi.fn>;
     removeServersForPlugin: ReturnType<typeof vi.fn>;
   };
-  let mockSlashCommandManager: {
-    registerPluginCommands: ReturnType<typeof vi.fn>;
-    unregisterPluginCommands: ReturnType<typeof vi.fn>;
-  };
   let mockSubagentManager: {
     registerPluginAgents: ReturnType<typeof vi.fn>;
     unregisterPluginAgents: ReturnType<typeof vi.fn>;
@@ -75,9 +70,6 @@ describe("PluginManager in-place reload", () => {
   /** 一次 loadSinglePlugin 所需的完整插件工件（顺序与 loadManifest 的调用顺序对应）。 */
   function stubPluginArtifacts(manifest: PluginManifest) {
     vi.mocked(PluginLoader.loadManifest).mockResolvedValue(manifest);
-    vi.mocked(PluginLoader.loadCommands).mockReturnValue([
-      { name: "hello", description: "hi", run: vi.fn() },
-    ] as unknown as CustomSlashCommand[]);
     vi.mocked(PluginLoader.loadSkills).mockResolvedValue([
       { name: "sk" },
     ] as unknown as Skill[]);
@@ -112,10 +104,6 @@ describe("PluginManager in-place reload", () => {
       addServer: vi.fn(),
       removeServersForPlugin: vi.fn().mockReturnValue(0),
     };
-    mockSlashCommandManager = {
-      registerPluginCommands: vi.fn(),
-      unregisterPluginCommands: vi.fn().mockReturnValue(0),
-    };
     mockSubagentManager = {
       registerPluginAgents: vi.fn(),
       unregisterPluginAgents: vi.fn().mockReturnValue(0),
@@ -129,7 +117,6 @@ describe("PluginManager in-place reload", () => {
     container.register("HookManager", mockHookManager);
     container.register("LspManager", mockLspManager);
     container.register("McpManager", mockMcpManager);
-    container.register("SlashCommandManager", mockSlashCommandManager);
     container.register("SubagentManager", mockSubagentManager);
     container.register(
       "ConfigurationService",
@@ -153,7 +140,6 @@ describe("PluginManager in-place reload", () => {
       version: "1.0.0",
       description: "d",
     } as PluginManifest);
-    vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
     vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
     vi.mocked(PluginLoader.loadAgents).mockResolvedValue([]);
 
@@ -174,10 +160,7 @@ describe("PluginManager in-place reload", () => {
       const unloaded = await pluginManager.unloadPlugin("p1");
 
       expect(unloaded).toBe(true);
-      // 命令 / 技能 / 子代理按插件名寻址，钩子 / LSP / MCP 按插件根路径寻址。
-      expect(
-        mockSlashCommandManager.unregisterPluginCommands,
-      ).toHaveBeenCalledWith("p1");
+      // 技能 / 子代理按插件名寻址，钩子 / LSP / MCP 按插件根路径寻址。
       expect(mockSkillManager.unregisterPluginSkills).toHaveBeenCalledWith(
         "p1",
       );
@@ -201,9 +184,6 @@ describe("PluginManager in-place reload", () => {
       const unloaded = await pluginManager.unloadPlugin("nope");
 
       expect(unloaded).toBe(false);
-      expect(
-        mockSlashCommandManager.unregisterPluginCommands,
-      ).not.toHaveBeenCalled();
       expect(mockHookManager.unregisterPluginHooks).not.toHaveBeenCalled();
     });
   });
@@ -218,28 +198,23 @@ describe("PluginManager in-place reload", () => {
       const configs = [{ type: "local", path: "plugins/p1" } as PluginConfig];
       await pluginManager.loadPlugins(configs);
 
-      // 磁盘上的内容变了：多出一条命令。
-      const updatedCommands = [
-        { name: "hello", description: "hi", run: vi.fn() },
-        { name: "world", description: "new", run: vi.fn() },
-      ] as unknown as CustomSlashCommand[];
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue(updatedCommands);
+      // 磁盘上的内容变了：多出一个技能。
+      const updatedSkills = [{ name: "sk" }, { name: "sk2" }] as unknown as Skill[];
+      vi.mocked(PluginLoader.loadSkills).mockResolvedValue(updatedSkills);
 
       const result = await pluginManager.reloadAllPlugins();
 
       expect(result.plugins).toEqual(["p1"]);
       expect(result.failures).toEqual([]);
       // 先反注册旧的，再注册新的（顺序保证不会出现「旧条目指向新内容」的中间态）。
-      expect(
-        mockSlashCommandManager.unregisterPluginCommands,
-      ).toHaveBeenCalledWith("p1");
-      expect(
-        mockSlashCommandManager.registerPluginCommands,
-      ).toHaveBeenLastCalledWith("p1", updatedCommands);
       expect(mockSkillManager.unregisterPluginSkills).toHaveBeenCalledWith(
         "p1",
       );
-      expect(pluginManager.getPlugin("p1")?.commands).toEqual(updatedCommands);
+      expect(mockSkillManager.registerPluginSkills).toHaveBeenLastCalledWith(
+        "p1",
+        updatedSkills,
+      );
+      expect(pluginManager.getPlugin("p1")?.skills).toEqual(updatedSkills);
     });
 
     it("points the reloaded capabilities at the new cache directory after an update", async () => {
@@ -368,8 +343,7 @@ describe("PluginManager in-place reload", () => {
           description: "d",
         } as PluginManifest;
       });
-      vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
-      vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
+        vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
       vi.mocked(PluginLoader.loadAgents).mockResolvedValue([]);
       const configs = [
         { type: "local", path: "plugins/p1" } as PluginConfig,
@@ -405,9 +379,9 @@ describe("PluginManager in-place reload", () => {
       expect(result.plugins).toEqual([]);
       expect(result.failures).toEqual([{ path: localRoot, error: "bad json" }]);
       // 卸载在前：失败插件贡献的能力不得残留在注册表里。
-      expect(
-        mockSlashCommandManager.unregisterPluginCommands,
-      ).toHaveBeenCalledWith("p1");
+      expect(mockSkillManager.unregisterPluginSkills).toHaveBeenCalledWith(
+        "p1",
+      );
       expect(pluginManager.getPlugins()).toHaveLength(0);
     });
   });
@@ -482,9 +456,6 @@ describe("PluginManager in-place reload", () => {
 
       await Promise.resolve();
       // 加载尚未落地，重载不得先卸载它（否则会卸到一半又装回来）。
-      expect(
-        mockSlashCommandManager.unregisterPluginCommands,
-      ).not.toHaveBeenCalled();
 
       release();
       await loading;

@@ -1,7 +1,7 @@
 /**
  * Command Argument Parser
  *
- * Provides parameter substitution for custom slash commands similar to Claude's system:
+ * Provides parameter substitution for skills, in the shape Claude Code defines:
  * - $ARGUMENTS: All arguments as a single string
  * - $1, $2, $3, etc.: Individual positional arguments
  * - $name: The i-th argument for the i-th name declared in frontmatter `arguments`
@@ -233,10 +233,3 @@ export function hasParameterPlaceholders(
   );
 }
 
-/**
- * Get all parameter placeholders used in content
- */
-export function getUsedParameterPlaceholders(content: string): string[] {
-  const matches = content.match(/\$(?:ARGUMENTS|\d+)/g);
-  return matches ? [...new Set(matches)] : [];
-}
