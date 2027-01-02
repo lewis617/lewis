@@ -1437,10 +1437,25 @@ function quoteWindowsArgument(arg: string): string {
   return `"${arg.replace(/"/g, '""')}"`;
 }
 
+export interface PackageManagerInvocation {
+  file: string;
+  args: string[];
+  /**
+   * Windows only: the argv entry passed to `cmd.exe` is already a fully
+   * quoted command line. Without this flag Node/libuv re-quotes and
+   * backslash-escapes that entry (turning the outer `"…"` into `\"…\"`),
+   * and `cmd.exe` then reads `\"npm` as the command name. `/s` strips the
+   * outer quotes so any quotes inside the command line survive verbatim.
+   */
+  windowsVerbatimArguments: boolean;
+}
+
 /**
  * Build the executable/argv pair for a package manager. On Windows npm/bun are
  * `.cmd` shims that Node's `execFile` cannot launch directly, so route them
  * through `cmd.exe /d /s /c` while keeping `windowsHide` from the wrapper.
+ * The `cmd.exe` argv must be passed with `windowsVerbatimArguments: true`:
+ * libuv would otherwise quote the already-quoted command line a second time.
  */
 export function buildPackageManagerInvocation(
   command: SupportedPackageManager,
@@ -1449,7 +1464,7 @@ export function buildPackageManagerInvocation(
     platform?: NodeJS.Platform;
     comspec?: string;
   } = {},
-): { file: string; args: string[] } {
+): PackageManagerInvocation {
   const platform = options.platform ?? process.platform;
   if (platform === "win32") {
     const commandLine = [command, ...args]
@@ -1458,9 +1473,10 @@ export function buildPackageManagerInvocation(
     return {
       file: options.comspec ?? process.env.ComSpec ?? "cmd.exe",
       args: ["/d", "/s", "/c", `"${commandLine}"`],
+      windowsVerbatimArguments: true,
     };
   }
-  return { file: command, args: [...args] };
+  return { file: command, args: [...args], windowsVerbatimArguments: false };
 }
 
 function buildInstallEnv(
@@ -1499,6 +1515,7 @@ async function lookupHttpRegistryOrigin(
         timeout: REGISTRY_LOOKUP_TIMEOUT_MS,
         maxBuffer: 1024 * 1024,
         env,
+        windowsVerbatimArguments: invocation.windowsVerbatimArguments,
       },
     );
     const value = stdout.trim();
@@ -1574,6 +1591,7 @@ async function runPackageManager(
       timeout: options.timeoutMs,
       maxBuffer: MAX_OUTPUT_BUFFER,
       env: options.env,
+      windowsVerbatimArguments: invocation.windowsVerbatimArguments,
     });
   } catch (error) {
     throw new DependencyExecutionError(

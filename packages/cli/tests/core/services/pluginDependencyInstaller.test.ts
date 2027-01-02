@@ -39,6 +39,7 @@ interface MockExecOptions {
   env?: NodeJS.ProcessEnv;
   timeout?: number;
   maxBuffer?: number;
+  windowsVerbatimArguments?: boolean;
 }
 
 interface ExecCall {
@@ -705,6 +706,9 @@ describe("isolated temp directory and package manager invocation", () => {
         "/c",
         `"npm ci --ignore-scripts "--cache=C:\\Temp\\npm cache""`,
       ],
+      // Without this libuv quotes the outer "…" again (\"), which cmd.exe
+      // parses as a literal backslash instead of the command name.
+      windowsVerbatimArguments: true,
     });
     expect(npmInvocation.args[3]).toContain("--ignore-scripts");
 
@@ -717,6 +721,83 @@ describe("isolated temp directory and package manager invocation", () => {
     expect(bunInvocation.args[3]).toBe(
       `"bun install --frozen-lockfile --ignore-scripts"`,
     );
+    expect(bunInvocation.windowsVerbatimArguments).toBe(true);
+  });
+
+  it("keeps direct execFile invocations on POSIX platforms", () => {
+    for (const platform of ["linux", "darwin"] as const) {
+      expect(
+        buildPackageManagerInvocation(
+          "npm",
+          ["ci", "--ignore-scripts", "--cache=/tmp/npm cache"],
+          { platform },
+        ),
+      ).toEqual({
+        file: "npm",
+        args: ["ci", "--ignore-scripts", "--cache=/tmp/npm cache"],
+        windowsVerbatimArguments: false,
+      });
+      expect(
+        buildPackageManagerInvocation(
+          "bun",
+          ["install", "--frozen-lockfile", "--ignore-scripts"],
+          { platform },
+        ),
+      ).toEqual({
+        file: "bun",
+        args: ["install", "--frozen-lockfile", "--ignore-scripts"],
+        windowsVerbatimArguments: false,
+      });
+    }
+  });
+
+  it("passes windowsVerbatimArguments to both cmd.exe call sites on win32", async () => {
+    configRegistryOutput = "http://registry.internal:4873/\n";
+    const root = await createNpmPlugin("win32-call-sites", {
+      extraLockPackages: {
+        "node_modules/foo": {
+          version: "1.0.0",
+          resolved: "http://registry.internal:4873/foo/-/foo-1.0.0.tgz",
+          integrity: "sha512-AAAA==",
+        },
+      },
+    });
+    const platformDescriptor = Object.getOwnPropertyDescriptor(
+      process,
+      "platform",
+    );
+    const previousComSpec = process.env.ComSpec;
+    Object.defineProperty(process, "platform", {
+      value: "win32",
+      configurable: true,
+    });
+    process.env.ComSpec = "C:\\Windows\\System32\\cmd.exe";
+    try {
+      const result = await installPluginDependencies(root);
+      expect(result.status).toBe("installed");
+    } finally {
+      if (platformDescriptor) {
+        Object.defineProperty(process, "platform", platformDescriptor);
+      }
+      if (previousComSpec === undefined) {
+        delete process.env.ComSpec;
+      } else {
+        process.env.ComSpec = previousComSpec;
+      }
+    }
+
+    const lookup = calls.find((call) => isConfigLookupCall(call.args));
+    expect(lookup).toBeDefined();
+    expect(lookup?.file).toBe("C:\\Windows\\System32\\cmd.exe");
+    expect(lookup?.args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
+    expect(lookup?.options.windowsVerbatimArguments).toBe(true);
+
+    const install = installCalls();
+    expect(install).toHaveLength(1);
+    expect(install[0].file).toBe("C:\\Windows\\System32\\cmd.exe");
+    expect(install[0].args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
+    expect(install[0].args[3]).toMatch(/^"npm ci /);
+    expect(install[0].options.windowsVerbatimArguments).toBe(true);
   });
 });
 
