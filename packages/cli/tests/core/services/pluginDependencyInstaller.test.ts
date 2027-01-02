@@ -988,7 +988,7 @@ describe("plugin manager startup and explicit local plugins", () => {
     expect(existsSync(path.join(localRoot, "node_modules"))).toBe(false);
   });
 
-  it("installs missing dependencies at session startup and loads the plugin", async () => {
+  it("loads the plugin without waiting for background dependency installation", async () => {
     const cachePath = path.join(
       hoisted.pluginsDir,
       "cache",
@@ -1008,6 +1008,30 @@ describe("plugin manager startup and explicit local plugins", () => {
         },
       ],
     });
+    // Hold the package-manager invocation open so a startup that awaited the
+    // install could never finish.
+    let releaseInstall!: () => void;
+    const installGate = new Promise<void>((resolve) => {
+      releaseInstall = resolve;
+    });
+    hoisted.execFileAsyncHidden.mockImplementation(
+      async (file: string, args: string[], options?: MockExecOptions) => {
+        if (isConfigLookupCall(args)) {
+          return { stdout: configRegistryOutput, stderr: "" };
+        }
+        calls.push({ file, args: [...args], options: options ?? {} });
+        await installGate;
+        const cwd = options?.cwd;
+        if (cwd) {
+          await fs.mkdir(path.join(cwd, "node_modules"), { recursive: true });
+          await fs.writeFile(
+            path.join(cwd, "node_modules", "installed.txt"),
+            "installed",
+          );
+        }
+        return { stdout: "", stderr: "" };
+      },
+    );
     const container = new Container();
     container.register(
       "ConfigurationService",
@@ -1018,18 +1042,30 @@ describe("plugin manager startup and explicit local plugins", () => {
       enabledPlugins: { "cached-plugin@test-market": true },
     });
 
-    const failures = await manager.loadPlugins([]);
+    let loadSettled = false;
+    const loadPromise = manager.loadPlugins([]).then((failures) => {
+      loadSettled = true;
+      return failures;
+    });
+    await vi.waitFor(() => expect(loadSettled).toBe(true), { timeout: 2000 });
+    const failures = await loadPromise;
     expect(failures).toEqual([]);
     expect(manager.getPlugin("cached-plugin")).toBeDefined();
-    expect(installCalls()).toHaveLength(1);
+    // The install has started in the background but is still blocked by the gate.
+    await vi.waitFor(() => expect(installCalls()).toHaveLength(1));
+    expect(existsSync(path.join(cachePath, "node_modules"))).toBe(false);
+
+    releaseInstall();
+    await vi.waitFor(async () => {
+      const registry = await readRegistry();
+      expect(registry.plugins[0].dependencyStatus?.status).toBe("installed");
+    });
     expect(
       existsSync(path.join(cachePath, "node_modules", "installed.txt")),
     ).toBe(true);
-    const registry = await readRegistry();
-    expect(registry.plugins[0].dependencyStatus?.status).toBe("installed");
   });
 
-  it("still loads the plugin when startup dependency installation fails", async () => {
+  it("still loads the plugin when background dependency installation fails", async () => {
     const cachePath = path.join(
       hoisted.pluginsDir,
       "cache",
@@ -1067,11 +1103,13 @@ describe("plugin manager startup and explicit local plugins", () => {
     const failures = await manager.loadPlugins([]);
     expect(failures).toEqual([]);
     expect(manager.getPlugin("broken-deps-plugin")).toBeDefined();
+    await vi.waitFor(async () => {
+      const registry = await readRegistry();
+      expect(registry.plugins[0].dependencyStatus?.status).toBe("failed");
+      expect(registry.plugins[0].dependencyStatus?.reason).toContain(
+        "Plugin dependency install failed (npm)",
+      );
+    });
     expect(existsSync(path.join(cachePath, "node_modules"))).toBe(false);
-    const registry = await readRegistry();
-    expect(registry.plugins[0].dependencyStatus?.status).toBe("failed");
-    expect(registry.plugins[0].dependencyStatus?.reason).toContain(
-      "Plugin dependency install failed (npm)",
-    );
   });
 });
