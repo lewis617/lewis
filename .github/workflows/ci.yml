@@ -24,6 +24,14 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# PR jobs restore caches but must never save them. Actions caches saved on
+# refs/pull/N/merge are scoped to that PR, cannot be reused by other PRs, and
+# fill the repository cache limit. Caches are written only by
+# .github/workflows/ci-cache-warm.yml on push to main / workflow_dispatch;
+# cache-mode: read is enforced by the scoped cache token (actions/cache and
+# setup-node cache: pnpm both obey it).
+cache-mode: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -56,6 +64,8 @@ jobs:
               - '!**/*.md'
               - '!LICENSE'
 
+      # Restore-only here (cache-mode: read); written on main by
+      # .github/workflows/ci-cache-warm.yml.
       # Cache pnpm/action-setup's install dir so concurrent jobs skip
       # re-downloading the action tarball from codeload (429 rate limits,
       # pnpm/action-setup#177). On hit we skip the action and prepend its bin
