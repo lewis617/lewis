@@ -29,7 +29,9 @@ desktop compile/`sync:webview`), packages the app dir with `electron-builder
   `/Applications/Lewis.app` (safe while the app is running).
 - **Windows** — copies `release/win-unpacked` to `%LOCALAPPDATA%\Programs\Lewis`
   (or `LEWIS_INSTALL_DIR`, or the registry `InstallLocation`); quit Lewis
-  first, since Windows locks the running exe.
+  first, since Windows locks the running exe. On a clean machine with no
+  existing install it creates the default directory; the NSIS installer is
+  only needed for the Start menu shortcut and uninstall entry.
 
 `run` is only for temporary debugging:
 

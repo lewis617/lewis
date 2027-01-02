@@ -169,7 +169,7 @@ describe("Lewis desktop branding and packaging guard", () => {
     });
   });
 
-  it("desktop:install builds with --dir and overwrites the installed Lewis app", () => {
+  it("desktop:install builds with --dir and overwrites (or fresh-installs) the Lewis app", () => {
     const rootPkg = JSON.parse(
       fs.readFileSync(path.join(workspaceRoot, "package.json"), "utf8"),
     ) as { scripts?: Record<string, string> };
@@ -191,6 +191,10 @@ describe("Lewis desktop branding and packaging guard", () => {
     expect(install).toContain("/Applications/Lewis.app");
     expect(install).toContain("win-unpacked");
     expect(install).toContain("Programs");
+    // Fresh machine: no existing install dir/registry falls back to the
+    // default directory and creates it before copying.
+    expect(install).toContain("installing fresh to");
+    expect(install).toContain("mkdirSync(dest, { recursive: true })");
     // No upstream brand/legacy env traces in the ported script.
     expect(install).not.toMatch(/wave/i);
   });
