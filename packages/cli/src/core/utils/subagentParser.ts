@@ -188,7 +188,7 @@ function validateConfiguration(
  *
  * `shellKind` is the session's shell (see `shellPromptGuidance`): the builtin
  * Explore / Plan prompts carry a placeholder for the parts that name a shell,
- * because the same prompt has to describe PowerShell on a machine without Git
+ * because the same prompt has to describe the shell on a machine with/without Git
  * Bash.
  */
 function parseSubagentFile(
@@ -369,7 +369,7 @@ export async function loadSubagentConfigurations(
   // One shell decision for every file this session parses: the builtin prompts
   // name the shell tool, and which tool that is belongs to the session, not to
   // the process (`resolveShellKind`, the same gate that registered the tool).
-  const shellKind = resolveShellKind(collectShellToolGateInput(workdir));
+  const shellKind = resolveShellKind(collectShellToolGateInput());
   // The other axis of the same prompts: with `enableReplCoreTools` on, Read /
   // Grep / Glob / Bash are declared only inside the REPL, so the builtin prompts
   // must name the script form instead of a flat call.

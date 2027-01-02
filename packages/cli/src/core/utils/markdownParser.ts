@@ -12,7 +12,6 @@ import { execFileAsyncHidden } from "./execFileHidden.js";
 import { parseFrontmatterYaml, splitFrontmatter } from "./frontmatterYaml.js";
 import { normalizeCommandArgumentNames } from "./commandArgumentParser.js";
 import { resolveSessionShell } from "./shell/shellToolGate.js";
-import { POWERSHELL_SPAWN_FLAGS } from "./shell/powershellProvider.js";
 
 interface ParsedMarkdownFile {
   content: string;
@@ -312,23 +311,18 @@ export async function executeBashCommands(
     // written in bash: `2>/dev/null`, `&&`, `$VAR`. cmd.exe mis-parses all of
     // them, and its localized "path not found" message for `/dev/null` arrives
     // as mojibake (GBK bytes decoded as UTF-8). The command therefore runs in
-    // the session's own shell — the same decision that runs hooks and registered
-    // the shell tool (`utils/shell/shellToolGate.ts`). A machine with neither
-    // shell says so instead of silently degrading to cmd.exe.
-    const sessionShell = resolveSessionShell(workdir);
+    // Git Bash — the same shell that runs hooks and registered the shell tool
+    // (`utils/shell/shellToolGate.ts`). A machine without Git Bash says so
+    // instead of silently degrading to cmd.exe.
+    const sessionShell = resolveSessionShell();
     if ("problem" in sessionShell) {
       throw new Error(sessionShell.problem);
     }
-    const spawnArgs =
-      sessionShell.kind === "bash"
-        ? // Passed through unchanged, as before: a skill author writes a bash
-          // command and already writes it in POSIX form.
-          ["-c", command]
-        : [...POWERSHELL_SPAWN_FLAGS, command];
+    const spawnArgs = ["-c", command];
 
     try {
-      // argv form, not `exec`: the shell is chosen explicitly (bash `-c` /
-      // PowerShell `-Command`), so the command never reaches cmd.exe's parser.
+      // argv form, not `exec`: the shell is chosen explicitly (bash `-c`),
+      // so the command never reaches cmd.exe's parser.
       // The wrapper forces `windowsHide` — a GUI-less host (the daemon) has no
       // console, so without it every skill-injected command allocates a visible
       // console window.

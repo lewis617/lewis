@@ -102,8 +102,8 @@ export class ShellProcessReaper {
    * @param pgid - the shell's pid, which is its process group id because it was
    *   spawned `detached`. `undefined` when spawn never produced a pid.
    * @param detached - whether the shell really led its own group. A
-   *   non-detached shell (the PowerShell provider) shares *our* group, and
-   *   recording that id would make `reap()` signal the host process.
+   *   non-detached child shares *our* group, and recording that id would make
+   *   `reap()` signal the host process.
    */
   public noteExitedShell(input: {
     pgid: number | undefined;

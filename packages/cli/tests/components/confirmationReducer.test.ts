@@ -462,32 +462,6 @@ describe("confirmationReducer", () => {
       });
     });
 
-    it("should namespace the rule as PowerShell for the PowerShell tool", () => {
-      // A `Bash(…)` rule is invisible to the PowerShell evaluator, so "don't ask
-      // again" would silently never fire again — the rule must name the tool
-      // that reads it back.
-      expect(
-        autoDecision(
-          "PowerShell",
-          { command: "Invoke-Expression 'Get-Date'" },
-          undefined,
-        ),
-      ).toEqual({
-        behavior: "allow",
-        newPermissionRule: "PowerShell(Invoke-Expression 'Get-Date')",
-      });
-      expect(
-        autoDecision(
-          "PowerShell",
-          { command: "Get-ChildItem src" },
-          "Get-ChildItem",
-        ),
-      ).toEqual({
-        behavior: "allow",
-        newPermissionRule: "PowerShell(Get-ChildItem)",
-      });
-    });
-
     it("should keep the mkdir short-circuit for the Bash tool", () => {
       expect(autoDecision("Bash", { command: "mkdir -p build" })).toEqual({
         behavior: "allow",

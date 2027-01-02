@@ -8,7 +8,7 @@ import {
   probeTempDir,
   readDiskPressure,
 } from "../utils/tempDir.js";
-import { getShellProvider } from "../utils/shell/resolveProvider.js";
+import { getBashProvider } from "../utils/shell/resolveProvider.js";
 import { withConsoleCodePage } from "../utils/shell/bashProvider.js";
 import { toWindowsPath } from "../utils/path.js";
 import { terminateChildProcessTree } from "../utils/terminateProcessTree.js";
@@ -309,7 +309,7 @@ The working directory persists between commands, but shell state (environment va
     const cwdRecovery = context.aiManager?.consumeCwdRecovery?.() ?? undefined;
 
     // Resolve the shell provider: on Windows, Git Bash; on macOS/Linux, bash or zsh
-    const provider = getShellProvider("bash");
+    const provider = getBashProvider();
     if (!provider) {
       return {
         success: false,
@@ -681,8 +681,7 @@ The working directory persists between commands, but shell state (environment va
 
           // Terminate the shell *and its descendants* (issue #2742): killing
           // only the direct child leaves `npm → node → vitest worker` running
-          // as orphans on Windows. The escalation lives in
-          // `terminateChildProcessTree` so the PowerShell tool aborts the same way.
+          // as orphans on Windows.
           terminateChildProcessTree(child);
 
           cleanupTempFile();

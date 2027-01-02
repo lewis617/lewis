@@ -6,8 +6,8 @@ import {
   createBashProvider,
   withConsoleCodePage,
 } from "@core/utils/shell/bashProvider.js";
-import { getShellProvider } from "@core/utils/shell/resolveProvider.js";
-import { getPowerShellPath } from "@core/utils/shell/powershellDetection.js";
+import { getBashProvider } from "@core/utils/shell/resolveProvider.js";
+import { resolveShellPath } from "@core/utils/shellResolver.js";
 import { getShellSnapshot } from "@core/utils/shell/shellSnapshot.js";
 import { buildSearchShellPrelude } from "@core/utils/searchShell.js";
 
@@ -22,10 +22,9 @@ vi.mock("@core/utils/shell/shellSnapshot.js", () => ({
   getShellSnapshot: vi.fn(),
 }));
 
-// Discovery stats every `PATH` entry; the dispatch test asks only whether a
-// found binary produces a provider.
-vi.mock("@core/utils/shell/powershellDetection.js", () => ({
-  getPowerShellPath: vi.fn(),
+// The dispatch test asks only whether a resolved path produces a provider.
+vi.mock("@core/utils/shellResolver.js", () => ({
+  resolveShellPath: vi.fn(),
 }));
 
 // Windows only: the console's output code page has to be UTF-8 before anything
@@ -103,10 +102,9 @@ describe("bashProvider", () => {
     vi.mocked(getShellSnapshot).mockResolvedValue(undefined);
   });
 
-  it("declares itself as bash and keeps the resolved shell path", () => {
+  it("keeps the resolved shell path", () => {
     const provider = createBashProvider(SHELL);
 
-    expect(provider.type).toBe("bash");
     expect(provider.shellPath).toBe(SHELL);
     expect(provider.detached).toBe(true);
     // bash is invoked through spawn's `shell` option, not through argv.
@@ -242,22 +240,18 @@ describe("bashProvider", () => {
   });
 });
 
-describe("getShellProvider", () => {
-  it("returns a bash provider for the bash kind", () => {
-    const provider = getShellProvider("bash");
+describe("getBashProvider", () => {
+  it("returns a bash provider for the resolved shell", () => {
+    vi.mocked(resolveShellPath).mockReturnValue("/bin/bash");
 
-    expect(provider?.type).toBe("bash");
+    const provider = getBashProvider();
+
+    expect(provider?.shellPath).toBe("/bin/bash");
   });
 
-  it("returns a PowerShell provider only when a binary was found", () => {
-    vi.mocked(getPowerShellPath).mockReturnValue(undefined);
-    expect(getShellProvider("powershell")).toBeUndefined();
+  it("returns undefined when no shell resolves", () => {
+    vi.mocked(resolveShellPath).mockReturnValue(undefined);
 
-    vi.mocked(getPowerShellPath).mockReturnValue("C:\\pwsh.exe");
-
-    const provider = getShellProvider("powershell");
-
-    expect(provider?.type).toBe("powershell");
-    expect(provider?.shellPath).toBe("C:\\pwsh.exe");
+    expect(getBashProvider()).toBeUndefined();
   });
 });

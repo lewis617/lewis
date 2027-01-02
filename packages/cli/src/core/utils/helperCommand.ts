@@ -1,19 +1,17 @@
 /**
- * Run a user-configured credential helper command through the session shell.
+ * Run a user-configured credential helper command through Git Bash.
  *
  * Shared by the two "command whose stdout is a credential" knobs
  * (`otelHeadersHelper` and `apiKeyHelper`) so both follow exactly one shell
- * convention: the session's own shell — Git Bash with POSIX path conversion
- * when the session has bash, PowerShell otherwise — with `spawnHidden` keeping
- * the Windows console window from flashing. There is no `cmd.exe` downgrade
- * any more: a machine with neither shell reports it as a spawn error instead
- * of silently running the command with different parsing (issue #1773).
+ * convention: Git Bash with POSIX path conversion, with `spawnHidden` keeping
+ * the Windows console window from flashing. There is no `cmd.exe` downgrade:
+ * a machine without Git Bash reports it as a spawn error instead of silently
+ * running the command with different parsing (issue #1773).
  */
 
 import { type ChildProcess } from "node:child_process";
 import { spawnHidden } from "./execFileHidden.js";
 import { resolveSessionShell } from "./shell/shellToolGate.js";
-import { POWERSHELL_SPAWN_FLAGS } from "./shell/powershellProvider.js";
 import { toPosixCommand } from "./windowsPaths.js";
 
 export interface HelperRunResult {
@@ -39,21 +37,13 @@ export function runShellHelperCommand(
     let stderr = "";
     let timedOut = false;
 
-    const sessionShell = resolveSessionShell(options.cwd);
+    const sessionShell = resolveSessionShell();
     let child: ChildProcess;
     try {
       if ("problem" in sessionShell) {
         throw new Error(sessionShell.problem);
       }
-      const spawnArgs =
-        sessionShell.kind === "bash"
-          ? ["-c", toPosixCommand(command)]
-          : // No path conversion and no verdict wrapper: PowerShell reads
-            // `C:\...` natively, and this command's exit code only decides
-            // "credential or no credential", which any non-zero value already
-            // says.
-            [...POWERSHELL_SPAWN_FLAGS, command];
-      child = spawnHidden(sessionShell.shellPath, spawnArgs, {
+      child = spawnHidden(sessionShell.shellPath, ["-c", toPosixCommand(command)], {
         stdio: ["ignore", "pipe", "pipe"],
         cwd: options.cwd ?? process.cwd(),
         env: { ...process.env, ...options.env },

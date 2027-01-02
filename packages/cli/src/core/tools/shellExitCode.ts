@@ -2,15 +2,14 @@
  * 一条命令的非零退出该怎么读——对齐 CC 的 `returnCodeInterpretation`。
  *
  * CC 把这件事放在 shell 工具里，不在 `$` 里：`0766-6267394B-AL.js` 的
- * `v5i`（POSIX）与 `rYi` / `sYi`（PowerShell）是两张家族表，家族判定是
+ * `v5i`（POSIX）是一张家族表，家族判定是
  * `fU = (e) => (n) => ({ isError: n >= 2, message: n === 1 ? e : void 0 })`——
  * **只有 exit 1 给解释句**，家族内 2 起 `isError` 为真且不带 `message`；非家族走兜底
- * `q3o` / `a5o`（解释是 `Command failed with exit code ${n}`、`isError` 为真）；
- * `robocopy` 另有 0–7 档。
+ * `q3o` / `a5o`（解释是 `Command failed with exit code ${n}`、`isError` 为真）。
  *
  * 命令含 `&&` 时**不豁免**：工具正文那条链直接调 `$Kt`（`$Kt = R5i(cmd)(code)`），
- * 家族只看最后一个命令词。带豁免的 `z3o`（`_zi`）挂在别处——`X5i = { bash: z3o,
- * powershell: f5o }` 只被 `kEe`（后台任务状态）用，与正文无关，我方没有那一层。
+ * 家族只看最后一个命令词。带豁免的 `z3o`（`_zi`）挂在别处——`X5i = { bash: z3o }`
+ * 只被 `kEe`（后台任务状态）用，与正文无关，我方没有那一层。
  *
  * **`isError` 不等于「这次调用失败」**：它只决定正文要不要补一行 `Exit code <n>`
  * （见 `resultData/bash.ts`）。命令跑起来了，退出码是它的答案，不是工具没执行成——
@@ -22,13 +21,13 @@
 
 export interface ShellExitVerdict {
   /**
-   * 退出码的读法：家族内 exit 1 / `robocopy` 0–7 的读法，或非家族的兜底句
+   * 退出码的读法：家族内 exit 1 的读法，或非家族的兜底句
    * {@link fallbackInterpretation}（CC 的 `q3o`）。家族内 2 起与退出码 0 都缺省。
    */
   interpretation?: string;
   /**
    * 正文末尾要不要补一行 `Exit code <n>`（CC 的 `isError`）：家族内 2 起与非家族的
-   * 任何非零码；家族内 1 与 `robocopy` 0–7 不补。
+   * 任何非零码；家族内 1 不补。
    */
   noteExitCode: boolean;
 }
@@ -63,44 +62,6 @@ const POSIX_GIT_SUBCOMMANDS = new Map<string, string>([
   ["diff", "Files differ"],
   ["grep", "No matches found"],
 ]);
-
-/** PowerShell 的表：同样的口径，命令名按 Windows 那一侧（CC 的 `rYi` / `sYi`）。 */
-const POWERSHELL_EXIT_ONE_IS_AN_ANSWER = new Map<string, string>([
-  ["grep", "No matches found"],
-  ["egrep", "No matches found"],
-  ["fgrep", "No matches found"],
-  ["rg", "No matches found"],
-  ["findstr", "No matches found"],
-  ["where", "No matching files found"],
-  ["fc", "Files differ"],
-  ["diff", "Files differ"],
-]);
-
-/**
- * `robocopy` 的退出码不是「非零即错」：0–7 都是某种程度的成功，8 起才是失败
- * （照 CC 的 `e < 0 || e >= 8`）。
- */
-function robocopyVerdict(exitCode: number): ShellExitVerdict {
-  if (exitCode < 0 || exitCode >= 8) {
-    return {
-      interpretation: fallbackInterpretation(exitCode),
-      noteExitCode: true,
-    };
-  }
-  if (exitCode === 0) {
-    return {
-      noteExitCode: false,
-      interpretation: "No files copied (already in sync)",
-    };
-  }
-  return {
-    noteExitCode: false,
-    interpretation:
-      exitCode & 1
-        ? "Files copied successfully"
-        : "Robocopy completed (no errors)",
-  };
-}
 
 /**
  * 命令按 shell 自己的运算符切成段，每段是一串词。
@@ -218,32 +179,6 @@ export function interpretBashExit(
     };
   }
   // 家族内：1 是命令自己的答案；2 起照 CC 的 `fU` 仍算错，且**不给**解释句。
-  return exitCode === 1
-    ? { noteExitCode: false, interpretation: reading }
-    : { noteExitCode: true };
-}
-
-/**
- * `PowerShell` 的判定：同一个口径，命令名换成 Windows 那一侧的表，外加
- * `robocopy` 的 0–7 档。
- */
-export function interpretPowerShellExit(
-  command: string,
-  exitCode: number,
-): ShellExitVerdict {
-  // `robocopy` is asked first: its 0 is a reading of its own ("no files copied,
-  // already in sync"), not the silent 0 every other command gets.
-  if (lastCommandWord(command)?.word === "robocopy")
-    return robocopyVerdict(exitCode);
-  if (exitCode === 0) return { noteExitCode: false };
-  const reading = familyReading(command, POWERSHELL_EXIT_ONE_IS_AN_ANSWER);
-  if (reading === undefined) {
-    return {
-      noteExitCode: true,
-      interpretation: fallbackInterpretation(exitCode),
-    };
-  }
-  // 与 `Bash` 同一条 CC 口径（`fU`）：家族内 1 作答，2 起补退出码、不给解释。
   return exitCode === 1
     ? { noteExitCode: false, interpretation: reading }
     : { noteExitCode: true };

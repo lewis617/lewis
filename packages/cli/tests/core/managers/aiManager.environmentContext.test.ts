@@ -9,7 +9,6 @@ import { createAttachmentBlock, isAttachmentBlock } from "@core/utils/attachment
 import type { WorktreeSession } from "@core/utils/worktreeSession.js";
 import { isGitRepository } from "@core/utils/gitUtils.js";
 import { resolveShellKind } from "@core/utils/shell/shellToolGate.js";
-import { getPowerShellEdition } from "@core/utils/shell/powershellDetection.js";
 import * as aiService from "@core/services/aiService.js";
 
 /**
@@ -40,10 +39,6 @@ vi.mock("@core/utils/gitUtils.js", () => ({
 vi.mock("@core/utils/shell/shellToolGate.js", () => ({
   collectShellToolGateInput: vi.fn(),
   resolveShellKind: vi.fn(),
-}));
-
-vi.mock("@core/utils/shell/powershellDetection.js", () => ({
-  getPowerShellEdition: vi.fn(),
 }));
 
 vi.mock("@core/utils/messageOperations.js", () => ({}));
@@ -82,7 +77,7 @@ interface CallOptions {
 const envState: {
   git: "Yes" | "No";
   gitByWorkdir: ((workdir: string) => "Yes" | "No") | null;
-  shell: "bash" | "powershell";
+  shell: "bash" | "none";
   additionalDirs: string[];
 } = {
   git: "No",
@@ -274,7 +269,6 @@ describe("AIManager environment context announcement", () => {
     vi.mocked(resolveShellKind).mockImplementation(
       () => envState.shell as unknown as ReturnType<typeof resolveShellKind>,
     );
-    vi.mocked(getPowerShellEdition).mockReturnValue("core");
   });
 
   it("announces the environment as an isMeta user message in the first request, and keeps it out of the system prompt", async () => {
@@ -361,13 +355,13 @@ describe("AIManager environment context announcement", () => {
     const { aiManager, messages } = createHarness();
 
     await aiManager.sendAIMessage({ recursionDepth: 0 });
-    envState.shell = "powershell";
+    envState.shell = "none";
     await aiManager.sendAIMessage({ recursionDepth: 0 });
 
     const all = envAnnouncements(messages);
     expect(all).toHaveLength(2);
     expect(textOf(all[1])).toContain("# Environment update");
-    expect(textOf(all[1])).toContain("Shell: PowerShell 7");
+    expect(textOf(all[1])).toContain("Shell: none available");
     // The previous shell's value is the whole description: on Windows a bash
     // line carries a platform suffix ("bash (use Unix shell syntax…)"), so
     // match the prefix instead of a bare "(was bash)".

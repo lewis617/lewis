@@ -1,9 +1,8 @@
 /**
  * "Abort this shell and everything it started", in one place.
  *
- * `Bash` and `PowerShell` both spawn a shell that may be the parent of a whole
- * pipeline, so both have to answer the same question when the user aborts or
- * the timeout fires. The escalation is not shell-specific: on Windows the
+ * `Bash` spawns a shell that may be the parent of a whole pipeline, so the
+ * caller has to answer this question when the user aborts or the timeout fires. The escalation is not shell-specific: on Windows the
  * polite and the forced phase are the same `taskkill /T /F`, and the retry
  * then reports "not-found".
  *

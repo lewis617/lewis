@@ -10,7 +10,6 @@ import {
 } from "@core/repl/catalog.js";
 import type { ReplPoolEntry } from "@core/repl/catalog.js";
 import { bashTool } from "@core/tools/bashTool.js";
-import { powershellTool } from "@core/tools/powershellTool/powershellTool.js";
 import {
   REPL_SEARCH_NAME,
   REPL_SEARCH_DEFAULT_MAX_RESULTS,
@@ -182,7 +181,7 @@ describe("buildReplPool", () => {
     // shapes disagreed about the same tool. Claude Code declares it the same way:
     // it omits `run_in_background` only when background tasks are disabled, never
     // because a tool is pooled.
-    for (const tool of [bashTool, powershellTool]) {
+    for (const tool of [bashTool]) {
       const declared = tool.config.function.parameters as Record<
         string,
         unknown

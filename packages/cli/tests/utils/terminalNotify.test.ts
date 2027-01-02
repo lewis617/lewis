@@ -288,12 +288,6 @@ describe("describeConfirmationRequest", () => {
     ).toEqual({ kind: "permission", body: "命令执行待确认：npm test" });
   });
 
-  it("PowerShell 也算 shell", () => {
-    expect(
-      describeConfirmationRequest("PowerShell", { command: "dir" }),
-    ).toEqual({ kind: "permission", body: "命令执行待确认：dir" });
-  });
-
   it("Edit / Write 取文件路径", () => {
     expect(
       describeConfirmationRequest("Edit", { file_path: "/tmp/a.ts" }),

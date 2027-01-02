@@ -132,7 +132,7 @@ export function isPathAtOrAbove(target: string, inner: string): boolean {
  * to the root and `/`-separated so one list serves `C:\Windows` and `/usr`.
  *
  * Mirrors Claude Code's first-level directory list plus the Windows entries the
- * PowerShell hard-deny already had. Only these exact directories are critical —
+ * shell hard-deny already had. Only these exact directories are critical —
  * everything below them (`/usr/local/lib/x`, `C:\Windows\Temp\x.txt`) is an
  * ordinary path. On Windows this list is not what does the work: there, *every*
  * drive's first-level directory is critical (see

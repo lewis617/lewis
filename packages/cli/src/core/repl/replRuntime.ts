@@ -37,7 +37,6 @@ import {
   EDIT_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,
   TASK_GET_TOOL_NAME,
   TASK_LIST_TOOL_NAME,
@@ -46,7 +45,6 @@ import {
   isShellToolName,
 } from "../constants/tools.js";
 import { BASH_DEFAULT_TIMEOUT_MS } from "../tools/bashTool.js";
-import { POWERSHELL_DEFAULT_TIMEOUT_MS } from "../tools/powershellTool/prompt.js";
 import { fallbackInterpretation } from "../tools/shellExitCode.js";
 import type { FileHunk } from "../tools/resultData/patch.js";
 import type { ReplFileOpData } from "../tools/resultData/repl.js";
@@ -387,7 +385,7 @@ function isAskMode(mode: string | undefined): boolean {
 }
 
 /** Tools measured against their own `timeout` default (Claude Code's `Of`). */
-const SHELL_TOOLS = new Set([BASH_TOOL_NAME, POWERSHELL_TOOL_NAME]);
+const SHELL_TOOLS = new Set([BASH_TOOL_NAME]);
 
 /** Tools measured against the fixed native timeout (Claude Code's `Ka`). */
 const FIXED_TIMEOUT_TOOLS = new Set([
@@ -400,13 +398,6 @@ const FIXED_TIMEOUT_TOOLS = new Set([
   TASK_STOP_TOOL_NAME,
   TASK_UPDATE_TOOL_NAME,
 ]);
-
-/** The foreground `timeout` a shell tool gives itself when the call declares none. */
-function shellDefaultTimeoutMs(name: string): number {
-  return name === POWERSHELL_TOOL_NAME
-    ? POWERSHELL_DEFAULT_TIMEOUT_MS
-    : BASH_DEFAULT_TIMEOUT_MS;
-}
 
 /**
  * The base the watchdog counts from, or `undefined` when this call gets none.
@@ -428,7 +419,7 @@ function nativeTimeoutOf(
       Number.isFinite(declared) &&
       declared > 0
       ? Math.floor(declared)
-      : shellDefaultTimeoutMs(name);
+      : BASH_DEFAULT_TIMEOUT_MS;
   }
   return FIXED_TIMEOUT_TOOLS.has(name)
     ? REPL_DEFAULT_NATIVE_TIMEOUT_MS
@@ -1232,7 +1223,7 @@ async function answerToolCall(
 }
 
 /**
- * The sentence `Bash` / `PowerShell` say when a command printed nothing.
+ * The sentence `Bash` says when a command printed nothing.
  *
  * A model reading only the tool result needs to know a silent command ended
  * (rather than that the tool broke), so the tool writes a sentence. A script does
@@ -1277,10 +1268,10 @@ function stripExitCodeLine(text: string, exitCode: number): string {
 }
 
 /**
- * The `cd` note `Bash` / `PowerShell` write in front of a result when the command
+ * The `cd` note `Bash` writes in front of a result when the command
  * moved the shell out of the session's directory.
  *
- * Two exact forms, the ones the two tools generate: `Shell cwd was reset to …`
+ * Two exact forms, the ones the tool generates: `Shell cwd was reset to …`
  * (the target was outside the working directories, so the shell was put back) and
  * `Shell working directory changed to …` (the move stands). The note is display
  * text rather than command output, so `stdout` must not carry it — but it is news

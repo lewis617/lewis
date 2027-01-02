@@ -36,15 +36,11 @@ vi.mock("os", async (importOriginal) => {
 // Resolving it for real would probe the filesystem (Git Bash discovery), which
 // is both slow here and machine-dependent — and `fs` is mocked in this file.
 const shellKind = vi.hoisted(() => ({
-  current: "bash" as "bash" | "powershell" | "none",
+  current: "bash" as "bash" | "none",
 }));
 
 vi.mock("@core/utils/shell/shellToolGate.js", () => ({
-  collectShellToolGateInput: () => ({
-    platform: "linux" as NodeJS.Platform,
-    envValue: undefined,
-    hasGitBash: true,
-  }),
+  collectShellToolGateInput: () => ({ hasGitBash: true }),
   resolveShellKind: () => shellKind.current,
 }));
 
@@ -654,21 +650,10 @@ Search with:
 
       expect(config?.systemPrompt).toContain("- Use `find` in Bash for");
       expect(config?.systemPrompt).toContain("- Use Bash ONLY for read-only");
-      expect(config?.systemPrompt).not.toContain("PowerShell");
+      expect(config?.systemPrompt).not.toContain("This session has no shell tool");
     });
 
-    it("resolves the lines for a PowerShell session", async () => {
-      shellKind.current = "powershell";
-      const config = await loadExplore(content);
-
-      expect(config?.systemPrompt).toContain("- Use Glob for broad file");
-      expect(config?.systemPrompt).toContain(
-        "- Use PowerShell ONLY for read-only operations (Get-ChildItem",
-      );
-      expect(config?.systemPrompt).not.toContain("mkdir, touch");
-    });
-
-    it("says there is no shell when the session has neither", async () => {
+    it("says there is no shell when Git Bash is missing", async () => {
       shellKind.current = "none";
       const config = await loadExplore(content);
 

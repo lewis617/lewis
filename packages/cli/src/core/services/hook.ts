@@ -18,10 +18,6 @@ import {
 } from "../types/hooks.js";
 import { generateSessionFilePath } from "./session.js";
 import { resolveSessionShell } from "../utils/shell/shellToolGate.js";
-import {
-  POWERSHELL_SPAWN_FLAGS,
-  withHookExitCode,
-} from "../utils/shell/powershellProvider.js";
 import { toPosixCommand } from "../utils/windowsPaths.js";
 
 // =============================================================================
@@ -231,7 +227,7 @@ export async function executeCommand(
     let stderr = "";
     let timedOut = false;
 
-    // Which shell runs a hook command — the session's own, decided in one place
+    // Which shell runs a hook command — Git Bash, decided in one place
     // (`utils/shell/shellToolGate.ts`). Two things this replaced:
     //
     // - cmd.exe as the `/c` shell. Its `/c` does not strip quotes from arguments
@@ -244,35 +240,23 @@ export async function executeCommand(
     //   executed in another.
     //
     // A hook has no `shell` field to pick with (Claude Code added one; lewis
-    // deliberately does not, design §13-4), so it follows the session — the same
-    // decision that registered the shell tool.
-    const sessionShell = resolveSessionShell(
-      context.sessionRoot ?? context.projectDir,
-    );
+    // deliberately does not, design §13-4): it always runs in Git Bash.
+    const sessionShell = resolveSessionShell();
     if ("problem" in sessionShell) {
       throw new Error(sessionShell.problem);
     }
-    let spawnArgs: string[];
-    if (sessionShell.kind === "bash") {
-      // Windows paths in the command are converted to POSIX form first (Git Bash
-      // resolves `/c/Users/...` and translates it back to a Windows path when
-      // spawning native executables like node.exe).
-      let bashCommand = toPosixCommand(command);
-      // Windows .sh scripts aren't directly executable — run them via bash
-      // when the command itself is a .sh file (e.g. `${LEWIS_PLUGIN_ROOT}/x.sh`).
-      const trimmed = bashCommand.trim();
-      const firstToken = trimmed.match(/^("([^"]*)"|'([^']*)'|\S+)/)?.[0] ?? "";
-      if (firstToken.endsWith(".sh") && !trimmed.startsWith("bash ")) {
-        bashCommand = `bash ${bashCommand}`;
-      }
-      spawnArgs = ["-c", bashCommand];
-    } else {
-      // No path conversion: PowerShell reads `C:\...` natively, and a POSIX
-      // `/c/...` path would resolve against the drive root. The appended
-      // statement is what carries a hook's `exit 2` verdict (the protocol's block
-      // code) out of PowerShell — see `POWERSHELL_HOOK_EXIT_WRAPPER`.
-      spawnArgs = [...POWERSHELL_SPAWN_FLAGS, withHookExitCode(command)];
+    // Windows paths in the command are converted to POSIX form first (Git Bash
+    // resolves `/c/Users/...` and translates it back to a Windows path when
+    // spawning native executables like node.exe).
+    let bashCommand = toPosixCommand(command);
+    // Windows .sh scripts aren't directly executable — run them via bash
+    // when the command itself is a .sh file (e.g. `${LEWIS_PLUGIN_ROOT}/x.sh`).
+    const trimmed = bashCommand.trim();
+    const firstToken = trimmed.match(/^("([^"]*)"|'([^']*)'|\S+)/)?.[0] ?? "";
+    if (firstToken.endsWith(".sh") && !trimmed.startsWith("bash ")) {
+      bashCommand = `bash ${bashCommand}`;
     }
+    const spawnArgs = ["-c", bashCommand];
 
     // Hook scripts run in projectDir (the session's current workdir), matching
     // Claude Code. Two guards: a cwd that no longer exists (a removed worktree

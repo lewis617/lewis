@@ -43,6 +43,8 @@ import DOMPurify from "dompurify";
 // webview bundle has no runtime import of the host module.
 const BASH_TOOL_NAME = "Bash";
 const REPL_TOOL_NAME = "REPL";
+// "PowerShell" is legacy-only: the tool is gone, but old transcripts still
+// carry those blocks and must keep rendering as shell commands.
 const SHELL_TOOL_NAMES = [BASH_TOOL_NAME, "PowerShell"];
 const AGENT_TOOL_NAME = "Agent";
 const LSP_TOOL_NAME = "LSP";
@@ -973,11 +975,10 @@ const isRewindTargetMessage = (message: MessageType): boolean =>
   !!message.id &&
   !message.blocks.some((b) => b.type === "task_notification");
 
-// 与前台的 `ForegroundTask` 注册点一一对应（`bashTool` / `powershellTool` 与
-// `agentTool` 各一处）：能「转到后台」的只有这两个工具族——别把判据放宽到所有
+// 与前台的 `ForegroundTask` 注册点一一对应（`bashTool` 与 `agentTool` 各一处）：
+// 能「转到后台」的只有这两个工具族——别把判据放宽到所有
 // 工具，那会让按钮在一个点了什么都不会发生的回合里出现（spec:
-// task-background-execution.md 场景 4）。shell 一族取常量表，PS 工具进后台时
-// 不需要再改这里。
+// task-background-execution.md 场景 4）。
 //
 // 名字之外还有一条「块自己承认」的通道 `ToolBlock.backgroundable`：REPL 脚本里的
 // `$` 用的就是这两个族里的 Bash，也确实登记了前台任务，但它没有自己的块 ——
@@ -1380,10 +1381,9 @@ export const Message: React.FC<MessageProps> = React.memo(
           ),
         );
         // 命令按 shell 语法着色（specs/ui/message-rendering-system.md「Bash 工具
-        // 命令行的语法高亮」）：所有 shell 工具（Bash / PowerShell）与 bash 模式的
-        // `!` 命令都落在这里，含输出与只有命令两种形态共用这一份 HTML。
-        // PowerShell 先按纯文本转义——hljs 没有 powershell 语法，"用 bash 着色器
-        // 硬染" 会把 `-Param`、`$var:` 染成错的颜色，不如不着色。
+        // 命令行的语法高亮」）：`Bash` 与 bash 模式的 `!` 命令都落在这里，含输出与
+        // 只有命令两种形态共用这一份 HTML。旧 transcript 的 `PowerShell` 块没有
+        // bash 语法，按纯文本转义。
         const commandHtml =
           toolBlock.name === BASH_TOOL_NAME
             ? highlightBashCommandBody(command)
@@ -1579,7 +1579,7 @@ export const Message: React.FC<MessageProps> = React.memo(
       // 工具行卡头一律「工具名 + 参数摘要」：描述顶掉工具名只发生在聚焦视图
       // 折叠卡卡头（`utils/focusItems`）与 CLI 聚焦视图那一行，完整转录不跟
       // （spec ui/focus-view.md 场景 3；这里曾顺延过一次，2026-12-16 撤销 —— 流水
-      // 里要能一眼分清是 Bash 还是 PowerShell / Agent / TaskCreate）。
+      // 里要能一眼分清是 Bash 还是 Agent / TaskCreate）。
       const toolStatusColor = getToolStatusColor(toolBlock);
       // 已后台化的工具行是本轮任务在消息流里唯一还看得见的东西，所以行尾就是
       // 进后台任务面的入口（spec task-background-execution.md「从工具行进入

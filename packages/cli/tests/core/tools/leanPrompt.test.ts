@@ -4,7 +4,6 @@ import { Container } from "@core/utils/container.js";
 import { replTool } from "@core/tools/replTool.js";
 import {
   SKILL_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   REPORT_FINDINGS_TOOL_NAME,
 } from "@core/constants/tools.js";
 
@@ -75,19 +74,12 @@ describe("lean prompt mode", () => {
     // `Skill` is the deliberate exception: its full description is already two
     // sentences — the skill list it used to carry is announced as a meta message
     // per turn (`utils/skillListing.ts`), so there is nothing left to condense.
-    // `PowerShell` is the other one, and its reason is upstream: CC's
-    // PowerShellTool has no lean variant (`@343320400` — its `prompt` takes no
-    // `leanPrompt` argument, unlike BashTool's `@330422200`), and its full
-    // description carries the bash → PowerShell mapping table that lean would
-    // otherwise drop. Only registered on a PowerShell session, so a bash-less
-    // Windows run is where this entry matters.
-    // `ReportFindings` 的理由同 `PowerShell`，来自上游：CC 2.1.332 的
+    // `ReportFindings` 的理由来自上游：CC 2.1.332 的
     // `ReportFindings` 只有一段描述（`description()` 与 `prompt()` 都返回 `X1i`，
     // `1050-213838B-CQo.js:2866-2871`），没有 lean 变体。我方逐字照抄那段话，
     // 所以 lean 模式回退到全文是**照 CC**，不是漏写。
     const exempt = new Set([
       SKILL_TOOL_NAME,
-      POWERSHELL_TOOL_NAME,
       REPORT_FINDINGS_TOOL_NAME,
     ]);
     const missing = manager

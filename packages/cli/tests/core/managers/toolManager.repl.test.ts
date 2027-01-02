@@ -76,8 +76,7 @@ const DEFERRED_BUILTINS = [
  * reachable only from inside something else (`REPL` itself, and `AskUserQuestion`,
  * whose whole job is to reach the user), plus the tools `enableReplCoreTools`
  * leaves alone while it is off (its default). The core tools listed here are the
- * cross-platform ones; `Glob` / `Grep` are opt-in and `PowerShell` is gated on the
- * session's shell.
+ * cross-platform ones; `Glob` / `Grep` are opt-in.
  */
 const NATIVE_BUILTINS = [
   "AskUserQuestion",
@@ -374,7 +373,7 @@ describe("getReplPool", () => {
 });
 
 /**
- * `enableReplCoreTools`: the seven hot tools join the pool and leave `tools[]`. Both halves come
+ * `enableReplCoreTools`: the six hot tools join the pool and leave `tools[]`. Both halves come
  * from the one call that builds the pool, so the declarations, the announcement and
  * the sandbox cannot disagree about whether `Read` is in there.
  */
@@ -382,9 +381,8 @@ describe("core tools pooled by enableReplCoreTools", () => {
   /**
    * The core tools this session actually registered, the folded search pair
    * aside: `Grep` / `Glob` follow the fold rather than the switch (see
-   * `folds the search pair whatever the switch says`), and `PowerShell` only
-   * exists on a session whose shell it is, so the fixed seven are not the set any
-   * single machine holds.
+   * `folds the search pair whatever the switch says`), so the fixed six are not
+   * the set any single machine holds.
    */
   function registeredCoreTools(toolManager: ToolManager): string[] {
     const registered = toolManager.getTools().map((tool) => tool.name);

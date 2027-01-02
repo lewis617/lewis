@@ -99,13 +99,12 @@ describe("isDeferredTool", () => {
 });
 
 describe("core-tool pooling", () => {
-  it("lists exactly the seven tier-1 tools", () => {
+  it("lists exactly the six tier-1 tools", () => {
     expect([...CORE_POOL_TOOLS].sort()).toEqual([
       "Bash",
       "Edit",
       "Glob",
       "Grep",
-      "PowerShell",
       "Read",
       "Write",
     ]);

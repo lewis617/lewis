@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   fallbackInterpretation,
   interpretBashExit,
-  interpretPowerShellExit,
 } from "@core/tools/shellExitCode.js";
 
 describe("interpretBashExit", () => {
@@ -91,39 +90,5 @@ describe("interpretBashExit", () => {
     expect(interpretBashExit('rg "a&&b" src', 1).interpretation).toBe(
       "No matches found",
     );
-  });
-});
-
-describe("interpretPowerShellExit", () => {
-  it("uses the Windows side of the table", () => {
-    expect(interpretPowerShellExit("findstr /n x f", 1).interpretation).toBe(
-      "No matches found",
-    );
-    expect(interpretPowerShellExit("where node", 1).interpretation).toBe(
-      "No matching files found",
-    );
-    expect(interpretPowerShellExit("fc a b", 1).interpretation).toBe(
-      "Files differ",
-    );
-  });
-
-  it("reads robocopy 0-7 as the command's own answer and 8 and up as the fallback", () => {
-    expect(interpretPowerShellExit("robocopy a b", 0)).toEqual({
-      noteExitCode: false,
-      interpretation: "No files copied (already in sync)",
-    });
-    expect(interpretPowerShellExit("robocopy a b", 1).interpretation).toBe(
-      "Files copied successfully",
-    );
-    expect(interpretPowerShellExit("robocopy a b", 3).interpretation).toBe(
-      "Files copied successfully",
-    );
-    expect(interpretPowerShellExit("robocopy a b", 2).interpretation).toBe(
-      "Robocopy completed (no errors)",
-    );
-    expect(interpretPowerShellExit("robocopy a b", 8)).toEqual({
-      noteExitCode: true,
-      interpretation: "Command failed with exit code: 8",
-    });
   });
 });

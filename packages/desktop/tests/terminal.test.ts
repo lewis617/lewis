@@ -21,6 +21,11 @@ const h = vi.hoisted(() => ({
   // Hoisted so the mock survives the per-test `vi.resetModules()`: a factory
   // creating a fresh vi.fn each time would be unreachable from the tests.
   existsSync: vi.fn((_file: string) => true),
+  resolveShellPath: vi.fn((): string | undefined => undefined),
+}));
+
+vi.mock("../src/main/shellResolver", () => ({
+  resolveShellPath: h.resolveShellPath,
 }));
 
 vi.mock("node-pty", () => ({
@@ -71,6 +76,7 @@ beforeEach(() => {
   h.procs = [];
   h.spawnError = null;
   h.existsSync.mockImplementation(() => true);
+  h.resolveShellPath.mockReturnValue("C:\\Program Files\\Git\\bin\\bash.exe");
   h.spawn.mockImplementation(() => {
     if (h.spawnError) throw h.spawnError;
     return makeProc();
@@ -86,10 +92,10 @@ describe("TerminalManager", () => {
   it("spawns the user default shell as a login shell with terminal env", async () => {
     const { manager } = await freshManager();
     await manager.create("term-1", "/work/a", 80, 24, "pane-1");
-    // defaultShell(): $SHELL login shell on POSIX; PowerShell on Windows.
+    // defaultShell(): $SHELL login shell on POSIX; Git Bash on Windows.
     const [file, args] =
       process.platform === "win32"
-        ? (["powershell.exe", []] as const)
+        ? (["C:\\Program Files\\Git\\bin\\bash.exe", ["-l"]] as const)
         : (["/bin/test-shell", ["-l"]] as const);
     expect(h.spawn).toHaveBeenCalledWith(file, args, {
       name: "xterm-256color",
@@ -101,6 +107,39 @@ describe("TerminalManager", () => {
         COLORTERM: "truecolor",
       }),
     });
+  });
+
+  it("uses the resolved Git Bash as the Windows default shell", async () => {
+    const original = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      const { manager } = await freshManager();
+      await manager.create("term-1", "/work/a", 80, 24);
+      expect(h.resolveShellPath).toHaveBeenCalled();
+      expect(h.spawn).toHaveBeenCalledWith(
+        "C:\\Program Files\\Git\\bin\\bash.exe",
+        ["-l"],
+        expect.objectContaining({ cwd: "/work/a" }),
+      );
+    } finally {
+      if (original) Object.defineProperty(process, "platform", original);
+    }
+  });
+
+  it("reports a missing Git Bash on Windows instead of falling back to another shell", async () => {
+    const original = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32" });
+    h.resolveShellPath.mockReturnValue(undefined);
+    try {
+      const { manager, callbacks } = await freshManager();
+      await manager.create("term-1", "/work/a", 80, 24);
+      expect(h.spawn).not.toHaveBeenCalled();
+      expect(callbacks.onExit).toHaveBeenCalledWith("term-1", {
+        error: expect.stringContaining("LEWIS_GIT_BASH_PATH"),
+      });
+    } finally {
+      if (original) Object.defineProperty(process, "platform", original);
+    }
   });
 
   it("rejects remote hosts with a panel-local error (no spawn)", async () => {

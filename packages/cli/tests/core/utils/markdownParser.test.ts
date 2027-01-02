@@ -563,11 +563,10 @@ describe("markdownParser", () => {
     });
   });
 
-  // Which shell runs an injected command is the session's own (P5: no
-  // `cmd.exe` downgrade). Both branches are asserted with a fake
-  // `child_process` so the argv shape is visible without spawning anything, and
-  // the "no shell" case — a machine with neither Git Bash nor PowerShell — is
-  // asserted as the actionable error it throws.
+  // Injected commands run through the session's Git Bash with no `cmd.exe`
+  // downgrade. The argv shape is asserted with a fake `child_process` so it is
+  // visible without spawning anything, and the "no shell" case — a machine
+  // without Git Bash — is asserted as the actionable error it throws.
   describe("executeBashCommands shell routing", () => {
     type Recorded = {
       file: string;
@@ -622,7 +621,6 @@ describe("markdownParser", () => {
 
     it("runs the command through the bash binary with -c", async () => {
       const { recorded, execute } = await loadWithFakeExec({
-        kind: "bash",
         shellPath: "/usr/bin/bash",
       });
 
@@ -638,35 +636,17 @@ describe("markdownParser", () => {
       });
     });
 
-    it("runs the command through PowerShell with the one-shot argv, unrewritten", async () => {
-      const { recorded, execute } = await loadWithFakeExec({
-        kind: "powershell",
-        shellPath: "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-      });
-
-      // A Windows path, deliberately: only the bash branch rewrites paths.
-      await execute(["Get-ChildItem C:\\temp"], "/work");
-
-      expect(recorded[0]!.file).toBe(
-        "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-      );
-      expect(recorded[0]!.args).toEqual([
-        "-NoProfile",
-        "-NonInteractive",
-        "-NoLogo",
-        "-Command",
-        "Get-ChildItem C:\\temp",
-      ]);
-    });
-
     it("refuses to run when the session has no shell", async () => {
       const { recorded, execute } = await loadWithFakeExec({
         problem:
-          "No shell is available to run this command: Git Bash was not found and the PowerShell tool is off.",
+          "No shell is available to run this command: Git Bash was not found. Install Git for Windows (https://git-scm.com/downloads/win), or set LEWIS_GIT_BASH_PATH to its bash.exe.",
       });
 
       await expect(execute(["echo hi"], "/work")).rejects.toThrow(
         "No shell is available",
+      );
+      await expect(execute(["echo hi"], "/work")).rejects.toThrow(
+        "LEWIS_GIT_BASH_PATH",
       );
       expect(recorded).toHaveLength(0);
     });

@@ -1,7 +1,6 @@
 import {
   AGENT_TOOL_NAME,
   BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
   REPL_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,
   TASK_UPDATE_TOOL_NAME,
@@ -22,12 +21,13 @@ import type { ToolBlock } from "../types";
  * description、哪怕它很长。
  *
  * 将来的加法：新增内置工具、且它的 `description` 确实就是「给人看的一句话」，
- * 把它加进这里。名字用 `lewis-agent-sdk/constants` 里的常量（本文件六项全部有），
- * 不要另抄一份字符串字面量。
+ * 把它加进这里。名字用 `lewis-agent-sdk/constants` 里的常量，不要另抄一份字符串
+ * 字面量；唯一例外是 `"PowerShell"` —— 工具已移除，旧 transcript 里的块仍要靠它
+ * 让卡头继续渲染（只读兼容）。
  */
 const DESCRIPTION_AS_HEAD_TOOLS: ReadonlySet<string> = new Set([
   BASH_TOOL_NAME,
-  POWERSHELL_TOOL_NAME,
+  "PowerShell",
   REPL_TOOL_NAME,
   AGENT_TOOL_NAME,
   TASK_CREATE_TOOL_NAME,

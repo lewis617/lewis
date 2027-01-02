@@ -170,7 +170,7 @@ export interface ToolBlock {
    * 两份分工：`result` 是模型当时读到的全文（唯一能发生压缩/恢复的文本来源），
    * `data` 是同一份结果的骨架 —— 落盘前按工具剥掉了大块载荷
    * （`tools/resultData/strip.ts`，对齐 CC 的 `stripForStorage`）：`Read` 的
-   * `file.content` / `file.base64`、`Bash` / `PowerShell` 的 `stdout` / `stderr`
+   * `file.content` / `file.base64`、`Bash` 的 `stdout` / `stderr`
    * 是空串，MCP 图片块没有 `data` 键。宿主卡片要的短标量（行数、退出码、mime …）
    * 都还在骨架里。
    *
