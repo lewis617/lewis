@@ -26,8 +26,8 @@ export interface RewindCheckpoint {
  * 判断一条 user 消息能否作为 `/rewind` 检查点。
  *
  * 后台任务通知（task_notification）与 hook 注入的消息都是系统生成、用户不可见
- * 的（meta），不能作为回滚点。bash 模式命令消息（`!ls`）是用户真正输入，与
- * fork skill 命令消息一致，可作为回滚点。
+ * 的（meta），不能作为回滚点。fork skill 等命令写下的回执消息是用户真正输入，
+ * 可作为回滚点。
  */
 export function isUserCheckpointMessage(message: Message): boolean {
   if (message.role !== "user" || message.isMeta) return false;

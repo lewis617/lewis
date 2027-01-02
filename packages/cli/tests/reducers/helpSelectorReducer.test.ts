@@ -48,7 +48,7 @@ describe("helpSelectorReducer", () => {
   });
 
   it("should handle SWITCH_TAB", () => {
-    const tabs = ["general", "commands", "custom-commands"];
+    const tabs = ["general", "commands", "skills"];
     const result = helpSelectorReducer(initialState, {
       type: "SWITCH_TAB",
       tabs,

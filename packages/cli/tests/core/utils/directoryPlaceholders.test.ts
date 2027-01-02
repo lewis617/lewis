@@ -56,7 +56,7 @@ describe("directoryPlaceholders", () => {
     expect(findUnresolvedDirectoryPlaceholders("/real/path/x.mjs")).toEqual([]);
   });
 
-  // A plugin command has a plugin root but no skill directory of its own.
+  // A plugin component has a plugin root but no skill directory of its own.
   it("resolves the plugin root for content that has no skill directory", () => {
     expect(
       substituteDirectoryPlaceholders("node ${CLAUDE_PLUGIN_ROOT}/x.mjs", {

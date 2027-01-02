@@ -77,7 +77,6 @@ describe("Confirmation Escape - Background Safety", () => {
     messages: [],
     isLoading: false,
     latestTotalTokens: 0,
-    isCommandRunning: false,
     isCompacting: false,
     userInputHistory: [],
     getPermissionMode: vi.fn(() => "default"),
@@ -85,9 +84,7 @@ describe("Confirmation Escape - Background Safety", () => {
     getSlashCommands: vi.fn(() => []),
     getHooksByScope: vi.fn(async () => ({})),
     sendMessage: vi.fn(),
-    bang: vi.fn(),
     abortMessage: vi.fn(), // We'll verify this IS called
-    abortBashCommand: vi.fn(), // We'll verify this IS called (it stops the current foreground bang)
     abortSlashCommand: vi.fn(), // We'll verify this IS called
     connectMcpServer: vi.fn(),
     disconnectMcpServer: vi.fn(),

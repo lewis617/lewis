@@ -59,7 +59,6 @@ describe("ChatInterface task list", () => {
       messages: [],
       isLoading: false,
       latestTotalTokens: 0,
-      isCommandRunning: false,
       isCompacting: false,
       userInputHistory: [],
       getPermissionMode: vi.fn().mockReturnValue("default"),

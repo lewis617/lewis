@@ -384,7 +384,7 @@ export class ConfigurationService {
 
   /**
    * Returns OS env merged with the session snapshot (snapshot wins). Use this
-   * when spawning user-facing subprocesses (bash, hooks, bang, background, MCP)
+   * when spawning user-facing subprocesses (bash, hooks, background, MCP)
    * so they inherit both OS env and the session's settings env.
    */
   getMergedEnv(): Record<string, string> {

@@ -77,7 +77,6 @@ export interface StdioAgentCallbacks {
   onPlanFileUpdated?: (content: string) => void;
   onLoadingChange?: (loading: boolean) => void;
   onContextUsage?: (usage: ContextUsage) => void;
-  onCommandRunningChange?: (running: boolean) => void;
   onQueuedMessagesChange?: (messages: QueuedMessage[]) => void;
   onTasksChange?: (tasks: Task[]) => void;
   onBackgroundTasksChange?: (tasks: BackgroundTaskSummary[]) => void;
@@ -168,7 +167,6 @@ export class StdioAgent {
   public tasks: Task[] = [];
   public backgroundTasks: BackgroundTaskSummary[] = [];
   public isStreaming = false;
-  public isCommandRunning = false;
   public isCompacting = false;
 
   private client: RpcClient;
@@ -302,10 +300,6 @@ export class StdioAgent {
     await this.client.request("sendMessage", { text, images }, this.sessionId);
   }
 
-  async bang(command: string): Promise<void> {
-    await this.client.request("bang", { command }, this.sessionId);
-  }
-
   /**
    * Interrupt the running turn. Queued input survives unless the caller asks
    * for it to be dropped too — hosts use `{ clearQueue: true }` for "this
@@ -402,7 +396,6 @@ export class StdioAgent {
     patch: {
       content?: string;
       images?: UserImage[];
-      type?: "message" | "bang";
     },
   ): Promise<boolean> {
     const result = (await this.client.request(
@@ -944,12 +937,6 @@ export class StdioAgent {
         // 整份转交，不在这一层拆字段：环与卡片要的是同一个对象（percent 与
         // tokens/window 同源），拆开再拼就给了两条链路各自演化回去的机会。
         this.callbacks.onContextUsage?.(params as ContextUsage);
-        break;
-      }
-      case "commandRunningChange": {
-        const p = params as { running: boolean };
-        this.isCommandRunning = p.running;
-        this.callbacks.onCommandRunningChange?.(p.running);
         break;
       }
       case "queuedMessagesChange": {

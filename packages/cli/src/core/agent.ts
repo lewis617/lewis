@@ -5,7 +5,6 @@ import { ToolManager } from "./managers/toolManager.js";
 import { SubagentManager } from "./managers/subagentManager.js";
 import { McpManager } from "./managers/mcpManager.js";
 import { LspManager } from "./managers/lspManager.js";
-import { BashModeManager } from "./managers/bashModeManager.js";
 import { CronManager } from "./managers/cronManager.js";
 import { BackgroundTaskManager } from "./managers/backgroundTaskManager.js";
 import { ShellProcessReaper } from "./managers/shellProcessReaper.js";
@@ -20,7 +19,6 @@ import { PermissionManager } from "./managers/permissionManager.js";
 import { PlanManager } from "./managers/planManager.js";
 import {
   SlashCommand,
-  CustomSlashCommand,
   ILspManager,
   AgentOptions,
   ConfiguredModel,
@@ -113,7 +111,6 @@ export class Agent {
   private messageManager: MessageManager;
   private aiManager: AIManager;
 
-  private bashModeManager: BashModeManager | null = null;
   private backgroundTaskManager: BackgroundTaskManager;
   private shellProcessReaper: ShellProcessReaper;
   private logger?: Logger; // Add optional logger property
@@ -129,7 +126,7 @@ export class Agent {
   private cronManager: CronManager; // Add cron manager instance
   private hookManager: HookManager; // Add hooks manager instance
   private reversionManager: ReversionManager;
-  private messageQueue: MessageQueue; // Unified queue for messages, bang commands, and notifications
+  private messageQueue: MessageQueue; // Unified queue for messages and notifications
   private dispatchPromise: Promise<void> | null = null; // Track current dispatch for teardown
   private isAborting = false; // Transient guard: prevents tryDispatch from firing during abortMessage (reset when the abort completes)
   private isDestroyed = false; // Terminal guard: set in destroy(), never reset — no dispatch may ever start after destroy
@@ -203,8 +200,8 @@ export class Agent {
 
   /**
    * Re-read every plugin from disk and swap its contribution into this running
-   * session in place — the `/reload-plugins` command. Commands, skills,
-   * agents, hooks, MCP servers and LSP servers all follow; the session itself
+   * session in place — the `/reload-plugins` command. Skills, agents,
+   * hooks, MCP servers and LSP servers all follow; the session itself
    * (sessionId, transcript, in-flight work) is untouched, so this is not a
    * rebuild. Every live session in the process must call this to see the new
    * state; sessions created afterwards pick it up from disk on their own.
@@ -312,7 +309,6 @@ export class Agent {
     this.aiManager = this.container.get("AIManager")!;
     this.slashCommandManager = this.container.get("SlashCommandManager")!;
     this.pluginManager = this.container.get("PluginManager")!;
-    this.bashModeManager = this.container.get("BashModeManager")!;
     this.cronManager = this.container.get("CronManager")!;
     this.messageQueue = this.container.get("MessageQueue")!;
     this.asyncWorkRegistry = this.container.get("AsyncWorkRegistry")!;
@@ -347,12 +343,6 @@ export class Agent {
     // Wire up AI loading changes to process queue when AI becomes idle
     this.aiManager.onLoadingChange = (loading: boolean) => {
       if (!loading) this.tryDispatch();
-    };
-
-    // Wire up bang manager callback for command running changes
-    this.bashModeManager.onCommandRunningChange = (running: boolean) => {
-      this.options.callbacks?.onCommandRunningChange?.(running);
-      if (!running) this.tryDispatch();
     };
 
     // Set initial permission mode if provided
@@ -589,11 +579,6 @@ export class Agent {
     return this.aiManager.getIsCompacting();
   }
 
-  /** Get bash command execution status */
-  public get isCommandRunning(): boolean {
-    return this.bashModeManager?.isCommandRunning ?? false;
-  }
-
   /** Get queued user-facing messages (excludes background notifications) */
   public get queuedMessages(): QueuedMessage[] {
     return this.messageQueue
@@ -660,7 +645,6 @@ export class Agent {
     patch: {
       content?: string;
       images?: UserImage[];
-      type?: "message" | "bang";
     },
   ): boolean {
     const updated = this.messageQueue.updateById(id, patch);
@@ -684,16 +668,15 @@ export class Agent {
 
   /**
    * Unified dispatch trigger — checks state machine before processing.
-   * Handles user messages, bang commands, and background task notifications
-   * through a single serialized path. Called from onMessageEnqueued,
-   * onLoadingChange(false), and onCommandRunningChange(false).
+   * Handles user messages and background task notifications through a single
+   * serialized path. Called from onMessageEnqueued and onLoadingChange(false).
    */
   private tryDispatch(): void {
     if (this.isDestroyed) return; // Terminal: agent destroyed, never dispatch again
     if (this.isAborting) return; // Suppress dispatch during abort; the abort's own tail resumes the queue (see abortMessage)
     if (this.messageQueue.state !== "idle") return;
     if (!this.messageQueue.hasPending()) return;
-    if (this.aiManager.isLoading || this.isCommandRunning) return;
+    if (this.aiManager.isLoading) return;
 
     this.messageQueue.transitionTo("dispatching");
     this.dispatchPromise = this.asyncWorkRegistry.track(
@@ -721,7 +704,7 @@ export class Agent {
 
   /**
    * Process the next queued item when the agent becomes idle.
-   * Handles three item types: user messages, bang commands, and notifications.
+   * Handles two item types: user messages and notifications.
    */
   private async processQueuedMessage(): Promise<void> {
     const next = this.messageQueue.dequeue();
@@ -730,10 +713,7 @@ export class Agent {
     this.messageQueue.transitionTo("running");
     this.options.callbacks?.onQueuedMessagesChange?.(this.queuedMessages);
 
-    if (next.type === "bang") {
-      await this.bashModeManager?.executeCommand(next.content);
-      await this.messageManager.saveSession();
-    } else if (next.type === "notification") {
+    if (next.type === "notification") {
       // Drain all pending notifications and batch them into a single AI turn.
       // The parse/inject step is shared with the in-turn and turn-end drains
       // (AIManager.injectTaskNotifications) so all three paths agree on how a
@@ -1216,21 +1196,6 @@ export class Agent {
     this.aiManager.abortAIMessage();
   }
 
-  /** Execute a bash-mode command (`!command`) */
-  public async bang(command: string): Promise<void> {
-    this.assertNotDestroyed();
-
-    // If the agent is busy, enqueue the bang command
-    if (this.aiManager.isLoading || this.isCommandRunning) {
-      this.messageQueue.enqueue({ type: "bang", content: command });
-      this.options.callbacks?.onQueuedMessagesChange?.(this.queuedMessages);
-      return;
-    }
-
-    await this.bashModeManager?.executeCommand(command);
-    await this.messageManager.saveSession();
-  }
-
   public async clearMessages(): Promise<void> {
     // /clear is ignored while the agent is running, instead of aborting the
     // AI mid-turn (which used to inject a late "Request was aborted" error into
@@ -1351,7 +1316,7 @@ export class Agent {
         // notification into a fresh turn.
         this.abortedDispatchPending = true;
       }
-      if (clearQueue && (this.aiManager.isLoading || this.isCommandRunning)) {
+      if (clearQueue && this.aiManager.isLoading) {
         // Clearing first prevents processQueuedMessage from dequeuing when
         // abortAIMessage triggers onLoadingChange(false). Notifications are
         // preserved so background task results aren't lost.
@@ -1360,7 +1325,6 @@ export class Agent {
       }
       this.messageQueue.transitionTo("idle"); // Reset state on abort
       this.abortAIMessage(); // This will abort tools including Agent tool (subagents)
-      this.abortBashCommand();
       this.abortSlashCommand();
     } finally {
       this.isAborting = false;
@@ -1374,14 +1338,9 @@ export class Agent {
     }
   }
 
-  /** Whether the queue holds user input (message / bang) as opposed to only background-task notifications. */
+  /** Whether the queue holds user input (messages) as opposed to only background-task notifications. */
   private hasPendingUserInput(): boolean {
     return this.messageQueue.getQueue().some((m) => m.type !== "notification");
-  }
-
-  /** Interrupt bash command execution */
-  public abortBashCommand(): void {
-    this.bashModeManager?.abortCommand();
   }
 
   /** Interrupt slash command execution */
@@ -1504,7 +1463,6 @@ export class Agent {
       );
     }
     this.abortAIMessage(); // This will abort tools including Agent tool (subagents)
-    this.abortBashCommand();
     this.abortSlashCommand();
     this.cronManager.stop();
     // Cleanup background task manager
@@ -1644,7 +1602,7 @@ export class Agent {
     // If the agent is busy, enqueue the message — unless it's an immediate
     // slash command (e.g., /clear, /compact) that should execute
     // right away even while AI is processing
-    if (this.aiManager.isLoading || this.isCommandRunning) {
+    if (this.aiManager.isLoading) {
       const trimmed = content.trim();
       const isImmediate =
         trimmed.startsWith("/") &&
@@ -1823,32 +1781,6 @@ export class Agent {
   /** Check if slash command exists */
   public hasSlashCommand(commandId: string): boolean {
     return this.slashCommandManager.hasCommand(commandId);
-  }
-
-  /** Reload custom commands */
-  public async reloadCustomCommands(): Promise<void> {
-    await this.skillManager.initialize();
-    this.slashCommandManager.reloadCustomCommands();
-    this.slashCommandManager.registerSkillCommands(
-      this.skillManager.getAvailableSkills(),
-    );
-  }
-
-  /** Get custom command details */
-  public getCustomCommand(commandId: string): CustomSlashCommand | undefined {
-    return this.slashCommandManager.getCustomCommand(commandId);
-  }
-
-  /** Get all custom commands */
-  public getCustomCommands(): CustomSlashCommand[] {
-    return this.slashCommandManager.getCustomCommands();
-  }
-
-  /**
-   * Register a custom slash command
-   */
-  public registerSlashCommand(command: SlashCommand): void {
-    this.slashCommandManager.registerCommand(command);
   }
 
   /**
@@ -2128,8 +2060,8 @@ export class Agent {
   }
 
   /**
-   * Check if there are pending items (messages, bang commands, or background
-   * task notifications) in the message queue. Background task completion
+   * Check if there are pending items (messages or background task
+   * notifications) in the message queue. Background task completion
    * notifications are enqueued before the main agent's dispatch consumes them,
    * so callers waiting for the agent to fully settle must also wait on this.
    */

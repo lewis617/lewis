@@ -94,7 +94,6 @@ describe("PluginManager Auto-install", () => {
       version: "1.0.0",
       description: "desc",
     } as PluginManifest);
-    vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
     vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
     await pluginManager.loadPlugins([]);
@@ -310,7 +309,6 @@ describe("PluginManager Auto-install", () => {
       version: "1.0.0",
       description: "desc",
     } as PluginManifest);
-    vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
     vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
 
     await pluginManager.loadPlugins([]);

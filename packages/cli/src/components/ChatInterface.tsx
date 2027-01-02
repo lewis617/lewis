@@ -17,7 +17,6 @@ export const ChatInterface: React.FC = () => {
   const {
     messages,
     isLoading,
-    isCommandRunning,
     isCompacting,
     compactionStream,
     sendMessage,
@@ -124,10 +123,9 @@ export const ChatInterface: React.FC = () => {
 
       {!isConfirmationVisible && !isExpanded && (
         <>
-          {(isLoading || isCommandRunning || isCompacting) && (
+          {(isLoading || isCompacting) && (
             <LoadingIndicator
               isLoading={isLoading}
-              isCommandRunning={isCommandRunning}
               isCompacting={isCompacting}
               streamedTokens={streamedTokens}
               compactionStream={compactionStream}
@@ -138,7 +136,6 @@ export const ChatInterface: React.FC = () => {
           <QueuedMessageList />
           <InputBox
             isLoading={isLoading}
-            isCommandRunning={isCommandRunning}
             isCompacting={isCompacting}
             sendMessage={sendMessage}
             abortMessage={abortMessage}

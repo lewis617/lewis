@@ -491,9 +491,6 @@ describe("Agent - Global Logger Integration", () => {
 
       it("should handle utility functions gracefully without logger", async () => {
         // Import utility modules
-        const { loadCustomSlashCommands } = await import(
-          "@core/utils/customCommands.js"
-        );
         const { convertMessagesForAPI } = await import(
           "@core/utils/convertMessagesForAPI.js"
         );
@@ -501,12 +498,6 @@ describe("Agent - Global Logger Integration", () => {
         // Ensure no global logger is set
         clearGlobalLogger();
         expect(isLoggerConfigured()).toBe(false);
-
-        // These should work without throwing errors, even without logger
-        expect(() => {
-          const result1 = loadCustomSlashCommands("/tmp");
-          expect(Array.isArray(result1)).toBe(true);
-        }).not.toThrow();
 
         const validMessages = [
           {
@@ -589,7 +580,7 @@ describe("Agent - Global Logger Integration", () => {
         setGlobalLogger(mockLogger1);
         resetMockLogger(mockLogger1);
 
-        // Simulate warning logging like customCommands would do
+        // Simulate warning logging with a file path in the message
         const filePath = "/test/path/to/file.md";
         const accessError = new Error("Permission denied");
 

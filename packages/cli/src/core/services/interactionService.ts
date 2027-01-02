@@ -56,9 +56,9 @@ export class InteractionService {
 
         if (isValid && commandId !== undefined) {
           // Execute valid slash command
-          // Note: executeCommand sets isLoading early (e.g., custom commands set it
-          // before bash execution). sendAIMessage() no longer guards against isLoading,
-          // so callers can safely set it early without blocking subsequent AI calls.
+          // Note: executeCommand sets isLoading early. sendAIMessage() no longer
+          // guards against isLoading, so callers can safely set it early without
+          // blocking subsequent AI calls.
           await slashCommandManager.executeCommand(commandId, args);
 
           return;

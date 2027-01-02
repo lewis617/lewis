@@ -3,7 +3,7 @@ import { logger } from "./globalLogger.js";
 
 /**
  * Shared YAML frontmatter reader for lewis's markdown artifacts: skills
- * (SKILL.md), subagents, custom slash commands, memory rules and memory files.
+ * (SKILL.md), subagents, memory rules and memory files.
  *
  * The block is parsed with the `yaml` package, because frontmatter nests now: a
  * skill's `hooks` table is a mapping of events to lists of hook configurations,
@@ -81,7 +81,7 @@ export function readFrontmatterYaml(
     // Error, not warn: the artifact keeps working with every field dropped
     // (allowed-tools, model, hooks … silently stop applying), so this line is
     // the only trace an author gets. Claude Code words it the same way for
-    // custom commands — "YAML frontmatter in <path> failed to parse and was
+    // skills — "YAML frontmatter in <path> failed to parse and was
     // ignored" — and says nothing for rules at all, which is the behaviour this
     // one line exists to avoid.
     logger.error(

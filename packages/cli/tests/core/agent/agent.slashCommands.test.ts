@@ -30,11 +30,6 @@ vi.mock("@core/services/memoryManager", () => ({
   }),
 }));
 
-// Mock custom commands loader to avoid FS access
-vi.mock("@core/utils/customCommands", () => ({
-  loadCustomSlashCommands: vi.fn().mockReturnValue([]),
-}));
-
 describe("Agent - Slash Commands Readiness", () => {
   it("should have slash commands ready immediately after Agent.create", async () => {
     const agent = await Agent.create({

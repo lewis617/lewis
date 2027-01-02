@@ -156,8 +156,8 @@ export function parseSkillFile(
     // and one mistyped shorthand must not take the skill out of the menu and
     // the model's list with it.
     const aliases = parseAliases(result.frontmatter.aliases, result.warnings);
-    // `arguments` 与自定义命令同一个键、同一套解析与替换（见
-    // `utils/commandArgumentParser.ts`）：声明过名字，正文的 `$名字` 才替换。
+    // `arguments` 的解析与替换见 `utils/commandArgumentParser.ts`：
+    // 声明过名字，正文的 `$名字` 才替换。
     const argumentNames = normalizeCommandArgumentNames(
       result.frontmatter.arguments,
     );
@@ -547,9 +547,9 @@ function parseAliases(
 /**
  * Simple YAML frontmatter parser for skill files.
  *
- * The value parsing lives in `frontmatterYaml.ts` so skills, subagents, custom
- * slash commands, memory rules and memory files all read frontmatter the same
- * way (block scalars included).
+ * The value parsing lives in `frontmatterYaml.ts` so skills, subagents, memory
+ * rules and memory files all read frontmatter the same way (block scalars
+ * included).
  * Here we only narrow the result to the fields a skill declares.
  */
 function parseYamlFrontmatter(

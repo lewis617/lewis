@@ -2943,9 +2943,9 @@ ${question}`;
 
             // Plain user messages typed while this turn was running fold into
             // the same turn here, at the same boundary — after notifications,
-            // in insertion order, all of them at once. Slash commands, bang
-            // entries and notifications never fold (they keep their place for
-            // the turn end). The rows are only projected into the request
+            // in insertion order, all of them at once. Slash commands and
+            // notifications never fold (they keep their place for the turn
+            // end). The rows are only projected into the request
             // below until the request is really about to be sent, so a turn
             // aborted before then consumes nothing.
             const foldable = this.getMessageQueue()?.takeFoldable() ?? [];

@@ -58,11 +58,11 @@ const assistant = (id: string, blocks: MessageBlock[]): Message =>
   message(id, "assistant", blocks);
 
 /**
- * What `bashModeManager` hangs on the user's own message: the command is the
- * block's parameters (a bare string, not JSON), and the output lands on that
- * same block once, when the command ends.
+ * A receipt hung on the user's own message (a fork skill's run): the command
+ * is the block's parameters (a bare string, not JSON), and the output lands on
+ * that same block once, when the run ends.
  */
-const bashModeBlock = (
+const userReceiptBlock = (
   stage: "end" | "running",
   result?: string,
 ): MessageBlock => ({
@@ -122,11 +122,11 @@ describe("projectFocusView", () => {
     expect(live).toEqual({});
   });
 
-  it("keeps a bash-mode command on the user's own message as a resident row", () => {
+  it("keeps a tool block on the user's own message as a resident row", () => {
     const messages = [
-      message("u-bang", "user", [
+      message("u-receipt", "user", [
         text("ls -la"),
-        bashModeBlock("end", "a.txt\nb.txt"),
+        userReceiptBlock("end", "a.txt\nb.txt"),
       ]),
     ];
 
@@ -162,10 +162,13 @@ describe("projectFocusView", () => {
     });
   });
 
-  it("holds a running bash-mode block back and reports it on the live line", () => {
+  it("holds a running user-side tool block back and reports it on the live line", () => {
     const { rows, live } = projectFocusView({
       messages: [
-        message("u-bang", "user", [text("ls -la"), bashModeBlock("running")]),
+        message("u-receipt", "user", [
+          text("ls -la"),
+          userReceiptBlock("running"),
+        ]),
       ],
       isStreaming: true,
     });

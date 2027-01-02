@@ -20,7 +20,6 @@ describe("PluginManager workflows registration", () => {
       description: "A test plugin",
       version: "1.0.0",
     });
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue([]);
     vi.spyOn(PluginLoader, "loadSkills").mockResolvedValue([]);
     vi.spyOn(PluginLoader, "loadAgents").mockResolvedValue([]);
     vi.spyOn(PluginLoader, "loadLspConfig").mockResolvedValue(undefined);

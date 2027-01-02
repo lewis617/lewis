@@ -61,7 +61,7 @@ export interface SkillMetadata {
   argumentHint?: string;
   /**
    * frontmatter `arguments`：位置参数的名字，按声明顺序对应第 1、2… 个参数，
-   * 技能正文用 `$名字` 引用。与自定义命令同一个键、同一个替换实现。
+   * 技能正文用 `$名字` 引用。
    */
   arguments?: string[];
   pluginName?: string;

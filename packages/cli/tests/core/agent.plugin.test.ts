@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Agent } from "@core/agent.js";
 import { PluginLoader } from "@core/services/pluginLoader.js";
-import { AIManager } from "@core/managers/aiManager.js";
-import { CustomSlashCommand, TextBlock } from "@core/types/index.js";
 import { cleanupMetaOnlySessions } from "@core/services/session.js";
 import * as fs from "fs/promises";
 import * as os from "os";
@@ -55,7 +53,6 @@ describe("Agent Plugin Integration", () => {
       description: "A test plugin",
       version: "1.0.0",
     }));
-    vi.spyOn(PluginLoader, "loadCommands").mockImplementation(() => []);
   });
 
   afterEach(async () => {
@@ -63,141 +60,6 @@ describe("Agent Plugin Integration", () => {
       await activeAgent.destroy();
       activeAgent = undefined;
     }
-  });
-
-  it("should load plugins from AgentOptions and register commands", async () => {
-    const mockManifest = {
-      name: "test-plugin",
-      description: "A test plugin",
-      version: "1.0.0",
-    };
-    const mockCommands = [
-      {
-        id: "hello",
-        name: "hello",
-        description: "Say hello",
-        filePath: "/test/workdir/plugins/test-plugin/commands/hello.md",
-        content: "Hello world",
-      },
-    ];
-
-    vi.spyOn(PluginLoader, "loadManifest").mockResolvedValue(mockManifest);
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue(
-      mockCommands as unknown as CustomSlashCommand[],
-    );
-
-    const agent = await Agent.create({
-      workdir,
-      plugins: [
-        {
-          type: "local",
-          path: "plugins/test-plugin",
-        },
-      ],
-    });
-    activeAgent = agent;
-
-    const commands = await agent.getSlashCommands();
-    // Plugin commands are namespaced as pluginName:commandId
-    const pluginCommand = commands.find((c) => c.id === "test-plugin:hello");
-    expect(pluginCommand).toBeDefined();
-    expect(pluginCommand?.name).toBe("test-plugin:hello");
-    expect(pluginCommand?.description).toBe("Say hello");
-  });
-
-  it("should execute plugin commands via sendMessage", async () => {
-    const mockManifest = {
-      name: "test-plugin",
-      description: "A test plugin",
-      version: "1.0.0",
-    };
-    const mockCommands = [
-      {
-        id: "hello",
-        name: "hello",
-        description: "Say hello",
-        filePath: "/test/workdir/plugins/test-plugin/commands/hello.md",
-        content: "Hello world",
-      },
-    ];
-
-    vi.spyOn(PluginLoader, "loadManifest").mockResolvedValue(mockManifest);
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue(
-      mockCommands as unknown as CustomSlashCommand[],
-    );
-
-    const agent = await Agent.create({
-      workdir,
-      plugins: [
-        {
-          type: "local",
-          path: "plugins/test-plugin",
-        },
-      ],
-    });
-    activeAgent = agent;
-
-    // Mock AIManager.sendAIMessage
-    const aiManager = vi.mocked(AIManager).mock.instances[0];
-    const sendAIMessageSpy = vi
-      .spyOn(aiManager, "sendAIMessage")
-      .mockResolvedValue(undefined);
-
-    // Execute the plugin command
-    await agent.sendMessage("/test-plugin:hello");
-
-    // Verify that the command was parsed and executed
-    // SlashCommandManager.executeCustomCommandInMainAgent should have been called
-    // which adds a user message and calls aiManager.sendAIMessage
-    expect(sendAIMessageSpy).toHaveBeenCalled();
-
-    const messages = agent.messages;
-    const lastMessage = messages[messages.length - 1];
-    const textBlock = lastMessage.blocks[0] as TextBlock;
-    expect(textBlock.customCommandContent).toBe("Hello world");
-  });
-
-  it("should handle plugin commands with parameters", async () => {
-    const mockManifest = {
-      name: "test-plugin",
-      description: "A test plugin",
-      version: "1.0.0",
-    };
-    const mockCommands = [
-      {
-        id: "greet",
-        name: "greet",
-        description: "Greet someone",
-        filePath: "/test/workdir/plugins/test-plugin/commands/greet.md",
-        content: "Hello $ARGUMENTS!",
-      },
-    ];
-
-    vi.spyOn(PluginLoader, "loadManifest").mockResolvedValue(mockManifest);
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue(
-      mockCommands as unknown as CustomSlashCommand[],
-    );
-
-    const agent = await Agent.create({
-      workdir,
-      plugins: [
-        {
-          type: "local",
-          path: "plugins/test-plugin",
-        },
-      ],
-    });
-    activeAgent = agent;
-
-    const aiManager = vi.mocked(AIManager).mock.instances[0];
-    vi.spyOn(aiManager, "sendAIMessage").mockResolvedValue(undefined);
-
-    await agent.sendMessage("/test-plugin:greet World");
-
-    const messages = agent.messages;
-    const lastMessage = messages[messages.length - 1];
-    const textBlock = lastMessage.blocks[0] as TextBlock;
-    expect(textBlock.customCommandContent).toBe("Hello World!");
   });
 
   // 插件变更的就地重载：同一个会话里换装，会话 id 不变，卸载掉的能力随之消失。
@@ -208,15 +70,6 @@ describe("Agent Plugin Integration", () => {
       version: "1.0.0",
     };
     vi.spyOn(PluginLoader, "loadManifest").mockResolvedValue(mockManifest);
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue([
-      {
-        id: "hello",
-        name: "hello",
-        description: "Say hello",
-        filePath: "/test/workdir/plugins/test-plugin/commands/hello.md",
-        content: "Hello world",
-      },
-    ] as unknown as CustomSlashCommand[]);
 
     const agent = await Agent.create({
       workdir,
@@ -227,12 +80,11 @@ describe("Agent Plugin Integration", () => {
     const messagesBefore = agent.messages.length;
     expect(
       (await agent.getSlashCommands()).some(
-        (c) => c.id === "test-plugin:hello",
+        (c) => c.id === "test-plugin:new-skill",
       ),
-    ).toBe(true);
+    ).toBe(false);
 
-    // 磁盘上该插件已卸载（命令消失），同时多出一个技能命令。
-    vi.spyOn(PluginLoader, "loadCommands").mockReturnValue([]);
+    // 磁盘上该插件多出一个技能，重载后它的斜杠命令随之出现。
     vi.mocked(SkillManager.prototype.getAvailableSkills).mockReturnValue([
       {
         name: "test-plugin:new-skill",
@@ -253,7 +105,6 @@ describe("Agent Plugin Integration", () => {
     expect(agent.sessionId).toBe(sessionId);
     expect(agent.messages.length).toBe(messagesBefore);
     const commands = await agent.getSlashCommands();
-    expect(commands.some((c) => c.id === "test-plugin:hello")).toBe(false);
     // 插件技能带来的斜杠命令在重载时重新派生。
     expect(commands.some((c) => c.id === "test-plugin:new-skill")).toBe(true);
   });

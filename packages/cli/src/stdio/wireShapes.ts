@@ -103,8 +103,6 @@ export const wireShapes = {
     stage: params.stage,
   }),
 
-  commandRunningChange: (running: boolean) => ({ running }),
-
   queuedMessagesChange: (messages: QueuedMessage[]) => ({ messages }),
 
   tasksChange: (tasks: Task[]) => ({ tasks }),

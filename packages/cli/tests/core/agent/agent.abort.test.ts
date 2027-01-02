@@ -390,7 +390,6 @@ describe("Agent - Abort Handling", () => {
     await executePromise;
 
     // The clear command should execute since it's synchronous and completes quickly
-    // For custom commands that use AI, the abort would work
     // Since sendMessage returns void, we just verify it doesn't throw
     expect(true).toBe(true); // Test passes if no exception was thrown
   });
@@ -917,7 +916,6 @@ describe("Agent - Abort Handling", () => {
       await expect(testAgent.sendMessage("hello")).rejects.toThrow(
         "Agent destroyed",
       );
-      await expect(testAgent.bang("ls")).rejects.toThrow("Agent destroyed");
       await expect(testAgent.askBtw("question")).rejects.toThrow(
         "Agent destroyed",
       );

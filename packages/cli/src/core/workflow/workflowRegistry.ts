@@ -54,7 +54,7 @@ export function sanitizeWorkflowName(raw: string): string {
 /**
  * Split an invocation name into its namespace and bare name. A name without `:`
  * resolves against the on-disk library; one with `:` resolves against plugins
- * (`<pluginName>:<name>`, the same convention skills/agents/commands use).
+ * (`<pluginName>:<name>`, the same convention skills and agents use).
  */
 export function parseWorkflowName(name: string): {
   pluginName?: string;

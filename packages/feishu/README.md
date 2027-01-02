@@ -147,8 +147,8 @@ daemon 无需手动启动：第一次需要会话时，桥先把自身 CLI 构�
     文本消息发送。
 - **排队（不打断）**：正在回复时又收到新消息不会中止当前回合，每条消息都带自己的
   图片/文件附件、按到达顺序送进 daemon 的队列（`sendMessage { text, images? }`，
-  不再传 `force`）：普通文本在当前回合的下一个工具结果边界并入同一回合，斜杠/
-  `!` 命令等当前回合结束后再执行。只有回合超时 / daemon 失联才会 `abortMessage`。
+  不再传 `force`）：普通文本在当前回合的下一个工具结果边界并入同一回合，斜杠命令
+  等当前回合结束后再执行。只有回合超时 / daemon 失联才会 `abortMessage`。
 - **无活动回合的助手输出（后台任务唤醒）**：聊天没有活动回合时 daemon 自己起的那一轮
   （如 Bash `run_in_background` + `task_notification` 唤醒会话）同样会送到飞书：桥在
   `loadingChange(true)` 且无活动回合时开一个「自动回合」（不发 `sendMessage`、不伪造用户

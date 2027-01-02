@@ -195,7 +195,6 @@ export interface AgentCallbacks
   onModelChange?: (model: string) => void;
   onConfiguredModelsChange?: (models: ConfiguredModel[]) => void;
   onLoadingChange?: (loading: boolean) => void;
-  onCommandRunningChange?: (running: boolean) => void;
   onWorkdirChange?: (newCwd: string) => void;
   /**
    * The session's workspace moved (EnterWorktree / ExitWorktree) — a different

@@ -1751,7 +1751,7 @@ export async function daemonSendCommand(
   // Every send goes through the queue: on an idle session the message starts a
   // turn, on a busy one the daemon queues it — a plain prompt folds into the
   // running turn at the next tool-result boundary, and anything else
-  // (slash commands, bang) waits for the turn to end.
+  // (slash commands) waits for the turn to end.
   const sendParams = { text: message };
 
   if (options.wait <= 0) {

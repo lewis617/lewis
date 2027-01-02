@@ -14,7 +14,6 @@ import { SkillManager } from "./skillManager.js";
 import { HookManager } from "./hookManager.js";
 import { LspManager } from "./lspManager.js";
 import { McpManager } from "./mcpManager.js";
-import { SlashCommandManager } from "./slashCommandManager.js";
 import { SubagentManager } from "./subagentManager.js";
 import { MarketplaceService } from "../services/MarketplaceService.js";
 import { ConfigurationService } from "../services/configurationService.js";
@@ -74,10 +73,6 @@ export class PluginManager {
 
   private get mcpManager(): McpManager | undefined {
     return this.container.get<McpManager>("McpManager");
-  }
-
-  private get slashCommandManager(): SlashCommandManager | undefined {
-    return this.container.get<SlashCommandManager>("SlashCommandManager");
   }
 
   private get configurationService(): ConfigurationService | undefined {
@@ -293,7 +288,6 @@ export class PluginManager {
         // matches what the install path files under `installed_plugins.json`.
         version: manifest.version || DEFAULT_PLUGIN_VERSION,
         path: absolutePath,
-        commands: PluginLoader.loadCommands(absolutePath),
         skills: await PluginLoader.loadSkills(absolutePath),
         agents: await PluginLoader.loadAgents(absolutePath),
         lspConfig: await PluginLoader.loadLspConfig(absolutePath),
@@ -306,13 +300,6 @@ export class PluginManager {
       };
 
       // Register components with managers
-      if (this.slashCommandManager && plugin.commands.length > 0) {
-        this.slashCommandManager.registerPluginCommands(
-          plugin.name,
-          plugin.commands,
-        );
-      }
-
       if (this.skillManager && plugin.skills.length > 0) {
         this.skillManager.registerPluginSkills(plugin.name, plugin.skills);
       }
@@ -412,7 +399,7 @@ export class PluginManager {
   }
 
   /**
-   * Unload a single plugin: drop everything it contributed from the seven
+   * Unload a single plugin: drop everything it contributed from the six
    * capability registries, then forget it. Other plugins and the running
    * session are untouched.
    * @returns true if the plugin was loaded
@@ -423,10 +410,8 @@ export class PluginManager {
       return false;
     }
 
-    // Managers key their entries off the plugin name (commands/skills/agents/
-    // workflows) or the plugin root path (hooks/LSP/MCP), so each needs its own
-    // removal.
-    this.slashCommandManager?.unregisterPluginCommands(plugin.name);
+    // Managers key their entries off the plugin name (skills/agents/workflows)
+    // or the plugin root path (hooks/LSP/MCP), so each needs its own removal.
     this.skillManager?.unregisterPluginSkills(plugin.name);
     this.subagentManager?.unregisterPluginAgents(plugin.name);
     this.workflowRegistry?.unregisterPluginWorkflows(plugin.name);

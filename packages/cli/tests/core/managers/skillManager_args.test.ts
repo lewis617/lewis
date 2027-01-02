@@ -68,8 +68,7 @@ describe("SkillManager with Arguments and Bash", () => {
   });
 
   it("should substitute declared positional names in skill content", async () => {
-    // 技能与自定义
-    // 命令共用同一个替换实现，`arguments` 决定 `$名字` 取第几个参数。
+    // 技能共用同一个替换实现，`arguments` 决定 `$名字` 取第几个参数。
     const mockSkill: Skill = {
       name: "named-skill",
       description: "A skill with named arguments",

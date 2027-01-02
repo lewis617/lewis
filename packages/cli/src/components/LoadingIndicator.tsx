@@ -13,7 +13,6 @@ import {
 
 export interface LoadingIndicatorProps {
   isLoading?: boolean;
-  isCommandRunning?: boolean;
   isCompacting?: boolean;
   /** 这一轮到现在已经流出多少 token（纯字符估算）。一轮里模型会被请求多次（每次调完工具再来一次），这个数接着
    * 累加、不归零。不是上下文用量 —— 真实 `usage.total_tokens` 只喂通知组件
@@ -99,7 +98,6 @@ function useSmoothStreamedTokens(target: number, tick: number): number {
 
 export const LoadingIndicator = ({
   isLoading = false,
-  isCommandRunning = false,
   isCompacting = false,
   streamedTokens = 0,
   compactionStream = "",
@@ -159,12 +157,6 @@ export const LoadingIndicator = ({
             {" "}
             to abort
           </Text>
-        </Box>
-      )}
-      {isCommandRunning && (
-        <Box>
-          <SpinnerMark color="blue" reducedMotion={reducedMotion} />
-          <Text color="blue">Command is running...</Text>
         </Box>
       )}
       {isCompacting && (

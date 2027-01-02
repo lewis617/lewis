@@ -1348,7 +1348,6 @@ async handleSelectRecentWorkdir(
       workflowRuns: this.workflowRuns.get(paneId) ?? [],
       inputContent: this.inputDrafts.get(this.draftKeyForPane(paneId)) ?? "",
       isStreaming: current?.isStreaming ?? false,
-      isCommandRunning: current?.isCommandRunning ?? false,
       isCompacting: current?.isCompacting ?? false,
       // While a restore is pending the pane already shows the target session,
       // so the session override comes from the pending target, not the

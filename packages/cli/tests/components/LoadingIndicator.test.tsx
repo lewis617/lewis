@@ -176,8 +176,4 @@ describe("LoadingIndicator", () => {
     expect(SPINNER_FRAMES).toContain(firstGlyph(frame));
   });
 
-  it("should show the command running indicator", () => {
-    const { lastFrame } = render(<LoadingIndicator isCommandRunning />);
-    expect(lastFrame()).toMatch(/^\S Command is running\.\.\.$/u);
-  });
 });

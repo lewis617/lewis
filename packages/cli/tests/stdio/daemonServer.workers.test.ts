@@ -82,7 +82,6 @@ interface MockAgent {
   destroy: ReturnType<typeof vi.fn>;
   restoreSession: ReturnType<typeof vi.fn>;
   sendMessage: ReturnType<typeof vi.fn>;
-  bang: ReturnType<typeof vi.fn>;
   abortMessage: ReturnType<typeof vi.fn>;
   clearMessages: ReturnType<typeof vi.fn>;
   truncateHistory: ReturnType<typeof vi.fn>;
@@ -106,7 +105,6 @@ interface MockAgent {
   hasPendingMessages: boolean;
   hasRunningBackgroundWork: boolean;
   isCompacting: boolean;
-  isCommandRunning: boolean;
   queuedMessages: unknown[];
   customTitle?: string;
   sessionFilePath: string;
@@ -129,7 +127,6 @@ function createMockAgent(
     destroy: vi.fn().mockResolvedValue(undefined),
     restoreSession: vi.fn(),
     sendMessage: vi.fn().mockResolvedValue(undefined),
-    bang: vi.fn(),
     abortMessage: vi.fn(),
     clearMessages: vi.fn(),
     truncateHistory: vi.fn(),
@@ -161,7 +158,6 @@ function createMockAgent(
     hasPendingMessages: false,
     hasRunningBackgroundWork: false,
     isCompacting: false,
-    isCommandRunning: false,
     queuedMessages: [],
     sessionFilePath: path.join(base, `${sessionId}.jsonl`),
     ...overrides,

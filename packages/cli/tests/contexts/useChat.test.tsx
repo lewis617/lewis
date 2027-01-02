@@ -123,7 +123,6 @@ describe("ChatProvider", () => {
     displayStream: undefined as Message[] | undefined,
     isLoading: false,
     latestTotalTokens: 0,
-    isCommandRunning: false,
     isCompacting: false,
     userInputHistory: [],
     getPermissionMode: vi.fn(() => "default"),
@@ -131,7 +130,6 @@ describe("ChatProvider", () => {
     getSlashCommands: vi.fn(() => []),
     getHooksByScope: vi.fn(async () => ({})),
     sendMessage: vi.fn(),
-    bang: vi.fn(),
     abortMessage: vi.fn(),
     connectMcpServer: vi.fn(),
     disconnectMcpServer: vi.fn(),
@@ -450,7 +448,7 @@ describe("ChatProvider", () => {
     );
   });
 
-  it("handles sendMessage for bash commands", async () => {
+  it("treats a leading ! as a plain message", async () => {
     let lastValue: ChatContextType | undefined;
     const onHookValue = (val: ChatContextType) => {
       lastValue = val;
@@ -464,8 +462,7 @@ describe("ChatProvider", () => {
 
     await lastValue?.sendMessage("!ls -la");
 
-    expect(mockAgent.bang).toHaveBeenCalledWith("ls -la");
-    expect(mockAgent.sendMessage).not.toHaveBeenCalled();
+    expect(mockAgent.sendMessage).toHaveBeenCalledWith("!ls -la", undefined);
   });
 
   it("handles sendMessage for memory messages", async () => {
@@ -487,7 +484,6 @@ describe("ChatProvider", () => {
       "#Remember this",
       undefined,
     );
-    expect(mockAgent.bang).not.toHaveBeenCalled();
   });
 
   it("handles MCP management", async () => {
@@ -882,33 +878,6 @@ describe("ChatProvider", () => {
     consoleSpy.mockRestore();
   });
 
-  it("handles bang error", async () => {
-    const consoleSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(function () {});
-    mockAgent.bang.mockRejectedValue(new Error("Bash failed"));
-
-    let lastValue: ChatContextType | undefined;
-    const onHookValue = (val: ChatContextType) => {
-      lastValue = val;
-    };
-
-    renderWithProvider(onHookValue);
-
-    await vi.waitFor(() => {
-      expect(lastValue).toBeDefined();
-    });
-
-    await lastValue?.sendMessage("!ls");
-    // It should catch and log error, but we already tested sendMessage error handling
-    // The important thing is it doesn't crash and resets isCommandRunning
-    expect(consoleSpy).toHaveBeenCalledWith(
-      "Failed to send message:",
-      expect.any(Error),
-    );
-    consoleSpy.mockRestore();
-  });
-
   it("handles truncateHistory error", async () => {
     vi.spyOn(console, "error").mockImplementation(function () {});
     mockAgent.truncateHistory.mockRejectedValue(new Error("Rewind failed"));
@@ -964,22 +933,6 @@ describe("ChatProvider", () => {
     await lastValue?.sendMessage("# ");
     // Memory messages starting with # are now treated as normal messages
     expect(mockAgent.sendMessage).toHaveBeenCalledWith("# ", undefined);
-  });
-
-  it("handles bash message with empty command", async () => {
-    let lastValue: ChatContextType | undefined;
-    const onHookValue = (val: ChatContextType) => {
-      lastValue = val;
-    };
-
-    renderWithProvider(onHookValue);
-
-    await vi.waitFor(() => {
-      expect(lastValue).toBeDefined();
-    });
-
-    await lastValue?.sendMessage("! ");
-    expect(mockAgent.bang).not.toHaveBeenCalled();
   });
 
   it("handles canUseTool callback from agent", async () => {

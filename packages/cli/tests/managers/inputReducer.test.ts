@@ -1821,18 +1821,6 @@ describe("inputReducer", () => {
       expect(result.pendingEffect).toBeNull();
     });
 
-    it("should handle ！ character at start of input", () => {
-      const result = inputReducer(initialState, {
-        type: "HANDLE_KEY",
-        payload: {
-          input: "！",
-          key: {} as unknown as Key,
-          hasSlashCommand: () => false,
-        },
-      });
-      expect(result.inputText).toBe("!");
-    });
-
     it("should reactivate file selector on backspace", () => {
       const state = { ...initialState, inputText: "@file ", cursorPosition: 6 };
       const result = inputReducer(state, {

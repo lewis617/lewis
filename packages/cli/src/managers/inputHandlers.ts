@@ -308,10 +308,7 @@ export const handlePasteInput = (
       payload: inputString.replace(/\r/g, "\n"),
     });
   } else {
-    let char = inputString;
-    if (char === "！" && state.cursorPosition === 0) {
-      char = "!";
-    }
+    const char = inputString;
 
     dispatch({ type: "INSERT_TEXT", payload: char });
 

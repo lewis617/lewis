@@ -1522,10 +1522,7 @@ export function inputReducer(
           // normalizes carriage returns from CRLF terminals.
           return insertTextWithPlaceholder(input.replace(/\r/g, "\n"), state);
         } else {
-          let char = input;
-          if (char === "！" && state.cursorPosition === 0) {
-            char = "!";
-          }
+          const char = input;
 
           const { newInputText, newCursorPosition } = getProjectedState(
             state.inputText,

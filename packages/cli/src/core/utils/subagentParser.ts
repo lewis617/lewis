@@ -62,7 +62,7 @@ interface SubagentFrontmatter {
 /**
  * Parse YAML frontmatter from markdown file content.
  *
- * Value parsing is shared with skills, custom slash commands and memory files —
+ * Value parsing is shared with skills and memory files —
  * see `frontmatterYaml.ts`.
  */
 function parseFrontmatter(

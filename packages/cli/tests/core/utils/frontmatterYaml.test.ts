@@ -25,9 +25,8 @@ beforeEach(() => {
 });
 
 /**
- * Skills, subagents, custom slash commands, memory rules and memory files all
- * read frontmatter through this parser — the behaviour below is what each of
- * them relies on.
+ * Skills, subagents, memory rules and memory files all read frontmatter
+ * through this parser — the behaviour below is what each of them relies on.
  */
 describe("splitFrontmatter", () => {
   it("returns the yaml block and the body", () => {

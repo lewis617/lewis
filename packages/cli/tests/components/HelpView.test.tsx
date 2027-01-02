@@ -72,23 +72,23 @@ describe("HelpView", () => {
     });
   });
 
-  it("should show Custom Commands tab when custom commands are provided", async () => {
-    const customCommands = [
+  it("should show Skills tab when agent commands are provided", async () => {
+    const skillCommands = [
       {
         id: "custom",
         name: "custom",
-        description: "Custom command description",
+        description: "Skill command description",
         handler: async () => {},
       },
     ];
     const { lastFrame, stdin } = render(
       <HelpView
         onCancel={() => {}}
-        commands={customCommands as SlashCommand[]}
+        commands={skillCommands as SlashCommand[]}
       />,
     );
 
-    expect(stripAnsiColors(lastFrame() || "")).toContain("Custom Commands");
+    expect(stripAnsiColors(lastFrame() || "")).toContain("Skills");
 
     // Press Tab to switch to Commands tab
     stdin.write("\t");
@@ -96,12 +96,12 @@ describe("HelpView", () => {
       expect(stripAnsiColors(lastFrame() || "")).toContain("/tasks");
     });
 
-    // Press Tab again to switch to Custom Commands tab
+    // Press Tab again to switch to Skills tab
     stdin.write("\t");
     await vi.waitFor(() => {
       const output = stripAnsiColors(lastFrame() || "");
       expect(output).toContain("/custom");
-      expect(output).toContain("Custom command description");
+      expect(output).toContain("Skill command description");
     });
 
     // Press Tab again to switch back to General tab
@@ -111,8 +111,8 @@ describe("HelpView", () => {
     });
   });
 
-  it("should not show Custom Commands tab when no custom commands are provided", () => {
+  it("should not show Skills tab when no agent commands are provided", () => {
     const { lastFrame } = render(<HelpView onCancel={() => {}} />);
-    expect(stripAnsiColors(lastFrame() || "")).not.toContain("Custom Commands");
+    expect(stripAnsiColors(lastFrame() || "")).not.toContain("Skills");
   });
 });

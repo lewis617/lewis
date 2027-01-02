@@ -419,7 +419,7 @@ export class ChatBridge {
         // Nothing is aborted and nothing is merged: a message that arrives
         // while a turn is running is handed to the daemon's queue in order. A
         // plain prompt folds into the running turn (its output renders inside
-        // that turn); a slash/bang command waits for the turn to end, and the
+        // that turn); a slash command waits for the turn to end, and the
         // turn the daemon opens for it afterwards is rendered by the
         // loadingChange path like any other run.
         if (this.sessionBusy(state)) {

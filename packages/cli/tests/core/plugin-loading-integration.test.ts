@@ -43,7 +43,6 @@ describe("Agent Plugin Loading Integration", () => {
         version: "1.0.0",
       } as unknown as Awaited<ReturnType<typeof PluginLoader.loadManifest>>;
     });
-    vi.mocked(PluginLoader.loadCommands).mockReturnValue([]);
     vi.mocked(PluginLoader.loadSkills).mockResolvedValue([]);
     vi.mocked(PluginLoader.loadAgents).mockResolvedValue([]);
     vi.mocked(PluginLoader.loadLspConfig).mockResolvedValue(undefined);

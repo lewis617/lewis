@@ -1,4 +1,3 @@
-import { CustomSlashCommand } from "./commands.js";
 import { Skill } from "./skills.js";
 import { LspConfig } from "./lsp.js";
 import { McpConfig, McpServerConfig } from "./mcp.js";
@@ -85,7 +84,6 @@ export interface Plugin extends PluginManifest {
   /** Always resolved on load: a missing manifest version becomes `1.0.0` (A-022). */
   version: string;
   path: string;
-  commands: CustomSlashCommand[];
   skills: Skill[];
   agents: SubagentConfiguration[];
   lspConfig?: LspConfig;

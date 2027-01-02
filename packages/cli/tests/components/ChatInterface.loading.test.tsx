@@ -33,7 +33,6 @@ describe("ChatInterface Loading State", () => {
     messages: [],
     queuedMessages: [],
     isLoading: false,
-    isCommandRunning: false,
     userInputHistory: [],
     isCompacting: false,
     isExpanded: false,
@@ -255,24 +254,6 @@ describe("ChatInterface Loading State", () => {
 
     expect(output).not.toContain("to abort");
     expect(output).toContain("Tool: test_tool");
-  });
-
-  it("should show command running message when isCommandRunning is true", () => {
-    vi.mocked(useChat).mockReturnValue({
-      ...mockChatContext,
-      isCommandRunning: true,
-    } as unknown as ChatContextType);
-    vi.mocked(useInputManager).mockReturnValue(
-      mockInputManager as unknown as ReturnType<typeof useInputManager>,
-    );
-    vi.mocked(useTasks).mockReturnValue(
-      [] as unknown as ReturnType<typeof useTasks>,
-    );
-
-    const { lastFrame } = render(<ChatInterface />);
-    const output = lastFrame();
-
-    expect(output).toMatch(new RegExp(`${MARK} Command is running\\.\\.\\.`));
   });
 
   it("names the running call in the state line in focus view", async () => {

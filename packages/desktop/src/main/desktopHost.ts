@@ -589,10 +589,6 @@ get isStreaming(): boolean {
     return this.activeAgent?.isStreaming ?? false;
   }
 
-get isCommandRunning(): boolean {
-    return this.activeAgent?.isCommandRunning ?? false;
-  }
-
 constructor(readonly configStore: ConfigStore) {
     // Apply the persisted appearance preference (system/light/dark) before
     // anything reads nativeTheme, so the first frame and initial snapshots

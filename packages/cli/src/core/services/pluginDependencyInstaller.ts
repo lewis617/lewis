@@ -115,7 +115,6 @@ const GIT_HOSTS = new Set([
 const NODE_MODULES_LOOKALIKE_PATTERN = /^no(?:de_m?|[\da-f]{0,4})~\d+$/;
 
 const COMPONENT_PATH_KEYS = [
-  "commands",
   "hooks",
   "agents",
   "skills",
@@ -1290,23 +1289,6 @@ function collectComponentPathStrings(
     for (const key of COMPONENT_PATH_KEYS) {
       const raw = fields[key];
       if (raw === undefined) continue;
-      if (key === "commands") {
-        const checkEntry = (entry: unknown): void => {
-          if (typeof entry === "string") {
-            found.push({ key, value: entry });
-          } else if (isObject(entry) && typeof entry.source === "string") {
-            found.push({ key, value: entry.source });
-          }
-        };
-        if (Array.isArray(raw)) {
-          raw.forEach(checkEntry);
-        } else if (isObject(raw)) {
-          Object.values(raw).forEach(checkEntry);
-        } else {
-          checkEntry(raw);
-        }
-        continue;
-      }
       if (BARE_STRING_INDEXED_KEYS.has(key)) {
         if (typeof raw === "string") {
           found.push({ key, value: raw });

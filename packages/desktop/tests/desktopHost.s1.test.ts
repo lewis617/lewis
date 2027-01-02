@@ -19,13 +19,11 @@ function fakeAgent(sessionId = "session-1"): {
   sessionCwd: string;
   workspaceRoot: string;
   isStreaming: boolean;
-  isCommandRunning: boolean;
   latestTotalTokens: number;
   tasks: unknown[];
   backgroundTasks: unknown[];
   queuedMessages: unknown[];
   sendMessage: ReturnType<typeof vi.fn>;
-  bang: ReturnType<typeof vi.fn>;
   abortMessage: ReturnType<typeof vi.fn>;
   setPermissionMode: ReturnType<typeof vi.fn>;
   sendPermissionResponse: ReturnType<typeof vi.fn>;
@@ -38,13 +36,11 @@ function fakeAgent(sessionId = "session-1"): {
     sessionCwd: "/repo",
     workspaceRoot: "/repo",
     isStreaming: false,
-    isCommandRunning: false,
     latestTotalTokens: 0,
     tasks: [],
     backgroundTasks: [],
     queuedMessages: [],
     sendMessage: vi.fn(async () => undefined),
-    bang: vi.fn(async () => undefined),
     abortMessage: vi.fn(async () => undefined),
     setPermissionMode: vi.fn(async () => undefined),
     sendPermissionResponse: vi.fn(),
@@ -106,7 +102,7 @@ describe("DesktopHost S1 core message dispatch", () => {
     expect(message.blocks?.[0]?.content).toContain("请先选择工作目录");
   });
 
-  it("sendMessage forwards text and images to the bound agent, and routes bang", async () => {
+  it("sendMessage forwards text and images to the bound agent", async () => {
     const host = makeHost();
     const agent = fakeAgent();
     host.panes[0].agent = agent as never;
@@ -123,12 +119,6 @@ describe("DesktopHost S1 core message dispatch", () => {
     expect(agent.sendMessage).toHaveBeenCalledWith("hello", [
       { path: "/tmp/shot.png", mimeType: "image/png" },
     ]);
-
-    await host.handleWebviewMessage({
-      command: "sendMessage",
-      text: "!pwd",
-    });
-    expect(agent.bang).toHaveBeenCalledWith("pwd");
 
     agent.sendMessage.mockRejectedValueOnce(new Error("boom"));
     await host.handleWebviewMessage({ command: "sendMessage", text: "fail" });

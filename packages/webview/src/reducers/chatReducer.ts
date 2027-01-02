@@ -38,7 +38,6 @@ export const initialState: ChatState = {
   isCompacting: false,
   isRestoring: false,
   loadingStage: null,
-  isCommandRunning: false,
   shouldClearInput: false,
   sessions: [],
   currentSession: undefined,
@@ -254,10 +253,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           action.payload.isStreaming !== undefined
             ? action.payload.isStreaming
             : state.isStreaming,
-        isCommandRunning:
-          action.payload.isCommandRunning !== undefined
-            ? action.payload.isCommandRunning
-            : state.isCommandRunning,
         // A session switch must not inherit the previous session's compaction
         // hint; the host pushes the activated session's own state (or omits
         // it, meaning "not compacting").
@@ -330,11 +325,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         editingQueuedId: action.payload,
-      };
-    case "SET_COMMAND_RUNNING":
-      return {
-        ...state,
-        isCommandRunning: action.payload,
       };
     case "SET_PERMISSION_MODE":
       return {
@@ -571,9 +561,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages: [...state.messages, noticeMessage],
       };
     }
-    // Bang output rides on user-message tool blocks via the generic
-    // APPEND_USER_MESSAGE / UPDATE_TOOL_BLOCK actions (bash mode adds a
-    // user message + bash tool block; no dedicated bang actions needed).
     default:
       return state;
   }

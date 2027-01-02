@@ -8,8 +8,7 @@ import type {
 import { BASH_TOOL_NAME } from "../constants/tools.js";
 
 /**
- * Build the gate that judges commands injected from skill / custom-command
- * bodies (`!`cmd`` and ```! blocks```).
+ * Build the gate that judges commands injected from skill bodies (`!`cmd`` and ```! blocks```).
  *
  * It delegates to the same `PermissionManager` instance, the same effective
  * permission mode and the same `Bash` namespace the shell tool uses, so both

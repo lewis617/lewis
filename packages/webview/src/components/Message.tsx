@@ -967,8 +967,8 @@ const parseMarkdownWithMermaid = (content: string): ParsedMarkdownContent => {
 };
 
 // 与 CLI /rewind 检查点判定（isUserCheckpointMessage）保持一致：后台任务
-// 通知与 hook 注入的系统生成消息（meta）不作为回滚目标。bash 模式命令消息
-// （`!ls`）是用户真实输入，与 fork skill 命令一致，可显示回滚按钮。
+// 通知与 hook 注入的系统生成消息（meta）不作为回滚目标。fork skill 命令消息
+// 是用户真实输入，可显示回滚按钮。
 const isRewindTargetMessage = (message: MessageType): boolean =>
   message.role === "user" &&
   !message.isMeta &&
@@ -1381,7 +1381,7 @@ export const Message: React.FC<MessageProps> = React.memo(
           ),
         );
         // 命令按 shell 语法着色（specs/ui/message-rendering-system.md「Bash 工具
-        // 命令行的语法高亮」）：`Bash` 与 bash 模式的 `!` 命令都落在这里，含输出与
+        // 命令行的语法高亮」）：`Bash` 工具块落在这里，含输出与
         // 只有命令两种形态共用这一份 HTML。旧 transcript 的 `PowerShell` 块没有
         // bash 语法，按纯文本转义。
         const commandHtml =

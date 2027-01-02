@@ -27,9 +27,7 @@ describe("SlashCommandManager model override", () => {
     container.register("MessageManager", messageManager);
     container.register("AIManager", aiManager);
 
-    slashCommandManager = new SlashCommandManager(container, {
-      workdir: "/test/workdir",
-    });
+    slashCommandManager = new SlashCommandManager(container);
     slashCommandManager.initialize();
   });
 

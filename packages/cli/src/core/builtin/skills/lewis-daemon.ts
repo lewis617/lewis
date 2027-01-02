@@ -76,7 +76,7 @@ lewis daemon send <sessionId> <message>                # async dispatch (the def
 lewis daemon send <sessionId> <message> --wait 600     # wait up to 600s and print the reply
 \`\`\`
 
-- The default is fire-and-forget: the command exits 0 (printing \`Sent message to session: <sessionId>\`) as soon as the message is **delivered**. On an idle session it lands in history and the turn starts; on a busy session it is queued — a plain prompt is folded into the running turn at the next tool-result boundary, while a slash command or \`!\` command waits for the current turn to finish.
+- The default is fire-and-forget: the command exits 0 (printing \`Sent message to session: <sessionId>\`) as soon as the message is **delivered**. On an idle session it lands in history and the turn starts; on a busy session it is queued — a plain prompt is folded into the running turn at the next tool-result boundary, while a slash command waits for the current turn to finish.
 - \`--wait <seconds>\` blocks until the reply to *that* message arrives and prints only the assistant's final reply text. On timeout it exits non-zero; if the session is stuck on a pending approval it says so and points at \`respond\`.
 - A \`send --wait\` failure of \`Message aborted before producing a reply\` means the turn was interrupted mid-generation — the message was delivered, it just never produced text.
 
@@ -86,7 +86,7 @@ To block on the work instead of checking it, follow the send with \`lewis daemon
 
 ## 4. Correcting a running turn
 
-There is no \`send now\`: every \`send\` goes through the queue. A plain message sent to a *generating* session folds into the running turn at the next tool-result boundary, so the agent acts on your correction without the turn being interrupted; queued items keep their arrival order and nothing is dropped. A slash command or \`!\` command sent mid-turn waits for the current turn to finish first.
+There is no \`send now\`: every \`send\` goes through the queue. A plain message sent to a *generating* session folds into the running turn at the next tool-result boundary, so the agent acts on your correction without the turn being interrupted; queued items keep their arrival order and nothing is dropped. A slash command sent mid-turn waits for the current turn to finish first.
 
 \`\`\`bash
 lewis daemon send <sessionId> <corrected task>              # queued: folds into the running turn

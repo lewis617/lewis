@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   parseFrontmatter,
-  parseMarkdownFile,
   parseBashCommands,
   replaceBashCommandsWithOutput,
   truncateOutput,
@@ -9,13 +8,7 @@ import {
   BashCommandPermissionError,
   type BashCommandResult,
 } from "@core/utils/markdownParser.js";
-import {
-  writeFileSync,
-  unlinkSync,
-  readFileSync,
-  existsSync,
-  rmSync,
-} from "fs";
+import { readFileSync, existsSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -79,8 +72,8 @@ describe("markdownParser", () => {
     });
 
     it("should parse a block scalar instead of returning its indicator", () => {
-      // 自定义命令的 description 常见 `>-` 折叠写法；以前会解析成字面量 ">-"，
-      // 命令选择器里显示的就是 ">-"。
+      // 技能描述常见 `>-` 折叠写法；以前会解析成字面量 ">-"，列表里显示的就是
+      // ">-"。
       const content = [
         "---",
         "description: >-",
@@ -102,136 +95,6 @@ describe("markdownParser", () => {
         "allowed-tools": ["tool1", "tool2"],
       });
       expect(result.content).toBe("Body");
-    });
-  });
-
-  describe("parseMarkdownFile", () => {
-    it("should read argument-hint into the command config", () => {
-      // 键名照 CC 的
-      // `argument-hint`，值原样保留（括号、尖括号都是作者写的），只去首尾空白。
-      const filePath = join(tmpdir(), `test-arg-hint-${Date.now()}.md`);
-      const content = '---\nargument-hint: "  [环境] [分支]  "\n---\nContent';
-      writeFileSync(filePath, content);
-
-      try {
-        const result = parseMarkdownFile(filePath);
-        expect(result.config?.argumentHint).toBe("[环境] [分支]");
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should leave argumentHint unset when the frontmatter omits or blanks it", () => {
-      const filePath = join(tmpdir(), `test-arg-hint-empty-${Date.now()}.md`);
-      writeFileSync(filePath, '---\nargument-hint: "   "\n---\nContent');
-
-      try {
-        expect(
-          parseMarkdownFile(filePath).config?.argumentHint,
-        ).toBeUndefined();
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should read `arguments` into the command config", () => {
-      // `arguments`
-      // 声明位置参数的名字，写成 YAML 列表或空格/逗号分隔的字符串都认。
-      const asList = join(tmpdir(), `test-args-list-${Date.now()}.md`);
-      const asString = join(tmpdir(), `test-args-string-${Date.now()}.md`);
-      writeFileSync(
-        asList,
-        "---\ndescription: d\narguments:\n  - system\n  - target_stack\n---\nContent",
-      );
-      writeFileSync(
-        asString,
-        "---\ndescription: d\narguments: system, target_stack\n---\nContent",
-      );
-
-      try {
-        expect(parseMarkdownFile(asList).config?.arguments).toEqual([
-          "system",
-          "target_stack",
-        ]);
-        expect(parseMarkdownFile(asString).config?.arguments).toEqual([
-          "system",
-          "target_stack",
-        ]);
-      } finally {
-        unlinkSync(asList);
-        unlinkSync(asString);
-      }
-    });
-
-    it("should leave arguments unset when the frontmatter omits it", () => {
-      const filePath = join(tmpdir(), `test-args-empty-${Date.now()}.md`);
-      writeFileSync(filePath, "---\ndescription: d\n---\nContent");
-
-      try {
-        expect(parseMarkdownFile(filePath).config?.arguments).toBeUndefined();
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should read and parse a markdown file", () => {
-      const filePath = join(tmpdir(), `test-${Date.now()}.md`);
-      const content =
-        "---\ndescription: Test Description\nmodel: gpt-4\nallowed-tools: t1, t2\n---\n# Title\nContent";
-      writeFileSync(filePath, content);
-
-      try {
-        const result = parseMarkdownFile(filePath);
-        expect(result.content).toBe("# Title\nContent");
-        expect(result.config).toEqual({
-          description: "Test Description",
-          model: "gpt-4",
-          allowedTools: ["t1", "t2"],
-        });
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should handle allowed-tools as a list", () => {
-      const filePath = join(tmpdir(), `test-list-${Date.now()}.md`);
-      const content = "---\nallowed-tools:\n  - t1\n  - t2\n---\nContent";
-      writeFileSync(filePath, content);
-
-      try {
-        const result = parseMarkdownFile(filePath);
-        expect(result.config?.allowedTools).toEqual(["t1", "t2"]);
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should read a folded description into the command config", () => {
-      const filePath = join(tmpdir(), `test-folded-${Date.now()}.md`);
-      const content = [
-        "---",
-        "description: >-",
-        "  审查一段 diff。",
-        "  只报真正的问题。",
-        "---",
-        "Content",
-      ].join("\n");
-      writeFileSync(filePath, content);
-
-      try {
-        const result = parseMarkdownFile(filePath);
-        expect(result.config?.description).toBe(
-          "审查一段 diff。 只报真正的问题。",
-        );
-      } finally {
-        unlinkSync(filePath);
-      }
-    });
-
-    it("should throw error if file cannot be read", () => {
-      expect(() => parseMarkdownFile("/non/existent/file.md")).toThrow(
-        "Failed to parse markdown file",
-      );
     });
   });
 
