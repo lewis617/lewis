@@ -1,0 +1,99 @@
+name: Warm CI caches
+
+# Cache writer for the Linux and Windows PR gates. ci.yml and ci-windows.yml
+# set cache-mode: read, so PR jobs only restore caches; this workflow (push to
+# main / manual dispatch) is the sole writer. Actions caches saved on
+# refs/pull/N/merge are scoped to that PR, cannot be reused by other PRs, and
+# fill the repository cache limit.
+#
+# This warms both caches restored by the PR gates:
+#   - pnpm/action-setup's install dir (~/.cache/setup-pnpm), keyed by version.
+#   - actions/setup-node's pnpm store (cache: pnpm), keyed automatically from
+#     runner OS/arch and the root pnpm-lock.yaml hash.
+# There is no shard dimension in the matrix, so the generated keys match the
+# sharded PR jobs exactly. The lockfile path is the repo-root default
+# (pnpm-lock.yaml), the same as ci.yml and ci-windows.yml (neither overrides
+# cache-dependency-path).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'packages/*/package.json'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/ci-windows.yml'
+      - '.github/workflows/ci-cache-warm.yml'
+  workflow_dispatch:
+
+# Never triggered from pull_request: fork PRs cannot execute this job or write
+# the main-branch caches used by the PR gates.
+permissions:
+  contents: read
+
+cache-mode: write
+
+concurrency:
+  group: ci-cache-warm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  warm-caches:
+    name: Warm caches (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # Keep this cache key in sync with ci.yml and ci-windows.yml. This is the
+      # exact key those workflows restore, so the default-branch entry is found
+      # by every PR job.
+      - name: Cache pnpm install
+        id: pnpm-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/setup-pnpm
+          key: pnpm-setup-v5-${{ runner.os }}-${{ runner.arch }}-12.18.0
+
+      - name: Add cached pnpm to PATH
+        if: steps.pnpm-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          # Mirror pnpm/action-setup's env: node_modules/.bin/bin holds the
+          # self-updated target version (higher precedence), node_modules/.bin
+          # the bootstrap symlink. GITHUB_PATH is used verbatim, so write
+          # native Windows paths on Windows runners.
+          PNPM_HOME="${USERPROFILE:-$HOME}/.cache/setup-pnpm/node_modules/.bin"
+          PNPM_BIN="$PNPM_HOME/bin"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            PNPM_HOME="${PNPM_HOME//\//\\}"
+            PNPM_BIN="${PNPM_BIN//\//\\}"
+          fi
+          echo "$PNPM_HOME" >> "$GITHUB_PATH"
+          echo "$PNPM_BIN" >> "$GITHUB_PATH"
+          echo "PNPM_HOME=$PNPM_HOME" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm (cache miss)
+        if: steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v5
+        with:
+          version: 12.18.0
+          dest: ~/.cache/setup-pnpm
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Full workspace install so the warmed pnpm store covers every package
+      # used by both ci.yml (including check-extras) and ci-windows.yml.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
